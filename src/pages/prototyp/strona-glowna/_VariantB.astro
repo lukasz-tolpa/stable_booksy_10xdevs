@@ -1,0 +1,1377 @@
+---
+// PROTOTYP — do wyrzucenia. Wariant B: treść na pierwszym planie.
+// Strona czyta się jak dobrze złożony przewodnik: jedna kolumna tekstu (~720 px), linie zamiast
+// ramek, numerowane rozdziały i spis treści (pod hero na telefonie, przyklejony z prawej od 1100 px).
+// Wszystkie słowa pochodzą z `_content.ts`; ten plik tylko je układa.
+import { ArrowDown, ArrowRight, Check, Minus, ShieldCheck, X } from "lucide-react";
+import { ROLE_LABELS } from "@/lib/auth/constants";
+import Link from "./_Link.astro";
+import Marked from "./_Marked.astro";
+import Navbar from "./_Navbar.astro";
+import Shot from "./_Shot.astro";
+import {
+  ABOUT,
+  AUDIENCES,
+  CLOSING,
+  CTA,
+  FAQ,
+  FEATURES,
+  FOOTER,
+  GUARANTEES,
+  HERO,
+  HOW,
+  MAIN_ID,
+  PRICING,
+  PROBLEM,
+  SECTIONS,
+  SECTION_LABELS,
+  START,
+  TOC,
+  type Audience,
+  type Feature,
+  type Moment,
+  type SectionKey,
+  type SiteLink,
+} from "./_content";
+
+/** Kolejność rozdziałów — z niej powstają spis treści, numery rozdziałów i pozycje paska. */
+const ORDER = [
+  "about",
+  "problem",
+  "features",
+  "guarantees",
+  "how",
+  "audiences",
+  "start",
+  "pricing",
+  "faq",
+] as const satisfies readonly SectionKey[];
+
+const pad = (value: number): string => String(value).padStart(2, "0");
+const chapter = (key: SectionKey): string => pad(ORDER.indexOf(key) + 1);
+const headingId = (key: SectionKey): string => `${SECTIONS[key]}-h`;
+
+const tocLinks: SiteLink[] = ORDER.map((key) => ({ label: SECTION_LABELS[key], href: `#${SECTIONS[key]}` }));
+
+const features: readonly Feature[] = FEATURES.items;
+const moments: readonly Moment[] = HOW.moments;
+const audiences: readonly Audience[] = AUDIENCES.items;
+const plan = PRICING.plan;
+const [aboutLead, ...aboutRest] = ABOUT.paragraphs;
+
+const faqGroups = FAQ.groups.map((group) => ({
+  anchor: `faq-grupa-${group.id}`,
+  title: group.title,
+  items: FAQ.items.filter((item) => item.group === group.id),
+}));
+const faqLinks: SiteLink[] = faqGroups.map((group) => ({ label: group.title, href: `#${group.anchor}` }));
+
+/** Mapa strony w stopce: funkcje, odbiorcy i grupy pytań jako kotwice. */
+const siteMap: { label: string; links: SiteLink[] }[] = [
+  {
+    label: SECTION_LABELS.features,
+    links: features.map((feature) => ({ label: feature.title, href: `#${feature.id}` })),
+  },
+  {
+    label: SECTION_LABELS.audiences,
+    links: audiences.map((item) => ({ label: item.title, href: `#${item.id}` })),
+  },
+  { label: SECTION_LABELS.faq, links: faqLinks },
+];
+
+const year = new Date().getFullYear();
+---
+
+<Navbar sections={ORDER} cta="menu" />
+
+<main id={MAIN_ID} class="container-page b-main">
+  <section class="b-hero" aria-labelledby="hero-h">
+    <p class="eyebrow b-hero__eyebrow">{HERO.eyebrow}</p>
+    <h1 id="hero-h" class="b-hero__title">{HERO.h1}</h1>
+    <p class="b-hero__slogan">{HERO.slogan}</p>
+    <p class="b-hero__lead">{HERO.lead}</p>
+    <div class="b-actions">
+      <Link link={HERO.cta} primary class="b-btn b-btn--primary">
+        {HERO.cta.label}<ArrowRight size={18} aria-hidden="true" />
+      </Link>
+      <Link link={HERO.secondary} class="b-btn b-btn--secondary">
+        {HERO.secondary.label}<ArrowDown size={18} aria-hidden="true" />
+      </Link>
+    </div>
+    <p class="b-hero__price">{HERO.priceNote}</p>
+    <p class="b-rider">
+      {HERO.rider.lead}
+      <Link link={HERO.rider.link} class="b-rider__link" />
+    </p>
+  </section>
+
+  <nav class="b-toc" aria-label={TOC.heading}>
+    <p class="eyebrow b-toc__label">{TOC.heading}</p>
+    <ol class="b-toc__list">
+      {
+        tocLinks.map((link, index) => (
+          <li class="b-toc__item">
+            <Link link={link} class="b-toc__link">
+              <span class="b-toc__no mono-nums" aria-hidden="true">
+                {pad(index + 1)}
+              </span>
+              {link.label}
+            </Link>
+          </li>
+        ))
+      }
+    </ol>
+  </nav>
+
+  <div class="b-article">
+    <section id={SECTIONS.about} class="b-sec" aria-labelledby={headingId("about")}>
+      <p class="b-kicker">
+        <span class="b-kicker__no mono-nums">{chapter("about")}</span>{SECTION_LABELS.about}
+      </p>
+      <h2 id={headingId("about")} class="b-h2">{ABOUT.heading}</h2>
+      <p class="b-def">{aboutLead}</p>
+      {aboutRest.map((paragraph) => <p class="b-p">{paragraph}</p>)}
+    </section>
+
+    <section id={SECTIONS.problem} class="b-sec" aria-labelledby={headingId("problem")}>
+      <p class="b-kicker">
+        <span class="b-kicker__no mono-nums">{chapter("problem")}</span>{SECTION_LABELS.problem}
+      </p>
+      <h2 id={headingId("problem")} class="b-h2">{PROBLEM.heading}</h2>
+      <p class="b-intro">{PROBLEM.intro}</p>
+      <ul class="b-pains">
+        {
+          PROBLEM.pains.map((pain) => (
+            <li class="b-pain">
+              <X size={18} aria-hidden="true" />
+              <span>{pain}</span>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="b-pull">{PROBLEM.closing}</p>
+    </section>
+
+    <section id={SECTIONS.features} class="b-sec" aria-labelledby={headingId("features")}>
+      <p class="b-kicker">
+        <span class="b-kicker__no mono-nums">{chapter("features")}</span>{SECTION_LABELS.features}
+      </p>
+      <h2 id={headingId("features")} class="b-h2">{FEATURES.heading}</h2>
+      <p class="b-intro">{FEATURES.intro}</p>
+      {
+        features.map((feature, index) => (
+          <article id={feature.id} class="b-feat">
+            <p class="b-feat__no mono-nums" aria-hidden="true">
+              {chapter("features")}.{index + 1}
+            </p>
+            <h3 class="b-h3">{feature.title}</h3>
+            <p class="b-lead">{feature.summary}</p>
+            {feature.body.map((paragraph) => (
+              <p class="b-p">{paragraph}</p>
+            ))}
+            <ul class="b-list b-list--two">
+              {feature.points.map((point) => (
+                <li class="b-list__item">
+                  <Check size={16} aria-hidden="true" />
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+            {feature.shot && (
+              <div class="b-figure">
+                <Shot shot={feature.shot} source="responsive" crop={1.1} cropWide={0.66} />
+              </div>
+            )}
+          </article>
+        ))
+      }
+    </section>
+
+    <section id={SECTIONS.guarantees} class="b-sec" aria-labelledby={headingId("guarantees")}>
+      <p class="b-kicker">
+        <span class="b-kicker__no mono-nums">{chapter("guarantees")}</span>{SECTION_LABELS.guarantees}
+      </p>
+      <h2 id={headingId("guarantees")} class="b-h2">{GUARANTEES.heading}</h2>
+      <p class="b-intro">{GUARANTEES.intro}</p>
+      <div class="b-rows">
+        {
+          GUARANTEES.items.map((item) => (
+            <div class="b-rule">
+              <h3 class="b-rule__title">
+                <ShieldCheck size={20} aria-hidden="true" />
+                <span>{item.title}</span>
+              </h3>
+              <p class="b-rule__text">{item.text}</p>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section id={SECTIONS.how} class="b-sec" aria-labelledby={headingId("how")}>
+      <p class="b-kicker">
+        <span class="b-kicker__no mono-nums">{chapter("how")}</span>{SECTION_LABELS.how}
+      </p>
+      <h2 id={headingId("how")} class="b-h2">{HOW.heading}</h2>
+      <p class="b-intro">{HOW.intro}</p>
+      <ol class="b-day">
+        {
+          moments.map((moment) => (
+            <li class:list={["b-moment", moment.role === null && "b-moment--ride"]}>
+              <div class="b-moment__meta">
+                <span class="b-moment__time mono-nums">{moment.time}</span>
+                {moment.role && (
+                  <span class:list={["b-role", moment.role === "rider" && "b-role--rider"]}>
+                    {ROLE_LABELS[moment.role]}
+                  </span>
+                )}
+              </div>
+              <div class="b-moment__body">
+                <h3 class="b-moment__title">{moment.title}</h3>
+                {moment.text && <p class="b-moment__text">{moment.text}</p>}
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section id={SECTIONS.audiences} class="b-sec" aria-labelledby={headingId("audiences")}>
+      <p class="b-kicker">
+        <span class="b-kicker__no mono-nums">{chapter("audiences")}</span>{SECTION_LABELS.audiences}
+      </p>
+      <h2 id={headingId("audiences")} class="b-h2">{AUDIENCES.heading}</h2>
+      <p class="b-intro">{AUDIENCES.intro}</p>
+      <div class="b-rows">
+        {
+          audiences.map((item) => (
+            <div id={item.id} class="b-who">
+              <h3 class="b-h3">{item.title}</h3>
+              <p class="b-who__text">{item.text}</p>
+              {(item.cta ?? item.more) && (
+                <div class="b-who__links">
+                  {item.cta?.href === CTA.primary.href && (
+                    <Link link={item.cta} primary class="b-btn b-btn--primary">
+                      {item.cta.label}
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </Link>
+                  )}
+                  {item.cta && item.cta.href !== CTA.primary.href && (
+                    <Link link={item.cta} class="b-btn b-btn--rider">
+                      {item.cta.label}
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </Link>
+                  )}
+                  {item.more && <Link link={item.more} class="b-more" />}
+                </div>
+              )}
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section id={SECTIONS.start} class="b-sec" aria-labelledby={headingId("start")}>
+      <p class="b-kicker">
+        <span class="b-kicker__no mono-nums">{chapter("start")}</span>{SECTION_LABELS.start}
+      </p>
+      <h2 id={headingId("start")} class="b-h2">{START.heading}</h2>
+      <ol class="b-steps">
+        {
+          START.steps.map((step, index) => (
+            <li class="b-step">
+              <span class="b-step__no mono-nums" aria-hidden="true">
+                {index + 1}
+              </span>
+              <div class="b-step__body">
+                <h3 class="b-step__title">{step.title}</h3>
+                <p class="b-step__text">{step.text}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+      <div class="b-actions">
+        <Link link={START.cta} primary class="b-btn b-btn--primary">
+          {START.cta.label}<ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      </div>
+    </section>
+
+    <section id={SECTIONS.pricing} class="b-sec" aria-labelledby={headingId("pricing")}>
+      <p class="b-kicker">
+        <span class="b-kicker__no mono-nums">{chapter("pricing")}</span>{SECTION_LABELS.pricing}
+      </p>
+      <h2 id={headingId("pricing")} class="b-h2">{PRICING.heading}</h2>
+      <p class="b-intro">{PRICING.intro}</p>
+      <div class="b-price">
+        <div class="b-price__main">
+          <p class="eyebrow b-price__name">{plan.name}</p>
+          <p class="b-price__line">
+            <span class="b-price__value">{plan.price}</span>
+            <span class="b-price__period">{plan.period}</span>
+          </p>
+          <p class="b-price__unit">{plan.unit}</p>
+        </div>
+        <div class="b-price__side">
+          <p class="b-price__trial">
+            <Check size={16} aria-hidden="true" />
+            <span>{plan.trial}</span>
+          </p>
+          <Link link={plan.cta} primary class="b-btn b-btn--primary">
+            {plan.cta.label}<ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+      <div class="b-price__lists">
+        <div class="b-price__col">
+          <h3 class="b-sub">{plan.includesHeading}</h3>
+          <ul class="b-list">
+            {
+              plan.includes.map((line) => (
+                <li class="b-list__item">
+                  <Check size={16} aria-hidden="true" />
+                  <span>{line}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+        <div class="b-price__col">
+          <h3 class="b-sub">{plan.openHeading}</h3>
+          <ul class="b-list b-list--open">
+            {
+              plan.open.map((line) => (
+                <li class="b-list__item">
+                  <Minus size={16} aria-hidden="true" />
+                  <span>
+                    <Marked text={line} />
+                  </span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id={SECTIONS.faq} class="b-sec" aria-labelledby={headingId("faq")}>
+      <p class="b-kicker">
+        <span class="b-kicker__no mono-nums">{chapter("faq")}</span>{SECTION_LABELS.faq}
+      </p>
+      <h2 id={headingId("faq")} class="b-h2">{FAQ.heading}</h2>
+      <p class="b-intro">{FAQ.intro}</p>
+      <ul class="b-jump">
+        {
+          faqLinks.map((link) => (
+            <li>
+              <Link link={link} class="b-chip" />
+            </li>
+          ))
+        }
+      </ul>
+      {
+        faqGroups.map((group) => (
+          <div class="b-faq" role="group" aria-labelledby={group.anchor}>
+            <p id={group.anchor} class="b-faq__title">
+              {group.title}
+            </p>
+            {group.items.map((item) => (
+              <div class="b-qa" data-faq-item>
+                <h3 class="b-qa__q" data-faq-question>
+                  {item.question}
+                </h3>
+                <p class="b-qa__a" data-faq-answer>
+                  <Marked text={item.answer} />
+                </p>
+              </div>
+            ))}
+          </div>
+        ))
+      }
+    </section>
+
+    <section class="b-closing" aria-labelledby="closing-h">
+      <h2 id="closing-h" class="b-h2">{CLOSING.heading}</h2>
+      <p class="b-closing__text">{CLOSING.text}</p>
+      <div class="b-actions">
+        <Link link={CLOSING.cta} primary class="b-btn b-btn--primary">
+          {CLOSING.cta.label}<ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      </div>
+      <p class="b-rider">
+        {CLOSING.rider.lead}
+        <Link link={CLOSING.rider.link} class="b-rider__link" />
+      </p>
+    </section>
+  </div>
+</main>
+
+<footer class="b-foot">
+  <div class="container-page b-foot__inner">
+    <p class="b-foot__brand">{FOOTER.brand}</p>
+    <nav class="b-foot__nav" aria-label={FOOTER.navLabel}>
+      <div class="b-foot__cols">
+        {
+          FOOTER.columns.map((column) => (
+            <div class="b-foot__group">
+              <p class="b-foot__title">{column.title}</p>
+              <ul class="b-foot__list">
+                {column.links.map((link) => (
+                  <li>
+                    <Link link={link} class="b-foot__link" />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+      <div class="b-foot__map">
+        {
+          siteMap.map((group) => (
+            <div class="b-foot__group">
+              <p class="b-foot__title">{group.label}</p>
+              <ul class="b-foot__list">
+                {group.links.map((link) => (
+                  <li>
+                    <Link link={link} class="b-foot__link" />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+    </nav>
+    <div class="b-foot__legal">
+      <p class="b-foot__operator">
+        {FOOTER.operator.line}
+        <Link link={FOOTER.operator.link} class="b-foot__inline" />
+      </p>
+      <ul class="b-foot__details">
+        {
+          FOOTER.operator.details.map((detail) => (
+            <li>
+              <Marked text={detail} />
+            </li>
+          ))
+        }
+      </ul>
+      <p class="b-foot__copy mono-nums">{FOOTER.copyright(year)}</p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  /* ── Układ: jedna kolumna tekstu, od 1100 px obok niej przyklejony spis treści ── */
+  .b-main {
+    display: grid;
+    grid-template-columns: minmax(0, 720px);
+    justify-content: center;
+    padding-bottom: 72px;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--fg);
+  }
+  .b-article {
+    min-width: 0;
+  }
+  .b-main :global(a:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* ── Hero: sam tekst ── */
+  .b-hero {
+    min-width: 0;
+    padding-block: 34px 32px;
+  }
+  .b-hero__eyebrow {
+    margin: 0 0 16px;
+  }
+  .b-hero__title {
+    margin: 0;
+    font-size: clamp(34px, 5.2vw, 60px);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .b-hero__slogan {
+    margin: 18px 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(20px, 2.4vw, 26px);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--primary);
+    text-wrap: balance;
+  }
+  .b-hero__lead {
+    margin: 16px 0 0;
+    max-width: 34em;
+    font-size: clamp(18px, 1.7vw, 20px);
+    line-height: 1.55;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .b-hero__price {
+    margin: 18px 0 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  /* ── Przyciski i linki ── */
+  .b-actions {
+    display: grid;
+    gap: 12px;
+    margin-top: 28px;
+  }
+  .b-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 50px;
+    padding: 10px 24px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s;
+  }
+  .b-btn :global(svg) {
+    flex: none;
+  }
+  .b-btn--primary {
+    background: var(--primary);
+    color: var(--color-primary-foreground);
+    box-shadow: var(--shadow-sm);
+  }
+  .b-btn--primary:hover {
+    background: var(--primary-strong);
+  }
+  .b-btn--secondary {
+    background: var(--surface);
+    border-color: var(--border-2);
+    color: var(--fg);
+  }
+  .b-btn--secondary:hover {
+    border-color: var(--primary);
+    color: var(--primary-strong);
+  }
+  /* Kasztan tylko przy wejściu jeźdźca. */
+  .b-btn--rider {
+    background: var(--surface);
+    border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+    color: var(--accent-ink);
+  }
+  .b-btn--rider:hover {
+    background: var(--accent-soft);
+  }
+  .b-rider {
+    margin: 8px 0 0;
+    font-size: 15.5px;
+    color: var(--muted);
+  }
+  .b-rider__link {
+    display: inline-block;
+    padding-block: 11px;
+    font-weight: 600;
+    color: var(--accent-ink);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--accent) 45%, transparent);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 0.15s;
+  }
+  .b-rider__link:hover {
+    text-decoration-color: var(--accent-ink);
+  }
+  .b-more {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: 44px;
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--primary-strong);
+    text-decoration: underline;
+    text-decoration-color: var(--primary-tint);
+    text-underline-offset: 4px;
+    transition: text-decoration-color 0.15s;
+  }
+  .b-more:hover {
+    text-decoration-color: var(--primary);
+  }
+
+  /* ── Spis treści: pod hero dwie kolumny, od 1100 px przyklejona szpalta ── */
+  .b-toc {
+    min-width: 0;
+    padding-block: 22px 6px;
+    border-top: 1px solid var(--border);
+  }
+  .b-toc__label {
+    margin: 0 0 6px;
+  }
+  .b-toc__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    columns: 2;
+    column-gap: 24px;
+  }
+  .b-toc__item {
+    break-inside: avoid;
+  }
+  .b-toc__link {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding-block: 11px;
+    font-size: 15.5px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--fg);
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+  .b-toc__link:hover {
+    color: var(--primary);
+  }
+  .b-toc__no {
+    font-size: 12px;
+    color: var(--primary);
+  }
+
+  /* ── Rozdział: linia, numer i krótka nazwa, potem nagłówek ── */
+  .b-sec {
+    min-width: 0;
+    margin-top: 60px;
+  }
+  .b-kicker {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0 0 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-2);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .b-kicker__no {
+    letter-spacing: 0.06em;
+    color: var(--primary);
+  }
+  .b-h2 {
+    margin: 0;
+    font-size: clamp(28px, 3.6vw, 42px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .b-h3 {
+    margin: 0;
+    font-size: clamp(21px, 2.3vw, 24px);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .b-sub {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+
+  /* ── Tekst: miara ~75 znaków w wierszu ── */
+  .b-intro {
+    margin: 18px 0 0;
+    max-width: 35em;
+    font-size: clamp(18px, 1.6vw, 19.5px);
+    line-height: 1.55;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .b-p {
+    margin: 18px 0 0;
+    max-width: 36em;
+    text-wrap: pretty;
+  }
+  .b-lead {
+    margin: 12px 0 0;
+    max-width: 35em;
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  /* Pierwszy akapit „Czym jest…” — definicja produktu. */
+  .b-def {
+    margin: 22px 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(20px, 2.1vw, 24px);
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+  .b-pull {
+    margin: 30px 0 0;
+    max-width: 33em;
+    padding-left: 20px;
+    border-left: 3px solid var(--primary);
+    font-family: var(--font-display);
+    font-size: clamp(19px, 1.9vw, 22px);
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+
+  /* ── Listy ── */
+  .b-pains {
+    margin: 26px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border);
+  }
+  .b-pain {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+    padding-block: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .b-pain :global(svg) {
+    margin-top: 5px;
+    color: var(--faint);
+  }
+  .b-list {
+    display: grid;
+    gap: 10px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .b-sub + .b-list {
+    margin-top: 16px;
+  }
+  .b-list__item {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    font-size: 15.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .b-list__item :global(svg) {
+    margin-top: 4px;
+    color: var(--primary);
+  }
+  .b-list--open :global(svg) {
+    color: var(--faint);
+  }
+
+  /* ── Funkcje: sześć podrozdziałów ── */
+  .b-feat {
+    min-width: 0;
+    margin-top: 44px;
+    padding-top: 28px;
+    border-top: 1px solid var(--border);
+  }
+  .b-feat__no {
+    margin: 0 0 10px;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    color: var(--primary);
+  }
+  /* Poniżej 900 px ramka dostaje zrzut „telefon” (390 px CSS) — nie rozciągamy go ponad ostrość. */
+  .b-figure {
+    max-width: 420px;
+    margin-top: 30px;
+  }
+
+  /* ── Wiersze rozdzielone liniami: reguły i odbiorcy ── */
+  .b-rows {
+    margin-top: 32px;
+    border-top: 1px solid var(--border);
+  }
+  .b-rule {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    padding-block: 22px;
+    border-bottom: 1px solid var(--border);
+  }
+  .b-rule__title {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+  .b-rule__title :global(svg) {
+    margin-top: 2px;
+    color: var(--primary);
+  }
+  .b-rule__text {
+    margin: 0;
+    padding-left: 30px;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .b-who {
+    min-width: 0;
+    padding-block: 26px;
+    border-bottom: 1px solid var(--border);
+  }
+  .b-who__text {
+    margin: 10px 0 0;
+    max-width: 36em;
+    text-wrap: pretty;
+  }
+  .b-who__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 22px;
+    margin-top: 18px;
+  }
+
+  /* ── Jeden dzień: godzina i rola z lewej, krok z prawej ── */
+  .b-day {
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border);
+  }
+  .b-moment {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding-block: 22px;
+    border-bottom: 1px solid var(--border);
+  }
+  .b-moment__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .b-moment__time {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .b-role {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .b-role--rider {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+  .b-moment__body {
+    min-width: 0;
+  }
+  .b-moment__title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .b-moment__text {
+    margin: 8px 0 0;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  /* „Jazda.” — cel całego dnia. */
+  .b-moment--ride {
+    align-items: center;
+  }
+  .b-moment--ride .b-moment__title {
+    font-size: clamp(38px, 5vw, 52px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    color: var(--primary);
+  }
+
+  /* ── Jak zacząć: cztery kroki ── */
+  .b-steps {
+    margin: 30px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border);
+  }
+  .b-step {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+    padding-block: 22px;
+    border-bottom: 1px solid var(--border);
+  }
+  .b-step__no {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border-2);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--primary-strong);
+  }
+  .b-step__body {
+    min-width: 0;
+    padding-top: 7px;
+  }
+  .b-step__title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+  .b-step__text {
+    margin: 6px 0 0;
+    max-width: 36em;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  /* ── Cennik: jedna z niewielu kart na stronie ── */
+  .b-price {
+    display: grid;
+    gap: 22px;
+    margin-top: 28px;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+  }
+  .b-price__main,
+  .b-price__col {
+    min-width: 0;
+  }
+  .b-price__name {
+    margin: 0 0 10px;
+  }
+  .b-price__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin: 0;
+  }
+  .b-price__value {
+    font-family: var(--font-display);
+    font-size: clamp(46px, 6vw, 60px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .b-price__period {
+    font-size: 16px;
+    color: var(--muted);
+  }
+  .b-price__unit {
+    margin: 8px 0 0;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .b-price__side {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+  .b-price__trial {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    justify-self: start;
+    margin: 0;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .b-price__trial :global(svg) {
+    flex: none;
+  }
+  .b-price__lists {
+    display: grid;
+    gap: 32px;
+    margin-top: 32px;
+  }
+
+  /* ── FAQ: skoki do grup, wszystkie odpowiedzi widoczne ── */
+  .b-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .b-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--border-2);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--fg);
+    text-decoration: none;
+    transition:
+      border-color 0.15s,
+      color 0.15s;
+  }
+  .b-chip:hover {
+    border-color: var(--primary);
+    color: var(--primary-strong);
+  }
+  .b-faq {
+    margin-top: 44px;
+  }
+  .b-faq__title {
+    margin: 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-2);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--primary);
+  }
+  .b-qa {
+    min-width: 0;
+    padding-block: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .b-qa__q {
+    margin: 0;
+    font-size: clamp(19px, 2vw, 21px);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .b-qa__a {
+    margin: 10px 0 0;
+    max-width: 36em;
+    text-wrap: pretty;
+  }
+
+  /* ── Zamknięcie ── */
+  .b-closing {
+    min-width: 0;
+    margin-top: 64px;
+    padding: 32px 22px 24px;
+    border: 1px solid var(--primary-tint);
+    border-radius: var(--r-xl);
+    background: var(--primary-soft);
+  }
+  .b-closing__text {
+    margin: 14px 0 0;
+    max-width: 32em;
+    font-size: 18px;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  /* ── Stopka: ciemna, z mapą strony ── */
+  .b-foot {
+    --foot-rule: color-mix(in oklab, var(--color-primary-foreground) 16%, transparent);
+    --foot-soft: color-mix(in oklab, var(--color-primary-foreground) 74%, transparent);
+    --foot-text: color-mix(in oklab, var(--color-primary-foreground) 92%, transparent);
+    background: var(--primary-strong);
+    color: var(--color-primary-foreground);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .b-foot :global(a:focus-visible) {
+    outline: 2px solid var(--color-primary-foreground);
+    outline-offset: 2px;
+  }
+  /* Na dole zostaje miejsce na pływający przełącznik prototypu. */
+  .b-foot__inner {
+    display: grid;
+    gap: 36px;
+    padding-block: 56px 96px;
+  }
+  .b-foot__brand {
+    margin: 0;
+    max-width: 32em;
+    font-family: var(--font-display);
+    font-size: clamp(18px, 1.8vw, 21px);
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.015em;
+    text-wrap: pretty;
+  }
+  .b-foot__nav {
+    display: grid;
+    gap: 32px;
+    min-width: 0;
+  }
+  .b-foot__cols,
+  .b-foot__map {
+    display: grid;
+    gap: 28px 24px;
+    padding-top: 32px;
+    border-top: 1px solid var(--foot-rule);
+  }
+  .b-foot__cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .b-foot__group {
+    min-width: 0;
+  }
+  .b-foot__title {
+    margin: 0 0 4px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--foot-soft);
+  }
+  .b-foot__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .b-foot__link {
+    display: block;
+    padding-block: 11px;
+    line-height: 22px;
+    color: var(--foot-text);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    transition: color 0.15s;
+  }
+  .b-foot__link:hover {
+    color: var(--color-primary-foreground);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .b-foot__legal {
+    display: grid;
+    gap: 4px;
+    padding-top: 20px;
+    border-top: 1px solid var(--foot-rule);
+    font-size: 14px;
+    color: var(--foot-soft);
+  }
+  .b-foot__operator,
+  .b-foot__copy {
+    margin: 0;
+  }
+  .b-foot__inline {
+    display: inline-block;
+    padding-block: 12px;
+    color: var(--color-primary-foreground);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .b-foot__details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (width >= 520px) {
+    .b-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+  }
+
+  @media (width >= 768px) {
+    .b-main {
+      padding-bottom: 96px;
+    }
+    .b-hero {
+      padding-block: 64px 44px;
+    }
+    .b-toc__list {
+      columns: 3;
+    }
+    .b-sec {
+      margin-top: 88px;
+    }
+    .b-feat {
+      margin-top: 56px;
+      padding-top: 34px;
+    }
+    .b-list--two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 36px;
+    }
+    .b-rule {
+      grid-template-columns: minmax(0, 264px) minmax(0, 1fr);
+      gap: 32px;
+      padding-block: 26px;
+    }
+    .b-rule__text {
+      padding-left: 0;
+    }
+    .b-moment {
+      grid-template-columns: 172px minmax(0, 1fr);
+      gap: 32px;
+      padding-block: 26px;
+    }
+    .b-moment__meta {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      padding-top: 3px;
+    }
+    .b-moment--ride .b-moment__meta {
+      padding-top: 0;
+    }
+    .b-step {
+      gap: 24px;
+      padding-block: 26px;
+    }
+    .b-price {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 32px;
+      padding: 28px 32px;
+    }
+    .b-price__side {
+      justify-items: end;
+    }
+    .b-price__trial {
+      justify-self: end;
+    }
+    .b-price__lists {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 40px;
+    }
+    .b-closing {
+      margin-top: 88px;
+      padding: 48px 48px 36px;
+    }
+    .b-foot__map {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* Od 900 px ramka dostaje zrzut „komputer” (880 px) — może zająć całą kolumnę. */
+  @media (width >= 900px) {
+    .b-figure {
+      max-width: none;
+    }
+    .b-foot__cols {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .b-foot__link {
+      padding-block: 6px;
+    }
+    .b-foot__inner {
+      gap: 44px;
+      padding-top: 72px;
+    }
+  }
+
+  /* Od 1100 px: kolumna tekstu przy lewej krawędzi, spis treści przyklejony przy prawej. */
+  @media (width >= 1100px) {
+    .b-main {
+      grid-template-columns: minmax(0, 720px) 252px;
+      justify-content: space-between;
+      column-gap: 64px;
+      padding-bottom: 112px;
+    }
+    .b-hero {
+      grid-column: 1;
+      grid-row: 1;
+      padding-block: 88px 0;
+    }
+    .b-article {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .b-toc {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
+      position: sticky;
+      top: calc(var(--nav-h) + 24px);
+      max-height: calc(100vh - var(--nav-h) - 48px);
+      margin-top: 84px;
+      /* Zapas na obrys fokusu: `overflow` przycinałby go przy krawędziach. */
+      padding: 4px 6px 4px 24px;
+      overflow-y: auto;
+      border-top: 0;
+      border-left: 1px solid var(--border);
+    }
+    .b-toc__label {
+      margin-bottom: 10px;
+    }
+    .b-toc__list {
+      columns: auto;
+    }
+    .b-toc__link {
+      padding-block: 7px;
+      font-size: 14.5px;
+      color: var(--muted);
+    }
+    .b-sec,
+    .b-closing {
+      margin-top: 104px;
+    }
+  }
+</style>

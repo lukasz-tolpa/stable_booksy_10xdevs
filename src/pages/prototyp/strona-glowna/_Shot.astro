@@ -1,0 +1,121 @@
+---
+// PROTOTYP — do wyrzucenia. Zrzut ekranu z `_content.ts` w ramce okna albo telefonu
+// (ramka okna jak w `src/components/landing/DayTimeline.astro`). Plik, wymiary i opis
+// pochodzą z manifestu — obrazek zawsze ma `width`, `height` i `alt`.
+// `class` i reszta atrybutów trafiają na `<figure>`, więc wariant ustawia szerokość u siebie.
+import type { DayShot } from "@/lib/landing/day";
+
+interface Props {
+  shot: DayShot;
+  /** Który plik: `responsive` — od 900 px „komputer”, niżej „telefon”; `desktop` i `phone` — zawsze ten sam. */
+  source?: "responsive" | "desktop" | "phone";
+  /** Ramka: okno przeglądarki albo telefon. */
+  frame?: "window" | "phone";
+  /** Wysokość kadru jako ułamek szerokości ramki; wyższy zrzut jest ucinany od dołu. Bez niej zrzut stoi w całości. */
+  crop?: number;
+  /** Kadr od 900 px (plik „komputer” ma inne proporcje niż „telefon”). Domyślnie taki jak `crop`. */
+  cropWide?: number;
+  /** Pierwszy ekran strony: bez `loading="lazy"`, z wysokim priorytetem pobierania. */
+  eager?: boolean;
+  class?: string;
+}
+
+/** Od tej szerokości okna przeglądarka bierze zrzut „komputer”. */
+const WIDE = "(width >= 900px)";
+
+const {
+  shot,
+  source = "responsive",
+  frame = "window",
+  crop,
+  cropWide,
+  eager = false,
+  class: className,
+  ...rest
+} = Astro.props;
+const file = source === "desktop" ? shot.desktop : shot.phone;
+const crops = [
+  crop === undefined ? null : `--shot-crop:${String(crop)}`,
+  cropWide === undefined ? null : `--shot-crop-wide:${String(cropWide)}`,
+].filter((entry) => entry !== null);
+---
+
+<figure
+  class:list={["pshot", `pshot--${frame}`, className]}
+  style={crops.length > 0 ? crops.join(";") : undefined}
+  {...rest}
+>
+  {
+    frame === "window" && (
+      <span class="pshot__bar" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+    )
+  }
+  <div class="pshot__view">
+    <picture>
+      {
+        source === "responsive" && (
+          <source media={WIDE} srcset={shot.desktop.src} width={shot.desktop.width} height={shot.desktop.height} />
+        )
+      }
+      <img
+        src={file.src}
+        width={file.width}
+        height={file.height}
+        alt={shot.alt}
+        loading={eager ? "eager" : "lazy"}
+        fetchpriority={eager ? "high" : undefined}
+        decoding="async"
+      />
+    </picture>
+  </div>
+</figure>
+
+<style>
+  .pshot {
+    container-type: inline-size;
+    width: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-md);
+  }
+  .pshot--phone {
+    border: 7px solid var(--fg);
+    border-radius: 30px;
+  }
+  .pshot__bar {
+    display: flex;
+    gap: 6px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .pshot__bar i {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--border-2);
+  }
+  /* Zrzut zawsze wypełnia szerokość ramki; kadr ucina go tylko od dołu (`max-height`,
+     nie `object-fit: cover`, bo cover ucinałby boki niskich zrzutów). */
+  .pshot__view {
+    max-height: calc(100cqw * var(--shot-crop, 99));
+    overflow: hidden;
+  }
+  @media (width >= 900px) {
+    .pshot__view {
+      max-height: calc(100cqw * var(--shot-crop-wide, var(--shot-crop, 99)));
+    }
+  }
+  .pshot img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+</style>

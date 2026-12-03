@@ -1,0 +1,114 @@
+---
+/* eslint-disable astro/no-set-html-directive -- JSON-LD z naszych stałych; `jsonLd` zabezpiecza `</script>`. */
+// PROTOTYP — do wyrzucenia (gałąź `prototype/strona-glowna-seo`).
+// Pytanie: „Jak ułożyć i jak ma wyglądać strona główna, żeby rankowała i konwertowała?”
+// Trzy warianty na jednej trasie, `?variant=A|B|C`, przełączane pływającym paskiem (tylko dev).
+//
+// Treść i dane SEO wszystkich wariantów trzyma `./_content.ts` — ten plik po werdykcie idzie
+// do produkcji; warianty (`_Variant*.astro`), przełącznik i ta strona idą do kosza.
+//
+// Strona nie używa `Layout.astro`: tamten buduje adres kanoniczny z `site` (dziś workers.dev)
+// i ze ścieżki trasy. Tu `<head>` wygląda tak, jak ma wyglądać pod https://getona.horse/ —
+// z jedną różnicą: trasa prototypu ma `noindex`.
+import "@/styles/global.css";
+import { PRODUCT_NAME } from "@/lib/brand";
+import { OG_IMAGE, jsonLd } from "@/lib/seo/home";
+import type { AstroComponentFactory } from "astro/runtime/server/index.js";
+import PrototypeSwitcher from "./_PrototypeSwitcher.astro";
+import { SEO, SITE_URL, homeStructuredData } from "./_content";
+
+const VARIANTS = [
+  { key: "A", name: "Produkt na pierwszym planie" },
+  { key: "B", name: "Treść na pierwszym planie" },
+  { key: "C", name: "Konwersja na pierwszym planie" },
+] as const;
+
+const requested = Astro.url.searchParams.get("variant")?.toUpperCase();
+const variant = VARIANTS.find((entry) => entry.key === requested)?.key ?? "A";
+
+// Każdy wariant to osobny plik `_Variant<klucz>.astro`, ładowany dopiero na żądanie:
+// strona dostaje style tylko tego wariantu, a błąd w jednym nie psuje pozostałych.
+const variantFiles: Partial<Record<string, () => Promise<{ default: AstroComponentFactory }>>> = import.meta.glob<{
+  default: AstroComponentFactory;
+}>("./_Variant*.astro");
+const loadVariant = variantFiles[`./_Variant${variant}.astro`];
+const Variant = loadVariant ? (await loadVariant()).default : null;
+
+const site = new URL(SITE_URL);
+const canonical = new URL("/", site).href;
+const imageUrl = new URL(OG_IMAGE.path, site).href;
+const structuredData = homeStructuredData(site);
+---
+
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{SEO.title}</title>
+    <meta name="description" content={SEO.description} />
+    <!-- Tylko trasa prototypu: produkcyjna strona główna tego znacznika nie ma. -->
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:site_name" content={PRODUCT_NAME} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={SEO.title} />
+    <meta property="og:description" content={SEO.description} />
+    <meta property="og:image" content={imageUrl} />
+    <meta property="og:image:width" content={String(OG_IMAGE.width)} />
+    <meta property="og:image:height" content={String(OG_IMAGE.height)} />
+    <meta property="og:image:alt" content={OG_IMAGE.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" is:inline set:html={jsonLd(structuredData)} />
+    <meta name="color-scheme" content="light" />
+    <!-- Menu mobilne zwija się dopiero, gdy działa JavaScript; bez niego jest rozwinięte (`_Navbar.astro`). -->
+    <script is:inline>
+      document.documentElement.classList.add("js");
+    </script>
+    <link rel="icon" type="image/png" href="/favicon.png" sizes="32x32" />
+    <link rel="icon" type="image/png" href="/icon-512.png" sizes="512x512" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap"
+    />
+  </head>
+  <body>
+    {
+      Variant ? (
+        <Variant />
+      ) : (
+        <main>
+          <p>Wariant {variant} jeszcze nie istnieje.</p>
+        </main>
+      )
+    }
+    {import.meta.env.DEV && <PrototypeSwitcher variants={VARIANTS} current={variant} />}
+  </body>
+</html>
+
+<style is:global>
+  /* To samo, co `Layout.astro` ustawia na dokumencie. */
+  html,
+  body {
+    margin: 0;
+    width: 100%;
+    min-height: 100%;
+  }
+  html {
+    background: var(--bg);
+  }
+  body {
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Kotwice nawigacji nie chowają nagłówka sekcji pod przyklejonym paskiem. */
+  main [id] {
+    scroll-margin-top: calc(var(--nav-h) + 16px);
+  }
+</style>

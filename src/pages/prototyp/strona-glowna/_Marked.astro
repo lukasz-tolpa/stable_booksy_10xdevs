@@ -1,0 +1,28 @@
+---
+// PROTOTYP — do wyrzucenia. Tekst z `_content.ts` z podświetlonymi znacznikami
+// `[DO POTWIERDZENIA: …]`. Niczego nie dopisuje ani nie usuwa: `textContent` jest
+// identyczny z tekstem wejściowym, więc FAQ na stronie zgadza się z FAQ w JSON-LD.
+import { OPEN_QUESTION_MARK } from "./_content";
+
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+const parts = text.split(/(\[DO POTWIERDZENIA[^\]]*\])/g).filter((part) => part !== "");
+---
+
+{parts.map((part) => (part.startsWith(OPEN_QUESTION_MARK) ? <mark class="proto-todo">{part}</mark> : part))}
+
+<style>
+  /* Luka w treści ma być widać z daleka — to nie jest element projektu strony. */
+  .proto-todo {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--warn-soft);
+    color: var(--warn-ink);
+    font-weight: 600;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+</style>
