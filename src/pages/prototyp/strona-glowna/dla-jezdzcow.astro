@@ -1,0 +1,209 @@
+---
+// PROTOTYP — do wyrzucenia. Strona docelowa „Dla jeźdźców”: dzień jeźdźca, funkcje, jeździec i pensjonariusz, koszt i FAQ. Teksty: `./_subpages/audiences.ts`.
+import { ArrowRight, Plus } from "lucide-react";
+import DShell from "./_DShell.astro";
+import Link from "./_Link.astro";
+import Marked from "./_Marked.astro";
+import { CTA, PLANNED, SITE_URL } from "./_content";
+import { pad, split, stops, tidy } from "./_subpages/shell";
+import { RIDERS as PAGE } from "./_subpages/audiences";
+
+const canonical = new URL(PLANNED.forRiders.href, SITE_URL).href;
+const faqNode = {
+  "@type": "FAQPage",
+  "@id": `${canonical}#faq`,
+  inLanguage: "pl-PL",
+  mainEntity: PAGE.faq.items.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer },
+  })),
+};
+
+const day = split(PAGE.day.heading);
+const features = split(PAGE.features.heading);
+const roles = split(PAGE.roles.heading);
+---
+
+<DShell
+  page={PLANNED.forRiders}
+  title={PAGE.title}
+  description={PAGE.description}
+  heading={PAGE.heading}
+  label={PAGE.label}
+  lead={PAGE.lead}
+  toc={PAGE.toc}
+  structuredData={[faqNode]}
+>
+  <Fragment slot="actions">
+    <Link link={CTA.rider} primary class="btn btn--primary">
+      {CTA.rider.label}<ArrowRight size={18} aria-hidden="true" />
+    </Link>
+    <Link link={CTA.signIn} class="ulink" />
+  </Fragment>
+
+  <section id={PAGE.ids.day} class="sec" aria-labelledby="dzien-h">
+    <div class="container-page">
+      <div class="sec__head">
+        <p class="label sec__label">
+          <span class="sec__n">{pad(1)}</span>
+          <span>{PAGE.day.label}</span>
+        </p>
+        <div class="sec__titles">
+          <h2 id="dzien-h" class="h2">
+            {day.head && <span class="h2__kicker">{day.head}</span>}{" "}
+            <span class="h2__main">
+              {stops(day.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+            </span>
+          </h2>
+          <p class="lead">{tidy(PAGE.day.intro)}</p>
+        </div>
+      </div>
+      <ol class="start">
+        {
+          PAGE.day.moments.map((m) => (
+            <li class="start__step">
+              <span class="start__n">{m.time}</span>
+              <h3 class="start__title">{tidy(m.title)}</h3>
+              {m.text && <p class="start__text">{tidy(m.text)}</p>}
+            </li>
+          ))
+        }
+      </ol>
+      <div class="start__cta">
+        <Link link={CTA.rider} primary class="btn btn--primary">
+          {CTA.rider.label}<ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      </div>
+    </div>
+  </section>
+
+  <section id={PAGE.ids.features} class="sec sec--tint" aria-labelledby="funkcje-h">
+    <div class="container-page">
+      <div class="sec__head">
+        <p class="label sec__label">
+          <span class="sec__n">{pad(2)}</span>
+          <span>{PAGE.features.label}</span>
+        </p>
+        <div class="sec__titles">
+          <h2 id="funkcje-h" class="h2">
+            {features.head && <span class="h2__kicker">{features.head}</span>}{" "}
+            <span class="h2__main">
+              {stops(features.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+            </span>
+          </h2>
+          <p class="lead">{tidy(PAGE.features.intro)}</p>
+        </div>
+      </div>
+      <ol class="feat">
+        {
+          PAGE.features.items.map((f, i) => (
+            <li id={f.id} class="feat__row">
+              <div class="feat__index">
+                <span class="feat__n">{pad(i + 1)}</span>
+              </div>
+              <h3 class="feat__title">{tidy(f.title)}</h3>
+              <div class="feat__body">
+                <p class="feat__summary">{tidy(f.summary)}</p>
+                <ul class="feat__points">
+                  {f.points.map((point) => (
+                    <li class="feat__point">{tidy(point)}</li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section id={PAGE.ids.roles} class="sec" aria-labelledby="role-h">
+    <div class="container-page">
+      <div class="sec__head">
+        <p class="label sec__label">
+          <span class="sec__n">{pad(3)}</span>
+          <span>{PAGE.roles.label}</span>
+        </p>
+        <div class="sec__titles">
+          <h2 id="role-h" class="h2">
+            {roles.head && <span class="h2__kicker">{roles.head}</span>}{" "}
+            <span class="h2__main">
+              {stops(roles.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+            </span>
+          </h2>
+          <p class="lead">{tidy(PAGE.roles.intro)}</p>
+        </div>
+      </div>
+      <div class="who">
+        <div class="who__lead">
+          <h3 class="who__title">{tidy(PAGE.roles.lead.title)}</h3>
+          <p class="who__text">{tidy(PAGE.roles.lead.text)}</p>
+          <Link link={PAGE.roles.lead.cta} primary class="btn btn--primary">
+            {PAGE.roles.lead.cta.label}<ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </div>
+        <ul class="who__rest">
+          {
+            PAGE.roles.rest.map((item) => (
+              <li class="who__item">
+                <h3 class="who__item-title">{tidy(item.title)}</h3>
+                <p class="who__item-text">{tidy(item.text)}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id={PAGE.ids.cost} class="sec sec--tint" aria-labelledby="koszt-h">
+    <div class="container-page">
+      <p class="label sec__label">
+        <span class="sec__n">{pad(4)}</span>
+        <span>{PAGE.cost.label}</span>
+      </p>
+      <h2 id="koszt-h" class="h2 h2--sm">{tidy(PAGE.cost.heading)}</h2>
+      <p class="lead lead--sm">{tidy(PAGE.cost.intro)}</p>
+      <p class="lead lead--sm">
+        <Marked text={tidy(PAGE.cost.open)} />
+      </p>
+    </div>
+  </section>
+
+  <section id={PAGE.ids.faq} class="sec faq" aria-labelledby="faq-h">
+    <div class="container-page faq__grid">
+      <div class="faq__head">
+        <p class="label sec__label">{PAGE.faq.label}</p>
+        <h2 id="faq-h" class="h2 h2--sm">{tidy(PAGE.faq.heading)}</h2>
+        <p class="lead lead--sm">{tidy(PAGE.faq.intro)}</p>
+      </div>
+      <div class="faq__list">
+        {
+          PAGE.faq.items.map((item, i) => (
+            <details class="faq__item" open={i === 0}>
+              <summary class="faq__q">
+                <h3 class="faq__title">{tidy(item.question)}</h3>
+                <span class="faq__icon">
+                  <Plus size={20} aria-hidden="true" />
+                </span>
+              </summary>
+              <p class="faq__a">
+                <Marked text={tidy(item.answer)} />
+              </p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tint" aria-label={PAGE.stablesNote.link}>
+    <div class="container-page">
+      <p class="lead lead--sm">
+        {PAGE.stablesNote.text}{" "}
+        <Link link={PLANNED.forStables} class="ulink">{PAGE.stablesNote.link}</Link>
+      </p>
+    </div>
+  </section>
+</DShell>

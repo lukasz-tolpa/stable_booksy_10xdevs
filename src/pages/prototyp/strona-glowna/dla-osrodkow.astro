@@ -1,0 +1,296 @@
+---
+// PROTOTYP — do wyrzucenia. Strona docelowa „Dla ośrodków”: dzień ośrodka, funkcje, zasady, cennik, start i FAQ. Teksty: `./_subpages/audiences.ts`.
+import { ArrowRight, Plus } from "lucide-react";
+import DShell from "./_DShell.astro";
+import Link from "./_Link.astro";
+import Marked from "./_Marked.astro";
+import { CTA, PLANNED, SITE_URL } from "./_content";
+import { pad, split, stops, tidy } from "./_subpages/shell";
+import { STABLES as PAGE } from "./_subpages/audiences";
+
+const canonical = new URL(PLANNED.forStables.href, SITE_URL).href;
+const faqNode = {
+  "@type": "FAQPage",
+  "@id": `${canonical}#faq`,
+  inLanguage: "pl-PL",
+  mainEntity: PAGE.faq.items.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer },
+  })),
+};
+
+const sections = [
+  { id: PAGE.ids.day, ...PAGE.day },
+  { id: PAGE.ids.features, ...PAGE.features },
+  { id: PAGE.ids.rules, ...PAGE.rules },
+  { id: PAGE.ids.pricing, ...PAGE.pricing },
+  { id: PAGE.ids.start, ...PAGE.start },
+];
+const head = (id: string) => {
+  const index = sections.findIndex((s) => s.id === id);
+  return { n: index + 1, section: sections[index], t: split(sections[index].heading) };
+};
+const plan = PAGE.pricing.plan;
+---
+
+<DShell
+  page={PLANNED.forStables}
+  title={PAGE.title}
+  description={PAGE.description}
+  heading={PAGE.heading}
+  label={PAGE.label}
+  lead={PAGE.lead}
+  toc={PAGE.toc}
+  structuredData={[faqNode]}
+>
+  <Fragment slot="actions">
+    <Link link={CTA.primary} primary class="btn btn--primary">
+      {CTA.primary.label}<ArrowRight size={18} aria-hidden="true" />
+    </Link>
+    <Link link={CTA.signIn} class="ulink" />
+  </Fragment>
+
+  {
+    [PAGE.ids.day].map((id) => {
+      const { n, section, t } = head(id);
+      return (
+        <section id={id} class="sec" aria-labelledby={`${id}-h`}>
+          <div class="container-page">
+            <div class="sec__head">
+              <p class="label sec__label">
+                <span class="sec__n">{pad(n)}</span>
+                <span>{section.label}</span>
+              </p>
+              <div class="sec__titles">
+                <h2 id={`${id}-h`} class="h2">
+                  {t.head && <span class="h2__kicker">{t.head}</span>}{" "}
+                  <span class="h2__main">
+                    {stops(t.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+                  </span>
+                </h2>
+                <p class="lead">{tidy(section.intro)}</p>
+              </div>
+            </div>
+            <ol class="start">
+              {PAGE.day.moments.map((m) => (
+                <li class="start__step">
+                  <span class="start__n">{m.time}</span>
+                  <h3 class="start__title">{tidy(m.title)}</h3>
+                  {m.text && <p class="start__text">{tidy(m.text)}</p>}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      );
+    })
+  }
+
+  {
+    [PAGE.ids.features].map((id) => {
+      const { n, section, t } = head(id);
+      return (
+        <section id={id} class="sec sec--tint" aria-labelledby={`${id}-h`}>
+          <div class="container-page">
+            <div class="sec__head">
+              <p class="label sec__label">
+                <span class="sec__n">{pad(n)}</span>
+                <span>{section.label}</span>
+              </p>
+              <div class="sec__titles">
+                <h2 id={`${id}-h`} class="h2">
+                  {t.head && <span class="h2__kicker">{t.head}</span>}{" "}
+                  <span class="h2__main">
+                    {stops(t.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+                  </span>
+                </h2>
+                <p class="lead">{tidy(section.intro)}</p>
+              </div>
+            </div>
+            <ol class="feat">
+              {PAGE.features.items.map((f, i) => (
+                <li id={f.id} class="feat__row">
+                  <div class="feat__index">
+                    <span class="feat__n">{pad(i + 1)}</span>
+                  </div>
+                  <h3 class="feat__title">{tidy(f.title)}</h3>
+                  <div class="feat__body">
+                    <p class="feat__summary">{tidy(f.summary)}</p>
+                    <ul class="feat__points">
+                      {f.points.map((point) => (
+                        <li class="feat__point">{tidy(point)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      );
+    })
+  }
+
+  {
+    [PAGE.ids.rules].map((id) => {
+      const { n, section, t } = head(id);
+      return (
+        <section id={id} class="sec" aria-labelledby={`${id}-h`}>
+          <div class="container-page">
+            <div class="sec__head">
+              <p class="label sec__label">
+                <span class="sec__n">{pad(n)}</span>
+                <span>{section.label}</span>
+              </p>
+              <div class="sec__titles">
+                <h2 id={`${id}-h`} class="h2">
+                  {t.head && <span class="h2__kicker">{t.head}</span>}{" "}
+                  <span class="h2__main">
+                    {stops(t.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+                  </span>
+                </h2>
+                <p class="lead">{tidy(section.intro)}</p>
+              </div>
+            </div>
+            <ul class="rules">
+              {PAGE.rules.items.map((rule) => (
+                <li class="rule">
+                  <h3 class="rule__title">{tidy(rule.title)}</h3>
+                  <p class="rule__text">{tidy(rule.text)}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      );
+    })
+  }
+
+  {
+    [PAGE.ids.pricing].map((id) => {
+      const { n, section, t } = head(id);
+      return (
+        <section id={id} class="sec sec--tint" aria-labelledby={`${id}-h`}>
+          <div class="container-page">
+            <div class="sec__head">
+              <p class="label sec__label">
+                <span class="sec__n">{pad(n)}</span>
+                <span>{section.label}</span>
+              </p>
+              <div class="sec__titles">
+                <h2 id={`${id}-h`} class="h2">
+                  {t.head && <span class="h2__kicker">{t.head}</span>}{" "}
+                  <span class="h2__main">
+                    {stops(t.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+                  </span>
+                </h2>
+                <p class="lead">{tidy(section.intro)}</p>
+              </div>
+            </div>
+            <div class="price">
+              <div class="price__main">
+                <h3 class="label price__name">{plan.name}</h3>
+                <p class="price__amount">{plan.price}</p>
+                <p class="price__terms">
+                  <span>{plan.period}</span>
+                  <span>{plan.unit}</span>
+                </p>
+                <p class="price__trial">{plan.trial}</p>
+                <Link link={plan.cta} primary class="btn btn--primary price__cta">
+                  {plan.cta.label}
+                  <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+              </div>
+              <div class="price__detail">
+                <p class="label">{plan.includesHeading}</p>
+                <ul class="price__list">
+                  {plan.includes.map((line) => (
+                    <li class="price__line">{tidy(line)}</li>
+                  ))}
+                </ul>
+                <p class="label price__open-label">{plan.openHeading}</p>
+                <ul class="price__open">
+                  {plan.open.map((line) => (
+                    <li class="price__open-line">
+                      <Marked text={tidy(line)} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    })
+  }
+
+  {
+    [PAGE.ids.start].map((id) => {
+      const { n, section, t } = head(id);
+      return (
+        <section id={id} class="sec" aria-labelledby={`${id}-h`}>
+          <div class="container-page">
+            <div class="sec__head">
+              <p class="label sec__label">
+                <span class="sec__n">{pad(n)}</span>
+                <span>{section.label}</span>
+              </p>
+              <div class="sec__titles">
+                <h2 id={`${id}-h`} class="h2">
+                  {t.head && <span class="h2__kicker">{t.head}</span>}{" "}
+                  <span class="h2__main">
+                    {stops(t.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+                  </span>
+                </h2>
+                <p class="lead">{tidy(section.intro)}</p>
+              </div>
+            </div>
+            <ol class="start">
+              {PAGE.start.steps.map((step, i) => (
+                <li class="start__step">
+                  <span class="start__n">{pad(i + 1)}</span>
+                  <h3 class="start__title">{tidy(step.title)}</h3>
+                  <p class="start__text">{tidy(step.text)}</p>
+                </li>
+              ))}
+            </ol>
+            <div class="start__cta">
+              <Link link={PAGE.start.cta} primary class="btn btn--primary">
+                {PAGE.start.cta.label}
+                <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </section>
+      );
+    })
+  }
+
+  <section id={PAGE.ids.faq} class="sec sec--tint faq" aria-labelledby="faq-h">
+    <div class="container-page faq__grid">
+      <div class="faq__head">
+        <p class="label sec__label">{PAGE.faq.label}</p>
+        <h2 id="faq-h" class="h2 h2--sm">{tidy(PAGE.faq.heading)}</h2>
+        <p class="lead lead--sm">{tidy(PAGE.faq.intro)}</p>
+      </div>
+      <div class="faq__list">
+        {
+          PAGE.faq.items.map((item, i) => (
+            <details class="faq__item" open={i === 0}>
+              <summary class="faq__q">
+                <h3 class="faq__title">{tidy(item.question)}</h3>
+                <span class="faq__icon">
+                  <Plus size={20} aria-hidden="true" />
+                </span>
+              </summary>
+              <p class="faq__a">
+                <Marked text={tidy(item.answer)} />
+              </p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+</DShell>

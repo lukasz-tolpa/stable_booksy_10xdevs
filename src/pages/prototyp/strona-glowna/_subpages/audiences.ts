@@ -1,0 +1,205 @@
+// PROTOTYP — treść podstron „Dla ośrodków” i „Dla jeźdźców”; fakty z ../_content.ts.
+// Nowe są tylko tytuły, nagłówki i zdania łączące; funkcje, reguły, ceny i pytania są wybierane z źródła.
+import { PRODUCT_NAME } from "@/lib/brand";
+import { AUDIENCES, FAQ, FEATURES, GUARANTEES, HOW, PRICE, PRICING, START } from "../_content";
+import type { SiteLink } from "../_content";
+
+/** Pytania FAQ po id; brak id to błąd, nie cicha luka. */
+const pick = (ids: readonly string[]) =>
+  ids.map((id) => {
+    const item = FAQ.items.find((q) => q.id === id);
+    if (!item) throw new Error(id);
+    return item;
+  });
+
+const audience = (id: string) => {
+  const item = AUDIENCES.items.find((a) => a.id === id);
+  if (!item) throw new Error(id);
+  return item;
+};
+
+const feature = (id: string) => {
+  const item = FEATURES.items.find((f) => f.id === id);
+  if (!item) throw new Error(id);
+  return item;
+};
+
+const TRIAL = `${String(PRICE.trialMonths)} miesiące bezpłatnie`;
+
+// ── Dla ośrodków ─────────────────────────────────────────────────────────────
+
+const stableIds = {
+  day: "dzien",
+  features: "funkcje",
+  rules: "zasady",
+  pricing: "cennik",
+  start: "start",
+  faq: "faq",
+} as const;
+
+export const STABLES = {
+  title: `Aplikacja dla stajni i szkółki jeździeckiej | ${PRODUCT_NAME}`,
+  description: `Aplikacja dla stajni i program dla szkółki jeździeckiej: grafik, zapisy online, przydział koni, rozliczenia. ${String(PRICE.amount)} zł brutto miesięcznie, ${TRIAL}.`,
+  heading: "Dla ośrodków: grafik, zapisy i rozliczenia w jednym miejscu.",
+  label: "Dla ośrodka i instruktora",
+  lead: audience("dla-osrodkow").text,
+  ids: stableIds,
+  toc: [
+    { label: "Dzień ośrodka", href: `#${stableIds.day}` },
+    { label: "Funkcje", href: `#${stableIds.features}` },
+    { label: "Zasady", href: `#${stableIds.rules}` },
+    { label: "Cennik", href: `#${stableIds.pricing}` },
+    { label: "Jak zacząć", href: `#${stableIds.start}` },
+    { label: "Pytania", href: `#${stableIds.faq}` },
+  ] satisfies SiteLink[],
+  day: {
+    label: "Dzień ośrodka",
+    heading: "Dzień ośrodka: od grafiku na jutro do rozliczenia miesiąca.",
+    intro: "Co robisz Ty, a co aplikacja pilnuje za Ciebie — w kolejności jednego dnia.",
+    moments: HOW.moments.filter((m) => m.role === "instructor" || m.role === null),
+  },
+  features: {
+    label: "Funkcje",
+    heading: FEATURES.heading,
+    intro: FEATURES.intro,
+    items: FEATURES.items,
+  },
+  rules: {
+    label: "Zasady",
+    heading: "Zasady: czego aplikacja pilnuje za Ciebie.",
+    intro: GUARANTEES.intro,
+    items: GUARANTEES.items,
+  },
+  pricing: {
+    label: "Cennik",
+    heading: PRICING.heading,
+    intro: PRICING.intro,
+    plan: PRICING.plan,
+  },
+  start: {
+    label: "Jak zacząć",
+    heading: "Jak zacząć: od konta do pierwszego grafiku.",
+    intro: "Kroki, które prowadzą od założenia konta do dnia widocznego dla jeźdźców.",
+    steps: START.steps,
+    cta: START.cta,
+  },
+  faq: {
+    label: "Pytania",
+    heading: "Pytania ośrodków o aplikację",
+    intro: "Grafik, konie, rozliczenia, cena i dane — odpowiedzi przed założeniem konta.",
+    items: pick([
+      "kalendarz-czy-aplikacja",
+      "przydzial-koni",
+      "zmiana-grafiku",
+      "przyjecie-zapisu",
+      "rozliczenie-miesiaca",
+      "pensjonat",
+      "cena",
+      "telefon",
+      "mala-stajnia",
+      "dane-jezdzcow",
+    ]),
+  },
+} as const;
+
+// ── Dla jeźdźców ─────────────────────────────────────────────────────────────
+
+const riderIds = {
+  day: "dzien",
+  features: "funkcje",
+  roles: "role",
+  cost: "koszt",
+  faq: "faq",
+} as const;
+
+const rider = audience("dla-jezdzcow");
+const boarder = audience("dla-pensjonariuszy");
+const riderCta = rider.cta;
+if (!riderCta) throw new Error("dla-jezdzcow: brak CTA");
+
+export const RIDERS = {
+  title: `Zapisy na jazdy konne online dla jeźdźców | ${PRODUCT_NAME}`,
+  description: `Zapisy na jazdy konne online bez telefonu do stajni: wolne miejsca, stan zapisu i przydzielony koń w jednym miejscu. Także dla pensjonariuszy z własnym koniem.`,
+  heading: "Dla jeźdźców: zapis na jazdę bez telefonu do stajni.",
+  label: "Dla jeźdźca i pensjonariusza",
+  lead: rider.text,
+  ids: riderIds,
+  toc: [
+    { label: "Twój dzień", href: `#${riderIds.day}` },
+    { label: "W aplikacji", href: `#${riderIds.features}` },
+    { label: "Jeździec i pensjonariusz", href: `#${riderIds.roles}` },
+    { label: "Koszt", href: `#${riderIds.cost}` },
+    { label: "Pytania", href: `#${riderIds.faq}` },
+  ] satisfies SiteLink[],
+  day: {
+    label: "Twój dzień",
+    heading: "Twój dzień: od zapisu do jazdy.",
+    intro:
+      "Między zapisem a sprawdzeniem zapisu ośrodek przyjmuje Twój zapis i przydziela konia. Tak wygląda Twoja część dnia.",
+    moments: HOW.moments.filter((m) => m.role === "rider" || m.role === null),
+  },
+  // Funkcje z perspektywy jeźdźca: te same fakty co w FEATURES (zapisy-online, przydzial-koni,
+  // pensjonat-dla-koni), opowiedziane w drugiej osobie. Rozliczenia widzi tylko właściciel ośrodka, więc ich tu nie ma.
+  features: {
+    label: "W aplikacji",
+    heading: "Co możesz w aplikacji: zapis, koń i pensjonat.",
+    intro: "Zapis robisz sam, konia przydziela ośrodek, a podsumowanie jazd w miesiącu widzisz w aplikacji.",
+    items: [
+      {
+        id: "zapis-na-jazde",
+        title: feature("zapisy-online").title,
+        summary: "Wybierasz ośrodek z katalogu i dzień, widzisz wolne miejsca i klikasz „Zapisz się” — bez telefonu.",
+        points: [
+          "Widzisz godzinę, instruktora, plac i liczbę wolnych miejsc — nigdy nazwisk innych jeźdźców.",
+          "Zapis czeka na przyjęcie przez ośrodek; o decyzji dostajesz powiadomienie w aplikacji.",
+          "Gdy ośrodek odrzuci zapis, widzisz podany powód.",
+          "Swój zapis odwołujesz sam, do chwili rozpoczęcia jazdy.",
+        ],
+      },
+      {
+        id: "przydzielony-kon",
+        title: "Przydzielony koń przy Twoim zapisie",
+        summary:
+          "Do jazdy rekreacyjnej konia wskazuje ośrodek. Widzisz go przy swoim zapisie na stronie „Moje zapisy”.",
+        points: [
+          "Do czasu przydziału przyjęty zapis ma informację „Koń zostanie przydzielony”.",
+          "Jeden koń to jeden jeździec w godzinie.",
+        ],
+      },
+      {
+        id: "wlasny-kon",
+        title: "Jazdy na własnym koniu w pensjonacie",
+        summary:
+          "Gdy Twój koń stoi w ośrodku jako koń pensjonatowy, zapisujesz się na sloty treningowe tylko dla pensjonariuszy.",
+        points: [
+          "Widzisz swoje konie, ich pobyty i miesięczną opłatę za pensjonat.",
+          "Widzisz zajętość placów w dniach pobytu swojego konia — bez nazwisk jeźdźców.",
+          "Pobyt konia możesz zakończyć sam.",
+        ],
+      },
+    ],
+  },
+  roles: {
+    label: "Dla kogo",
+    heading: "Jeździec i pensjonariusz: wybierz swoją perspektywę.",
+    intro: "Jeździsz na koniach ośrodka albo na własnym koniu w pensjonacie — każdy widzi to, czego potrzebuje.",
+    lead: { title: rider.title, text: rider.text, cta: riderCta },
+    rest: [{ title: boarder.title, text: boarder.text }],
+  },
+  cost: {
+    label: "Koszt",
+    heading: "Ile to kosztuje jeźdźca?",
+    intro: `Abonament opłaca ośrodek: ${String(PRICE.amount)} zł brutto miesięcznie. Pierwsze ${String(PRICE.trialMonths)} miesiące są bezpłatne.`,
+    open: PRICING.plan.open[0],
+  },
+  faq: {
+    label: "Pytania",
+    heading: "Pytania jeźdźców o zapisy",
+    intro: "Zapisy, odwołanie jazdy, telefon, dane i pensjonat — krótko i konkretnie.",
+    items: pick(["zapisy-online", "przyjecie-zapisu", "odwolanie-jazdy", "telefon", "dane-jezdzcow", "pensjonat"]),
+  },
+  stablesNote: {
+    text: "Prowadzisz ośrodek?",
+    link: "Zobacz, co aplikacja daje ośrodkowi",
+  },
+} as const;
