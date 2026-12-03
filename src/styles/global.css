@@ -67,6 +67,56 @@
   --maxw: 1200px;
   --maxw-narrow: 880px;
   --nav-h: 68px;
+
+  /* Stosy z dopasowanym krojem zapasowym (@font-face niżej). Na razie używa ich tylko prototyp
+     strony głównej (src/pages/prototyp/strona-glowna/); reszta aplikacji zostaje przy --font-*. */
+  --font-display-fit:
+    "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
+    sans-serif;
+  --font-body-fit: "Inter", "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+/*
+  Arial przeskalowany do szerokości i metryk Plus Jakarta Sans oraz Inter (zmierzone na tekście
+  prototypu strony głównej). Dopóki Google Fonts nie dojdą, tekst łamie się prawie tak samo jak
+  po ich doładowaniu, więc podmiana kroju nie przesuwa układu. Android nie ma Ariala — tam stos
+  spada dalej, na system-ui, jak dotąd.
+*/
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial"), local("ArialMT");
+  font-weight: 100 600;
+  size-adjust: 104.5%;
+  ascent-override: 99.5%;
+  descent-override: 21%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 700 900;
+  size-adjust: 101%;
+  ascent-override: 103%;
+  descent-override: 21.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("ArialMT");
+  font-weight: 100 600;
+  size-adjust: 107%;
+  ascent-override: 90.4%;
+  descent-override: 22.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 700 900;
+  size-adjust: 101.4%;
+  ascent-override: 95.6%;
+  descent-override: 23.7%;
+  line-gap-override: 0%;
 }
 
 @theme {

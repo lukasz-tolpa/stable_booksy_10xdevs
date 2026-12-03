@@ -85,6 +85,9 @@ const items =
 <style>
   /* DESIGN.md §4: przyklejony pasek 68 px, białe tło z rozmyciem, hairline na dole. */
   .pnav {
+    /* Tekst pomocniczy paska: ciemniejszy niż --muted, bo pod półprzezroczystą bielą przewija się
+       przyciemniona sekcja — samo --muted spadało tam do 4,3:1. */
+    --pnav-quiet: color-mix(in oklab, var(--muted) 62%, var(--fg));
     position: sticky;
     top: 0;
     z-index: 50;
@@ -189,7 +192,7 @@ const items =
     color: var(--primary-strong);
   }
   .pnav :global(.pnav__link--quiet) {
-    color: var(--muted);
+    color: var(--pnav-quiet);
   }
 
   /* Jedyne wypełnione wezwanie paska. */
@@ -273,7 +276,7 @@ const items =
       min-height: 44px;
       border-radius: 999px;
       font-size: 14.5px;
-      color: var(--muted);
+      color: var(--pnav-quiet);
       white-space: nowrap;
     }
     .pnav__cta,

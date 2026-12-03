@@ -242,7 +242,7 @@ const year = new Date().getFullYear();
 </Navbar>
 <BrandSprite class="brand-sprite" width="0" height="0" aria-hidden="true" />
 
-<main id={MAIN_ID} class="d">
+<main id={MAIN_ID} class="d" tabindex="-1">
   <section class="hero" aria-labelledby="hero-h">
     <div class="container-page hero__grid">
       <div class="hero__copy">
@@ -281,7 +281,7 @@ const year = new Date().getFullYear();
           <Shot shot={HERO.preview.stable} crop={1.1} cropWide={0.7} eager class="hero__window" />
         </div>
         <div class="hero__frame hero__frame--phone">
-          <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.6} class="hero__phone" />
+          <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.6} eager class="hero__phone" />
           {
             riderStep && (
               <Link link={riderStep.link} class="stamp">
@@ -1307,12 +1307,21 @@ const year = new Date().getFullYear();
     --goh-hi-night: var(--on-night);
     --goh-word-night: var(--on-night);
     --night-line: color-mix(in oklab, var(--color-primary-foreground) 22%, transparent);
+    /* Kroje z dopasowanym zapasowym Arialem (global.css): podmiana na Google Fonts nie łamie tekstu inaczej,
+       więc nie przesuwa układu. */
+    --font-display: var(--font-display-fit);
+    --font-body: var(--font-body-fit);
+    --font-sans: var(--font-body-fit);
   }
   /* Na szerokich ekranach strona rośnie, zamiast stać wąską kolumną pośrodku. */
   @media (width >= 1680px) {
     :global(:root:has(main.d)) {
       --maxw: 1400px;
     }
+  }
+  /* <main> przyjmuje fokus z linku „Przejdź do treści” (tabindex="-1"), ale nie obrysowuje całej strony. */
+  .d:focus {
+    outline: none;
   }
 
   .d {
@@ -1857,6 +1866,13 @@ const year = new Date().getFullYear();
   }
   .tone--night :global(a:focus-visible) {
     outline-color: var(--accent-on-dark);
+  }
+  /* Nocne bloki (kroki, oś godzin) stoją na polu nocy (`.sky`), ale to rodzeństwo w siatce, nie przodek.
+     Pole obejmuje dokładnie wiersze nocnych bloków, więc ten sam kolor na bloku nic nie zmienia na
+     ekranie, a jasny tekst ma ciemne tło także dla czytników kontrastu (axe, Lighthouse), które nie
+     widzą tła pod `pointer-events: none`. */
+  .flow > .tone--night {
+    background: var(--night);
   }
   .day__grid {
     margin-top: var(--sp-block);
@@ -3272,9 +3288,10 @@ const year = new Date().getFullYear();
       transform: none;
       transition: none;
     }
-    .d :global(*),
-    .d :global(*)::before,
-    .d :global(*)::after {
+    /* Cała strona, nie tylko <main>: pasek zmienia ton (dzień/noc) podczas przewijania, stopka ma hovery. */
+    :global(body:has(main.d) *),
+    :global(body:has(main.d) *::before),
+    :global(body:has(main.d) *::after) {
       transition-duration: 0.01ms !important;
       transition-delay: 0s !important;
       animation: none !important;

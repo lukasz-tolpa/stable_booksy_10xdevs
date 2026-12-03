@@ -15,7 +15,7 @@ import { PRODUCT_NAME } from "@/lib/brand";
 import { OG_IMAGE, jsonLd } from "@/lib/seo/home";
 import type { AstroComponentFactory } from "astro/runtime/server/index.js";
 import PrototypeSwitcher from "./_PrototypeSwitcher.astro";
-import { SEO, SITE_URL, homeStructuredData } from "./_content";
+import { HERO, SEO, SITE_URL, homeStructuredData } from "./_content";
 
 const VARIANTS = [
   { key: "A", name: "Produkt na pierwszym planie" },
@@ -71,6 +71,28 @@ const structuredData = homeStructuredData(site);
     <link rel="icon" type="image/png" href="/favicon.png" sizes="32x32" />
     <link rel="icon" type="image/png" href="/icon-512.png" sizes="512x512" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {
+      /* Wariant D: zrzut grafiku w hero to LCP na telefonie, a w HTML-u stoi za arkuszem znaku (ok. 65 KB SVG),
+         więc skaner wstępny znajdował go dopiero po ~1,2 s. Wskazówka w <head> zaczyna pobieranie od razu. */
+      variant === "D" && (
+        <>
+          <link
+            rel="preload"
+            as="image"
+            href={HERO.preview.stable.phone.src}
+            media="(width < 900px)"
+            fetchpriority="high"
+          />
+          <link
+            rel="preload"
+            as="image"
+            href={HERO.preview.stable.desktop.src}
+            media="(width >= 900px)"
+            fetchpriority="high"
+          />
+        </>
+      )
+    }
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

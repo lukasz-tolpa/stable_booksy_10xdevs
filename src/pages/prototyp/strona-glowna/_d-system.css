@@ -20,12 +20,21 @@
   --goh-hi-night: var(--on-night);
   --goh-word-night: var(--on-night);
   --night-line: color-mix(in oklab, var(--color-primary-foreground) 22%, transparent);
+  /* Kroje z dopasowanym zapasowym Arialem (global.css): podmiana na Google Fonts nie łamie tekstu inaczej,
+     więc nie przesuwa układu. */
+  --font-display: var(--font-display-fit);
+  --font-body: var(--font-body-fit);
+  --font-sans: var(--font-body-fit);
 }
 /* Na szerokich ekranach strona rośnie, zamiast stać wąską kolumną pośrodku. */
 @media (width >= 1680px) {
   :root:has(main.d) {
     --maxw: 1400px;
   }
+}
+/* <main> przyjmuje fokus z linku „Przejdź do treści” (tabindex="-1"), ale nie obrysowuje całej strony. */
+main.d:focus {
+  outline: none;
 }
 
 .d {
@@ -1180,9 +1189,10 @@ html:not(.js):where(:has(main.d)) .pnav {
 
 /* ── Ograniczony ruch: te same stany, bez podróży ─────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .d *,
-  .d *::before,
-  .d *::after {
+  /* Cała strona, nie tylko <main>: pasek i stopka też mają przejścia. */
+  body:has(main.d) *,
+  body:has(main.d) *::before,
+  body:has(main.d) *::after {
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
     animation: none !important;
