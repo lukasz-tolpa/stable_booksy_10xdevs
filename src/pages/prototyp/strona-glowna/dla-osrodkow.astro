@@ -1,10 +1,12 @@
 ---
 // PROTOTYP — do wyrzucenia. Strona docelowa „Dla ośrodków”: dzień ośrodka, funkcje, zasady, cennik, start i FAQ. Teksty: `./_subpages/audiences.ts`.
 import { ArrowRight, Plus } from "lucide-react";
+import DayLine from "./_DayLine.astro";
 import DShell from "./_DShell.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
-import { CTA, PLANNED, SITE_URL } from "./_content";
+import Shot from "./_Shot.astro";
+import { CTA, HERO, PLANNED, SITE_URL } from "./_content";
 import { pad, split, stops, tidy } from "./_subpages/shell";
 import { STABLES as PAGE } from "./_subpages/audiences";
 
@@ -44,6 +46,9 @@ const plan = PAGE.pricing.plan;
   toc={PAGE.toc}
   structuredData={[faqNode]}
 >
+  <Fragment slot="visual">
+    <Shot shot={HERO.preview.stable} source="phone" frame="phone" crop={1.6} />
+  </Fragment>
   <Fragment slot="actions">
     <Link link={CTA.primary} primary class="btn btn--primary">
       {CTA.primary.label}<ArrowRight size={18} aria-hidden="true" />
@@ -72,16 +77,8 @@ const plan = PAGE.pricing.plan;
                 <p class="lead">{tidy(section.intro)}</p>
               </div>
             </div>
-            <ol class="start">
-              {PAGE.day.moments.map((m) => (
-                <li class="start__step">
-                  <span class="start__n">{m.time}</span>
-                  <h3 class="start__title">{tidy(m.title)}</h3>
-                  {m.text && <p class="start__text">{tidy(m.text)}</p>}
-                </li>
-              ))}
-            </ol>
           </div>
+          <DayLine moments={PAGE.day.moments} />
         </section>
       );
     })

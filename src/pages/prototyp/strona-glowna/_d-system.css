@@ -141,6 +141,9 @@ main.d:focus {
    wszystkich wariantów do każdej strony trasy, więc reguły globalne bez atrybutu D mają zaczep
    `:where(html:has(main.d))` (zerowa specyficzność) — inaczej zmieniałyby warianty A–C. */
 :where(html:has(main.d)) .pnav {
+  /* Pasek jest kryjący: spod półprzezroczystej bieli z rozmyciem prześwitywały napisy, cyfry zegara
+     i znak konia. Tło to papier strony, więc pasek i strona są jedną powierzchnią. */
+  --glass: var(--bg);
   transition:
     background-color 0.4s,
     border-color 0.4s;

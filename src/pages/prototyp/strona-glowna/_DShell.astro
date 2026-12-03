@@ -39,6 +39,8 @@ interface Props {
   closing?: boolean;
   /** Pasek „Zobacz też” z pozostałymi podstronami. */
   related?: boolean;
+  /** Zamknięcie innej strony niż ośrodkowa (np. jeźdźca): zdanie, główne wezwanie i odsyłacz pod nim. */
+  closingCopy?: { text: string; cta: SiteLink; aside: { lead: string; link: SiteLink } };
 }
 
 const {
@@ -52,6 +54,7 @@ const {
   structuredData = [],
   closing = true,
   related = true,
+  closingCopy = { text: CLOSING.text, cta: CLOSING.cta, aside: { lead: CLOSING.rider.lead, link: CLOSING.rider.link } },
 } = Astro.props;
 
 const site = new URL(SITE_URL);
@@ -99,6 +102,8 @@ const siblings = [PLANNED.forStables, PLANNED.forRiders, PLANNED.guide, PLANNED.
 );
 const year = new Date().getFullYear();
 const hasActions = Astro.slots.has("actions");
+/** Zrzut produktu w nagłówku zamiast znaku konia — na stronach o produkcie. */
+const hasVisual = Astro.slots.has("visual");
 ---
 
 <!doctype html>
@@ -183,9 +188,17 @@ const hasActions = Astro.slots.has("actions");
               )
             }
           </div>
-          <svg class="ph__mark" viewBox={BRAND.mark} aria-hidden="true" focusable="false"
-            ><use href="#goh-mark-light"></use></svg
-          >
+          {
+            hasVisual ? (
+              <div class="ph__visual">
+                <slot name="visual" />
+              </div>
+            ) : (
+              <svg class="ph__mark" viewBox={BRAND.mark} aria-hidden="true" focusable="false">
+                <use href="#goh-mark-light" />
+              </svg>
+            )
+          }
           {
             toc.length > 0 && (
               <nav class="toc" aria-label={SHELL.tocLabel}>
@@ -239,15 +252,15 @@ const hasActions = Astro.slots.has("actions");
                 ])}
               </h2>
               <div class="closing__row">
-                <p class="closing__text">{tidy(CLOSING.text)}</p>
+                <p class="closing__text">{tidy(closingCopy.text)}</p>
                 <div class="closing__actions">
-                  <Link link={CLOSING.cta} primary class="btn btn--light">
-                    {CLOSING.cta.label}
+                  <Link link={closingCopy.cta} primary class="btn btn--light">
+                    {closingCopy.cta.label}
                     <ArrowRight size={18} aria-hidden="true" />
                   </Link>
                   <p class="closing__rider">
-                    <span>{CLOSING.rider.lead}</span>
-                    <Link link={CLOSING.rider.link} class="ulink" />
+                    <span>{closingCopy.aside.lead}</span>
+                    <Link link={closingCopy.aside.link} class="ulink" />
                   </p>
                 </div>
               </div>
@@ -455,8 +468,11 @@ const hasActions = Astro.slots.has("actions");
     margin-top: clamp(1.5rem, 1.2rem + 1vw, 2.25rem);
   }
 
-  /* Znak konia: ozdoba, nie treść — na telefonie go nie ma, od 900 px stoi w prawych kolumnach. */
-  .ph__mark {
+  /* Znak konia: ozdoba, nie treść — na telefonie go nie ma, od 900 px stoi w prawych kolumnach.
+     Zrzut produktu w nagłówku tak samo: na telefonie pierwszy ekran to obietnica i wezwanie,
+     produkt pokazuje dzień niżej. */
+  .ph__mark,
+  .ph__visual {
     display: none;
   }
 
@@ -529,6 +545,16 @@ const hasActions = Astro.slots.has("actions");
       aspect-ratio: 565 / 364;
       margin-bottom: 0.5rem;
     }
+    .ph__visual {
+      display: block;
+      grid-column: 9 / -1;
+      justify-self: end;
+      width: clamp(13rem, 18vw, 17rem);
+    }
+    .ph__visual :global(.pshot) {
+      width: 100%;
+      margin: 0;
+    }
   }
 
   /* „Zobacz też”: pozostałe podstrony jako duże wiersze — wyraźny następny krok bez wracania na górę. */
@@ -588,7 +614,8 @@ const hasActions = Astro.slots.has("actions");
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .ph__mark {
+    .ph__mark,
+    .ph__visual {
       animation: ph-arrive var(--dur-slow) var(--ease) 0.08s both;
     }
     @keyframes ph-arrive {

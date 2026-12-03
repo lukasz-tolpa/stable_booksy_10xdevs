@@ -1,0 +1,290 @@
+---
+// PROTOTYP — do wyrzucenia. Dzień ze strony głównej D w wersji dla podstrony: te same momenty
+// (`HOW` w `_content.ts`), godzina jako tarcza zegara, wieczór na polu nocy z łuną zmierzchu i świtu,
+// kulminacja „11:00 Jazda.” ze znakiem konia. Bez skryptu i bez przyklejonego zegara — podstrona
+// opowiada tylko swoją część dnia, a sygnaturę ma rozpoznać ktoś, kto przyszedł ze strony głównej.
+import { ROLE_LABELS } from "@/lib/auth/constants";
+import Shot from "./_Shot.astro";
+import { HOW, type Moment } from "./_content";
+import { BRAND, stops, tidy } from "./_subpages/shell";
+
+interface Props {
+  /** Momenty dnia w kolejności z `HOW.moments` (podzbiór dla roli strony). */
+  moments: readonly Moment[];
+}
+
+const { moments } = Astro.props;
+
+// Podpis dnia („wczoraj”, „dziś”) bierze się z całej osi dnia: moment bez podpisu należy do dnia
+// ostatniego momentu, który go miał — tak jak na stronie głównej.
+const dayOf = new Map<Moment, string | null>();
+let current: string | null = null;
+for (const moment of HOW.moments) {
+  const comma = moment.time.indexOf(", ");
+  if (comma >= 0) current = moment.time.slice(0, comma);
+  dayOf.set(moment, current);
+}
+
+const items = moments.map((moment) => {
+  const comma = moment.time.indexOf(", ");
+  const face = comma >= 0 ? moment.time.slice(comma + 2) : moment.time;
+  const timed = /^\d{1,2}:\d{2}$/.test(face);
+  const hour = timed ? Number(face.split(":")[0]) : null;
+  return {
+    moment,
+    face,
+    timed,
+    day: timed ? (dayOf.get(moment) ?? null) : null,
+    night: hour !== null && hour >= 18,
+    peak: moment.role === null && moment.text === null,
+  };
+});
+const firstNight = items.findIndex((item) => item.night);
+const lastNight = items.findLastIndex((item) => item.night);
+---
+
+<ol class="dl">
+  {
+    items.map((item, index) => (
+      <li
+        class:list={[
+          "dl__m",
+          item.night ? "dl__m--night" : "dl__m--day",
+          item.moment.role && `dl__m--${item.moment.role}`,
+          item.peak && "dl__m--peak",
+          index === firstNight && "dl__m--dusk",
+          lastNight >= 0 && index === lastNight + 1 && "dl__m--dawn",
+        ]}
+      >
+        <div class="container-page">
+          <div class="dl__row">
+            <p class="dl__when">
+              {item.day && <span class="dl__day">{item.day}</span>}
+              <span class:list={["dl__face", !item.timed && "dl__face--words"]}>{item.face}</span>
+            </p>
+            <div class="dl__body">
+              {item.moment.role && <span class="dl__role">{ROLE_LABELS[item.moment.role]}</span>}
+              <h3 class="dl__title">
+                {stops(item.moment.title).map((part) => [
+                  part.text,
+                  part.stop && <span class:list={[part.stop]}>.</span>,
+                ])}
+              </h3>
+              {item.moment.text && <p class="dl__text">{tidy(item.moment.text)}</p>}
+              {item.moment.shot &&
+                (item.moment.role === "rider" ? (
+                  <Shot
+                    shot={item.moment.shot}
+                    source="phone"
+                    frame="phone"
+                    crop={1.6}
+                    class="dl__shot dl__shot--phone"
+                  />
+                ) : (
+                  <Shot shot={item.moment.shot} crop={1.25} cropWide={0.72} class="dl__shot" />
+                ))}
+            </div>
+            {item.peak && (
+              <svg class="dl__horse" viewBox={BRAND.mark} aria-hidden="true" focusable="false">
+                <use href="#goh-mark-light" />
+              </svg>
+            )}
+          </div>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .dl {
+    /* Tarcza zegara: ta sama skala co kulminacja na stronie głównej, o stopień ciszej. */
+    --face: clamp(3.5rem, 1.5rem + 6.5vw, 8rem);
+    /* Łuna zmierzchu i świtu — jak na stronie głównej. */
+    --glow: color-mix(in oklab, var(--accent-on-dark) 58%, var(--bg));
+    margin: var(--sp-block) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dl__m {
+    position: relative;
+  }
+  .dl__m--day {
+    --soft: var(--muted);
+    --line: var(--border-2);
+    --inst: var(--primary);
+    --rider: var(--accent-ink);
+    color: var(--fg);
+  }
+  .dl__m--night {
+    --soft: var(--on-night-muted);
+    --line: var(--night-line);
+    --inst: var(--primary-soft);
+    --rider: var(--accent-on-dark);
+    background: var(--night);
+    color: var(--on-night);
+  }
+  /* Zmierzch: łuna nad pierwszym wieczornym momentem. */
+  .dl__m--dusk::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: var(--sp-block);
+    background: linear-gradient(to top, var(--glow), transparent);
+    pointer-events: none;
+  }
+  /* Świt: łuna u góry pierwszego porannego momentu; tekst pomocniczy na niej jest ciemniejszy. */
+  .dl__m--dawn {
+    --soft: color-mix(in oklab, var(--muted) 55%, var(--fg));
+    background: linear-gradient(to bottom, var(--glow), transparent 9rem);
+  }
+
+  .dl__row {
+    display: grid;
+    gap: 1.25rem var(--gap);
+    padding-block: clamp(2.5rem, 1.5rem + 3vw, 4.5rem);
+  }
+  .dl__m + .dl__m:not(.dl__m--dawn) .dl__row {
+    border-top: 1px solid var(--line);
+  }
+  .dl__m--night + .dl__m--night .dl__row {
+    border-top-color: var(--night-line);
+  }
+
+  .dl__when {
+    margin: 0;
+  }
+  .dl__day {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .dl__face {
+    display: block;
+    font-family: var(--font-display);
+    font-size: var(--face);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.05em;
+  }
+  .dl__face--words {
+    font-size: calc(var(--face) * 0.5);
+    line-height: 1.04;
+    letter-spacing: -0.04em;
+  }
+  .dl__face--words::first-letter {
+    text-transform: uppercase;
+  }
+
+  .dl__body {
+    min-width: 0;
+  }
+  .dl__role {
+    display: inline-block;
+    padding: 0.1rem 0.65rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--inst);
+  }
+  .dl__m--rider .dl__role {
+    color: var(--rider);
+  }
+  .dl__title {
+    margin: 0.9rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.75rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  .dl__text {
+    max-width: 46ch;
+    margin: 0.9rem 0 0;
+    color: var(--soft);
+  }
+  .dl :global(.dl__shot) {
+    width: 100%;
+    margin: 1.75rem 0 0;
+  }
+  .dl :global(.dl__shot--phone) {
+    width: min(100%, 17rem);
+  }
+
+  /* Kulminacja: godzina, słowo i koń w jednym wierszu, w skali tarczy. */
+  .dl__m--peak .dl__row {
+    display: flex;
+    flex-wrap: wrap;
+    /* Słowo stoi na linii pisma cyfr, nie na środku bloku z podpisem dnia. */
+    align-items: last baseline;
+    gap: 0.25rem clamp(0.75rem, 1.6vw, 2rem);
+    padding-block: clamp(3rem, 2rem + 4vw, 6rem);
+  }
+  .dl__m--peak .dl__title {
+    margin: 0;
+    font-size: var(--face);
+    line-height: 0.95;
+    letter-spacing: -0.05em;
+    color: var(--inst);
+  }
+  .dl__horse {
+    flex: 0 1 calc(var(--face) * 2);
+    align-self: center;
+    min-width: 0;
+    width: calc(var(--face) * 2);
+    height: auto;
+    aspect-ratio: 565 / 364;
+  }
+  /* Telefon: koń nie mieści się obok słowa — dostaje własny wiersz w pełnej skali, jak na stronie głównej. */
+  @media (width < 900px) {
+    .dl__horse {
+      flex: 1 0 100%;
+      max-width: 22rem;
+      margin-top: 1rem;
+    }
+  }
+
+  @media (width >= 900px) {
+    .dl__row {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      align-items: start;
+    }
+    .dl__when {
+      grid-column: 1 / span 5;
+    }
+    .dl__body {
+      grid-column: 6 / -1;
+    }
+    .dl__face--words {
+      padding-top: 0.35em;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Koń wbiega za słowem, gdy kulminacja wchodzi na ekran — tylko tam, gdzie przeglądarka zna
+       animacje sterowane przewijaniem; gdzie indziej stoi od razu. */
+    @supports (animation-timeline: view()) {
+      .dl__horse {
+        animation: dl-gallop linear both;
+        animation-timeline: view();
+        animation-range: entry 10% cover 45%;
+      }
+      @keyframes dl-gallop {
+        from {
+          opacity: 0;
+          transform: translateX(-14%);
+        }
+      }
+    }
+  }
+</style>

@@ -1,10 +1,12 @@
 ---
 // PROTOTYP — do wyrzucenia. Strona docelowa „Dla jeźdźców”: dzień jeźdźca, funkcje, jeździec i pensjonariusz, koszt i FAQ. Teksty: `./_subpages/audiences.ts`.
 import { ArrowRight, Plus } from "lucide-react";
+import DayLine from "./_DayLine.astro";
 import DShell from "./_DShell.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
-import { CTA, PLANNED, SITE_URL } from "./_content";
+import Shot from "./_Shot.astro";
+import { CTA, HERO, PLANNED, SITE_URL } from "./_content";
 import { pad, split, stops, tidy } from "./_subpages/shell";
 import { RIDERS as PAGE } from "./_subpages/audiences";
 
@@ -35,7 +37,11 @@ const cost = split(PAGE.cost.heading);
   lead={PAGE.lead}
   toc={PAGE.toc}
   structuredData={[faqNode]}
+  closingCopy={PAGE.closing}
 >
+  <Fragment slot="visual">
+    <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.6} />
+  </Fragment>
   <Fragment slot="actions">
     <Link link={CTA.rider} primary class="btn btn--primary">
       {CTA.rider.label}<ArrowRight size={18} aria-hidden="true" />
@@ -60,17 +66,9 @@ const cost = split(PAGE.cost.heading);
           <p class="lead">{tidy(PAGE.day.intro)}</p>
         </div>
       </div>
-      <ol class="start">
-        {
-          PAGE.day.moments.map((m) => (
-            <li class="start__step">
-              <span class="start__n">{m.time}</span>
-              <h3 class="start__title">{tidy(m.title)}</h3>
-              {m.text && <p class="start__text">{tidy(m.text)}</p>}
-            </li>
-          ))
-        }
-      </ol>
+    </div>
+    <DayLine moments={PAGE.day.moments} />
+    <div class="container-page">
       <div class="start__cta">
         <Link link={CTA.rider} primary class="btn btn--primary">
           {CTA.rider.label}<ArrowRight size={18} aria-hidden="true" />

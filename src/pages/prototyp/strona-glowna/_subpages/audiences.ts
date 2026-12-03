@@ -1,7 +1,7 @@
 // PROTOTYP — treść podstron „Dla ośrodków” i „Dla jeźdźców”; fakty z ../_content.ts.
 // Nowe są tylko tytuły, nagłówki i zdania łączące; funkcje, reguły, ceny i pytania są wybierane z źródła.
 import { PRODUCT_NAME } from "@/lib/brand";
-import { AUDIENCES, FAQ, FEATURES, GUARANTEES, HOW, PRICE, PRICING, START } from "../_content";
+import { AUDIENCES, FAQ, FEATURES, GUARANTEES, HOW, PLANNED, PRICE, PRICING, START } from "../_content";
 import type { SiteLink } from "../_content";
 
 /** Pytania FAQ po id; brak id to błąd, nie cicha luka. */
@@ -116,6 +116,11 @@ const rider = audience("dla-jezdzcow");
 const boarder = audience("dla-pensjonariuszy");
 const riderCta = rider.cta;
 if (!riderCta) throw new Error("dla-jezdzcow: brak CTA");
+/** Zapis jednym zdaniem — w funkcjach i w zamknięciu strony. */
+const riderSignup =
+  "Wybierasz ośrodek z katalogu i dzień, widzisz wolne miejsca i klikasz „Zapisz się” — bez telefonu.";
+/** Odsyłacz dla właściciela ośrodka — w sekcji „Koszt” i pod wezwaniem w zamknięciu. */
+const stablesNote = { text: "Prowadzisz ośrodek?", link: "Zobacz, co aplikacja daje ośrodkowi" } as const;
 
 export const RIDERS = {
   title: `Zapisy na jazdy konne online dla jeźdźców | ${PRODUCT_NAME}`,
@@ -148,7 +153,7 @@ export const RIDERS = {
       {
         id: "zapis-na-jazde",
         title: feature("zapisy-online").title,
-        summary: "Wybierasz ośrodek z katalogu i dzień, widzisz wolne miejsca i klikasz „Zapisz się” — bez telefonu.",
+        summary: riderSignup,
         points: [
           "Widzisz godzinę, instruktora, plac i liczbę wolnych miejsc — nigdy nazwisk innych jeźdźców.",
           "Zapis czeka na przyjęcie przez ośrodek; o decyzji dostajesz powiadomienie w aplikacji.",
@@ -199,8 +204,11 @@ export const RIDERS = {
     items: pick(["zapisy-online", "przyjecie-zapisu", "odwolanie-jazdy", "telefon", "dane-jezdzcow", "pensjonat"]),
   },
   // Odsyłacz dla właściciela ośrodka; stoi w sekcji „Koszt”, bo to ośrodek opłaca abonament.
-  stablesNote: {
-    text: "Prowadzisz ośrodek?",
-    link: "Zobacz, co aplikacja daje ośrodkowi",
+  stablesNote,
+  // Zamknięcie strony jeźdźca: główne wezwanie to konto jeźdźca, ośrodek dostaje odsyłacz pod nim.
+  closing: {
+    text: riderSignup,
+    cta: riderCta,
+    aside: { lead: stablesNote.text, link: { ...PLANNED.forStables, label: stablesNote.link } },
   },
 } as const;
