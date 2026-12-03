@@ -23,6 +23,7 @@ const faqNode = {
 const day = split(PAGE.day.heading);
 const features = split(PAGE.features.heading);
 const roles = split(PAGE.roles.heading);
+const cost = split(PAGE.cost.heading);
 ---
 
 <DShell
@@ -159,15 +160,30 @@ const roles = split(PAGE.roles.heading);
 
   <section id={PAGE.ids.cost} class="sec sec--tint" aria-labelledby="koszt-h">
     <div class="container-page">
-      <p class="label sec__label">
-        <span class="sec__n">{pad(4)}</span>
-        <span>{PAGE.cost.label}</span>
-      </p>
-      <h2 id="koszt-h" class="h2 h2--sm">{tidy(PAGE.cost.heading)}</h2>
-      <p class="lead lead--sm">{tidy(PAGE.cost.intro)}</p>
-      <p class="lead lead--sm">
-        <Marked text={tidy(PAGE.cost.open)} />
-      </p>
+      <div class="sec__head">
+        <p class="label sec__label">
+          <span class="sec__n">{pad(4)}</span>
+          <span>{PAGE.cost.label}</span>
+        </p>
+        <div class="sec__titles">
+          <h2 id="koszt-h" class="h2">
+            {cost.head && <span class="h2__kicker">{cost.head}</span>}{" "}
+            <span class="h2__main">
+              {stops(cost.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+            </span>
+          </h2>
+          <p class="lead">{tidy(PAGE.cost.intro)}</p>
+          <p class="lead lead--sm">
+            <Marked text={tidy(PAGE.cost.open)} />
+          </p>
+          <p class="lead lead--sm">
+            {PAGE.stablesNote.text}{" "}
+            <Link link={PLANNED.forStables} class="ulink">
+              {PAGE.stablesNote.link}<ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </p>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -195,15 +211,6 @@ const roles = split(PAGE.roles.heading);
           ))
         }
       </div>
-    </div>
-  </section>
-
-  <section class="sec sec--tint" aria-label={PAGE.stablesNote.link}>
-    <div class="container-page">
-      <p class="lead lead--sm">
-        {PAGE.stablesNote.text}{" "}
-        <Link link={PLANNED.forStables} class="ulink">{PAGE.stablesNote.link}</Link>
-      </p>
     </div>
   </section>
 </DShell>

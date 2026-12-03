@@ -29,7 +29,6 @@ const faqNode = {
 };
 
 const dataTitle = split(CONTACT.data.heading);
-const beforeTitle = split(CONTACT.before.heading);
 const { data } = CONTACT;
 ---
 
@@ -42,6 +41,15 @@ const { data } = CONTACT;
   lead={CONTACT.lead}
   structuredData={[contactNode, faqNode]}
 >
+  <Fragment slot="actions">
+    <a class="btn btn--primary" href={`mailto:${data.email.value}`}>
+      <Mail size={18} aria-hidden="true" />{CONTACT.actions.email}
+    </a>
+    <a class="ulink" href={data.phone.href}>
+      <Phone size={16} aria-hidden="true" />{CONTACT.actions.phone}
+    </a>
+  </Fragment>
+
   <section id={CONTACT.ids.data} class="sec" aria-labelledby="dane-h">
     <div class="container-page">
       <div class="sec__head">
@@ -55,7 +63,7 @@ const { data } = CONTACT;
           <p class="lead">{tidy(data.intro)}</p>
         </div>
       </div>
-      <ul class="tiles tiles--3">
+      <ul class="tiles">
         <li class="tile">
           <p class="label">
             <Mail size={16} aria-hidden="true" />{" "}{data.email.label}
@@ -87,18 +95,17 @@ const { data } = CONTACT;
     </div>
   </section>
 
-  <section id={CONTACT.ids.before} class="sec sec--tint" aria-labelledby="zanim-napiszesz-h">
-    <div class="container-page">
-      <div class="sec__head">
+  <section id={CONTACT.ids.before} class="sec sec--tint faq" aria-labelledby="zanim-napiszesz-h">
+    <div class="container-page faq__grid">
+      <div class="faq__head">
         <p class="label sec__label"><span class="sec__n">{pad(2)}</span><span>{CONTACT.before.label}</span></p>
-        <div class="sec__titles">
-          <h2 id="zanim-napiszesz-h" class="h2">
-            {beforeTitle.head && <span class="h2__kicker">{beforeTitle.head}</span>}{" "}<span class="h2__main"
-              >{stops(beforeTitle.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}</span
-            >
-          </h2>
-          <p class="lead">{tidy(CONTACT.before.intro)}</p>
-        </div>
+        <h2 id="zanim-napiszesz-h" class="h2 h2--sm">{tidy(CONTACT.before.heading)}</h2>
+        <p class="lead lead--sm">{tidy(CONTACT.before.intro)}</p>
+        <p class="faq__more">
+          <Link link={CONTACT.before.guide} class="ulink">
+            {CONTACT.before.guide.label}<ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </p>
       </div>
       <div class="faq__list">
         {
@@ -117,11 +124,6 @@ const { data } = CONTACT;
           ))
         }
       </div>
-      <p>
-        <Link link={CONTACT.before.guide} class="ulink">
-          {CONTACT.before.guide.label}<ArrowRight size={16} aria-hidden="true" />
-        </Link>
-      </p>
     </div>
   </section>
 </DShell>

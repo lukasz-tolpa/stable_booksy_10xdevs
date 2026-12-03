@@ -1092,10 +1092,90 @@ html:not(.js):where(:has(main.d)) .pnav {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (width >= 1000px) {
-  .tiles--3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+/* ── Podstrony: dokument ze spisem treści przy lewej krawędzi ─────────── */
+/* Na telefonie spis stoi nad tekstem; od 900 px trzyma się ekranu w lewych kolumnach
+   i podświetla rozdział, który właśnie czytasz. Bez JavaScriptu to zwykła lista linków. */
+.doc {
+  display: grid;
+  gap: var(--sp-block) var(--gap);
+}
+.sec__head + .doc {
+  margin-top: var(--sp-block);
+}
+.doc__nav {
+  display: grid;
+  align-content: start;
+  gap: 0.875rem;
+}
+.doc__title {
+  margin: 0;
+}
+.doc__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-2);
+}
+.doc__link {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: baseline;
+  min-height: 2.75rem;
+  padding: 0.7rem 0.5rem 0.7rem 0.75rem;
+  border-bottom: 1px solid var(--border-2);
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 var(--primary);
+  transition:
+    color var(--dur-fast),
+    background var(--dur-fast),
+    box-shadow var(--dur-fast);
+}
+.doc__link:hover {
+  color: var(--fg);
+  background: color-mix(in oklab, var(--primary-soft) 60%, transparent);
+}
+.doc__link[aria-current] {
+  color: var(--fg);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.doc__n {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--primary);
+}
+@media (width >= 900px) {
+  .doc {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
   }
+  .doc__nav {
+    grid-column: 1 / span 3;
+    position: sticky;
+    top: calc(var(--nav-h) + 2rem);
+    max-height: calc(100svh - var(--nav-h) - 4rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .doc__body {
+    grid-column: 5 / -1;
+  }
+}
+
+/* ── Poradnik: grupy pytań jedna pod drugą, rozdzielone linią ─────────── */
+.qa-group + .qa-group {
+  margin-top: var(--sp-block);
+  padding-top: var(--sp-block);
+  border-top: 1px solid var(--fg);
+}
+.faq__more {
+  margin: 1.5rem 0 0;
 }
 
 /* ── Ograniczony ruch: te same stany, bez podróży ─────────────────────── */

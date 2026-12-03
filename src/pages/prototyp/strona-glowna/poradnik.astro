@@ -2,6 +2,7 @@
 // PROTOTYP — do wyrzucenia. Centrum pomocy: pierwsze kroki, funkcje i FAQ w grupach. Teksty: `./_subpages/help.ts`.
 import { ArrowRight, Plus } from "lucide-react";
 import DShell from "./_DShell.astro";
+import DocNav from "./_DocNav.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import { CTA, PLANNED, SITE_URL } from "./_content";
@@ -22,6 +23,7 @@ const faqNode = {
 
 const startTitle = split(GUIDE.start.heading);
 const featuresTitle = split(GUIDE.features.heading);
+const featureLinks = GUIDE.features.items.map((f) => ({ label: f.title, href: `#${GUIDE.features.anchor(f.id)}` }));
 ---
 
 <DShell
@@ -79,57 +81,60 @@ const featuresTitle = split(GUIDE.features.heading);
           <p class="lead">{tidy(GUIDE.features.intro)}</p>
         </div>
       </div>
-      <div class="prose">
-        {
-          GUIDE.features.items.map((f) => (
-            <>
-              <h3 id={GUIDE.features.anchor(f.id)}>{tidy(f.title)}</h3>
-              {f.body.map((paragraph) => (
-                <p>
-                  <Marked text={tidy(paragraph)} />
-                </p>
-              ))}
-            </>
-          ))
-        }
+      <div class="doc">
+        <DocNav id="spis-funkcji" label={GUIDE.features.navLabel} links={featureLinks} />
+        <div class="prose doc__body">
+          {
+            GUIDE.features.items.map((f) => (
+              <>
+                <h3 id={GUIDE.features.anchor(f.id)}>{tidy(f.title)}</h3>
+                {f.body.map((paragraph) => (
+                  <p>
+                    <Marked text={tidy(paragraph)} />
+                  </p>
+                ))}
+              </>
+            ))
+          }
+        </div>
       </div>
     </div>
   </section>
 
-  {
-    GUIDE.groups.map((group, g) => (
-      <section id={group.id} class:list={["sec", g % 2 === 1 && "sec--tint"]} aria-labelledby={`${group.id}-h`}>
-        <div class="container-page">
-          <div class="sec__head">
-            <p class="label sec__label">
-              <span class="sec__n">{pad(g + 3)}</span>
-              <span>{GUIDE.groupLabel}</span>
-            </p>
-            <div class="sec__titles">
-              <h2 id={`${group.id}-h`} class="h2 h2--label">
+  <div class="sec">
+    <div class="container-page">
+      {
+        GUIDE.groups.map((group, g) => (
+          <section id={group.id} class="qa-group faq__grid" aria-labelledby={`${group.id}-h`}>
+            <div class="faq__head">
+              <p class="label sec__label">
+                <span class="sec__n">{pad(g + 3)}</span>
+                <span>{GUIDE.groupLabel}</span>
+              </p>
+              <h2 id={`${group.id}-h`} class="h2 h2--sm">
                 {tidy(group.title)}
               </h2>
             </div>
-          </div>
-          <div class="faq__list">
-            {group.items.map((item, i) => (
-              <details class="faq__item" open={i === 0}>
-                <summary class="faq__q">
-                  <h3 class="faq__title" id={GUIDE.questionAnchor(item.id)}>
-                    {tidy(item.question)}
-                  </h3>
-                  <span class="faq__icon">
-                    <Plus size={20} aria-hidden="true" />
-                  </span>
-                </summary>
-                <p class="faq__a">
-                  <Marked text={tidy(item.answer)} />
-                </p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-    ))
-  }
+            <div class="faq__list">
+              {group.items.map((item, i) => (
+                <details class="faq__item" open={i === 0}>
+                  <summary class="faq__q">
+                    <h3 class="faq__title" id={GUIDE.questionAnchor(item.id)}>
+                      {tidy(item.question)}
+                    </h3>
+                    <span class="faq__icon">
+                      <Plus size={20} aria-hidden="true" />
+                    </span>
+                  </summary>
+                  <p class="faq__a">
+                    <Marked text={tidy(item.answer)} />
+                  </p>
+                </details>
+              ))}
+            </div>
+          </section>
+        ))
+      }
+    </div>
+  </div>
 </DShell>

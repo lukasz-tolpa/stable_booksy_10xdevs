@@ -198,6 +198,7 @@ export const RIDERS = {
     intro: "Zapisy, odwołanie jazdy, telefon, dane i pensjonat — krótko i konkretnie.",
     items: pick(["zapisy-online", "przyjecie-zapisu", "odwolanie-jazdy", "telefon", "dane-jezdzcow", "pensjonat"]),
   },
+  // Odsyłacz dla właściciela ośrodka; stoi w sekcji „Koszt”, bo to ośrodek opłaca abonament.
   stablesNote: {
     text: "Prowadzisz ośrodek?",
     link: "Zobacz, co aplikacja daje ośrodkowi",

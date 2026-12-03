@@ -19,10 +19,12 @@ export interface LegalDoc {
   label: string;
   lead: string;
   toc: { label: string; href: string }[];
+  tocLabel: string;
   sections: readonly Section[];
 }
 
 const LEGAL_LABEL = "Dokumenty";
+const LEGAL_TOC_LABEL = "Spis treści";
 const LEGAL_LEAD = todo("treść prawna do przygotowania przez prawnika — poniżej tylko fakty o usłudze");
 
 const faqAnswer = (id: string): string => {
@@ -57,6 +59,7 @@ export const TERMS: LegalDoc = {
   heading: `Regulamin: zasady korzystania z ${PRODUCT_NAME}.`,
   label: LEGAL_LABEL,
   lead: `${LEGAL_LEAD}. Obowiązuje od: ${todo("data wejścia w życie")}.`,
+  tocLabel: LEGAL_TOC_LABEL,
   toc: [
     { label: "Usługodawca", href: `#${termsIds.operator}` },
     { label: "Definicje", href: `#${termsIds.definitions}` },
@@ -202,6 +205,7 @@ export const PRIVACY: LegalDoc = {
   heading: "Polityka prywatności: jakie dane i po co.",
   label: LEGAL_LABEL,
   lead: `${LEGAL_LEAD}. Obowiązuje od: ${todo("data wejścia w życie")}.`,
+  tocLabel: LEGAL_TOC_LABEL,
   toc: [
     { label: "Administrator", href: `#${privacyIds.controller}` },
     { label: "Jakie dane", href: `#${privacyIds.data}` },

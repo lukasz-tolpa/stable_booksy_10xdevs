@@ -46,6 +46,7 @@ export const GUIDE = {
     heading: "Funkcje krok po kroku: od grafiku po rozliczenie miesiąca.",
     intro: FEATURES.intro,
     items: FEATURES.items,
+    navLabel: "Spis funkcji",
     anchor: (id: string): string => `poradnik-${id}`,
   },
   groups: guideGroups,
@@ -68,6 +69,10 @@ export const CONTACT = {
   label: "Kontakt",
   lead: `${PRODUCT_NAME} prowadzi ${OPERATOR.name}. Poniżej masz e-mail, telefon i dane firmy.`,
   ids: contactIds,
+  actions: {
+    email: "Napisz e-mail",
+    phone: `Zadzwoń: ${OPERATOR.phone.label}`,
+  },
   data: {
     label: "Dane",
     heading: "Dane kontaktowe: operator aplikacji.",
