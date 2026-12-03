@@ -44,6 +44,8 @@
   --accent-ink: oklch(48% 0.12 52);
   /* Jasny kasztan: wyłącznie „.horse” w logo na --primary-strong (4,88:1) */
   --accent-on-dark: oklch(80% 0.1 60);
+  /* Cynober marki z logo (koń i „.horse”); w prototypie strony głównej także kropki przy tekście. */
+  --brand: oklch(64.6% 0.217 34.3);
 
   --success: oklch(58% 0.13 150);
   --success-soft: oklch(94% 0.04 150);

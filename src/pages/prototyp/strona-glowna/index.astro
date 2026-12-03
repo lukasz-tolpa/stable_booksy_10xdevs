@@ -2,7 +2,7 @@
 /* eslint-disable astro/no-set-html-directive -- JSON-LD z naszych stałych; `jsonLd` zabezpiecza `</script>`. */
 // PROTOTYP — do wyrzucenia (gałąź `prototype/strona-glowna-seo`).
 // Pytanie: „Jak ułożyć i jak ma wyglądać strona główna, żeby rankowała i konwertowała?”
-// Trzy warianty na jednej trasie, `?variant=A|B|C`, przełączane pływającym paskiem (tylko dev).
+// Cztery warianty na jednej trasie, `?variant=A|B|C|D`, przełączane pływającym paskiem (tylko dev).
 //
 // Treść i dane SEO wszystkich wariantów trzyma `./_content.ts` — ten plik po werdykcie idzie
 // do produkcji; warianty (`_Variant*.astro`), przełącznik i ta strona idą do kosza.
@@ -21,6 +21,7 @@ const VARIANTS = [
   { key: "A", name: "Produkt na pierwszym planie" },
   { key: "B", name: "Treść na pierwszym planie" },
   { key: "C", name: "Konwersja na pierwszym planie" },
+  { key: "D", name: "Dzień jako zegar (Awwwards)" },
 ] as const;
 
 const requested = Astro.url.searchParams.get("variant")?.toUpperCase();
