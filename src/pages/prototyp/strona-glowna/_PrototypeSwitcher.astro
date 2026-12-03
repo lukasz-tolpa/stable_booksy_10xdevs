@@ -1,7 +1,9 @@
 ---
 // PROTOTYP — do wyrzucenia. Pływający przełącznik wariantów (`?variant=`) i panel „stan SEO”.
-// Montowany tylko w trybie dev (warunek stoi w `index.astro`), więc nie trafia do zbudowanej strony.
+// Montowany tylko w trybie dev (warunek stoi w `_HomeDocument.astro`), więc nie trafia do zbudowanej strony.
 // Panel czyta gotowy dokument: to, co pokazuje, jest tym, co dostał robot — niczego nie liczy z plików.
+import { PROTO_BASE } from "./_routes";
+
 interface Props {
   variants: readonly { key: string; name: string }[];
   current: string;
@@ -19,13 +21,13 @@ const active = variants[index];
 <div class="proto" data-proto-root>
   <div class="proto__panel" id="proto-seo" data-proto-panel hidden></div>
   <div class="proto__bar" role="group" aria-label="Prototyp: warianty strony głównej">
-    <a href={`?variant=${at(-1)}`} data-proto="prev" aria-label="Poprzedni wariant (strzałka w lewo)">‹</a>
+    <a href={`${PROTO_BASE}?variant=${at(-1)}`} data-proto="prev" aria-label="Poprzedni wariant (strzałka w lewo)">‹</a>
     <span class="proto__label">
       <b>{active.key}</b>
       <span class="proto__name">{active.name}</span>
       <span class="proto__count">{index + 1}/{variants.length}</span>
     </span>
-    <a href={`?variant=${at(1)}`} data-proto="next" aria-label="Następny wariant (strzałka w prawo)">›</a>
+    <a href={`${PROTO_BASE}?variant=${at(1)}`} data-proto="next" aria-label="Następny wariant (strzałka w prawo)">›</a>
     <button type="button" data-proto="seo" aria-expanded="false" aria-controls="proto-seo">SEO</button>
   </div>
 </div>

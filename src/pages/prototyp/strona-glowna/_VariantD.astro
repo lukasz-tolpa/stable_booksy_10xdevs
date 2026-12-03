@@ -281,7 +281,7 @@ const year = new Date().getFullYear();
           <Shot shot={HERO.preview.stable} crop={1.1} cropWide={0.7} eager class="hero__window" />
         </div>
         <div class="hero__frame hero__frame--phone">
-          <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.6} eager class="hero__phone" />
+          <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.6} class="hero__phone" />
           {
             riderStep && (
               <Link link={riderStep.link} class="stamp">
@@ -1810,6 +1810,12 @@ const year = new Date().getFullYear();
   /* ── Nagłówek sekcji: etykieta na marginesie, tytuł od czwartej kolumny ─ */
   .sec {
     padding-block: var(--sp-section);
+    /* Sekcje pod zegarem dnia przeglądarka układa i maluje dopiero, gdy zbliżą się do ekranu —
+       na telefonie to mniej pracy wątku głównego przed pierwszą klatką z obrazem LCP.
+       Hero i `.day` tego nie mają: pierwsze jest na ekranie, drugie trzyma przyklejone zegary i strefy pory dnia.
+       `auto` zapamiętuje zmierzoną wysokość, więc przewijanie w górę nie skacze. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 1200px;
   }
   .sec--tint {
     background: var(--primary-soft);
@@ -2553,6 +2559,9 @@ const year = new Date().getFullYear();
     padding-block: var(--sp-section) clamp(3rem, 2rem + 4vw, 5rem);
     background: var(--night);
     color: var(--on-night);
+    /* Jak `.sec`: render dopiero przy ekranie. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 700px;
   }
   .closing__title {
     margin: 0;
@@ -2597,6 +2606,8 @@ const year = new Date().getFullYear();
     padding-block: 0 6rem;
     background: var(--night);
     color: var(--on-night);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 700px;
   }
   .foot__top {
     display: grid;
