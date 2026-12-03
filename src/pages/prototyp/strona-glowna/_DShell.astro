@@ -1,0 +1,610 @@
+---
+/* eslint-disable astro/no-set-html-directive -- JSON-LD z naszych stałych; `jsonLd` zabezpiecza `</script>`. */
+// PROTOTYP — do wyrzucenia. Rama podstrony wariantu D: <head> z SEO (noindex, jak cała trasa
+// prototypu), wspólny pasek, nagłówek strony z okruszkami i spisem treści, slot na treść,
+// „Zobacz też”, zamknięcie i stopka. Klasy treści są wspólne ze stroną główną D (`_d-system.css`),
+// więc strona podana w slocie składa się z tych samych klocków: `.sec`, `.feat`, `.rules`, `.faq__*`…
+import "@/styles/global.css";
+import "./_d-system.css";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { PRODUCT_NAME } from "@/lib/brand";
+import { OG_IMAGE, jsonLd } from "@/lib/seo/home";
+import BrandSprite from "./_brand.svg";
+import Link from "./_Link.astro";
+import Marked from "./_Marked.astro";
+import Navbar from "./_Navbar.astro";
+import { CLOSING, FOOTER, MAIN_ID, NAV, PLANNED, SITE_URL, type SectionKey, type SiteLink } from "./_content";
+import { PROTO_HOME, missingSubpages } from "./_routes";
+import { BRAND, SHELL, pad, split, stops, tidy } from "./_subpages/shell";
+
+interface Props {
+  /** Ta podstrona jako link z `_content.ts` (`PLANNED.*`): z niego adres kanoniczny i okruszki. */
+  page: SiteLink;
+  /** `<title>` — do ~60 znaków, fraza i marka. */
+  title: string;
+  /** Meta description — 140–160 znaków. */
+  description: string;
+  /** Jedyne H1 strony. „Kategoria: obietnica” dzieli się na nadtytuł i duży tytuł. */
+  heading: string;
+  /** Krótki napis nad H1 (mono, wersaliki). */
+  label?: string;
+  /** Akapit pod H1. */
+  lead?: string;
+  /** Spis treści: kotwice sekcji tej podstrony (`#…`). */
+  toc?: readonly SiteLink[];
+  /** Węzły JSON-LD tej strony (np. FAQPage) — dokładane do WebPage i BreadcrumbList. */
+  structuredData?: readonly Record<string, unknown>[];
+  /** Ciemne zamknięcie z wezwaniem — strony prawne go nie potrzebują. */
+  closing?: boolean;
+  /** Pasek „Zobacz też” z pozostałymi podstronami. */
+  related?: boolean;
+}
+
+const {
+  page,
+  title,
+  description,
+  heading,
+  label,
+  lead,
+  toc = [],
+  structuredData = [],
+  closing = true,
+  related = true,
+} = Astro.props;
+
+const site = new URL(SITE_URL);
+const home = new URL("/", site).href;
+const canonical = new URL(page.href, site).href;
+const imageUrl = new URL(OG_IMAGE.path, site).href;
+const graph = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${canonical}#webpage`,
+      url: canonical,
+      name: title,
+      description,
+      inLanguage: "pl-PL",
+      isPartOf: { "@id": `${home}#website` },
+      breadcrumb: { "@id": `${canonical}#breadcrumb` },
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${canonical}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: SHELL.homeCrumb, item: home },
+        { "@type": "ListItem", position: 2, name: page.label, item: canonical },
+      ],
+    },
+    ...structuredData,
+  ],
+};
+
+// Pasek jak na stronie głównej D: te same pozycje w tej samej kolejności, kotwice wracają na główną.
+const SECTIONS_ON_HOME: readonly SectionKey[] = [
+  "how",
+  "features",
+  "guarantees",
+  "audiences",
+  "pricing",
+  "start",
+  "faq",
+];
+const title_ = split(heading);
+const siblings = [PLANNED.forStables, PLANNED.forRiders, PLANNED.guide, PLANNED.contact].filter(
+  (link) => link.href !== page.href,
+);
+const year = new Date().getFullYear();
+const hasActions = Astro.slots.has("actions");
+---
+
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <!-- Tylko trasa prototypu: produkcyjna podstrona tego znacznika nie ma. -->
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:site_name" content={PRODUCT_NAME} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={imageUrl} />
+    <meta property="og:image:width" content={String(OG_IMAGE.width)} />
+    <meta property="og:image:height" content={String(OG_IMAGE.height)} />
+    <meta property="og:image:alt" content={OG_IMAGE.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" is:inline set:html={jsonLd(graph)} />
+    <meta name="color-scheme" content="light" />
+    <script is:inline>
+      document.documentElement.classList.add("js");
+    </script>
+    <link rel="icon" type="image/png" href="/favicon.png" sizes="32x32" />
+    <link rel="icon" type="image/png" href="/icon-512.png" sizes="512x512" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap"
+    />
+  </head>
+  <body>
+    <Navbar sections={SECTIONS_ON_HOME} cta="bar" order="page" home={PROTO_HOME}>
+      <Fragment slot="brand">
+        <span class="sr">{NAV.home.label}</span>
+        <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true"
+          ><use class="brand__on-light" href="#goh-mark-light"></use><use class="brand__on-dark" href="#goh-mark"
+          ></use></svg
+        >
+        <svg class="brand brand--word" viewBox={BRAND.word} aria-hidden="true"
+          ><use class="brand__on-light" href="#goh-word-light"></use><use class="brand__on-dark" href="#goh-word"
+          ></use></svg
+        >
+      </Fragment>
+    </Navbar>
+    <BrandSprite class="brand-sprite" width="0" height="0" aria-hidden="true" />
+
+    <main id={MAIN_ID} class="d">
+      <header class="ph" aria-labelledby="ph-h">
+        <div class="container-page ph__grid">
+          <nav class="crumbs" aria-label={SHELL.crumbsLabel}>
+            <ol class="crumbs__list">
+              <li><a href={PROTO_HOME} class="crumbs__link">{SHELL.homeCrumb}</a></li>
+              <li><span aria-current="page">{page.label}</span></li>
+            </ol>
+          </nav>
+          <div class="ph__copy">
+            {label && <p class="label ph__label">{label}</p>}
+            <h1 id="ph-h" class="ph__title">
+              {title_.head && <span class="ph__kicker">{tidy(title_.head)}</span>}
+              {title_.head && " "}
+              <span class="ph__main"
+                >{
+                  stops(title_.tail).map((part) => [part.text, part.stop && <span class:list={[part.stop]}>.</span>])
+                }</span
+              >
+            </h1>
+            {
+              lead && (
+                <p class="ph__lead">
+                  <Marked text={tidy(lead)} />
+                </p>
+              )
+            }
+            {
+              hasActions && (
+                <div class="ph__actions">
+                  <slot name="actions" />
+                </div>
+              )
+            }
+          </div>
+          <svg class="ph__mark" viewBox={BRAND.mark} aria-hidden="true" focusable="false"
+            ><use href="#goh-mark-light"></use></svg
+          >
+          {
+            toc.length > 0 && (
+              <nav class="toc" aria-label={SHELL.tocLabel}>
+                <p class="label toc__title">{SHELL.tocLabel}</p>
+                <ol class="toc__list">
+                  {toc.map((link, index) => (
+                    <li>
+                      <Link link={link} local class="toc__link">
+                        <span class="toc__n">{pad(index + 1)}</span>
+                        <span>{link.label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )
+          }
+        </div>
+      </header>
+
+      <slot />
+
+      {
+        related && siblings.length > 0 && (
+          <nav class="next" aria-label={SHELL.relatedLabel}>
+            <div class="container-page">
+              <p class="label next__title">{SHELL.relatedLabel}</p>
+              <ul class="next__list">
+                {siblings.map((link) => (
+                  <li>
+                    <Link link={link} class="next__link">
+                      <span class="next__label">{link.label}</span>
+                      <ArrowUpRight size={26} aria-hidden="true" className="next__arrow" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </nav>
+        )
+      }
+
+      {
+        closing && (
+          <section class="closing" data-zone="night" aria-labelledby="closing-h">
+            <div class="container-page">
+              <h2 id="closing-h" class="closing__title">
+                {stops(CLOSING.heading).map((part) => [
+                  part.text,
+                  part.stop && <span class:list={[part.stop]}>.</span>,
+                ])}
+              </h2>
+              <div class="closing__row">
+                <p class="closing__text">{tidy(CLOSING.text)}</p>
+                <div class="closing__actions">
+                  <Link link={CLOSING.cta} primary class="btn btn--light">
+                    {CLOSING.cta.label}
+                    <ArrowRight size={18} aria-hidden="true" />
+                  </Link>
+                  <p class="closing__rider">
+                    <span>{CLOSING.rider.lead}</span>
+                    <Link link={CLOSING.rider.link} class="ulink" />
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+        )
+      }
+    </main>
+
+    <footer class="d foot" data-zone="night">
+      <div class="container-page">
+        <div class="foot__top">
+          <div class="foot__about">
+            <div class="foot__logo">
+              <span class="sr">{NAV.home.label}</span>
+              <svg class="brand brand--foot" viewBox={BRAND.lockup} aria-hidden="true"
+                ><use href="#goh-word"></use><use href="#goh-mark"></use></svg
+              >
+            </div>
+            <p class="foot__brand">{tidy(FOOTER.brand)}</p>
+          </div>
+          <nav class="foot__nav" aria-label={FOOTER.navLabel}>
+            {
+              FOOTER.columns.map((column) => (
+                <div class="foot__col">
+                  <p class="label foot__title">{column.title}</p>
+                  <ul class="foot__links">
+                    {column.links.map((link) => (
+                      <li>
+                        <Link link={link} marker="dot" class="foot__link" />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            }
+          </nav>
+        </div>
+        <div class="foot__legal">
+          <div class="foot__facts">
+            <p class="foot__line">{FOOTER.operator.line}</p>
+            {
+              FOOTER.operator.details.map((line) => (
+                <p class="foot__line">
+                  <Marked text={tidy(line)} />
+                </p>
+              ))
+            }
+            <Link link={FOOTER.operator.link} class="foot__link foot__link--inline" />
+            {
+              missingSubpages().length > 0 && (
+                <p class="foot__line foot__legend">
+                  <span class="foot__dot" aria-hidden="true" />
+                  <span>{FOOTER.plannedNote}</span>
+                </p>
+              )
+            }
+          </div>
+          <p class="foot__line foot__copy">{FOOTER.copyright(year)}</p>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      // Menu mobilne otwiera i zamyka skrypt paska; tu tylko domykanie, którego tam nie ma:
+      // dotknięcie poza paskiem, wyjście fokusem i przewinięcie strony.
+      (() => {
+        const toggle = document.querySelector("[data-nav-toggle]");
+        const header = toggle?.closest("[data-nav]");
+        if (!toggle || !header) return;
+        const isOpen = () => toggle.getAttribute("aria-expanded") === "true";
+        let openedAt = 0;
+        toggle.addEventListener("click", () => {
+          openedAt = window.scrollY;
+        });
+        document.addEventListener("pointerdown", (event) => {
+          if (isOpen() && event.target instanceof Node && !header.contains(event.target)) toggle.click();
+        });
+        header.addEventListener("focusout", (event) => {
+          if (isOpen() && event.relatedTarget instanceof Node && !header.contains(event.relatedTarget)) toggle.click();
+        });
+        window.addEventListener(
+          "scroll",
+          () => {
+            if (!isOpen() || Math.abs(window.scrollY - openedAt) <= 48) return;
+            // Fokus nie może zostać w panelu, który znika.
+            const inside = header.contains(document.activeElement);
+            toggle.click();
+            if (inside) toggle.focus({ preventScroll: true });
+          },
+          { passive: true },
+        );
+      })();
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  html,
+  body {
+    margin: 0;
+    width: 100%;
+    min-height: 100%;
+  }
+  html {
+    background: var(--bg);
+  }
+  body {
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  main [id] {
+    scroll-margin-top: calc(var(--nav-h) + 16px);
+  }
+</style>
+
+<style>
+  /* Nagłówek podstrony: ta sama typografia co hero strony głównej D, o stopień ciszej,
+     bo podstrona ma dłuższe H1. Duży znak konia stoi po prawej jak ilustracja. */
+  .ph {
+    position: relative;
+    overflow: clip;
+    border-bottom: 1px solid var(--border);
+  }
+  .ph__grid {
+    display: grid;
+    gap: clamp(1.5rem, 1rem + 2vw, 2.5rem) var(--gap);
+    padding-block: clamp(1.25rem, 0.8rem + 1.5vw, 2rem) var(--sp-block);
+  }
+
+  .crumbs__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .crumbs__list li + li::before {
+    content: "/";
+    margin-right: 0.5rem;
+    color: var(--border-2);
+  }
+  .crumbs__link {
+    color: var(--muted);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--muted) 40%, transparent);
+    text-underline-offset: 0.22em;
+    transition:
+      color var(--dur-fast),
+      text-decoration-color var(--dur-fast);
+  }
+  .crumbs__link:hover {
+    color: var(--fg);
+    text-decoration-color: currentColor;
+  }
+  .crumbs [aria-current] {
+    color: var(--fg);
+    font-weight: 500;
+  }
+
+  .ph__copy {
+    max-width: 62rem;
+  }
+  .ph__label {
+    margin-bottom: 1.25rem;
+    color: var(--primary);
+  }
+  .ph__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 0.7rem + 4.6vw, 5.75rem);
+    font-weight: 800;
+    line-height: 0.98;
+    letter-spacing: -0.05em;
+    word-spacing: var(--ws);
+  }
+  .ph__kicker {
+    display: block;
+    margin-bottom: 0.55em;
+    font-size: max(0.34em, 1.15rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--primary);
+  }
+  .ph__main {
+    display: block;
+    text-wrap: balance;
+  }
+  .ph__lead {
+    max-width: 54ch;
+    margin: clamp(1.25rem, 0.9rem + 1.2vw, 2rem) 0 0;
+    font-size: clamp(1.075rem, 1rem + 0.4vw, 1.3rem);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .ph__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.75rem;
+    margin-top: clamp(1.5rem, 1.2rem + 1vw, 2.25rem);
+  }
+
+  /* Znak konia: ozdoba, nie treść — na telefonie go nie ma, od 900 px stoi w prawych kolumnach. */
+  .ph__mark {
+    display: none;
+  }
+
+  .toc {
+    display: grid;
+    gap: 0.875rem;
+    padding-top: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+    border-top: 1px solid var(--border);
+  }
+  .toc__title {
+    margin: 0;
+  }
+  .toc__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: none;
+  }
+  .toc :global(.toc__link) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    padding: 0 1.125rem 0 0.875rem;
+    border: 1px solid var(--border-2);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--fg);
+    font-size: var(--fs-small);
+    font-weight: 500;
+    text-decoration: none;
+    transition:
+      border-color var(--dur-fast),
+      background var(--dur-fast),
+      color var(--dur-fast);
+  }
+  .toc :global(.toc__link:hover) {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .toc__n {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--primary);
+  }
+
+  @media (width >= 900px) {
+    .ph__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      align-items: end;
+    }
+    .crumbs,
+    .toc {
+      grid-column: 1 / -1;
+    }
+    .ph__copy {
+      grid-column: 1 / span 8;
+    }
+    .ph__mark {
+      display: block;
+      grid-column: 9 / -1;
+      justify-self: end;
+      width: 100%;
+      max-width: 24rem;
+      height: auto;
+      aspect-ratio: 565 / 364;
+      margin-bottom: 0.5rem;
+    }
+  }
+
+  /* „Zobacz też”: pozostałe podstrony jako duże wiersze — wyraźny następny krok bez wracania na górę. */
+  .next {
+    padding-block: var(--sp-block);
+    border-top: 1px solid var(--border);
+  }
+  .next__title {
+    margin: 0 0 1.25rem;
+  }
+  .next__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--fg);
+  }
+  .next__list li {
+    border-top: 1px solid var(--fg);
+  }
+  .next :global(.next__link) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 4.5rem;
+    padding-block: 1rem;
+    color: var(--fg);
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    text-decoration: none;
+    transition: color var(--dur-fast);
+  }
+  .next :global(.next__link:hover) {
+    color: var(--primary);
+  }
+  .next :global(.next__arrow) {
+    flex: none;
+    color: var(--brand);
+    transition: transform var(--dur-base) var(--ease);
+  }
+  .next :global(.next__link:hover .next__arrow),
+  .next :global(.next__link:focus-visible .next__arrow) {
+    transform: translate(0.25rem, -0.25rem);
+  }
+  @media (width >= 900px) {
+    .next__list {
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+      column-gap: var(--gap);
+    }
+    .next :global(.next__link) {
+      min-height: 7rem;
+      align-items: flex-end;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ph__mark {
+      animation: ph-arrive var(--dur-slow) var(--ease) 0.08s both;
+    }
+    @keyframes ph-arrive {
+      from {
+        opacity: 0;
+        transform: translateX(-1.5rem);
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .next :global(.next__arrow) {
+      transition: none;
+    }
+  }
+</style>

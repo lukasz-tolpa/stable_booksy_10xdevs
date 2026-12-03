@@ -32,7 +32,7 @@ export const SITE_URL = "https://getona.horse";
 export const OPEN_QUESTION_MARK = "[DO POTWIERDZENIA";
 
 /** Znacznik faktu, którego nie ma w repozytorium ani w odpowiedziach właściciela. */
-function todo(what: string): string {
+export function todo(what: string): string {
   return `${OPEN_QUESTION_MARK}: ${what}]`;
 }
 
@@ -129,7 +129,7 @@ export const CTA = {
 } as const satisfies Record<string, SiteLink>;
 
 /** Podstrony, których jeszcze nie ma (odpowiedź właściciela: wszystkie są planowane). */
-const PLANNED = {
+export const PLANNED = {
   forStables: { label: "Dla ośrodków", href: "/dla-osrodkow", planned: true, fallback: `#${AUDIENCE_IDS.stable}` },
   forRiders: { label: "Dla jeźdźców", href: "/dla-jezdzcow", planned: true, fallback: `#${AUDIENCE_IDS.rider}` },
   guide: { label: "Poradnik", href: "/poradnik", planned: true },

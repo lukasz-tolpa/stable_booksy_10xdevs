@@ -3,7 +3,10 @@
 // Link do podstrony, której jeszcze nie ma (`planned`), dostaje `data-planned="<docelowy adres>"`
 // i widoczne oznaczenie; dopóki podstrony nie ma, prowadzi do kotwicy `fallback`, jeśli ją ma.
 // `class` i reszta atrybutów trafiają na `<a>`, więc style wariantu (scoped) działają na linku.
+// W wariancie D i na jego podstronach planowany adres prowadzi do podstrony prototypu (`_routes.ts`),
+// a na podstronie kotwica `#…` wraca na stronę główną D — chyba że link ma `local`.
 import { FOOTER, type SiteLink } from "./_content";
+import { PROTO_HOME, isCurrent, onSubpage, routesActive, subpageFor } from "./_routes";
 
 interface Props {
   link: SiteLink;
@@ -18,21 +21,36 @@ interface Props {
   useFallback?: boolean;
   /** Główne wezwanie strony („Załóż konto ośrodka”) — do policzenia w panelu SEO. */
   primary?: boolean;
+  /** Kotwica `#…` wskazuje sekcję tej samej podstrony, a nie strony głównej. */
+  local?: boolean;
 }
 
-const { link, class: className, marker = "badge", useFallback = true, primary = false, ...rest } = Astro.props;
-const href = link.planned && useFallback && link.fallback ? link.fallback : link.href;
+const {
+  link,
+  class: className,
+  marker = "badge",
+  useFallback = true,
+  primary = false,
+  local = false,
+  ...rest
+} = Astro.props;
+const subpage = routesActive(Astro.url) ? subpageFor(link.href) : null;
+const planned = Boolean(link.planned) && !subpage;
+const target = subpage ?? (planned && useFallback && link.fallback ? link.fallback : link.href);
+const href = target.startsWith("#") && !local && onSubpage(Astro.url) ? `${PROTO_HOME}${target}` : target;
+const current = subpage !== null && isCurrent(subpage, Astro.url);
 ---
 
 <a
   href={href}
   class:list={[className]}
-  data-planned={link.planned ? link.href : undefined}
+  data-planned={planned ? link.href : undefined}
   data-cta={primary ? "primary" : undefined}
+  aria-current={current ? "page" : undefined}
   rel={link.external ? "noopener" : undefined}
   {...rest}
   ><slot>{link.label}</slot>{
-    link.planned && (
+    planned && (
       <span class:list={["proto-planned", `proto-planned--${marker}`]} title={`Podstrony ${link.href} jeszcze nie ma`}>
         <span class="proto-planned__text">{FOOTER.plannedNote}</span>
       </span>

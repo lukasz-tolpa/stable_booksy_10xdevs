@@ -18,9 +18,11 @@ interface Props {
   cta?: "menu" | "bar";
   /** Kolejność pozycji: `content` — jak w `NAV`, `page` — jak sekcje na stronie wariantu. */
   order?: "content" | "page";
+  /** Dokąd prowadzi logo — podstrony prototypu wracają nim na stronę główną wariantu. */
+  home?: string;
 }
 
-const { sections, cta = "menu", order = "content" } = Astro.props;
+const { sections, cta = "menu", order = "content", home = NAV.home.href } = Astro.props;
 const listed = NAV.items.filter((item) => sections.includes(item.section));
 const items =
   order === "page" ? [...listed].sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section)) : listed;
@@ -29,7 +31,7 @@ const items =
 <header class:list={["pnav", `pnav--cta-${cta}`]} data-nav>
   <a href={NAV.skip.href} class="pnav__skip">{NAV.skip.label}</a>
   <div class="container-page pnav__inner">
-    <a href={NAV.home.href} class="pnav__brand"><slot name="brand"><Logo surface="light" /></slot></a>
+    <a href={home} class="pnav__brand"><slot name="brand"><Logo surface="light" /></slot></a>
     <button type="button" class="pnav__toggle" data-nav-toggle aria-expanded="false" aria-controls="pnav-menu">
       <Menu size={22} aria-hidden="true" className="pnav__icon pnav__icon--open" />
       <X size={22} aria-hidden="true" className="pnav__icon pnav__icon--close" />

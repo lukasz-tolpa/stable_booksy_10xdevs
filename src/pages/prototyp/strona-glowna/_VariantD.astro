@@ -60,6 +60,7 @@ import {
   type SectionKey,
   type SiteLink,
 } from "./_content";
+import { missingSubpages } from "./_routes";
 
 /** Sekcje, które ten wariant rysuje — w kolejności na stronie; z nich bierze się numeracja. */
 const RENDERED: readonly SectionKey[] = ["how", "features", "guarantees", "audiences", "pricing", "start", "faq"];
@@ -826,10 +827,14 @@ const year = new Date().getFullYear();
           ))
         }
         <Link link={FOOTER.operator.link} class="foot__link foot__link--inline" />
-        <p class="foot__line foot__legend">
-          <span class="foot__dot" aria-hidden="true"></span>
-          <span>{FOOTER.plannedNote}</span>
-        </p>
+        {
+          missingSubpages().length > 0 && (
+            <p class="foot__line foot__legend">
+              <span class="foot__dot" aria-hidden="true" />
+              <span>{FOOTER.plannedNote}</span>
+            </p>
+          )
+        }
       </div>
       <p class="foot__line foot__copy">{FOOTER.copyright(year)}</p>
     </div>
