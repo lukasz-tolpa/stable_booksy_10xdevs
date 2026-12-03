@@ -171,8 +171,8 @@ export interface NavItem extends SiteLink {
 
 /**
  * Pasek: logo prowadzi do „/”, potem pozycje, „Zaloguj się” i jedno wezwanie (`CTA.primary`).
- * Dziś wszystkie pozycje to kotwice, bo podstron jeszcze nie ma; „Dla jeźdźców” przejdzie
- * na podstronę, gdy ta powstanie.
+ * Sekcje strony głównej są kotwicami; „Dla ośrodków” i „Dla jeźdźców” prowadzą na podstrony
+ * odbiorców (w wariancie D — na jego podstrony, w A–C — do sekcji odbiorców przez `fallback`).
  */
 export const NAV = {
   home: { label: PRODUCT_NAME, href: "/" },
@@ -185,6 +185,7 @@ export const NAV = {
     { label: "Jak to działa", href: anchor("how"), section: "how" },
     { label: "Cennik", href: anchor("pricing"), section: "pricing" },
     { label: "FAQ", href: anchor("faq"), section: "faq" },
+    { ...PLANNED.forStables, section: "audiences" },
     { ...PLANNED.forRiders, section: "audiences" },
   ] satisfies NavItem[],
   signIn: CTA.signIn,

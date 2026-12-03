@@ -134,11 +134,11 @@ const cost = split(PAGE.cost.heading);
           <p class="lead">{tidy(PAGE.roles.intro)}</p>
         </div>
       </div>
-      <div class="who">
+      <div class="who who--pair">
         <div class="who__lead">
           <h3 class="who__title">{tidy(PAGE.roles.lead.title)}</h3>
           <p class="who__text">{tidy(PAGE.roles.lead.text)}</p>
-          <Link link={PAGE.roles.lead.cta} primary class="btn btn--primary">
+          <Link link={PAGE.roles.lead.cta} primary class="btn btn--primary who__cta">
             {PAGE.roles.lead.cta.label}<ArrowRight size={18} aria-hidden="true" />
           </Link>
         </div>
@@ -212,3 +212,38 @@ const cost = split(PAGE.cost.heading);
     </div>
   </section>
 </DShell>
+
+<style>
+  /* Dwie perspektywy obok siebie, w równych kartach: jeździec (wypełniona, z wezwaniem)
+     i pensjonariusz (obrys) — zamiast karty i pojedynczego wiersza z pustką pod nim. */
+  .who--pair .who__rest {
+    display: grid;
+    border-bottom: 0;
+  }
+  .who--pair .who__item {
+    padding: clamp(1.5rem, 1rem + 2.4vw, 2.75rem);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-xl);
+  }
+  .who--pair .who__item-title {
+    font-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.5rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .who--pair .who__item-text {
+    max-width: 44ch;
+    margin-top: 1rem;
+    font-size: inherit;
+    color: inherit;
+  }
+  @media (width >= 900px) {
+    .who--pair {
+      align-items: stretch;
+    }
+    .who--pair .who__rest {
+      grid-column: 7 / -1;
+    }
+  }
+</style>

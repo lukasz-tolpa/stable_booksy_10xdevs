@@ -958,7 +958,7 @@ const year = new Date().getFullYear();
     let shown = null;
     let lastY = null;
     let lastTime = 0;
-    let active = -1;
+    let active = "";
     let day = null;
     let current = null;
 
@@ -1076,8 +1076,12 @@ const year = new Date().getFullYear();
         if (stage) scene.dataset.stage = stage;
         else delete scene.dataset.stage;
       }
-      if (at === active) return;
-      active = at;
+      // W nocy (na osi godzin) żaden krok nie trwa: wieczorny jest już za nami, poranny dopiero przed nami.
+      // Spis kroków nie wskazuje wtedy „teraz” — inaczej 19:40 świeciłoby się, gdy zegar pokazuje 2:00.
+      const now = stage ? -1 : at;
+      const key = `${String(at)}${stage}`;
+      if (key === active) return;
+      active = key;
       steps.forEach((el, index) => flag(el, "data-now", index === at));
       flag(scene, "data-words", !timed);
       flag(scene, "data-peak", step.hasAttribute("data-peak"));
@@ -1088,14 +1092,14 @@ const year = new Date().getFullYear();
       }
       lists.forEach((ticks) => {
         ticks.forEach((tick, index) => {
-          tick.toggleAttribute("data-on", index === at);
-          tick.toggleAttribute("data-done", index < at);
+          tick.toggleAttribute("data-on", index === now);
+          tick.toggleAttribute("data-done", index < at || (index === at && now === -1));
           // Zapowiedziana godzina (zapis na 11:00) jest oznaczona od zapisu do samej jazdy.
           const from = tick.dataset.bookedFrom;
           if (from !== undefined) tick.toggleAttribute("data-booked", at >= Number(from) && at <= index);
           const link = tick.querySelector("a");
           if (!link) return;
-          if (index === at) link.setAttribute("aria-current", "step");
+          if (index === now) link.setAttribute("aria-current", "step");
           else link.removeAttribute("aria-current");
         });
       });
@@ -3008,6 +3012,12 @@ const year = new Date().getFullYear();
     }
     /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń. */
     :global(html:not([data-hero]) .pnav) .brand--word {
+      display: none;
+    }
+  }
+  /* 1000–1099 px: sześć pozycji, „Zaloguj się” i wezwanie w jednym rzędzie — ze znaku zostaje sam koń. */
+  @media (1000px <= width < 1100px) {
+    :global(.pnav) .brand--word {
       display: none;
     }
   }
