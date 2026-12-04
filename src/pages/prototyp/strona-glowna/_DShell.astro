@@ -785,6 +785,14 @@ const hasVisual = Astro.slots.has("visual");
   .ph__visual {
     display: none;
   }
+  /* Kontakt: e-mail i telefon stoją w nagłówku — pierwszy ekran to od razu dane do kontaktu (na telefonie pod
+     wstępem, od 900 px obok tytułu). */
+  .ph__visual:has(> .tiles) {
+    display: block;
+  }
+  .ph__visual > :global(.tiles) {
+    margin-top: 0;
+  }
   /* Nadtytuł strony powtarza okruszki i początek H1 — na każdej szerokości wystarczą tamte dwa. */
   .ph__copy:has(.ph__kicker) .ph__label {
     display: none;
@@ -871,7 +879,6 @@ const hasVisual = Astro.slots.has("visual");
     .ph__grid:has(.toc):not(:has(.ph__visual))::after {
       content: "";
     }
-    /* Kontakt: wezwanie stoi pod leadem, jak na pozostałych podstronach — nie wisi samo w prawej połowie. */
     /* Zrzut z telefonu blisko skali 1:1 (390 px), żeby dało się go przeczytać. */
     .ph__visual {
       position: relative;
@@ -883,6 +890,22 @@ const hasVisual = Astro.slots.has("visual");
     .ph__visual :global(.pshot) {
       width: 100%;
       margin: 0;
+    }
+    /* Kontakt: tytuł w kolumnach 1–7, kafle e-maila i telefonu od 8. kolumny jeden nad drugim — prawa połowa
+       nagłówka nie stoi pusta, a dolna linia kafli kończy się na linii wstępu. */
+    .ph__grid:has(.ph__visual > .tiles) .ph__copy {
+      grid-column: 1 / span 7;
+    }
+    .ph__visual.ph__visual:has(> .tiles) {
+      grid-column: 8 / -1;
+      justify-self: stretch;
+      width: auto;
+    }
+    .ph__visual > :global(.tiles) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ph__visual > :global(.tiles) > :global(.tile) {
+      grid-column: auto;
     }
     /* Moment nocny (19:00, 19:20) stoi na polu nocy jak pierwszy kadr strony głównej: od ósmej kolumny za prawą
        krawędź ekranu, godzina w skali zegara, podpis w kroju nagłówków. Tło ma sam element (narzędzia kontrastu

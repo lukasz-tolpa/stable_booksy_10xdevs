@@ -75,7 +75,7 @@ export const CONTACT = {
   },
   data: {
     label: "Dane",
-    heading: "Dane kontaktowe: e-mail, telefon i firma.",
+    heading: "Dane firmy: kto prowadzi aplikację.",
     email: { label: "E-mail", value: OPERATOR.email },
     phone: {
       label: "Telefon",
