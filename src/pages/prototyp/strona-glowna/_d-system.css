@@ -958,7 +958,7 @@ main.d .sec__label {
   font-size: clamp(2.1rem, 0.7rem + 4vw, 5rem);
   font-weight: 800;
   line-height: 0.96;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.04em;
   word-spacing: var(--ws);
   text-wrap: balance;
 }
@@ -1424,7 +1424,7 @@ main.d .dl .dl__shot.pshot--whole {
     margin-inline-start: calc(16 / 390 * 100cqw);
   }
   main.d .dl .dl__shot.pshot--whole + .dl__art {
-    margin-top: calc(-0.03 * (100% + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad))));
+    margin-top: calc(-0.08 * (100% + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad))));
   }
 }
 /* Kotwica momentu (spis, wiersze funkcji ze strony głównej) ląduje pod paskami: treść wiersza zaczyna się tam, gdzie
@@ -1872,6 +1872,13 @@ main.d .prose .doc__shot {
      a nie do końca miary tekstu; akapity, listy i podtytuły zostają w mierze 33em. */
   .doc__body:has(> h2 > .doc__hn) {
     max-width: none;
+  }
+  /* Poradnik: linię pod nagłówkiem ze spisem obok tytułu dostaje pierwsza sekcja — pod linią krótki odstęp linii
+     sekcji (`--rule-gap` z `.sec--ruled`), nad nią odstęp nagłówka; inaczej linia wisiała w połowie drogi. */
+  /* Między nagłówkiem a sekcją stoi rząd sekcji podstrony (`.where`, przyklejony, bez wysokości w przepływie). */
+  main.d .ph:has(.toc):not(:has(.ph__visual)) + .sec,
+  main.d .ph:has(.toc):not(:has(.ph__visual)) + .where + .sec {
+    padding-top: clamp(1.75rem, 1rem + 2vw, 2.75rem);
   }
   .doc__body:has(> h2 > .doc__hn) > :not(h2) {
     max-width: calc(33em + var(--list-indent));

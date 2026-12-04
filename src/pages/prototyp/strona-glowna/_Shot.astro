@@ -86,15 +86,7 @@ const crops = [
   style={crops.length > 0 ? crops.join(";") : undefined}
   {...rest}
 >
-  {
-    frame === "window" && (
-      <span class="pshot__bar" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
-    )
-  }
+  {frame === "window" && <span class="pshot__bar" aria-hidden="true" />}
   <div class="pshot__view">
     <picture>
       {
@@ -130,18 +122,13 @@ const crops = [
     border: 7px solid var(--fg);
     border-radius: 30px;
   }
+  /* Pas okna przeglądarki: gładki, z linią pod spodem — bez trzech „świateł”, jak każda krawędź strony rysowana
+     jedną linią; zrzut i tak mówi „aplikacja”. Wysokość jak z kropkami (30 px), więc kadry się nie przesuwają. */
   .pshot__bar {
-    display: flex;
-    gap: 6px;
-    padding: 10px 12px;
+    display: block;
+    min-height: 30px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
-  }
-  .pshot__bar i {
-    width: 9px;
-    height: 9px;
-    border-radius: 999px;
-    background: var(--border-2);
   }
   /* Zrzut zawsze wypełnia szerokość ramki; kadr ucina go tylko od dołu (`max-height`,
      nie `object-fit: cover`, bo cover ucinałby boki niskich zrzutów). */
