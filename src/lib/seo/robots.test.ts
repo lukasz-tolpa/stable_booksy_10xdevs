@@ -1,11 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { isInSitemap, robotsTxt } from "@/lib/seo/robots";
+import { isInSitemap, robotsTxt, sitemapUrl } from "@/lib/seo/robots";
 
 const SITE = "https://getona.horse";
 
 describe("isInSitemap", () => {
   it("wpuszcza stronę główną", () => {
     expect(isInSitemap(`${SITE}/`)).toBe(true);
+  });
+
+  it("wpuszcza podstrony strony głównej, z ukośnikiem na końcu i bez", () => {
+    for (const path of [
+      "/dla-osrodkow",
+      "/dla-jezdzcow",
+      "/poradnik",
+      "/kontakt",
+      "/regulamin",
+      "/polityka-prywatnosci",
+    ]) {
+      expect(isInSitemap(`${SITE}${path}`)).toBe(true);
+      expect(isInSitemap(`${SITE}${path}/`)).toBe(true);
+    }
+  });
+
+  it("podaje adresy jak adres kanoniczny: podstrony bez ukośnika na końcu, główną jako „/”", () => {
+    expect(sitemapUrl(`${SITE}/kontakt/`)).toBe(`${SITE}/kontakt`);
+    expect(sitemapUrl(`${SITE}/kontakt`)).toBe(`${SITE}/kontakt`);
+    expect(sitemapUrl(`${SITE}/`)).toBe(`${SITE}/`);
+  });
+
+  it("nie wpuszcza kopii podstron pod trasą prototypu", () => {
+    expect(isInSitemap(`${SITE}/prototyp/strona-glowna/kontakt/`)).toBe(false);
   });
 
   it("nie wpuszcza logowania, rejestracji ani potwierdzenia e-maila", () => {

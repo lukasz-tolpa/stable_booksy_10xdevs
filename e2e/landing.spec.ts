@@ -197,6 +197,26 @@ test("roboty widzą tylko publiczną część strony", async ({ page, request })
     await expect(robotsMeta).toHaveCount(0);
   });
 
+  await test.step("podstrony strony głównej nie mają zakazu indeksowania, a adres kanoniczny to ich adres", async () => {
+    if (!astroConfig.site) throw new Error("Brak `site` w astro.config.mjs.");
+    for (const path of [
+      "/dla-osrodkow",
+      "/dla-jezdzcow",
+      "/poradnik",
+      "/kontakt",
+      "/regulamin",
+      "/polityka-prywatnosci",
+    ]) {
+      const response = await page.goto(path);
+      expect(response?.status(), `${path} odpowiada`).toBe(200);
+      await expect(robotsMeta).toHaveCount(0);
+      await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
+        "href",
+        new URL(path, astroConfig.site).href,
+      );
+    }
+  });
+
   await test.step("logowanie ma zakaz indeksowania i tytuł „Logowanie – getona.horse”", async () => {
     await page.goto("/auth/signin");
     await expect(robotsMeta).toHaveAttribute("content", "noindex, follow");

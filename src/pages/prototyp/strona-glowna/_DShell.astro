@@ -10,6 +10,7 @@ import "./_d-system.css";
 import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { OG_IMAGE, jsonLd } from "@/lib/seo/home";
+import { requireSite } from "@/lib/seo/site";
 import BrandSprite from "./_brand.svg";
 import Art from "./_Art.astro";
 import Fonts from "./_Fonts.astro";
@@ -30,7 +31,7 @@ import {
   type SectionKey,
   type SiteLink,
 } from "./_content";
-import { PROTO_HOME, missingSubpages } from "./_routes";
+import { PROTO_HOME, missingSubpages, onPublicSubpage } from "./_routes";
 import { BRAND, SHELL, pad, split, stops, tidy } from "./_subpages/shell";
 
 interface Props {
@@ -106,7 +107,10 @@ const stamp = (() => {
   return null;
 })();
 
-const site = new URL(SITE_URL);
+// Pod docelowym adresem (`/kontakt`…) strona jest indeksowana, a adresy biorą się z `site` w astro.config.mjs;
+// kopia pod trasą prototypu zostaje z `noindex` i adresami domeny docelowej.
+const indexable = onPublicSubpage(Astro.url);
+const site = indexable ? requireSite(Astro.site, "podstrona nie zbuduje adresów") : new URL(SITE_URL);
 const home = new URL("/", site).href;
 const canonical = new URL(page.href, site).href;
 const imageUrl = new URL(OG_IMAGE.path, site).href;
@@ -162,8 +166,8 @@ const hasVisual = Astro.slots.has("visual");
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <!-- Tylko trasa prototypu: produkcyjna podstrona tego znacznika nie ma. -->
-    <meta name="robots" content="noindex, follow" />
+    <!-- Tylko kopia pod trasą prototypu: podstrona pod docelowym adresem tego znacznika nie ma. -->
+    {!indexable && <meta name="robots" content="noindex, follow" />}
     {!notFound && <link rel="canonical" href={canonical} />}
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pl_PL" />
