@@ -150,7 +150,9 @@ main.d:focus {
 }
 /* Nad hero pasek nie ma tła ani linii — stoi na tej samej powierzchni co pierwszy ekran. */
 /* Dopóki widać wezwanie w hero, wezwanie w pasku jest obrysem: na ekranie jest jedno pełne. */
-:where(html:has(main.d)) .pnav .pnav__link[aria-current] {
+/* Podwójna klasa: reguła paska (scoped, `text-decoration: none`) ma tę samą wagę, a kolejność
+   arkuszy różni się między trasami — na podstronach bieżąca strona traciła podkreślenie. */
+:where(html:has(main.d)) .pnav .pnav__link.pnav__link[aria-current] {
   color: var(--fg);
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
@@ -164,11 +166,25 @@ html:not(.js):where(:has(main.d)) .pnav {
   :where(html:has(main.d)) .pnav .pnav__brand {
     min-height: 2.75rem;
   }
-  /* Przycisk menu to ikona ze słowem, bez obwódki. */
-  :where(html:has(main.d)) .pnav .pnav__toggle {
+  /* Przycisk menu to ikona ze słowem, bez obwódki (podwójna klasa — jak wyżej, wygrywa ze scoped). */
+  :where(html:has(main.d)) .pnav .pnav__toggle.pnav__toggle {
     border-color: transparent;
     background: transparent;
   }
+  /* Otwarte menu przyciemnia stronę pod sobą — nad nocą panel inaczej zlewa się z polem nocy.
+     Zasłona nie łapie dotyku, więc stuknięcie w stronę dalej zamyka menu. */
+  .js:where(:has(main.d)) .pnav[data-open]::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: -1;
+    height: 100dvh;
+    background: color-mix(in oklab, var(--fg) 45%, transparent);
+    pointer-events: none;
+  }
+
   :where(html:has(main.d)) .pnav--cta-bar .pnav__cta {
     min-height: 2.75rem;
     padding-inline: 0.85rem;
@@ -191,6 +207,12 @@ html:not(.js):where(:has(main.d)) .pnav {
   /* Bez JavaScriptu menu jest stale rozwinięte, więc pasek nie może się kleić do ekranu. */
   html:not(.js):where(:has(main.d)) .pnav {
     position: static;
+  }
+}
+/* Poniżej 900 px zrzut jest z telefonu: bez paska okna przeglądarki, zostaje karta z zaokrągleniem. */
+@media (width < 900px) {
+  main.d .pshot--responsive .pshot__bar {
+    display: none;
   }
 }
 @media (width < 430px) {

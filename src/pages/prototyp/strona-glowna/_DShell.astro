@@ -41,6 +41,8 @@ interface Props {
   related?: boolean;
   /** Zamknięcie innej strony niż ośrodkowa (np. jeźdźca): zdanie, główne wezwanie i odsyłacz pod nim. */
   closingCopy?: { text: string; cta: SiteLink; aside: { lead: string; link: SiteLink } };
+  /** Wezwanie w pasku — strona jeźdźca zaprasza do konta jeźdźca, nie ośrodka. */
+  navCta?: SiteLink;
 }
 
 const {
@@ -55,6 +57,7 @@ const {
   closing = true,
   related = true,
   closingCopy = { text: CLOSING.text, cta: CLOSING.cta, aside: { lead: CLOSING.rider.lead, link: CLOSING.rider.link } },
+  navCta = NAV.cta,
 } = Astro.props;
 
 const site = new URL(SITE_URL);
@@ -138,7 +141,7 @@ const hasVisual = Astro.slots.has("visual");
     <Fonts />
   </head>
   <body>
-    <Navbar sections={SECTIONS_ON_HOME} cta="bar" order="page" home={PROTO_HOME}>
+    <Navbar sections={SECTIONS_ON_HOME} cta="bar" order="page" home={PROTO_HOME} action={navCta}>
       <Fragment slot="brand">
         <span class="sr">{NAV.home.label}</span>
         <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true"
@@ -447,6 +450,8 @@ const hasVisual = Astro.slots.has("visual");
     font-size: max(0.34em, 1.15rem);
     line-height: 1.2;
     letter-spacing: -0.02em;
+    /* Odstęp słów liczony od rozmiaru nadtytułu — odziedziczony z tytułu byłby trzy razy za duży. */
+    word-spacing: var(--ws);
     color: var(--primary);
   }
   .ph__main {
@@ -614,14 +619,22 @@ const hasVisual = Astro.slots.has("visual");
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .ph__mark,
-    .ph__visual {
+    .ph__mark {
       animation: ph-arrive var(--dur-slow) var(--ease) 0.08s both;
+    }
+    /* Zrzut to największy element nagłówka: wjeżdża samym przesunięciem, widać go od pierwszej klatki. */
+    .ph__visual {
+      animation: ph-slide var(--dur-slow) var(--ease) 0.08s both;
     }
     @keyframes ph-arrive {
       from {
         opacity: 0;
         transform: translateX(-1.5rem);
+      }
+    }
+    @keyframes ph-slide {
+      from {
+        transform: translateX(1.5rem);
       }
     }
   }

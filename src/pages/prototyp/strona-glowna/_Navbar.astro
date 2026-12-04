@@ -9,7 +9,7 @@
 import { Menu, X } from "lucide-react";
 import Logo from "@/components/Logo.astro";
 import Link from "./_Link.astro";
-import { NAV, type SectionKey } from "./_content";
+import { NAV, type SectionKey, type SiteLink } from "./_content";
 
 interface Props {
   /** Sekcje, które wariant rysuje — pozycja prowadząca do sekcji spoza tej listy wypada. */
@@ -20,9 +20,11 @@ interface Props {
   order?: "content" | "page";
   /** Dokąd prowadzi logo — podstrony prototypu wracają nim na stronę główną wariantu. */
   home?: string;
+  /** Wezwanie w pasku; domyślnie `NAV.cta` (konto ośrodka). */
+  action?: SiteLink;
 }
 
-const { sections, cta = "menu", order = "content", home = NAV.home.href } = Astro.props;
+const { sections, cta = "menu", order = "content", home = NAV.home.href, action = NAV.cta } = Astro.props;
 const listed = NAV.items.filter((item) => sections.includes(item.section));
 const items =
   order === "page" ? [...listed].sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section)) : listed;
@@ -49,7 +51,7 @@ const items =
       </ul>
       <a href={NAV.signIn.href} class="pnav__link pnav__link--quiet">{NAV.signIn.label}</a>
     </nav>
-    <a href={NAV.cta.href} class="pnav__cta" data-cta="primary">{NAV.cta.label}</a>
+    <a href={action.href} class="pnav__cta" data-cta="primary">{action.label}</a>
   </div>
 </header>
 

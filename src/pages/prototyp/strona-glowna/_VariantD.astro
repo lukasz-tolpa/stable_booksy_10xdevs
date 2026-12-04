@@ -278,10 +278,10 @@ const year = new Date().getFullYear();
               </Link>
             )
           }
-          <Shot shot={HERO.preview.stable} crop={1.1} cropWide={0.7} eager class="hero__window" />
+          <Shot shot={HERO.preview.stable} crop={1.1} cropWide={0.47} shiftWide={0.278} eager class="hero__window" />
         </div>
         <div class="hero__frame hero__frame--phone">
-          <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.6} class="hero__phone" />
+          <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.25} class="hero__phone" />
           {
             riderStep && (
               <Link link={riderStep.link} class="stamp">
@@ -1524,6 +1524,19 @@ const year = new Date().getFullYear();
     :global(html[data-tone="night"] .pnav .pnav__menu) {
       border-bottom-color: var(--night-line);
       background: var(--night);
+    }
+    /* Otwarte menu przyciemnia stronę pod sobą — nad nocą panel inaczej zlewa się z polem nocy.
+       Zasłona nie łapie dotyku, więc stuknięcie w stronę dalej zamyka menu. */
+    :global(.js:where(:has(main.d)) .pnav[data-open]::after) {
+      content: "";
+      position: absolute;
+      top: 100%;
+      right: 0;
+      left: 0;
+      z-index: -1;
+      height: 100dvh;
+      background: color-mix(in oklab, var(--fg) 45%, transparent);
+      pointer-events: none;
     }
     /* Bez JavaScriptu menu jest stale rozwinięte, więc pasek nie może się kleić do ekranu. */
     :global(html:not(.js):where(:has(main.d)) .pnav) {
@@ -2851,7 +2864,7 @@ const year = new Date().getFullYear();
     /* „Jazda.” zatrzymuje się w jednym wierszu z cyframi zegara: na ekranie stoi „11:00 Jazda.”. */
     :global(.js) .step--peak {
       display: block;
-      min-height: 84svh;
+      min-height: 66svh;
       /* Skok do tego kroku kończy się, gdy słowo już stoi w wierszu cyfr (2 rem w głąb przyklejenia). */
       scroll-margin-top: calc(var(--face-top) - var(--step-pad) - 4.6rem);
     }
@@ -3227,6 +3240,12 @@ const year = new Date().getFullYear();
   }
   :global(.js:where(:has(main.d)) .pnav .pnav__menu) {
     overscroll-behavior: contain;
+  }
+  /* Poniżej 900 px zrzut jest z telefonu: bez paska okna przeglądarki, zostaje karta z zaokrągleniem. */
+  @media (width < 900px) {
+    .d :global(.pshot--responsive .pshot__bar) {
+      display: none;
+    }
   }
 
   /* ── Funkcje: godzina momentu jako kotwica wiersza ─────────────────────── */
