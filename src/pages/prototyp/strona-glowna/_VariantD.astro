@@ -188,6 +188,11 @@ const closingWords = [...steps].reverse().find((step) => step.abs === null)?.day
 const stepFor = (shot: DayShot | null): Step | undefined =>
   shot ? steps.find((step) => step.moment.shot?.desktop.src === shot.desktop.src) : undefined;
 const stableStep = stepFor(HERO.preview.stable);
+/** Krok dnia, który pokazuje ilustracja. */
+const artStep = (art: { moment?: string }): Step | undefined =>
+  art.moment ? steps.find((step) => step.moment.time === art.moment) : undefined;
+const stableArt = artStep(ART.stable);
+const riderArt = artStep(ART.rider);
 
 // Scena dnia to kolumna bloków: grupy kroków i — tam, gdzie między krokami mija noc — oś godzin.
 // Każdy blok leży na polu swojej pory dnia; granica pól nocy i dnia jest linią świtu.
@@ -681,24 +686,44 @@ const year = new Date().getFullYear();
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
               )}
-              <Art art={ART.stable} sizes="(width >= 900px) 40vw, 100vw" class="who__art" />
+              <div class="who__fig">
+                <Art art={ART.stable} sizes="(width >= 900px) 40vw, 100vw" />
+                {stableArt && (
+                  <Link link={stableArt.link} class="feat__when">
+                    <span class="feat__clock">{stableArt.face || stableArt.moment.time}</span>
+                    {stableArt.face && <span class="feat__day">{stableArt.day}</span>}
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                    <span class="sr">{tidy(stableArt.moment.title)}</span>
+                  </Link>
+                )}
+              </div>
             </div>
           )
         }
-        <div class="who__side">
-          <ul class="who__rest">
-            {
-              otherAudiences.map((item) => (
-                <li id={item.id} class="who__item">
-                  <h3 class="who__item-title">{tidy(item.title)}</h3>
-                  <p class="who__item-text">{tidy(item.text)}</p>
-                  {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
-                </li>
-              ))
-            }
-          </ul>
-          <Art art={ART.rider} sizes="(width >= 900px) 34vw, 100vw" class="who__art who__art--rider" />
-        </div>
+        <ul class="who__rest">
+          {
+            otherAudiences.map((item) => (
+              <li id={item.id} class="who__item">
+                <h3 class="who__item-title">{tidy(item.title)}</h3>
+                <p class="who__item-text">{tidy(item.text)}</p>
+                {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
+                {item.id === ART.rider.audience && (
+                  <div class="who__fig who__fig--row">
+                    <Art art={ART.rider} sizes="(width >= 900px) 34vw, 100vw" />
+                    {riderArt && (
+                      <Link link={riderArt.link} class="feat__when">
+                        <span class="feat__clock">{riderArt.face || riderArt.moment.time}</span>
+                        {riderArt.face && <span class="feat__day">{riderArt.day}</span>}
+                        <ArrowUpRight size={16} aria-hidden="true" />
+                        <span class="sr">{tidy(riderArt.moment.title)}</span>
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))
+          }
+        </ul>
       </div>
     </div>
   </section>
@@ -807,7 +832,7 @@ const year = new Date().getFullYear();
             <details class="faq__item" data-faq-item open={index === 0}>
               <summary class="faq__q">
                 <h3 class="faq__title" data-faq-question>
-                  {item.question}
+                  {tidy(item.question)}
                 </h3>
                 <span class="faq__icon">
                   <Plus size={20} aria-hidden="true" />
@@ -841,8 +866,8 @@ const year = new Date().getFullYear();
           </p>
         </div>
       </div>
+      <Art art={ART.night} sizes="(width >= 75rem) 72rem, 100vw" class="closing__art" />
     </div>
-    <Art art={ART.night} sizes="(width >= 100rem) 100rem, 100vw" class="closing__art" />
   </section>
 </main>
 
@@ -1295,9 +1320,23 @@ const year = new Date().getFullYear();
         if (tone === item.tone) continue;
         item.tone = tone;
         item.el.dataset.tone = tone;
-        item.layers.forEach((layer) => {
-          layer.inert = item.split && layer.dataset.layer !== tone;
-        });
+        const focusables = (layer) => [...layer.querySelectorAll("a[href], button")];
+        const shown = item.layers.filter((layer) => !item.split || layer.dataset.layer === tone);
+        for (const layer of item.layers) {
+          const hidden = !shown.includes(layer);
+          layer.inert = false;
+          if (hidden) {
+            const active = document.activeElement;
+            if (active && layer.contains(active) && shown[0]) {
+              focusables(shown[0])[focusables(layer).indexOf(active)]?.focus({ preventScroll: true });
+            }
+            layer.setAttribute("aria-hidden", "true");
+          } else layer.removeAttribute("aria-hidden");
+          for (const el of focusables(layer)) {
+            if (hidden) el.setAttribute("tabindex", "-1");
+            else el.removeAttribute("tabindex");
+          }
+        }
       }
 
       // Pasek jest nocny, gdy pole nocy sięga jego dolnej krawędzi — nad polem nocy nie stoi papierowy pasek.
@@ -2725,16 +2764,25 @@ const year = new Date().getFullYear();
     font-size: var(--fs-small);
     color: var(--muted);
   }
-  /* Ilustracje: ośrodek pod wezwaniem właściciela, jeździec pod listą pozostałych odbiorców. Tło ilustracji
-     to dokładnie papier strony, więc stoją bez ramki. */
-  .who :global(.who__art) {
-    display: block;
+  /* Ilustracje: ośrodek pod wezwaniem właściciela, jeździec w wierszu „Dla jeźdźca”. Tło ilustracji to
+     dokładnie papier strony, więc stoją bez ramki; pod każdą godzina momentu dnia, który pokazuje. */
+  .who__fig {
     margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
   }
-  .who :global(.who__art img) {
+  .who__fig--row {
+    margin-top: 1.5rem;
+  }
+  .who__fig :global(picture),
+  .who__fig :global(img) {
     display: block;
     width: 100%;
     height: auto;
+  }
+  .who__fig .feat__when {
+    margin-top: 0.5rem;
+  }
+  .who__item-title {
+    text-wrap: balance;
   }
 
   /* ── Cennik: liczba jest obrazem ──────────────────────────────────────── */
@@ -2918,9 +2966,6 @@ const year = new Date().getFullYear();
     padding-block: var(--sp-section) clamp(3rem, 2rem + 4vw, 5rem);
     background: var(--night);
     color: var(--on-night);
-    /* Jak `.sec`: render dopiero przy ekranie. */
-    content-visibility: auto;
-    contain-intrinsic-size: auto 700px;
   }
   .closing__title {
     margin: 0;
@@ -2956,21 +3001,19 @@ const year = new Date().getFullYear();
   .closing :global(.ulink) {
     color: var(--on-night);
   }
-  /* Stajnia nocą zamyka stronę: stoi na linii stopki (zamknięcie nie ma już dolnego odstępu), a tło
-     ilustracji to pole nocy. Boki gasną w pole, żeby nie było widać krawędzi obrazu. */
+  /* Stajnia nocą zamyka stronę: stoi na siatce (krawędzie budynku na kolumnach 1 i 12) i na linii stopki
+     (zamknięcie nie ma już dolnego odstępu); tło ilustracji to pole nocy. */
   .closing:has(:global(.closing__art)) {
     padding-bottom: 0;
   }
   .closing :global(.closing__art) {
     display: block;
-    max-width: 100rem;
-    margin: clamp(2.5rem, 1.5rem + 4vw, 5rem) auto 0;
+    margin-top: clamp(2.5rem, 1.5rem + 4vw, 5rem);
   }
   .closing :global(.closing__art img) {
     display: block;
     width: 100%;
     height: auto;
-    mask-image: linear-gradient(to right, transparent, var(--fg) 4%, var(--fg) 96%, transparent);
   }
   .closing :global(a:focus-visible),
   .foot :global(a:focus-visible) {
@@ -3349,7 +3392,7 @@ const year = new Date().getFullYear();
     .who__lead {
       grid-column: 1 / span 6;
     }
-    .who__side {
+    .who__rest {
       grid-column: 8 / -1;
     }
 
@@ -3381,7 +3424,7 @@ const year = new Date().getFullYear();
     }
 
     .closing__row {
-      align-items: end;
+      align-items: first baseline;
     }
     .closing__text {
       grid-column: 1 / span 6;
@@ -3894,7 +3937,29 @@ const year = new Date().getFullYear();
       --clock-size: min(var(--fs-face), 26svh);
     }
     .clock__ticks {
-      display: none;
+      margin-top: 0.75rem;
+    }
+    .tick__link {
+      min-height: 1.75rem;
+      padding-block: 0.25rem;
+    }
+    .tick__name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  @media (width >= 900px) and (width < 1200px) {
+    .tick__name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
   :global(.js:where(:has(main.d)) .pnav .pnav__menu) {

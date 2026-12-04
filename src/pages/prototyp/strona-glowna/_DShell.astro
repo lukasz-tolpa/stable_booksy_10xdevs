@@ -52,6 +52,8 @@ interface Props {
   structuredData?: readonly Record<string, unknown>[];
   /** Ciemne zamknięcie z wezwaniem — strony prawne go nie potrzebują. */
   closing?: boolean;
+  /** Stajnia nocą na linii stopki — tylko strony, które opowiadają dzień (dla ośrodków, dla jeźdźców). */
+  closingArt?: boolean;
   /** Pasek „Zobacz też” z pozostałymi podstronami. */
   related?: boolean;
   /** Zamknięcie innej strony niż ośrodkowa (np. jeźdźca): zdanie, główne wezwanie i odsyłacz pod nim. */
@@ -76,6 +78,7 @@ const {
   toc = [],
   structuredData = [],
   closing = true,
+  closingArt = false,
   related = true,
   closingCopy = { text: CLOSING.text, cta: CLOSING.cta, aside: { lead: CLOSING.rider.lead, link: CLOSING.rider.link } },
   navCta = NAV.cta,
@@ -370,8 +373,8 @@ const hasVisual = Astro.slots.has("visual");
                   </p>
                 </div>
               </div>
+              {closingArt && <Art art={ART.night} sizes="(width >= 75rem) 72rem, 100vw" class="closing__art" />}
             </div>
-            <Art art={ART.night} sizes="(width >= 100rem) 100rem, 100vw" class="closing__art" />
           </section>
         )
       }

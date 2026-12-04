@@ -742,16 +742,29 @@ export interface Art {
   widths: readonly number[];
   width: number;
   height: number;
+  /** Moment dnia (`time` z `HOW.moments`), który ilustracja pokazuje — pod nią stoi jego godzina jako link. */
+  moment?: string;
+  /** Odbiorca (`id` z `AUDIENCES`), w którego wierszu stoi ilustracja. */
+  audience?: string;
 }
 
-/** Ilustracje (płaskie, w palecie strony, bez tekstu). Dekoracyjne: stoją obok tekstu, który mówi to samo. */
+/** Ilustracje: wycinane, kanciaste płaszczyzny w języku znaku konia (terakota, papier, tusz), bez tekstu. Pora dnia
+    jest w samym obrazie — nocą światło w oknach boksów, rano długie cienie i łuna. Dekoracyjne: stoją obok tekstu,
+    który mówi to samo. */
 export const ART = {
-  /** Stajnia nocą — zamknięcie każdej strony, stoi na linii stopki. */
-  night: { name: "stajnia-noc", widths: [800, 1600, 2400], width: 2400, height: 845 },
-  /** Ośrodek rano: prowadzenie konia ze stajni. */
-  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 918 },
-  /** Jeździec na ujeżdżalni. */
-  rider: { name: "jezdziec-ujezdzalnia", widths: [640, 1280], width: 1280, height: 764 },
+  /** Stajnia nocą — zamknięcie strony głównej i stron dla odbiorców, stoi na linii stopki. */
+  night: { name: "stajnia-noc", widths: [800, 1600, 2400], width: 2400, height: 706 },
+  /** Ośrodek rano: wyprowadzenie konia ze stajni o 8:00. */
+  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 956, moment: "dziś, 8:00" },
+  /** Jazda o 11:00 — w wierszu „Dla jeźdźca”. */
+  rider: {
+    name: "jezdziec-ujezdzalnia",
+    widths: [640, 1280],
+    width: 1280,
+    height: 853,
+    moment: "11:00",
+    audience: AUDIENCE_IDS.rider,
+  },
 } as const satisfies Record<string, Art>;
 
 // ── Zamknięcie ───────────────────────────────────────────────────────────────

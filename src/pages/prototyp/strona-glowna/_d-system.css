@@ -796,14 +796,12 @@ main.d .sec__label {
 }
 .closing__art {
   display: block;
-  max-width: 100rem;
-  margin: clamp(2.5rem, 1.5rem + 4vw, 5rem) auto 0;
+  margin-top: clamp(2.5rem, 1.5rem + 4vw, 5rem);
 }
 .closing__art img {
   display: block;
   width: 100%;
   height: auto;
-  mask-image: linear-gradient(to right, transparent, var(--fg) 4%, var(--fg) 96%, transparent);
 }
 .closing a:focus-visible,
 .foot a:focus-visible {
@@ -983,7 +981,7 @@ main.d .sec__label {
   }
 
   .closing__row {
-    align-items: end;
+    align-items: first baseline;
   }
   .closing__text {
     grid-column: 1 / span 6;
