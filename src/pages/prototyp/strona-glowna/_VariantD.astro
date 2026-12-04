@@ -724,7 +724,7 @@ const year = new Date().getFullYear();
             { art: ART.rider, step: riderArt, mod: "who__fig--rider" },
           ].map(({ art, step, mod }) => (
             <div class:list={["who__fig", mod]}>
-              <Art art={art} sizes="(width >= 900px) 36vw, (width >= 640px) 46vw, 92vw" />
+              <Art art={art} sizes="(width >= 640px) 48vw, 92vw" />
               {step && (
                 <Link link={step.link} class="feat__when who__when">
                   {step.face && <span class="feat__day">{step.day}</span>}
@@ -1788,7 +1788,7 @@ const year = new Date().getFullYear();
   :global(html:not(.js):where(:has(main.d)) .pnav) {
     background: var(--bg);
   }
-  @media (width < 1000px) {
+  @media (width < 1280px) {
     :global(:where(html:has(main.d)) .pnav .pnav__brand) {
       min-height: 2.75rem;
     }
@@ -1811,6 +1811,7 @@ const year = new Date().getFullYear();
       left: 0;
       max-height: calc(100dvh - var(--nav-h));
       overflow: auto;
+      overscroll-behavior: contain;
       padding: 0.5rem 1.125rem 1.25rem;
       border-bottom: 1px solid var(--border);
       background: var(--bg);
@@ -1838,9 +1839,64 @@ const year = new Date().getFullYear();
       background: color-mix(in oklab, var(--fg) 45%, transparent);
       pointer-events: none;
     }
+  }
+  @media (width < 1000px) {
     /* Bez JavaScriptu menu jest stale rozwinięte, więc pasek nie może się kleić do ekranu. */
     :global(html:not(.js):where(:has(main.d)) .pnav) {
       position: static;
+    }
+  }
+  /* 1000–1279 px: sekcje, podstrony i konto nie mieszczą się w jednym rzędzie — pasek ma znak, wezwanie i przycisk
+     menu, a menu jest panelem pod przyciskiem, z poradnikiem i kontaktem. Reguły odwracają rząd paska od 1000 px
+     (scoped w `_Navbar.astro`), stąd powtórzone klasy. */
+  @media (1000px <= width < 1280px) {
+    :global(.js:where(:has(main.d)) .pnav .pnav__inner.pnav__inner) {
+      position: relative;
+    }
+    :global(.js:where(:has(main.d)) .pnav .pnav__brand.pnav__brand) {
+      margin-right: auto;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__toggle.pnav__toggle) {
+      order: 4;
+      display: inline-flex;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__menu.pnav__menu.pnav__menu) {
+      left: auto;
+      width: 22rem;
+      display: grid;
+      align-items: stretch;
+      gap: 2px;
+      padding: 0.5rem 1rem 1.25rem;
+      border: 1px solid var(--border);
+      border-top: 0;
+      border-radius: 0 0 var(--r-lg) var(--r-lg);
+    }
+    :global(html[data-tone="night"] .pnav.pnav .pnav__menu.pnav__menu.pnav__menu) {
+      border-color: var(--night-line);
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__list.pnav__list.pnav__list) {
+      display: grid;
+      margin: 0 0 6px;
+      padding: 0 0 6px;
+      border-bottom: 1px solid var(--pnav-rule, var(--border));
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__more.pnav__more) {
+      display: grid;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__alt.pnav__alt) {
+      display: flex;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav.pnav .pnav__menu .pnav__link) {
+      min-height: 46px;
+      padding: 8px 12px;
+      border-radius: var(--r);
+      font-size: 16px;
+      white-space: normal;
+    }
+    :global(
+      html:not([data-tone="night"]).js:where(:has(main.d)) .pnav .pnav__menu .pnav__link:not(.pnav__link--quiet, :hover)
+    ) {
+      color: var(--fg);
     }
   }
   @media (width < 430px) {
@@ -2055,6 +2111,41 @@ const year = new Date().getFullYear();
     text-underline-offset: 0.25em;
   }
 
+  /* Cały kadr — godzina i okno — prowadzi do tego samego momentu w scenie dnia: obraz, który wygląda na klikalny,
+     jest klikalny. */
+  .hero__frame--window {
+    position: relative;
+  }
+  .hero__frame--window .stamp::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  /* Opis momentu czyta się jak nagłówek pod godziną, nie jak przypis — także na telefonie. */
+  .hero__frame--window .stamp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero__preview .stamp {
+    margin-bottom: 0.75rem;
+  }
+  .hero__preview .stamp__title {
+    margin-top: 0.5rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.05rem, 0.55rem + 0.8vw, 1.375rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+    color: var(--on-night);
+  }
+  /* Poniżej 900 px wejście dla jeźdźca stoi zaraz pod wezwaniem ośrodka, przed polem nocy — nie pod zrzutem. */
+  @media (width < 900px) {
+    .hero__preview {
+      order: 1;
+    }
+  }
+
   /* Podstawa hero: dla kogo jest strona i osobne wejście dla jeźdźca. */
   .hero__base {
     display: flex;
@@ -2102,20 +2193,6 @@ const year = new Date().getFullYear();
       justify-content: flex-end;
       padding: 1.75rem 0 0 clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
       clip-path: inset(0 -100vmax 0 0);
-    }
-    /* Opis momentu czyta się jak nagłówek przy godzinie, nie jak przypis. */
-    .hero__preview .stamp {
-      margin-bottom: 0.75rem;
-    }
-    .hero__preview .stamp__title {
-      margin-top: 0.5rem;
-      font-family: var(--font-display);
-      font-size: clamp(1.05rem, 0.55rem + 0.8vw, 1.375rem);
-      font-weight: 800;
-      line-height: 1.12;
-      letter-spacing: -0.02em;
-      word-spacing: var(--ws);
-      color: var(--on-night);
     }
     /* Okno ośrodka stoi w skali 1:1 (zrzut ma 880 px) i wychodzi za prawą krawędź ekranu: odsłonięta część —
        kolumna godzin i limity miejsc — ma tekst tej samej wielkości co w aplikacji. */
@@ -2862,6 +2939,7 @@ const year = new Date().getFullYear();
   @media (width < 900px) {
     .who {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 0;
     }
     .who > :not(.who__fig) {
       grid-column: 1 / -1;
@@ -2875,6 +2953,15 @@ const year = new Date().getFullYear();
   @media (width < 640px) {
     .who {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* Od 640 px obrazy stykają się bez przerwy — jeden pas z jedną linią ziemi; podpisy zostają w swoich kolumnach. */
+  @media (width >= 640px) {
+    .who__fig--morning .feat__when {
+      margin-right: calc(var(--gap) / 2);
+    }
+    .who__fig--rider .feat__when {
+      margin-left: calc(var(--gap) / 2);
     }
   }
   .who__when-title {
@@ -3521,16 +3608,18 @@ const year = new Date().getFullYear();
     .who__lead {
       grid-column: 1 / span 5;
     }
-    /* Dwa obrazy poranka w jednym rzędzie: oba na 5 kolumnach (jedna skala koni) i oba stoją na dolnej
-       linii rzędu — ziemia i godziny na jednej wysokości, 08:00 po lewej, 10:15 po prawej. */
+    /* Dwa obrazy poranka to jeden pas na całą szerokość treści: każdy na 6 kolumnach (jedna skala koni), stykają się
+       w połowie odstępu kolumn, więc linia ziemi biegnie bez przerwy od 08:00 do 10:15. Oba od górnej linii rzędu. */
     .who__fig {
-      align-self: end;
+      align-self: start;
     }
     .who__fig--morning {
-      grid-column: 1 / span 5;
+      grid-column: 1 / span 6;
+      margin-right: calc(var(--gap) / -2);
     }
     .who__fig--rider {
-      grid-column: 8 / -1;
+      grid-column: 7 / -1;
+      margin-left: calc(var(--gap) / -2);
     }
     .who__rest {
       grid-column: 8 / -1;
@@ -3667,9 +3756,9 @@ const year = new Date().getFullYear();
       display: none;
     }
   }
-  /* 1000–1099 px: sześć pozycji, „Zaloguj się” i wezwanie w jednym rzędzie — ze znaku zostaje sam koń. */
+  /* 1000–1099 px bez JavaScriptu: sześć pozycji, „Zaloguj się” i wezwanie w jednym rzędzie — ze znaku zostaje sam koń. */
   @media (1000px <= width < 1100px) {
-    :global(.pnav) .brand--word {
+    :global(html:not(.js) .pnav) .brand--word {
       display: none;
     }
   }
@@ -3794,11 +3883,6 @@ const year = new Date().getFullYear();
     /* Podpis stoi pod godziną w skali zegara i mieści się w jednym wierszu. */
     .hero__frame--window .stamp__title {
       max-width: 24ch;
-    }
-  }
-  @media (width >= 900px) {
-    .hero__frame--window .stamp {
-      grid-template-columns: minmax(0, 1fr);
     }
   }
 

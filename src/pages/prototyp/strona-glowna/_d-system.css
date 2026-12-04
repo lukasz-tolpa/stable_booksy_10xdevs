@@ -272,7 +272,7 @@ html[data-peak] .pnav:not([data-open]) .pnav__cta:hover {
 html:not(.js):where(:has(main.d)) .pnav {
   background: var(--bg);
 }
-@media (width < 1000px) {
+@media (width < 1280px) {
   :where(html:has(main.d)) .pnav .pnav__brand {
     min-height: 2.75rem;
   }
@@ -309,6 +309,7 @@ html:not(.js):where(:has(main.d)) .pnav {
     left: 0;
     max-height: calc(100dvh - var(--nav-h));
     overflow: auto;
+    overscroll-behavior: contain;
     padding: 0.5rem 1.125rem 1.25rem;
     border-bottom: 1px solid var(--border);
     background: var(--bg);
@@ -325,9 +326,62 @@ html:not(.js):where(:has(main.d)) .pnav {
     border-bottom-color: var(--night-line);
     background: var(--night);
   }
+}
+@media (width < 1000px) {
   /* Bez JavaScriptu menu jest stale rozwinięte, więc pasek nie może się kleić do ekranu. */
   html:not(.js):where(:has(main.d)) .pnav {
     position: static;
+  }
+}
+/* 1000–1279 px: sekcje, podstrony i konto nie mieszczą się w jednym rzędzie — pasek ma znak, wezwanie i przycisk
+   menu, a menu jest panelem pod przyciskiem, z poradnikiem i kontaktem. Reguły odwracają rząd paska od 1000 px
+   (scoped w `_Navbar.astro`), stąd powtórzone klasy. */
+@media (1000px <= width < 1280px) {
+  .js:where(:has(main.d)) .pnav .pnav__inner.pnav__inner {
+    position: relative;
+  }
+  .js:where(:has(main.d)) .pnav .pnav__brand.pnav__brand {
+    margin-right: auto;
+  }
+  .js:where(:has(main.d)) .pnav.pnav .pnav__toggle.pnav__toggle {
+    order: 4;
+    display: inline-flex;
+  }
+  .js:where(:has(main.d)) .pnav.pnav .pnav__menu.pnav__menu.pnav__menu {
+    left: auto;
+    width: 22rem;
+    display: grid;
+    align-items: stretch;
+    gap: 2px;
+    padding: 0.5rem 1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-top: 0;
+    border-radius: 0 0 var(--r-lg) var(--r-lg);
+  }
+  html[data-tone="night"] .pnav.pnav .pnav__menu.pnav__menu.pnav__menu {
+    border-color: var(--night-line);
+  }
+  .js:where(:has(main.d)) .pnav.pnav .pnav__list.pnav__list.pnav__list {
+    display: grid;
+    margin: 0 0 6px;
+    padding: 0 0 6px;
+    border-bottom: 1px solid var(--pnav-rule, var(--border));
+  }
+  .js:where(:has(main.d)) .pnav.pnav .pnav__more.pnav__more {
+    display: grid;
+  }
+  .js:where(:has(main.d)) .pnav.pnav .pnav__alt.pnav__alt {
+    display: flex;
+  }
+  .js:where(:has(main.d)) .pnav.pnav.pnav .pnav__menu .pnav__link {
+    min-height: 46px;
+    padding: 8px 12px;
+    border-radius: var(--r);
+    font-size: 16px;
+    white-space: normal;
+  }
+  html:not([data-tone="night"]).js:where(:has(main.d)) .pnav .pnav__menu .pnav__link:not(.pnav__link--quiet, :hover) {
+    color: var(--fg);
   }
 }
 /* Poniżej 900 px zrzut jest z telefonu: bez paska okna przeglądarki, zostaje karta z zaokrągleniem. */
@@ -1181,9 +1235,9 @@ main.d .sec__label {
     display: none;
   }
 }
-/* 1000–1099 px: sześć pozycji, „Zaloguj się” i wezwanie w jednym rzędzie — ze znaku zostaje sam koń. */
+/* 1000–1099 px bez JavaScriptu: sześć pozycji, „Zaloguj się” i wezwanie w jednym rzędzie — ze znaku zostaje sam koń. */
 @media (1000px <= width < 1100px) {
-  .pnav .brand--word {
+  html:not(.js) .pnav .brand--word {
     display: none;
   }
 }
@@ -1393,6 +1447,22 @@ main.d .pshot--phone {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+/* Od 900 px kafle stoją na siatce strony: prawy od ósmej kolumny, jak lista pytań i treść sekcji. */
+@media (width >= 900px) {
+  .tiles {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .tile:nth-child(odd) {
+    grid-column: 1 / span 7;
+  }
+  .tile:nth-child(even) {
+    grid-column: 8 / -1;
+  }
+}
+/* Linia pod nagłówkiem podstrony należy do sekcji pod nią, jak linia sekcji: pod nią krótki odstęp. */
+.ph:not(:has(.toc)) + .sec {
+  padding-top: clamp(1.75rem, 1rem + 2vw, 2.75rem);
 }
 
 /* Linia dnia podstron (`_DayLine`, którego arkusz musi zostać pod 4 KB): „Koniec” stoi na linii pisma pierwszego

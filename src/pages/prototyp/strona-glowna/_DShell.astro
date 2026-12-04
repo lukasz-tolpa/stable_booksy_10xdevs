@@ -895,6 +895,7 @@ const hasVisual = Astro.slots.has("visual");
     }
     /* Zrzut z telefonu blisko skali 1:1 (390 px), żeby dało się go przeczytać. */
     .ph__visual {
+      position: relative;
       display: block;
       grid-column: 9 / -1;
       justify-self: end;
@@ -932,6 +933,17 @@ const hasVisual = Astro.slots.has("visual");
       background: var(--night);
       box-shadow: 0 0 0 100vmax var(--night);
       clip-path: inset(0 -100vmax 0 0);
+    }
+    /* Ze spisem treści pole kończy się na kresce spisu — ona jest dolną krawędzią nagłówka. */
+    .ph__grid:has(.toc) .ph__visual--night {
+      margin-bottom: calc(-1 * var(--ph-gap));
+    }
+    /* Cały kadr — godzina i zrzut — prowadzi do momentu w linii dnia: obraz, który wygląda na klikalny, jest klikalny. */
+    .ph__stamp::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
     }
     /* Telefon wychodzi spod dolnej krawędzi pola — jak okno na stronie głównej wychodzi za prawą krawędź
        ekranu. Ramka ma wysokość kadru (`cropWide` w `_Shot` kończy go na linii wiersza zrzutu) i stoi na
