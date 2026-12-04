@@ -1839,7 +1839,7 @@ const year = new Date().getFullYear();
   }
   /* 1000–1279 px: zamknięty pasek ma znak, przycisk menu, sześć sekcji z kreską bieżącej i wezwanie — w kolejności
      z DOM, więc tabulator idzie tak jak oko. „Menu” otwiera panel pod sobą, od lewej krawędzi treści (pod znakiem
-     i przyciskiem), z sekcjami, poradnikiem, kontaktem i kontem. Reguły odwracają rząd paska od 1000 px (scoped
+     i przyciskiem), tylko z tym, czego w pasku nie ma: poradnik, kontakt i konto — sekcje zostają w pasku. Reguły odwracają rząd paska od 1000 px (scoped
      w `_Navbar.astro`), stąd powtórzone klasy. */
   @media (1000px <= width < 1280px) {
     :global(.js:where(:has(main.d)) .pnav .pnav__inner.pnav__inner) {
@@ -1855,7 +1855,8 @@ const year = new Date().getFullYear();
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta) {
       margin-left: auto;
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu) {
+    :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu),
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
       position: static;
       display: flex;
       visibility: visible;
@@ -1869,10 +1870,14 @@ const year = new Date().getFullYear();
     :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu > :not(.pnav__list)) {
       display: none;
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
-      right: auto;
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__extra.pnav__extra) {
+      position: absolute;
+      top: 100%;
       left: 24px;
       width: 22rem;
+      max-height: calc(100dvh - var(--nav-h));
+      overflow: auto;
+      overscroll-behavior: contain;
       display: grid;
       align-items: stretch;
       gap: 2px;
@@ -1880,15 +1885,12 @@ const year = new Date().getFullYear();
       border: 1px solid var(--border);
       border-top: 0;
       border-radius: 0 0 var(--r-lg) var(--r-lg);
+      background: var(--bg);
+      box-shadow: var(--shadow-md);
     }
-    :global(html[data-tone="night"] .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
+    :global(html[data-tone="night"] .pnav.pnav[data-open] .pnav__extra.pnav__extra) {
       border-color: var(--night-line);
-    }
-    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__list.pnav__list.pnav__list) {
-      display: grid;
-      margin: 0 0 6px;
-      padding: 0 0 6px;
-      border-bottom: 1px solid var(--pnav-rule, var(--border));
+      background: var(--night);
     }
     :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__more.pnav__more) {
       display: grid;
@@ -1896,20 +1898,12 @@ const year = new Date().getFullYear();
     :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__alt.pnav__alt) {
       display: flex;
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav.pnav[data-open] .pnav__menu .pnav__link) {
+    :global(.js:where(:has(main.d)) .pnav.pnav.pnav[data-open] .pnav__extra .pnav__link) {
       min-height: 46px;
       padding: 8px 12px;
       border-radius: var(--r);
       font-size: 16px;
       white-space: normal;
-    }
-    :global(
-      html:not([data-tone="night"]).js:where(:has(main.d))
-        .pnav[data-open]
-        .pnav__menu
-        .pnav__link:not(.pnav__link--quiet, :hover)
-    ) {
-      color: var(--fg);
     }
   }
   @media (width < 430px) {

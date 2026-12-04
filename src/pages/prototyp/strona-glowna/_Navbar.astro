@@ -72,25 +72,30 @@ const items =
           })
         }
       </ul>
-      {
-        more.length > 0 && (
-          <ul class="pnav__more">
-            {more.map((link) => (
-              <li>
-                <Link link={link} marker="dot" class="pnav__link pnav__link--quiet" />
-              </li>
-            ))}
-          </ul>
-        )
-      }
-      <a href={NAV.signIn.href} class="pnav__link pnav__link--quiet">{NAV.signIn.label}</a>
-      {
-        alternate && (
-          <a href={alternate.href} class:list={["pnav__alt", alternate.href === CTA.rider.href && "pnav__alt--rider"]}>
-            {alternate.label}
-          </a>
-        )
-      }
+      <div class="pnav__extra">
+        {
+          more.length > 0 && (
+            <ul class="pnav__more">
+              {more.map((link) => (
+                <li>
+                  <Link link={link} marker="dot" class="pnav__link pnav__link--quiet" />
+                </li>
+              ))}
+            </ul>
+          )
+        }
+        <a href={NAV.signIn.href} class="pnav__link pnav__link--quiet">{NAV.signIn.label}</a>
+        {
+          alternate && (
+            <a
+              href={alternate.href}
+              class:list={["pnav__alt", alternate.href === CTA.rider.href && "pnav__alt--rider"]}
+            >
+              {alternate.label}
+            </a>
+          )
+        }
+      </div>
     </nav>
     <a href={action.href} class="pnav__cta" data-cta="primary">{action.label}</a>
   </div>
@@ -208,6 +213,11 @@ const items =
   }
   :global(.js) .pnav:not([data-open]) .pnav__menu {
     display: none;
+  }
+  /* Podstrony, konto i drugie wezwanie: zwykle część menu jak pozostałe pozycje; wariant D w pasku 1000–1279 px
+     robi z nich osobny panel, a sekcje zostają w pasku. */
+  .pnav__extra {
+    display: contents;
   }
   .pnav__list {
     display: grid;

@@ -768,8 +768,9 @@ export const ART = {
     phone: { name: "stajnia-noc-tel", widths: [640, 1280], width: 1280, height: 781 },
   },
   /** Ośrodek rano: ta sama stajnia co nocą (drzwi boksów z krzyżem, okna o czterech szybach), w dziennym świetle —
-      stajenny wyprowadza konia z boksu. W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. */
-  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 635, moment: "dziś, 08:00" },
+      stajenny wyprowadza Bellę z boksu. Ta sama Bella (maść i skala) co o 10:15, budynek bez podmurówki na jednej linii
+      ziemi, płaski cień w odcieniu z 10:15. W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. */
+  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 658, moment: "dziś, 08:00" },
   /** Przed jazdą, 10:15: Anna stoi przy osiodłanej Belli i sprawdza w telefonie swoje zapisy. Spokojny koń bez
       smug — galop i smugi znaku należą tylko do kulminacji „11:00 Jazda.”. Kadr przycięty do postaci (10% zapasu
       nad uszami konia), ta sama skala i ta sama ziemia co poranek; cień krótszy niż o 8:00. */
