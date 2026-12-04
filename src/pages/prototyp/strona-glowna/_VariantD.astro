@@ -3078,10 +3078,10 @@ const year = new Date().getFullYear();
     min-height: 2.75rem;
     margin: -0.85rem 0 -0.35rem;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--muted);
+    color: var(--fg);
     text-decoration: none;
   }
   .who__clock {
@@ -3736,10 +3736,13 @@ const year = new Date().getFullYear();
       grid-row: 2 / span 2;
     }
     .who__lead:has(> .who__when) .who__text {
-      grid-row: 1 / span 2;
+      grid-row: 1 / span 4;
     }
+    /* Wezwanie pod tytułem, w jego kolumnach: obie połowy wiersza kończą się na jednej wysokości, zamiast tekstu
+       i przycisku po prawej nad pustym polem pod tytułem. */
     .who__lead:has(> .who__when) > :global(.who__cta) {
-      grid-row: 3;
+      grid-column: 1 / span 6;
+      grid-row: 4;
     }
     /* Tekst i wezwanie właściciela od 9. kolumny — nad trzecim odbiorcą, więc sekcja ma tylko krawędzie 1, 5 i 9. */
     .who__text {

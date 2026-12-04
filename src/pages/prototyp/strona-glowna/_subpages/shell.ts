@@ -17,6 +17,13 @@ export const BRAND = { lockup: "101 222 1178 360", word: "101 259 617 255", mark
 /** Numer porządkowy w składzie „01”, „02”… */
 export const pad = (value: number): string => String(value).padStart(2, "0");
 
+/** Tytuł rozdziału dokumentu („1. Usługodawca i kontakt”) rozdzielony na numer w formie spisu treści („01”)
+    i nazwę — nagłówek i spis obok niego numerują rozdziały tak samo. Tytuł bez numeru zostaje cały. */
+export const chapter = (title: string): { n: string | null; name: string } => {
+  const match = /^(\d+)\.\s+(.+)$/.exec(title);
+  return match ? { n: pad(Number(match[1])), name: match[2] } : { n: null, name: title };
+};
+
 /** Moment dnia na podstronie: kotwica (ten sam numer co krok sceny dnia na stronie głównej), godzina
     jako tarcza („19:00” albo słowa „koniec miesiąca”) i podpis dnia — dziedziczony po ostatnim
     momencie, który go miał („19:40” to jeszcze „wczoraj”). */

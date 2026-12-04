@@ -517,12 +517,6 @@ export const AUDIENCES = {
       moment: "wczoraj, 19:00",
     },
     {
-      id: AUDIENCE_IDS.instructor,
-      title: "Dla instruktora jazdy konnej",
-      text: "Właściciel przekazuje Ci link z zaproszeniem, a Ty zakładasz własne konto, w którym masz swoje jazdy z listą jeźdźców i koni, zapisy do przyjęcia i podsumowanie miesiąca. Z uprawnieniem od właściciela układasz też grafik całego ośrodka.",
-      moment: "11:00",
-    },
-    {
       id: AUDIENCE_IDS.rider,
       title: "Dla jeźdźca",
       text: `Zakładasz jedno konto i zapisujesz się w każdym ośrodku, który korzysta z ${PRODUCT_NAME}. Widzisz wolne miejsca, stan swojego zapisu, przydzielonego konia i podsumowanie jazd w miesiącu.`,
@@ -531,9 +525,16 @@ export const AUDIENCES = {
       moment: "19:20",
     },
     {
+      id: AUDIENCE_IDS.instructor,
+      title: "Dla instruktora jazdy konnej",
+      text: "Właściciel przekazuje Ci link z zaproszeniem, a Ty zakładasz własne konto, w którym masz swoje jazdy z listą jeźdźców i koni, zapisy do przyjęcia i podsumowanie miesiąca. Z uprawnieniem od właściciela układasz też grafik całego ośrodka.",
+      moment: "11:00",
+    },
+    {
       id: AUDIENCE_IDS.boarder,
       title: "Dla pensjonariusza z własnym koniem",
       text: "Zapisujesz się na sloty treningowe na swoim koniu, widzisz zajętość placów i miesięczną opłatę za pensjonat.",
+      moment: "koniec miesiąca",
     },
   ] satisfies Audience[],
 } as const;
