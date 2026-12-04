@@ -48,8 +48,8 @@ const cost = split(PAGE.cost.heading);
   closingCopy={PAGE.closing}
   navCta={CTA.rider}
   visualMoment={{
-    // Ekran Anny z „Twoim zapisem” na 11:00 to jej moment (19:20), nie moment ośrodka, do którego należy zrzut.
-    moment: HOW.moments.find((m) => m.role === "rider"),
+    // Ekran Anny z „Twoim zapisem” na 11:00 pokazuje chwilę po przyjęciu zapisu: 19:40, jak na stronie głównej.
+    moment: HOW.moments.find((m) => m.time === "19:40"),
     href: `#${PAGE.ids.day}`,
   }}
 >
@@ -81,7 +81,7 @@ const cost = split(PAGE.cost.heading);
         </div>
       </div>
     </div>
-    <DayLine moments={PAGE.day.moments} extraShots={{ "19:20": { shot: HERO.preview.rider, crop: 1.1 } }} />
+    <DayLine moments={PAGE.day.moments} />
     <div class="container-page">
       <div class="start__cta">
         <Link link={CTA.rider} primary class="btn btn--primary">

@@ -205,6 +205,7 @@ const hasVisual = Astro.slots.has("visual");
       action={navCta}
       alternate={navCta.href === CTA.rider.href ? NAV.cta : CTA.rider}
       local={localSections}
+      more={[PLANNED.guide, PLANNED.contact]}
     >
       <Fragment slot="brand">
         <span class="sr">{NAV.home.label}</span>
@@ -516,6 +517,8 @@ const hasVisual = Astro.slots.has("visual");
         const zones = [...document.querySelectorAll("[data-zone='night']")];
         // Pozostałe główne wezwania w treści (przy sekcjach, w zamknięciu) — wezwanie z nagłówka ma `data-hero`.
         const pageCtas = [...document.querySelectorAll("main [data-cta='primary']")].filter((el) => el !== cta);
+        // Na telefonie wezwanie w pasku ma jeden wygląd (obrys): pełne są tylko wezwania w treści.
+        const narrow = window.matchMedia("(width < 640px)");
         let nav = 68;
         let queued = false;
         const measure = () => {
@@ -537,7 +540,7 @@ const hasVisual = Astro.slots.has("visual");
           root.toggleAttribute("data-top", window.scrollY < 8);
           root.toggleAttribute("data-hero", hero);
           // Główne wezwanie z treści na ekranie (pod „Dla kogo”, w cenniku, w zamknięciu): w pasku zostaje obrys, żeby nie stały dwa jednakowe pełne przyciski.
-          root.toggleAttribute("data-cta-near", near);
+          root.toggleAttribute("data-cta-near", narrow.matches || near);
           // Kulminacja linii dnia: koń w kolorze marki stoi na ekranie, więc znak w pasku gaśnie do tuszu.
           if (box) root.toggleAttribute("data-peak", box.top < window.innerHeight * 0.6 && box.bottom > nav);
           const tone = night ? "night" : "day";
@@ -850,11 +853,16 @@ const hasVisual = Astro.slots.has("visual");
     }
     .ph__grid:has(.toc):not(:has(.ph__visual)) .toc {
       grid-column: 8 / -1;
-      padding-top: 0;
+      align-self: stretch;
+      grid-template-rows: auto 1fr;
+      padding-top: 0.6rem;
       border-top: 0;
     }
+    /* Spis zaczyna się na linii nadtytułu i kończy na ostatnim wierszu wstępu: wiersze dzielą wysokość
+       nagłówka po równo, jak spis w książce. */
     .ph__grid:has(.toc):not(:has(.ph__visual)) .toc__list {
       grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: 1fr;
     }
     .ph__grid:has(.toc):not(:has(.ph__visual))::after {
       content: "";

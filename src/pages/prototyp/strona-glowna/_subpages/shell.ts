@@ -46,7 +46,7 @@ export const momentWhen = (moment: Moment): MomentWhen => {
 export const tidy = (text: string): string =>
   text
     .replace(/(?<=^|[\s(\u201e])(\d+)\s+(?=\p{L})/gu, "$1\u00a0")
-    .replace(/(?<=^|[\s(„])([aiouwz])\s+/gi, "$1 ")
+    .replace(/(?<=^|[\s(„])([aiouwz]|za|na|do|od|po|ze|we)\s+/gi, "$1 ")
     .replace(/\b([eE])-mail/g, "$1‑mail");
 
 /** Kropki w dużym nagłówku jako osobne znaki — CSS dosuwa je do liter (`.stop`, `.stop--in`). */

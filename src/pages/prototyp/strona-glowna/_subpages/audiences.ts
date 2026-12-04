@@ -40,7 +40,7 @@ const stableIds = {
 export const STABLES = {
   title: `Aplikacja dla stajni i szkółki jeździeckiej | ${PRODUCT_NAME}`,
   description: `Aplikacja dla stajni i program dla szkółki jeździeckiej: grafik, zapisy online, przydział koni, rozliczenia. ${String(PRICE.amount)} zł brutto miesięcznie, ${TRIAL}.`,
-  heading: "Dla ośrodków: grafik, zapisy i rozliczenia w jednym miejscu.",
+  heading: "Dla ośrodków: grafik jazd, zapisy online i rozliczenia bez zeszytu.",
   label: "Dla ośrodka i instruktora",
   lead: audience("dla-osrodkow").text,
   ids: stableIds,
@@ -141,7 +141,8 @@ export const RIDERS = {
     heading: "Twój dzień: od zapisu do jazdy.",
     intro:
       "Między zapisem a sprawdzeniem zapisu ośrodek przyjmuje Twój zapis i przydziela konia. Tak wygląda Twoja część dnia.",
-    moments: HOW.moments.filter((m) => m.role === "rider" || m.role === null),
+    // Część dnia jeźdźca i chwila, w której widzi „Twój zapis” (19:40, ośrodek przyjmuje zapis).
+    moments: HOW.moments.filter((m) => m.role === "rider" || m.role === null || m.time === "19:40"),
   },
   // Funkcje z perspektywy jeźdźca: te same fakty co w FEATURES (zapisy-online, przydzial-koni,
   // pensjonat-dla-koni), opowiedziane w drugiej osobie. Rozliczenia widzi tylko właściciel ośrodka, więc ich tu nie ma.
@@ -186,8 +187,9 @@ export const RIDERS = {
   },
   roles: {
     label: "Dla kogo",
-    heading: "Jeździec i pensjonariusz: wybierz swoją perspektywę.",
-    intro: "Jeździsz na koniach ośrodka albo na własnym koniu w pensjonacie — każdy widzi to, czego potrzebuje.",
+    heading: "Jeździec i pensjonariusz: na koniu ośrodka albo na własnym.",
+    intro:
+      "Każdy widzi to, czego potrzebuje: jeździec swoje zapisy i przydzielonego konia, pensjonariusz sloty treningowe na własnym koniu.",
     lead: { title: rider.title, text: rider.text, cta: riderCta },
     rest: [{ title: boarder.title, text: boarder.text }],
   },

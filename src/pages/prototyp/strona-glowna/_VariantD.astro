@@ -53,6 +53,7 @@ import {
   HOW,
   MAIN_ID,
   NAV,
+  PLANNED,
   PRICING,
   SECTIONS,
   START,
@@ -73,12 +74,12 @@ type Phase = (typeof TONES)[number];
 
 const hid = (key: SectionKey): string => `${SECTIONS[key]}-h`;
 const pad = (value: number): string => String(value).padStart(2, "0");
-/** Skład, nie treść: jednoliterowe słowo ani liczba („3 miesiące”) nie zostają na końcu wiersza, a „e-mail” nie
- *  łamie się na łączniku. */
+/** Skład, nie treść: jedno- i dwuliterowe przyimki („w”, „za”) ani liczba („3 miesiące”) nie zostają na końcu
+ *  wiersza, a „e-mail” nie łamie się na łączniku. */
 const tidy = (text: string): string =>
   text
     .replace(/(?<=^|[\s(\u201e])(\d+)\s+(?=\p{L})/gu, "$1\u00a0")
-    .replace(/(?<=^|[\s(\u201e])([aiouwz])\s+/gi, "$1\u00a0")
+    .replace(/(?<=^|[\s(\u201e])([aiouwz]|za|na|do|od|po|ze|we)\s+/gi, "$1\u00a0")
     .replace(/\b([eE])-mail/g, "$1\u2011mail");
 /** Nagłówek pocięty na kropkach: w ciasnym składzie kropka odstaje od litery („getona . horse”), więc dostaje własny element. */
 const stops = (text: string): { text: string; stop: string | null }[] => {
@@ -253,7 +254,7 @@ const year = new Date().getFullYear();
   // Strona otwiera się nad hero: pasek od pierwszej klatki ma stan, który główny skrypt potem tylko potwierdza.
   document.documentElement.setAttribute("data-hero", "");
 </script>
-<Navbar sections={RENDERED} cta="bar" order="page" alternate={CTA.rider}>
+<Navbar sections={RENDERED} cta="bar" order="page" alternate={CTA.rider} more={[PLANNED.guide, PLANNED.contact]}>
   <Fragment slot="brand">
     <span class="sr">{NAV.home.label}</span>
     <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true"
@@ -706,7 +707,7 @@ const year = new Date().getFullYear();
             { art: ART.rider, step: riderArt, mod: "who__fig--rider" },
           ].map(({ art, step, mod }) => (
             <div class:list={["who__fig", mod]}>
-              <Art art={art} sizes="(width >= 900px) 36vw, (width >= 640px) 46vw, 100vw" />
+              <Art art={art} sizes="(width >= 900px) 36vw, 46vw" />
               {step && (
                 <Link link={step.link} class="feat__when who__when">
                   {step.face && <span class="feat__day">{step.day}</span>}
@@ -1059,6 +1060,8 @@ const year = new Date().getFullYear();
       })
       .filter((entry) => entry.target);
     const still = matchMedia("(prefers-reduced-motion: reduce)");
+    // Na telefonie wezwanie w pasku ma jeden wygląd (obrys): pełne są tylko wezwania w treści.
+    const narrow = matchMedia("(width < 640px)");
     if (faces.length === 0 || steps.length === 0) return;
 
     const DAY = 1440;
@@ -1325,7 +1328,7 @@ const year = new Date().getFullYear();
       flag(
         root,
         "data-cta-near",
-        geo.ctas.some(([top, bottom]) => top >= y + geo.nav && bottom <= y + window.innerHeight),
+        narrow.matches || geo.ctas.some(([top, bottom]) => top >= y + geo.nav && bottom <= y + window.innerHeight),
       );
       const mark = y + geo.height * 0.4;
       let here = null;
@@ -2821,17 +2824,18 @@ const year = new Date().getFullYear();
   .who__fig {
     margin-top: 0.5rem;
   }
-  /* Na tablecie poranek już stoi w jednym rzędzie: dwa obrazy obok siebie, jak od 900 px — nie dwa pełne
+  /* Poniżej 900 px poranek też stoi w jednym rzędzie: dwa obrazy obok siebie, jak od 900 px — nie dwa pełne
      ekrany papieru jeden pod drugim. */
-  @media (640px <= width < 900px) {
+  @media (width < 900px) {
     .who {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .who > :not(.who__fig) {
       grid-column: 1 / -1;
     }
+    /* Obrazy od jednej górnej linii: podpisy mają różną liczbę wierszy, a ziemia ma być jedna. */
     .who__fig {
-      align-self: end;
+      align-self: start;
     }
   }
   .who__when-title {
@@ -3467,7 +3471,7 @@ const year = new Date().getFullYear();
       align-items: start;
     }
     .who__lead {
-      grid-column: 1 / span 6;
+      grid-column: 1 / span 5;
     }
     /* Dwa obrazy poranka w jednym rzędzie: oba na 5 kolumnach (jedna skala koni) i oba stoją na dolnej
        linii rzędu — ziemia i godziny na jednej wysokości, 08:00 po lewej, 11:00 po prawej. */

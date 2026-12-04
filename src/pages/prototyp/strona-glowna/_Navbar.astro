@@ -26,6 +26,8 @@ interface Props {
   alternate?: SiteLink;
   /** Pozycje, których sekcja jest też na tej podstronie: klucz sekcji → kotwica `#…` tej podstrony. */
   local?: Readonly<Partial<Record<SectionKey, string>>>;
+  /** Podstrony w rozwiniętym menu (poniżej 1000 px), pod kreską obok „Zaloguj się” — np. poradnik i kontakt. */
+  more?: readonly SiteLink[];
 }
 
 const {
@@ -36,6 +38,7 @@ const {
   action = NAV.cta,
   alternate,
   local = {},
+  more = [],
 } = Astro.props;
 const listed = NAV.items.filter((item) => sections.includes(item.section));
 const items =
@@ -69,6 +72,17 @@ const items =
           })
         }
       </ul>
+      {
+        more.length > 0 && (
+          <ul class="pnav__more">
+            {more.map((link) => (
+              <li>
+                <Link link={link} marker="dot" class="pnav__link pnav__link--quiet" />
+              </li>
+            ))}
+          </ul>
+        )
+      }
       <a href={NAV.signIn.href} class="pnav__link pnav__link--quiet">{NAV.signIn.label}</a>
       {
         alternate && (
@@ -223,6 +237,13 @@ const items =
   .pnav :global(.pnav__link--quiet) {
     color: var(--pnav-quiet);
   }
+  .pnav__more {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
   /* Jedyne wypełnione wezwanie paska. */
   .pnav__cta {
@@ -302,6 +323,10 @@ const items =
 
   /* Od 1000 px wszystko stoi w jednym rzędzie: logo, pozycje, „Zaloguj się”, wezwanie. */
   @media (width >= 1000px) {
+    /* Na szerokim ekranie podstrony są w stopce i w hero; pasek ma tylko sekcje. */
+    .pnav__more {
+      display: none;
+    }
     .pnav__inner {
       flex-wrap: nowrap;
       gap: 0 20px;
