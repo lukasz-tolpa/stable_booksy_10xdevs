@@ -49,14 +49,13 @@ export const PRICE = {
 const PRICE_LABEL = `${String(PRICE.amount)} zł`;
 const TRIAL_LABEL = `Pierwsze ${String(PRICE.trialMonths)} miesiące bezpłatnie`;
 
-/** Kto prowadzi serwis. Nazwa, adres strony, e-mail i telefon — ze strony devtosky.com. */
+/** Kto prowadzi serwis. Nazwa, adres strony, e-mail i telefon — ze strony devtosky.com. NIP-u i adresu siedziby
+    strona nie pokazuje (decyzja właściciela). */
 export const OPERATOR = {
   name: "Dev to Sky",
   url: "https://devtosky.com/",
   email: "hello@devtosky.com",
   phone: { label: "+48 503 525 003", href: "tel:+48503525003" },
-  taxId: todo("NIP"),
-  address: todo("adres siedziby"),
 } as const;
 
 // ── Linki ────────────────────────────────────────────────────────────────────
@@ -856,10 +855,9 @@ export const FOOTER = {
       links: [PLANNED.terms, PLANNED.privacy],
     },
   ] satisfies FooterColumn[],
-  /** Dane firmy pod kolumnami. NIP i adres czekają na potwierdzenie. */
+  /** Kto prowadzi serwis, pod kolumnami: zdanie i link do strony operatora. */
   operator: {
     line: `${PRODUCT_NAME} to produkt ${OPERATOR.name}.`,
-    details: [`NIP: ${OPERATOR.taxId}`, `Adres: ${OPERATOR.address}`],
     link: { label: "devtosky.com", href: OPERATOR.url, external: true } satisfies SiteLink,
   },
   /** Profile społecznościowe: prawdziwych nie ma, więc stopka nie pokazuje tej części. */

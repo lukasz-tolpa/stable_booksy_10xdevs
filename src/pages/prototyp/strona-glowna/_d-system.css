@@ -1576,22 +1576,6 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
     grid-column: 8 / -1;
   }
 }
-/* Kafel sam w rzędzie (dane firmy) bierze całą szerokość: jego linia u góry kończy się tam, gdzie linia pod nim. */
-@media (width >= 700px) {
-  .tile.tile--wide {
-    grid-column: 1 / -1;
-  }
-}
-/* Od 900 px treść kafla stoi od czwartej kolumny, pod tytułem sekcji; linie zostają na całej szerokości. */
-@media (width >= 900px) {
-  .tile.tile--wide {
-    grid-template-columns: subgrid;
-    column-gap: var(--gap);
-  }
-  .tile--wide > * {
-    grid-column: 4 / -1;
-  }
-}
 /* Linia pod nagłówkiem podstrony należy do sekcji pod nią, jak linia sekcji: pod nią krótki odstęp. */
 .ph:not(:has(.toc)) + .sec {
   padding-top: clamp(1.75rem, 1rem + 2vw, 2.75rem);

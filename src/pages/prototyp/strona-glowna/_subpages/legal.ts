@@ -37,8 +37,6 @@ const operatorLines = [
   `Nazwa: ${OPERATOR.name} (${OPERATOR.url}).`,
   `E-mail: ${OPERATOR.email}.`,
   `Telefon: ${OPERATOR.phone.label}.`,
-  `NIP: ${OPERATOR.taxId}.`,
-  `Adres siedziby: ${OPERATOR.address}.`,
 ] as const;
 
 // ── Regulamin ────────────────────────────────────────────────────────────────

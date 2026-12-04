@@ -921,13 +921,6 @@ const year = new Date().getFullYear();
     <div class="foot__legal">
       <div class="foot__facts">
         <p class="foot__line">{FOOTER.operator.line}</p>
-        {
-          FOOTER.operator.details.map((line) => (
-            <p class="foot__line">
-              <Marked text={tidy(line)} />
-            </p>
-          ))
-        }
         <Link link={FOOTER.operator.link} class="foot__link foot__link--inline" />
         {
           missingSubpages().length > 0 && (

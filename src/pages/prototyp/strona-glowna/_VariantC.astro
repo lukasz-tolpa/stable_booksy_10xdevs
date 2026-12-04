@@ -293,13 +293,6 @@ const year = new Date().getFullYear();
     </nav>
     <div class="foot__legal">
       <p class="foot__line">{FOOTER.operator.line}</p>
-      {
-        FOOTER.operator.details.map((line) => (
-          <p class="foot__line">
-            <Marked text={line} />
-          </p>
-        ))
-      }
       <p class="foot__line foot__copy">{FOOTER.copyright(year)}</p>
     </div>
   </div>

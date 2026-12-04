@@ -358,15 +358,6 @@ const isPrimary = (link: SiteLink): boolean => link.href === CTA.primary.href;
           <span>{FOOTER.operator.line}</span>
           <Link link={FOOTER.operator.link} class="footer__link footer__link--inline" />
         </p>
-        <ul class="footer__details">
-          {
-            FOOTER.operator.details.map((line) => (
-              <li>
-                <Marked text={line} />
-              </li>
-            ))
-          }
-        </ul>
       </div>
       <p class="footer__copy mono-nums">{FOOTER.copyright(year)}</p>
     </div>
@@ -1181,14 +1172,6 @@ const isPrimary = (link: SiteLink): boolean => link.href === CTA.primary.href;
     align-items: center;
     gap: 0 10px;
     margin: 0;
-  }
-  .footer__details {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 24px;
-    margin: 4px 0 0;
-    padding: 0;
-    list-style: none;
   }
   .footer__copy {
     margin: 0;
