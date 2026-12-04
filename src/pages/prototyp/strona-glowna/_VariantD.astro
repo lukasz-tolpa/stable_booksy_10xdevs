@@ -1789,7 +1789,8 @@ const year = new Date().getFullYear();
     border-bottom-color: var(--night-line);
   }
   :global(html[data-tone="night"] .pnav .pnav__link),
-  :global(html[data-tone="night"] .pnav .pnav__toggle) {
+  :global(html[data-tone="night"] .pnav .pnav__toggle),
+  :global(html[data-tone="night"] .pnav .pnav__over-btn) {
     color: var(--on-night);
   }
   :global(html[data-tone="night"] .pnav .pnav__link--quiet) {
@@ -1801,7 +1802,8 @@ const year = new Date().getFullYear();
   :global(html[data-tone="night"] .pnav .pnav__alt.pnav__alt--rider) {
     --pnav-alt: var(--on-night);
   }
-  :global(html[data-tone="night"] .pnav .pnav__link:hover) {
+  :global(html[data-tone="night"] .pnav .pnav__link:hover),
+  :global(html[data-tone="night"] .pnav .pnav__over-btn:hover) {
     background: var(--night-line);
     color: var(--on-night);
   }
@@ -1878,9 +1880,9 @@ const year = new Date().getFullYear();
       position: static;
     }
   }
-  /* 1000–1279 px: zamknięty pasek ma znak, przycisk menu, sześć sekcji z kreską bieżącej i wezwanie — w kolejności
-     z DOM, więc tabulator idzie tak jak oko. „Menu” otwiera panel pod sobą, od lewej krawędzi treści (pod znakiem
-     i przyciskiem), tylko z tym, czego w pasku nie ma: poradnik, kontakt i konto — sekcje zostają w pasku. Reguły odwracają rząd paska od 1000 px (scoped
+  /* 1000–1279 px: zamknięty pasek ma znak, sześć sekcji z kreską bieżącej, „Menu” ze strzałką w kółku i wezwanie —
+     w kolejności z DOM, więc tabulator idzie tak jak oko. „Menu” stoi na końcu sekcji, gdzie szuka się „więcej”,
+     i otwiera panel pod sobą (prawą krawędzią pod przyciskiem), tylko z tym, czego w pasku nie ma: poradnik, kontakt i konto — sekcje zostają w pasku. Reguły odwracają rząd paska od 1000 px (scoped
      w `_Navbar.astro`), stąd powtórzone klasy. */
   @media (1000px <= width < 1280px) {
     :global(.js:where(:has(main.d)) .pnav .pnav__inner.pnav__inner) {
@@ -1889,16 +1891,13 @@ const year = new Date().getFullYear();
     :global(.js:where(:has(main.d)) .pnav .pnav__brand.pnav__brand) {
       margin-right: 0;
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__toggle.pnav__toggle) {
-      order: 1;
-      display: inline-flex;
-    }
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta) {
       margin-left: auto;
     }
     :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu),
     :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
-      position: static;
+      position: relative;
+      flex: none;
       display: flex;
       visibility: visible;
       max-height: none;
@@ -1913,9 +1912,9 @@ const year = new Date().getFullYear();
     }
     :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__extra.pnav__extra) {
       position: absolute;
-      top: 100%;
-      left: 24px;
-      width: 22rem;
+      top: calc(50% + var(--nav-h) / 2);
+      right: 0;
+      width: 17rem;
       max-height: calc(100dvh - var(--nav-h));
       overflow: auto;
       overscroll-behavior: contain;

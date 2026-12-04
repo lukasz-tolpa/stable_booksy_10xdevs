@@ -5,8 +5,10 @@
 // „Zaloguj się” i jedno wezwanie. Wariant podaje, które sekcje rysuje i gdzie na telefonie
 // ma stać wezwanie. Poniżej 1000 px pozycje chowają się pod przyciskiem „Menu”:
 // Enter albo spacja otwiera, Tab wchodzi w pozycje, Escape zamyka i oddaje fokus przyciskowi.
+// Pasek z podstronami (wariant D) ma od 1000 do 1279 px drugi przycisk „Menu” — na końcu sekcji, przed panelem
+// z podstronami i kontem; widoczny jest zawsze tylko jeden z nich, oba otwierają to samo.
 // Bez JavaScriptu menu jest po prostu rozwinięte (klasę `js` dokłada `index.astro`).
-import { Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import Logo from "@/components/Logo.astro";
 import { homeRouteForRole, isUserRole } from "@/lib/auth/roles";
 import Link from "./_Link.astro";
@@ -96,8 +98,26 @@ const account: SiteLink | null = !user
             );
           })
         }
+        {
+          more.length > 0 && (
+            <li class="pnav__over">
+              <button
+                type="button"
+                class="pnav__over-btn"
+                data-nav-toggle
+                aria-expanded="false"
+                aria-controls="pnav-extra"
+                aria-label={here ? `${NAV.menuLabel}, ${here.label}` : undefined}
+                data-here={here ? "" : undefined}
+              >
+                <span class="pnav__over-label">{NAV.menuLabel}</span>
+                <ChevronDown size={20} aria-hidden="true" className="pnav__chev" />
+              </button>
+            </li>
+          )
+        }
       </ul>
-      <div class="pnav__extra">
+      <div id="pnav-extra" class="pnav__extra">
         {
           more.length > 0 && (
             <ul class="pnav__more">
@@ -141,37 +161,25 @@ const account: SiteLink | null = !user
 
 <script is:inline>
   (() => {
-    const toggle = document.querySelector("[data-nav-toggle]");
-    const header = toggle?.closest("[data-nav]");
-    const menu = toggle && document.getElementById(toggle.getAttribute("aria-controls") ?? "");
-    if (!toggle || !header || !menu) return;
+    const header = document.querySelector("[data-nav]");
+    const toggles = header ? [...header.querySelectorAll("[data-nav-toggle]")] : [];
+    if (!header || toggles.length === 0) return;
 
-    const isOpen = () => toggle.getAttribute("aria-expanded") === "true";
+    const isOpen = () => header.hasAttribute("data-open");
     const set = (open) => {
-      toggle.setAttribute("aria-expanded", String(open));
+      for (const toggle of toggles) toggle.setAttribute("aria-expanded", String(open));
       header.toggleAttribute("data-open", open);
     };
+    // Widoczny jest jeden przycisk naraz: przy znaku (telefon, tablet) albo na końcu sekcji (wariant D, 1000–1279 px).
+    const shown = () => toggles.find((toggle) => toggle.getClientRects().length > 0);
 
-    toggle.addEventListener("click", () => {
-      set(!isOpen());
-      // Gdy sekcje zostają w pasku, a panel pod „Menu” ma tylko resztę (wariant D, 1000–1279 px), fokus idzie
-      // od razu do panelu — bez sześciu linków paska po drodze.
-      const extra = menu.querySelector(".pnav__extra");
-      if (isOpen() && extra && getComputedStyle(extra).position === "absolute") extra.querySelector("a")?.focus();
-    });
-    // Shift+Tab z pierwszej pozycji panelu wraca do „Menu” — w DOM-ie przed panelem stoją linki sekcji paska.
-    menu.querySelector(".pnav__extra a")?.addEventListener("keydown", (event) => {
-      const extra = menu.querySelector(".pnav__extra");
-      if (event.key !== "Tab" || !event.shiftKey || !isOpen() || !extra) return;
-      if (getComputedStyle(extra).position !== "absolute") return;
-      event.preventDefault();
-      toggle.focus();
-    });
+    // Przycisk na końcu sekcji stoi w DOM-ie tuż przed panelem, więc Tab wchodzi w panel bez przeskoków fokusu.
+    for (const toggle of toggles) toggle.addEventListener("click", () => set(!isOpen()));
     // Escape zamyka menu z dowolnego miejsca paska i oddaje fokus przyciskowi.
     header.addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || !isOpen()) return;
       set(false);
-      toggle.focus();
+      shown()?.focus();
     });
     // Kotwica przewija stronę — menu nie może zostać nad treścią.
     header.addEventListener("click", (event) => {
@@ -310,6 +318,46 @@ const account: SiteLink | null = !user
     padding: 0 0 6px;
     list-style: none;
     border-bottom: 1px solid var(--pnav-rule, var(--border));
+  }
+
+  /* „Menu” na końcu sekcji (pasek z podstronami, 1000–1279 px): domyślnie go nie ma — pokazuje go reguła niżej. */
+  .pnav__over {
+    display: none;
+  }
+  .pnav__over-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 4px 4px 4px 8px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--pnav-quiet);
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .pnav__over-btn:hover {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  /* Strzałka w kółku, jak w rzędzie zegara i w rzędzie sekcji: przycisk czyta się jako „więcej”, nie jako całe menu. */
+  .pnav__over-btn :global(.pnav__chev) {
+    box-sizing: content-box;
+    flex: none;
+    padding: 7px;
+    border: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+    border-radius: 50%;
+    transition: transform 0.2s;
+  }
+  .pnav[data-open] .pnav__over-btn :global(.pnav__chev) {
+    transform: rotate(180deg);
   }
 
   /* Jedyne wypełnione wezwanie paska. */
@@ -467,6 +515,12 @@ const account: SiteLink | null = !user
        w rzędzie od 1000 px, a od 1280 px jeszcze poradnik i kontakt. */
     .pnav:has(.pnav__more) :global(.pnav__link) {
       padding-inline: 8px;
+    }
+    /* Do 1279 px podstrony i konto czekają w panelu pod „Menu” na końcu sekcji (tylko z JavaScriptem). */
+    @media (width < 1280px) {
+      :global(.js) .pnav__over {
+        display: flex;
+      }
     }
     .pnav__cta,
     .pnav--cta-bar .pnav__cta,

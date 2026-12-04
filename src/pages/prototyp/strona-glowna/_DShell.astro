@@ -433,14 +433,17 @@ const hasVisual = Astro.slots.has("visual");
       // Menu mobilne otwiera i zamyka skrypt paska; tu tylko domykanie, którego tam nie ma:
       // dotknięcie poza paskiem, wyjście fokusem i przewinięcie strony.
       (() => {
-        const toggle = document.querySelector("[data-nav-toggle]");
+        // Przycisków „Menu” może być dwa (przy znaku i na końcu sekcji paska); oba przełączają to samo menu.
+        const toggles = [...document.querySelectorAll("[data-nav-toggle]")];
+        const toggle = toggles[0];
         const header = toggle?.closest("[data-nav]");
         if (!toggle || !header) return;
-        const isOpen = () => toggle.getAttribute("aria-expanded") === "true";
+        const isOpen = () => header.hasAttribute("data-open");
         let openedAt = 0;
-        toggle.addEventListener("click", () => {
-          openedAt = window.scrollY;
-        });
+        for (const button of toggles)
+          button.addEventListener("click", () => {
+            openedAt = window.scrollY;
+          });
         document.addEventListener("pointerdown", (event) => {
           if (isOpen() && event.target instanceof Node && !header.contains(event.target)) toggle.click();
         });
@@ -498,7 +501,7 @@ const hasVisual = Astro.slots.has("visual");
             // Fokus nie może zostać w panelu, który znika.
             const inside = header.contains(document.activeElement);
             toggle.click();
-            if (inside) toggle.focus({ preventScroll: true });
+            if (inside) toggles.find((button) => button.getClientRects().length > 0)?.focus({ preventScroll: true });
           },
           { passive: true },
         );
