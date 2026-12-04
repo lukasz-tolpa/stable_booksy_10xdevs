@@ -1363,12 +1363,14 @@ main.d .pshot--phone {
     box-shadow: none;
   }
 }
-/* Telefon w linii dnia jest otwarty od dołu, jak w krokach strony głównej: góra z głośnikiem, boki ramki,
-   dół ekranu przechodzi w papier. */
+/* Telefon w linii dnia jak w krokach strony głównej: góra z głośnikiem; ucięty zrzut ma otwarty dół, który
+   przechodzi w papier, zrzut w całości stoi w zamkniętej ramce. */
 main.d .dl .dl__shot--phone {
+  box-shadow: none;
+}
+main.d .dl .dl__shot--phone:not(.pshot--whole) {
   border-bottom-width: 0;
   border-radius: 30px 30px 0 0;
-  box-shadow: none;
   mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 2rem), transparent);
 }
 main.d .dl .dl__shot--phone::before {
@@ -1382,9 +1384,11 @@ main.d .dl .dl__shot--phone::before {
 }
 @media (width < 900px) {
   main.d .dl .dl__shot {
+    box-shadow: none;
+  }
+  main.d .dl .dl__shot:not(.pshot--whole) {
     border-bottom-width: 0;
     border-radius: 30px 30px 0 0;
-    box-shadow: none;
     mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 2rem), transparent);
   }
   main.d .dl .dl__shot::before {

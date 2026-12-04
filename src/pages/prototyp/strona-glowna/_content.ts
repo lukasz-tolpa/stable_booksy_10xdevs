@@ -768,18 +768,28 @@ export const ART = {
     phone: { name: "stajnia-noc-tel", widths: [640, 1280], width: 1280, height: 781 },
   },
   /** Ośrodek rano: ta sama stajnia co nocą, z tego samego miejsca (widok z ukosa, dwuspadowy dach, cztery boksy
-      w tej samej kolejności), w dziennym świetle — stajenny wyprowadza Bellę z pierwszego boksu. W scenie dnia pod
-      krokiem 08:00: koń przydzielony, koń wychodzi. Ten sam kadr co 10:15, więc dzień czyta się jak poklatkowe
-      ujęcie jednego miejsca. */
-  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 547, moment: "dziś, 08:00" },
+      w tej samej kolejności), w niskim porannym słońcu: łuna na szczycie, długie cienie w prawo — stajenny
+      wyprowadza Bellę z pierwszego boksu. W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. Ten sam
+      kadr co 10:15, więc dzień czyta się jak poklatkowe ujęcie jednego miejsca, a godzinę niesie światło. Na telefonie
+      szczyt i dwa pierwsze boksy — postacie większe. */
+  stable: {
+    name: "osrodek-rano",
+    widths: [640, 1280],
+    width: 1280,
+    height: 575,
+    phone: { name: "osrodek-rano-tel", widths: [640, 1280], width: 1280, height: 841 },
+    moment: "dziś, 08:00",
+  },
   /** Przed jazdą, 10:15: przed tą samą stajnią (pierwszy boks pusty, Bella już wyszła) Anna stoi przy osiodłanej
       Belli i sprawdza w telefonie swoje zapisy. Spokojny koń bez smug — galop i smugi znaku należą tylko do
-      kulminacji „11:00 Jazda.”. Kadr i skala jak o 8:00; cień krótszy, bo słońce stoi wyżej. */
+      kulminacji „11:00 Jazda.”. Kadr i skala jak o 8:00; słońce stoi wyżej: szczyt bledszy, cienie krótkie, pod
+      nogami. */
   rider: {
     name: "jezdziec-przed-jazda",
     widths: [640, 1280],
     width: 1280,
-    height: 547,
+    height: 575,
+    phone: { name: "jezdziec-przed-jazda-tel", widths: [640, 1280], width: 1280, height: 841 },
     moment: "10:15",
   },
 } as const satisfies Record<string, Art>;

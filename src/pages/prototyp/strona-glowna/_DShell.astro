@@ -690,6 +690,10 @@ const hasVisual = Astro.slots.has("visual");
   .ph__grid:has(.toc)::after {
     content: none;
   }
+  /* Kontakt: nagłówek zamyka linia pod kaflami — linia nagłówka 40–80 px niżej byłaby podwójną kreską. */
+  .ph__grid:has(.ph__visual > .tiles)::after {
+    content: none;
+  }
   .ph__grid {
     --ph-pad: clamp(1.25rem, 0.8rem + 1.5vw, 2rem);
     --ph-gap: clamp(1.5rem, 1rem + 2vw, 2.5rem);
@@ -895,6 +899,11 @@ const hasVisual = Astro.slots.has("visual");
        nagłówka nie stoi pusta, a dolna linia kafli kończy się na linii wstępu. */
     .ph__grid:has(.ph__visual > .tiles) .ph__copy {
       grid-column: 1 / span 7;
+    }
+    /* Nadtytuł i górna linia kafli stoją na jednej linii na każdej szerokości (wyrównanie do dołu zostawiało przy
+       1100 px dziurę nad tytułem). */
+    .ph__grid:has(.ph__visual > .tiles) {
+      align-items: start;
     }
     .ph__visual.ph__visual:has(> .tiles) {
       grid-column: 8 / -1;
