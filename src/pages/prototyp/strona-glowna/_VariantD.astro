@@ -281,7 +281,7 @@ const year = new Date().getFullYear();
               </Link>
             )
           }
-          <Shot shot={HERO.preview.stable} crop={1.1} cropWide={0.47} shiftWide={0.278} eager class="hero__window" />
+          <Shot shot={HERO.preview.stable} crop={1.1} cropWide={0.405} shiftWide={0.278} eager class="hero__window" />
         </div>
       </div>
       <div class="hero__base">
@@ -350,7 +350,7 @@ const year = new Date().getFullYear();
                         >
                           <Link link={step.link} class="tick__link" aria-current={index === 0 ? "step" : undefined}>
                             <span class="tick__time">{step.moment.time}</span>
-                            <span class="sr">{tidy(step.moment.title)}</span>
+                            <span class="tick__name">{tidy(step.moment.title)}</span>
                           </Link>
                         </li>
                       ))}
@@ -450,7 +450,7 @@ const year = new Date().getFullYear();
                         <Shot
                           shot={step.moment.shot}
                           crop={1.25}
-                          cropWide={step.moment.shot === HERO.preview.stable ? 0.31 : 0.72}
+                          cropWide={step.moment.shot === HERO.preview.stable ? 0.212 : 0.72}
                           class="step__shot"
                         />
                       )}
@@ -1078,6 +1078,7 @@ const year = new Date().getFullYear();
       steps.forEach((el, index) => flag(el, "data-now", index === at));
       flag(scene, "data-words", !timed);
       flag(scene, "data-peak", step.hasAttribute("data-peak"));
+      flag(root, "data-peak", step.hasAttribute("data-peak"));
       if (!timed) {
         words.forEach((el) => {
           el.textContent = step.dataset.day ?? "";
@@ -1235,15 +1236,23 @@ const year = new Date().getFullYear();
         }
       });
 
+      // Rząd zegara pod paskiem zmienia ton, gdy linia świtu mija jego środek — pasek zmienia go razem z nim.
+      const navH = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
+      const row = tonal.find((item) => item.height > 0 && !item.split);
+      const lift = row ? row.stick + row.height / 2 - navH / 2 : 0;
+
       geo = {
         height,
-        nav: parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68,
+        nav: navH,
         read,
         steps: boxes,
         track,
         axes: stages,
         horizon: sky ? box(sky)[1] : Number.NEGATIVE_INFINITY,
-        zones: zones.map(box),
+        zones: zones.map((zone) => {
+          const [top, bottom] = box(zone);
+          return zone === sky ? [top, bottom - lift] : [top, bottom];
+        }),
         cta: cta ? box(cta)[1] : null,
         sections: sections.map((entry) => {
           const [top, bottom] = box(entry.target);
@@ -1356,6 +1365,9 @@ const year = new Date().getFullYear();
     --fs-hero: clamp(2.5rem, 0.6rem + 5.4vw, 6.5rem);
     --fs-display: clamp(2.75rem, 0.9rem + 7.6vw, 8rem);
     --fs-giant: clamp(4.75rem, 1.5rem + 13.5vw, 14rem);
+    /* Tarcza zegara: jedna skala dla każdej godziny w kroju zegara — scena, hero, linia dnia na podstronach;
+       „25:00” na stronie 404 to półtorej tej skali. */
+    --fs-face: clamp(5.5rem, 0.5rem + 9vw, 11rem);
     --sp-section: clamp(5rem, 3rem + 8vw, 10.5rem);
     --sp-block: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
     --gap: clamp(1rem, 0.5rem + 1.6vw, 2rem);
@@ -1809,7 +1821,8 @@ const year = new Date().getFullYear();
       grid-row: 1;
       padding-bottom: 1rem;
     }
-    /* Pole nocy sięga od paska do podstawy hero i za prawą krawędź ekranu; moment i okno stoją w nim na środku. */
+    /* Pole nocy to rama od górnej krawędzi siatki hero do jej podstawy i za prawą krawędź ekranu — z odstępem
+       od paska, więc wezwanie w pasku nie wisi nad jego krawędzią; moment i okno stoją w nim na środku. */
     .hero__preview {
       grid-column: 8 / -1;
       grid-row: 1;
@@ -1817,8 +1830,7 @@ const year = new Date().getFullYear();
       display: flex;
       flex-direction: column;
       justify-content: center;
-      margin-top: calc(var(--hero-pad) * -1);
-      padding: calc(var(--hero-pad) + 0.5rem) 0 2rem clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
+      padding: 1.75rem 0 2rem clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
       clip-path: inset(0 -100vmax 0 0);
     }
     /* Opis momentu czyta się jak nagłówek przy godzinie, nie jak przypis. */
@@ -1826,6 +1838,7 @@ const year = new Date().getFullYear();
       margin-bottom: 0.75rem;
     }
     .hero__preview .stamp__title {
+      margin-top: 0.5rem;
       font-family: var(--font-display);
       font-size: clamp(1.05rem, 0.55rem + 0.8vw, 1.375rem);
       font-weight: 800;
@@ -1846,7 +1859,8 @@ const year = new Date().getFullYear();
     }
     /* Pierwszy kadr dnia: godzina w skali zegara sceny, który przejmuje ją po pierwszym przewinięciu. */
     .hero__frame--window .stamp__face {
-      font-size: clamp(4rem, 0.5rem + 6.75vw, 8.25rem);
+      font-size: var(--fs-face);
+      letter-spacing: -0.05em;
     }
     .hero__base {
       grid-column: 1 / -1;
@@ -1903,7 +1917,7 @@ const year = new Date().getFullYear();
   .day {
     /* Zrzuty w skali 1:1 wychodzą za prawą krawędź ekranu — bez poziomego przewijania strony. */
     overflow-x: clip;
-    --clock-size: clamp(5.5rem, 0.5rem + 9vw, 11rem);
+    --clock-size: var(--fs-face);
     --clock-top: calc(var(--nav-h) + 2.5rem);
     /* Górna krawędź cyfr przyklejonego zegara: pod podpisem dnia. */
     --face-top: calc(var(--clock-top) + 1.475rem);
@@ -2921,6 +2935,30 @@ const year = new Date().getFullYear();
     .tick__link:hover {
       color: inherit;
     }
+    /* Lista godzin jest spisem treści sceny: przy godzinie stoi tytuł momentu — tymi samymi słowami co w spisie
+       na telefonie. Godziny mają stałą kolumnę, więc tytuły zaczynają się w jednej linii. */
+    .tick__time {
+      flex: none;
+      width: 8.5rem;
+    }
+    .tick__name {
+      overflow: hidden;
+      min-width: 0;
+      font-family: var(--font-body);
+      font-size: 0.8125rem;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tick__link:hover .tick__name {
+      text-decoration: underline;
+      text-underline-offset: 0.25em;
+    }
+    .tick[data-on] .tick__name {
+      font-weight: 600;
+    }
     /* Dotyk (tablet poziomo, laptop z ekranem dotykowym): wiersz listy godzin ma pełne 44 px. */
     @media (pointer: coarse) {
       .tick__link {
@@ -3237,12 +3275,12 @@ const year = new Date().getFullYear();
       visibility 0.2s;
   }
   @media (width >= 900px) {
-    /* Podpis okna łamie się w widocznej części okna — okno wychodzi za prawą krawędź ekranu. */
+    /* Podpis stoi pod godziną w skali zegara i mieści się w jednym wierszu. */
     .hero__frame--window .stamp__title {
-      max-width: 14ch;
+      max-width: 24ch;
     }
   }
-  @media (900px <= width < 1100px) {
+  @media (width >= 900px) {
     .hero__frame--window .stamp {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -3251,14 +3289,29 @@ const year = new Date().getFullYear();
   /* ── Scena dnia: wątek zapisu, kulminacja, fokus, niskie okno ──────────── */
   /* Kropki przy tekście mają kolor konia z logo: godzina, na którą zapisała się Anna (od zapisu do jazdy),
      i znacznik podstrony w przygotowaniu (wspólny komponent linku; nadpisanie tylko w tym wariancie). */
-  .tick[data-booked] .tick__link::after {
+  .tick[data-booked] .tick__time::after {
     content: "";
-    flex: none;
+    display: inline-block;
     width: 0.4rem;
     height: 0.4rem;
-    margin-left: -0.35rem;
+    margin-left: 0.45rem;
+    vertical-align: 0.1em;
     border-radius: 50%;
     background: var(--brand);
+  }
+  /* Kulminacja: koń pod „Jazda.” jest jedynym kolorem ekranu — znak w pasku przechodzi w atrament,
+     a wezwanie w pasku w obrys, jak nad hero. */
+  :global(html[data-peak] .pnav:not([data-open])) {
+    --goh-body: var(--fg);
+    --goh-body-night: var(--fg);
+  }
+  :global(html[data-peak] .pnav:not([data-open]) .pnav__cta.pnav__cta) {
+    background: transparent;
+    color: var(--primary-strong);
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+  :global(html[data-peak] .pnav:not([data-open]) .pnav__cta.pnav__cta:hover) {
+    background: var(--primary-soft);
   }
   .dot[data-booked] {
     background: var(--brand);
@@ -3364,13 +3417,14 @@ const year = new Date().getFullYear();
     clip-path: inset(var(--index-top, 7.5rem) 0 0 0);
   }
   .dindex__title {
+    display: none;
     margin: 0;
     padding: 0.875rem 1.125rem 0.625rem;
     color: var(--on-night-muted);
   }
   .dindex__list {
     margin: 0;
-    padding: 0;
+    padding: 0.375rem 0 0;
     list-style: none;
   }
   .dindex :global(.dindex__link) {
@@ -3495,7 +3549,7 @@ const year = new Date().getFullYear();
     /* Niskie, szerokie okno: zegar bez listy godzin, żeby cały mieścił się na ekranie. */
     .day {
       --clock-top: calc(var(--nav-h) + 1rem);
-      --clock-size: min(clamp(5.5rem, 0.5rem + 9vw, 11rem), 26svh);
+      --clock-size: min(var(--fs-face), 26svh);
     }
     .clock__ticks {
       display: none;

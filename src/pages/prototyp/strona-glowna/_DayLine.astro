@@ -119,6 +119,11 @@ const lastNight = items.findLastIndex((item) => item.night);
     padding: 0;
     list-style: none;
   }
+  @media (width >= 900px) {
+    .dl {
+      --face: var(--fs-face);
+    }
+  }
   .dl__m {
     position: relative;
     /* Zrzuty w skali 1:1 wychodzą za prawą krawędź ekranu — bez poziomego przewijania strony. */

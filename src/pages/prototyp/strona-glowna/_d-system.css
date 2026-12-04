@@ -32,6 +32,10 @@
     --maxw: 1400px;
   }
 }
+/* Na podstronach H1 strony stoi o stopień wyżej niż nagłówki sekcji, jak na stronie głównej. */
+.d.d--sub {
+  --fs-h2: clamp(2.1rem, 1.3rem + 2.6vw, 3.75rem);
+}
 /* <main> przyjmuje fokus z linku „Przejdź do treści” (tabindex="-1"), ale nie obrysowuje całej strony. */
 main.d:focus {
   outline: none;
@@ -46,6 +50,9 @@ main.d:focus {
   --fs-hero: clamp(2.5rem, 0.6rem + 5.4vw, 6.5rem);
   --fs-display: clamp(2.75rem, 0.9rem + 7.6vw, 8rem);
   --fs-giant: clamp(4.75rem, 1.5rem + 13.5vw, 14rem);
+  /* Tarcza zegara: jedna skala dla każdej godziny w kroju zegara — scena, hero, linia dnia na podstronach;
+     „25:00” na stronie 404 to półtorej tej skali. */
+  --fs-face: clamp(5.5rem, 0.5rem + 9vw, 11rem);
   --sp-section: clamp(5rem, 3rem + 8vw, 10.5rem);
   --sp-block: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
   --gap: clamp(1rem, 0.5rem + 1.6vw, 2rem);

@@ -72,7 +72,7 @@ const page = { label: NOT_FOUND.crumb, href: Astro.url.pathname };
   .nf__face {
     margin: 0;
     font-family: var(--font-display);
-    font-size: clamp(6rem, 2.5rem + 17vw, 15rem);
+    font-size: min(calc(var(--fs-face) * 1.5), 2.5rem + 17vw);
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     line-height: 0.85;
