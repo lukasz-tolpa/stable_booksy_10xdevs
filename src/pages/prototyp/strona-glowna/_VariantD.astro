@@ -145,7 +145,7 @@ interface Step {
   art: (typeof ART)["stable" | "rider"] | null;
 }
 
-/** Zrzut w kroku prowadzi do wiersza „Funkcje”, który opisuje ten ekran. */
+/** Zrzut w kroku prowadzi do wiersza „Funkcje”, który opisuje ten ekran; podpis pod zrzutem nazywa ten wiersz. */
 const featureLink = (screen: DayShot | null) => {
   const feature = featureFor(screen);
   return feature ? { href: `#${feature.id}`, label: `Funkcja: ${feature.title}` } : {};
@@ -563,7 +563,9 @@ const year = new Date().getFullYear();
                         <Art
                           art={step.art}
                           close={step.art === ART.rider}
-                          sizes="(width >= 900px) 58vw, 100vw"
+                          sizes={
+                            step.art === ART.rider ? "(width >= 900px) 73vw, 100vw" : "(width >= 900px) 58vw, 100vw"
+                          }
                           class:list={["step__art", step.art === ART.rider && "step__art--close"]}
                         />
                       )}
@@ -1966,15 +1968,17 @@ const year = new Date().getFullYear();
       white-space: normal;
     }
   }
-  /* 1080–1279 px: konto („Zaloguj się” / „Mój panel”) stoi w pasku tuż przed wezwaniem, jak od 1280 px — logowanie
-     bez otwierania menu; w panelu „Menu” go wtedy nie ma. Poniżej 1080 px między sekcjami a wezwaniem nie ma na nie
-     miejsca, więc zostaje w panelu. */
+  /* 1080–1279 px: konto („Zaloguj się” / „Mój panel”) stoi w pasku, jak od 1280 px — logowanie bez otwierania menu;
+     w panelu „Menu” go wtedy nie ma. Poniżej 1080 px między sekcjami a wezwaniem nie ma na nie miejsca, więc zostaje
+     w panelu. Konto stoi tuż za „Menu”, a kreska grupy między nimi (16 px do „Menu”, 12 px do konta — jak od 1280 px);
+     wolne miejsce paska leży za kontem, więc wezwanie stoi samo przy prawej krawędzi treści. Wcześniej wolne miejsce
+     leżało przed kreską (59 px przy 1100 px), a kreska przylegała do konta (runda 44). */
   @media (1080px <= width < 1280px) {
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__account.pnav__account) {
       position: relative;
       display: flex;
       order: 2;
-      margin-left: auto;
+      margin-left: -4px;
       font-size: 13.5px;
     }
     /* Ta sama krótka kreska grupy co od 1280 px (sekcje | konto): konto nie wisi samo w dziurze przed wezwaniem. */
@@ -1990,7 +1994,7 @@ const year = new Date().getFullYear();
       opacity: 0.55;
     }
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta) {
-      margin-left: 4px;
+      margin-left: auto;
     }
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__extra > .pnav__link.pnav__link) {
       display: none;
@@ -2322,10 +2326,10 @@ const year = new Date().getFullYear();
     }
     /* Pas nocy między podpisem a oknem to puste wiersze grafiku jutra, bez podpisów: linia co wiersz tabeli w oknie
        (56,3 px zrzutu × skala okna), w tej samej fazie co linie wierszy pod nią — rozliniowanie tabeli biegnie w górę
-       ponad okno. Krótka kreska (2 px, pełna linia) stoi nad marginesem aplikacji, od lewej krawędzi okna do lewej
-       krawędzi tabeli; blada linia biegnie od krawędzi tabeli za prawą krawędź ekranu. Na niskim ekranie pas mieści
-       mniej niż wiersz i linii nie ma. Wcześniej pas brał rytm osi nocy (ok. 44 px), więc nad tabelą o wierszach
-       56 px stały dwa rytmy (runda 43). */
+       ponad okno: blada linia od lewej krawędzi tabeli za prawą krawędź ekranu, jak linie wierszy w oknie. Bez jasnej
+       kreski na początku — sama kreska z bladą linią za nią czytała się jak pasek postępu albo karuzeli (runda 44).
+       Na niskim ekranie pas mieści mniej niż wiersz i linii nie ma. Wcześniej pas brał rytm osi nocy (ok. 44 px), więc
+       nad tabelą o wierszach 56 px stały dwa rytmy (runda 43). */
     .hero__frame--window::before {
       --w: 55.125rem;
       --row: calc((var(--w) - 2px) * 56.33 / 880);
@@ -2336,16 +2340,14 @@ const year = new Date().getFullYear();
       flex: 1;
       margin-right: -100vw;
       padding-top: 0.5rem;
-      background-image:
-        linear-gradient(to bottom, var(--line) 2px, transparent 2px),
-        linear-gradient(to bottom, color-mix(in oklab, var(--line) 40%, transparent) 1px, transparent 1px);
+      background-image: linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--line) 40%, transparent) 1px,
+        transparent 1px
+      );
       background-repeat: repeat-y;
-      background-size:
-        var(--table) var(--row),
-        100% var(--row);
-      background-position:
-        left 0 bottom calc(-1 * var(--phase)),
-        left var(--table) bottom calc(-1 * var(--phase));
+      background-size: 100% var(--row);
+      background-position: left var(--table) bottom calc(-1 * var(--phase));
       background-clip: content-box;
       background-origin: content-box;
     }
@@ -2830,13 +2832,32 @@ const year = new Date().getFullYear();
     .step :global(.step__shot.pshot--whole .pshot__view) {
       margin-inline-start: calc(16 / 390 * 100cqw);
     }
-    .step :global(.step__shot.pshot--whole + .step__art) {
-      margin-top: calc(3.25rem - 3.25vw);
+    /* Podpis celu stoi pod widoczną kartą, od jej lewej krawędzi (kolumny 9–12, do 1099 px 8–12), nad dachem. */
+    .step :global(.step__shot.pshot--whole + .pshot__to) {
+      position: relative;
+      z-index: 1;
+      width: calc((400% - 3 * var(--gap)) / 7);
+      margin-left: auto;
     }
-    /* 10:15: kamera podjeżdża. Obraz stoi w tym samym pudełku co o 8:00 — od linii tekstu kroku do prawej krawędzi
-       ekranu — ale to bliski kadr tej samej stajni (szczyt, dwa pierwsze boksy; Anna i Bella ok. 1,46× większe na
-       ekranie): zmienia się skala, nie miejsce, więc obie godziny mają te same dwie krawędzie, tekstu i karty. Kadr
-       od 8. kolumny był mniejszy niż szeroki plan i zostawiał pustą plamę pod wstępem (runda 43). */
+    @media (width < 1100px) {
+      .step :global(.step__shot.pshot--whole + .pshot__to) {
+        width: calc((500% - 2 * var(--gap)) / 7);
+      }
+    }
+    .step :global(.step__shot.pshot--whole ~ .step__art) {
+      margin-top: calc(1.5rem - 3.25vw);
+    }
+    /* 10:15: kamera podjeżdża. Ten sam szeroki rysunek co o 8:00, w tym samym pudełku, ale 1,25× większy:
+       lewa krawędź na szczycie, prawą ucina krawędź ekranu. Anna i Bella stoją pod kartą „Nadchodzące”, a przed Bellą
+       zostaje trzeci boks — jest dokąd iść. Bliski kadr z pliku telefonu (1,46×) kadrował pusty szczyt, Bella patrzyła
+       poza kadr, a krok był o ok. 185 px wyższy niż ekran 1440 × 900 (runda 44). Poniżej 900 px zostaje bliski kadr. */
+    .step :global(.step__art--close) {
+      overflow: hidden;
+    }
+    .step :global(.step__art--close img) {
+      width: 125%;
+      max-width: none;
+    }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
   @media (640px <= width < 900px) {

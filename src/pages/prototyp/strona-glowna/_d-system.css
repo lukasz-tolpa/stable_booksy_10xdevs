@@ -413,15 +413,17 @@ html:not(.js):where(:has(main.d)) .pnav {
     white-space: normal;
   }
 }
-/* 1080–1279 px: konto („Zaloguj się” / „Mój panel”) stoi w pasku tuż przed wezwaniem, jak od 1280 px — logowanie
-   bez otwierania menu; w panelu „Menu” go wtedy nie ma. Poniżej 1080 px między sekcjami a wezwaniem nie ma na nie
-   miejsca, więc zostaje w panelu. */
+/* 1080–1279 px: konto („Zaloguj się” / „Mój panel”) stoi w pasku, jak od 1280 px — logowanie bez otwierania menu;
+   w panelu „Menu” go wtedy nie ma. Poniżej 1080 px między sekcjami a wezwaniem nie ma na nie miejsca, więc zostaje
+   w panelu. Konto stoi tuż za „Menu”, a kreska grupy między nimi (16 px do „Menu”, 12 px do konta — jak od 1280 px);
+   wolne miejsce paska leży za kontem, więc wezwanie stoi samo przy prawej krawędzi treści. Wcześniej wolne miejsce
+   leżało przed kreską (59 px przy 1100 px), a kreska przylegała do konta (runda 44). */
 @media (1080px <= width < 1280px) {
   .js:where(:has(main.d)) .pnav.pnav .pnav__account.pnav__account {
     position: relative;
     display: flex;
     order: 2;
-    margin-left: auto;
+    margin-left: -4px;
     font-size: 13.5px;
   }
   /* Ta sama krótka kreska grupy co od 1280 px (sekcje | konto): konto nie wisi samo w dziurze przed wezwaniem.
@@ -438,7 +440,7 @@ html:not(.js):where(:has(main.d)) .pnav {
     opacity: 0.55;
   }
   .js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta {
-    margin-left: 4px;
+    margin-left: auto;
   }
   .js:where(:has(main.d)) .pnav.pnav .pnav__extra > .pnav__link.pnav__link {
     display: none;
@@ -1462,13 +1464,37 @@ main.d .dl .dl__shot.pshot--whole {
   main.d .dl .dl__shot.pshot--whole .pshot__view {
     margin-inline-start: calc(16 / 390 * 100cqw);
   }
-  main.d .dl .dl__shot.pshot--whole + .dl__art {
-    margin-top: calc(3.25rem - 3.25vw);
+  /* Podpis celu pod widoczną kartą, od jej lewej krawędzi, nad dachem — jak na stronie głównej. */
+  main.d .dl .dl__shot.pshot--whole + .pshot__to {
+    position: relative;
+    z-index: 1;
+    width: calc((400% - 3 * var(--gap)) / 7);
+    margin-left: auto;
   }
-  /* 10:15: kamera podjeżdża. Obraz stoi w tym samym pudełku co o 8:00 — od linii tekstu kroku do prawej krawędzi
-     ekranu — ale to bliski kadr tej samej stajni (szczyt, dwa pierwsze boksy; Anna i Bella ok. 1,46× większe na
-     ekranie): zmienia się skala, nie miejsce, więc obie godziny mają te same dwie krawędzie, tekstu i karty. Kadr
-     od 8. kolumny był mniejszy niż szeroki plan i zostawiał pustą plamę pod wstępem (runda 43). Jak na stronie głównej. */
+  @media (width < 1100px) {
+    main.d .dl .dl__shot.pshot--whole + .pshot__to {
+      width: calc((500% - 2 * var(--gap)) / 7);
+    }
+  }
+  main.d .dl .dl__shot.pshot--whole ~ .dl__art {
+    margin-top: calc(1.5rem - 3.25vw);
+  }
+  /* 10:15: kamera podjeżdża. Ten sam szeroki rysunek co o 8:00, w tym samym pudełku, ale 1,25× większy:
+       lewa krawędź na szczycie, prawą ucina krawędź ekranu. Anna i Bella stoją pod kartą „Nadchodzące”, a przed Bellą
+       zostaje trzeci boks — jest dokąd iść. Bliski kadr z pliku telefonu (1,46×) kadrował pusty szczyt, Bella patrzyła
+       poza kadr, a krok był o ok. 185 px wyższy niż ekran 1440 × 900 (runda 44). Jak na stronie głównej. Poniżej 900 px zostaje bliski kadr. */
+  main.d .dl .dl__art--close {
+    overflow: hidden;
+  }
+  main.d .dl .dl__art--close img {
+    width: 125%;
+    max-width: none;
+  }
+}
+/* Fokus na nocnym momencie linii dnia: terakota na nocnej zieleni, jak w nocnych krokach strony głównej — zieleń
+   marki miała tam ok. 1,5:1 (runda 44). */
+main.d .dl__m--night a:focus-visible {
+  outline-color: var(--accent-on-dark);
 }
 /* Cyfry godziny w linii dnia składają się jak przyklejony zegar strony głównej: każda cyfra w okienku 0,68 em,
    dwukropek 0,28 em, interlinia 1 — „08:00” ma tę samą szerokość i ten sam odstęp do spisu momentów na obu stronach

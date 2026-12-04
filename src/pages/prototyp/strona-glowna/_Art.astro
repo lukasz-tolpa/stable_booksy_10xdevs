@@ -7,7 +7,8 @@ interface Props {
   art: Art;
   /** Atrybut `sizes`: szerokość ilustracji na ekranie. */
   sizes: string;
-  /** Bliski kadr (plik telefonu) na każdej szerokości: o 10:15 kamera podjeżdża do Anny i Belli. */
+  /** Bliski kadr (o 10:15 kamera podjeżdża do Anny i Belli): plik telefonu (szczyt i dwa pierwsze boksy) aż do 900 px,
+      a nie tylko do 640 px; od 900 px szeroki plik, który strona powiększa w swoim pudełku. */
   close?: boolean;
   class?: string;
 }
@@ -16,8 +17,9 @@ const { art, sizes, close = false, class: className } = Astro.props;
 const path = (file: ArtFile, width: number, ext: string) => `/prototyp/ilustracje/${file.name}-${String(width)}.${ext}`;
 const set = (file: ArtFile, ext: string) =>
   file.widths.map((width) => `${path(file, width, ext)} ${String(width)}w`).join(", ");
-const phone = close ? undefined : art.phone;
-const main: ArtFile = close && art.phone ? art.phone : art;
+const phone = art.phone;
+const phoneMedia = close ? "(width < 900px)" : "(width < 640px)";
+const main: ArtFile = art;
 const largest = main.widths[main.widths.length - 1] ?? main.width;
 ---
 
@@ -26,7 +28,7 @@ const largest = main.widths[main.widths.length - 1] ?? main.width;
     phone && (
       <>
         <source
-          media="(width < 640px)"
+          media={phoneMedia}
           type="image/avif"
           srcset={set(phone, "avif")}
           sizes={sizes}
@@ -34,7 +36,7 @@ const largest = main.widths[main.widths.length - 1] ?? main.width;
           height={phone.height}
         />
         <source
-          media="(width < 640px)"
+          media={phoneMedia}
           type="image/webp"
           srcset={set(phone, "webp")}
           sizes={sizes}

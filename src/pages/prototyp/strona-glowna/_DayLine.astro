@@ -19,7 +19,7 @@ interface Props {
 }
 
 const { moments, extraShots = {} } = Astro.props;
-/** Zrzut w kroku prowadzi do wiersza „Funkcje”, który opisuje ten ekran. */
+/** Zrzut w kroku prowadzi do wiersza „Funkcje”, który opisuje ten ekran; podpis pod zrzutem nazywa ten wiersz. */
 const featureLink = (screen: DayShot | null) => {
   const feature = featureFor(screen);
   return feature ? { href: `/#${feature.id}`, label: `Funkcja: ${feature.title}` } : {};
@@ -172,7 +172,7 @@ const cells = (face: string) => {
                 <Art
                   art={item.art}
                   close={item.art === ART.rider}
-                  sizes="(width >= 900px) 58vw, 100vw"
+                  sizes={item.art === ART.rider ? "(width >= 900px) 73vw, 100vw" : "(width >= 900px) 58vw, 100vw"}
                   class:list={["dl__art", item.art === ART.rider && "dl__art--close"]}
                 />
               )}
