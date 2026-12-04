@@ -355,7 +355,7 @@ const hasVisual = Astro.slots.has("visual");
           <section class="closing" data-zone="night" aria-labelledby="closing-h">
             <div class="container-page">
               <h2 id="closing-h" class="closing__title">
-                {stops(CLOSING.heading).map((part) => [
+                {stops(closingArt ? CLOSING.heading : CLOSING.headingPlain).map((part) => [
                   part.text,
                   part.stop && <span class:list={[part.stop]}>.</span>,
                 ])}
@@ -518,6 +518,8 @@ const hasVisual = Astro.slots.has("visual");
         const peak = document.querySelector(".dl__m--peak");
         // Pola nocy (zamknięcie, stopka, pas 404): gdy któreś sięga dolnej krawędzi paska, pasek jest nocny.
         const zones = [...document.querySelectorAll("[data-zone='night']")];
+        // Pozostałe główne wezwania w treści (przy sekcjach, w zamknięciu) — wezwanie z nagłówka ma `data-hero`.
+        const pageCtas = [...document.querySelectorAll("main [data-cta='primary']")].filter((el) => el !== cta);
         let nav = 68;
         let queued = false;
         const measure = () => {
@@ -527,6 +529,10 @@ const hasVisual = Astro.slots.has("visual");
           queued = false;
           // Najpierw odczyty, potem zapisy — bez wymuszonego układu w środku klatki.
           const hero = cta !== null && cta.getBoundingClientRect().bottom > nav;
+          const near = pageCtas.some((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.top < window.innerHeight && rect.bottom > nav;
+          });
           const box = peak?.getBoundingClientRect();
           const night = zones.some((zone) => {
             const rect = zone.getBoundingClientRect();
@@ -534,6 +540,8 @@ const hasVisual = Astro.slots.has("visual");
           });
           root.toggleAttribute("data-top", window.scrollY < 8);
           root.toggleAttribute("data-hero", hero);
+          // Główne wezwanie z treści na ekranie (pod „Dla kogo”, w cenniku, w zamknięciu): w pasku zostaje obrys, żeby nie stały dwa jednakowe pełne przyciski.
+          root.toggleAttribute("data-cta-near", near);
           // Kulminacja linii dnia: koń w kolorze marki stoi na ekranie, więc znak w pasku gaśnie do tuszu.
           if (box) root.toggleAttribute("data-peak", box.top < window.innerHeight * 0.6 && box.bottom > nav);
           const tone = night ? "night" : "day";

@@ -768,7 +768,7 @@ export const ART = {
     height: 937,
     phone: { name: "stajnia-noc-tel", widths: [640, 1280], width: 1280, height: 781 },
   },
-  /** Ośrodek rano: wyprowadzenie konia ze stajni — otwiera krok 8:00 sceny dnia, zaraz za świtem. */
+  /** Ośrodek rano: wyprowadzenie konia ze stajni — w „Dla kogo” pod wezwaniem właściciela, z godziną 8:00. */
   stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 956, moment: "dziś, 8:00" },
   /** Jazda o 11:00 — w wierszu „Dla jeźdźca”. */
   rider: {
@@ -786,6 +786,9 @@ export const ART = {
 export const CLOSING = {
   /** Nagłówek zamknięcia z dzisiejszej strony głównej. */
   heading: DAY_CLOSING_HEADING,
+  /** Nagłówek zamknięcia na stronach, które nie pokazują dnia (kontakt, poradnik, strony prawne) — bez „tak”,
+      które wskazuje na dzień pokazany wyżej. */
+  headingPlain: "Jutro zaczyna się dziś wieczorem.",
   text: `Ułóż grafik dziś wieczorem, a jeźdźcy zapiszą się na wolne miejsca sami. ${TRIAL_LABEL}.`,
   cta: CTA.primary,
   rider: HERO.rider,

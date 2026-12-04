@@ -192,6 +192,7 @@ const stableStep = stepFor(HERO.preview.stable);
 const artStep = (art: { moment?: string }): Step | undefined =>
   art.moment ? steps.find((step) => step.moment.time === art.moment) : undefined;
 const riderArt = artStep(ART.rider);
+const stableArt = artStep(ART.stable);
 
 // Scena dnia to kolumna bloków: grupy kroków i — tam, gdzie między krokami mija noc — oś godzin.
 // Każdy blok leży na polu swojej pory dnia; granica pól nocy i dnia jest linią świtu.
@@ -493,9 +494,6 @@ const year = new Date().getFullYear();
                       data-day={step.day}
                       data-peak={step.peak ? "" : undefined}
                     >
-                      {step.moment.time === ART.stable.moment && (
-                        <Art art={ART.stable} sizes="(width >= 900px) 40rem, 100vw" class="step__art" />
-                      )}
                       <p class="step__meta">
                         {step.moment.role && <span class="step__role">{ROLE_LABELS[step.moment.role]}</span>}
                         <span class="step__time">{step.moment.time}</span>
@@ -688,6 +686,17 @@ const year = new Date().getFullYear();
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
               )}
+              <div class="who__fig">
+                <Art art={ART.stable} sizes="(width >= 900px) 40vw, 100vw" />
+                {stableArt && (
+                  <Link link={stableArt.link} class="feat__when">
+                    {stableArt.face && <span class="feat__day">{stableArt.day}</span>}
+                    <span class="feat__clock">{stableArt.face || stableArt.moment.time}</span>
+                    <ArrowUp size={16} aria-hidden="true" />
+                    <span class="sr">{tidy(stableArt.moment.title)}</span>
+                  </Link>
+                )}
+              </div>
             </div>
           )
         }
@@ -1047,6 +1056,8 @@ const year = new Date().getFullYear();
     const sky = scene.querySelector("[data-sky]");
     const zones = [...document.querySelectorAll("[data-zone]")];
     const cta = main.querySelector("[data-cta='primary']");
+    // Pozostałe główne wezwania w treści — wezwanie z hero ma własną flagę (`data-hero`).
+    const pageCtas = [...main.querySelectorAll("[data-cta='primary']")].filter((el) => el !== cta);
     const sections = [...document.querySelectorAll("[data-nav] nav a")]
       .map((link) => {
         const href = link.getAttribute("href") ?? "";
@@ -1319,6 +1330,12 @@ const year = new Date().getFullYear();
       if (root.dataset.tone !== tone) root.dataset.tone = tone;
       flag(root, "data-top", y < 8);
       flag(root, "data-hero", geo.cta !== null && y + geo.nav < geo.cta);
+      // Główne wezwanie z treści na ekranie (pod „Dla kogo”, w cenniku, w zamknięciu): w pasku zostaje obrys, żeby nie stały dwa jednakowe pełne przyciski.
+      flag(
+        root,
+        "data-cta-near",
+        geo.ctas.some(([top, bottom]) => y + geo.height > top && y + geo.nav < bottom),
+      );
       const mark = y + geo.height * 0.4;
       let here = null;
       for (const entry of geo.sections) if (mark >= entry.top && mark < entry.bottom) here = entry.link;
@@ -1445,6 +1462,7 @@ const year = new Date().getFullYear();
           return zone === sky ? [top, bottom - lift] : [top, bottom];
         }),
         cta: cta ? box(cta)[1] : null,
+        ctas: pageCtas.map(box),
         sections: sections.map((entry) => {
           const [top, bottom] = box(entry.target);
           return { link: entry.link, top, bottom };
@@ -1686,6 +1704,23 @@ const year = new Date().getFullYear();
   }
   :global(html[data-hero] .pnav .pnav__cta:hover) {
     background: var(--primary-soft);
+  }
+  /* To samo niżej: gdy na ekranie stoi główne wezwanie z treści, w pasku jest obrys (nocą jasny). */
+  :global(html[data-cta-near] .pnav .pnav__cta) {
+    background: transparent;
+    color: var(--primary-strong);
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+  :global(html[data-cta-near] .pnav .pnav__cta:hover) {
+    background: var(--primary-soft);
+  }
+  :global(html[data-tone="night"][data-cta-near] .pnav .pnav__cta) {
+    background: transparent;
+    color: var(--on-night);
+    box-shadow: inset 0 0 0 1.5px var(--on-night-muted);
+  }
+  :global(html[data-tone="night"][data-cta-near] .pnav .pnav__cta:hover) {
+    background: var(--night-line);
   }
   :global(:where(html:has(main.d)) .pnav .pnav__link[aria-current]) {
     color: var(--fg);
@@ -2099,6 +2134,23 @@ const year = new Date().getFullYear();
     content-visibility: auto;
     contain-intrinsic-size: auto 1200px;
   }
+  /* Dwie najwyższe sekcje mają własny szacunek, bliski zmierzonej wysokości (telefon i tablet: funkcje 2,5–3,1 tys. px,
+     „Dla kogo” 2,0–2,3 tys. px): pasek przewijania nie zaniża długości strony, a treść sekcji jeszcze nie
+     malowanej nie wystaje w układzie na następną. */
+  .sec#funkcje {
+    contain-intrinsic-size: auto 3100px;
+  }
+  .sec#dla-kogo {
+    contain-intrinsic-size: auto 2300px;
+  }
+  @media (width >= 900px) {
+    .sec#funkcje {
+      contain-intrinsic-size: auto 2700px;
+    }
+    .sec#dla-kogo {
+      contain-intrinsic-size: auto 1400px;
+    }
+  }
   /* Sekcje na tym samym papierze dzieli linia nad nagłówkiem, w szerokości treści. Pole koloru znaczy w tej
      stronie porę dnia (papier, łuna, noc), więc sekcja nie dostaje własnego tła. Linia to tło kontenera
      liczone od jego treści (bez marginesów), przesunięte w górę o odstęp nad nagłówkiem. */
@@ -2252,6 +2304,9 @@ const year = new Date().getFullYear();
     width: 0.68em;
     height: 1em;
     overflow: hidden;
+    /* Cyfra zajmuje pas 0,14–0,92 em okienka (Plus Jakarta Sans, interlinia 1): okienko przycięte do tego pasa
+       pokazuje przetaczaną cyfrę jak w liczniku, bez skrawków nad wersalikami i pod linią pisma. */
+    clip-path: inset(0.14em 0 0.06em);
     text-align: center;
     transition:
       opacity var(--dur-base) var(--ease),
@@ -2375,19 +2430,6 @@ const year = new Date().getFullYear();
     width: 100%;
     margin: 1.75rem 0 0;
   }
-  /* Ranek w scenie dnia: ilustracja otwiera krok 8:00 zaraz pod świtem — jej łuna podejmuje łunę świtu,
-     tło to papier pola dnia, a boki przecięte kadrem gasną w papier. */
-  .step :global(.step__art) {
-    display: block;
-    width: 100%;
-    max-width: 40rem;
-    margin: 0 0 1.5rem;
-  }
-  .step :global(.step__art img) {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
   /* Poniżej 900 px zrzut pochodzi z telefonu (390 px) — na tablecie nie rośnie ponad swoją skalę. */
   @media (width < 900px) {
     .step :global(.step__shot) {
@@ -2411,19 +2453,6 @@ const year = new Date().getFullYear();
       grid-column: 2;
       width: 100%;
       margin-top: 0;
-    }
-    /* Krok z ilustracją (8:00): rysunek ma własny wiersz na obie kolumny, tekst i telefon stoją pod nim obok
-       siebie — ramka telefonu nie rozciąga się do wysokości rysunku. */
-    /* Astro nie przepisuje :global() wewnątrz :has(), więc cały selektor jest globalny. */
-    :global(.step--shot:has(> .step__art)) {
-      grid-template-rows: auto auto auto auto 1fr;
-    }
-    .step--shot > :global(.step__art) {
-      grid-row: 1;
-      grid-column: 1 / -1;
-    }
-    :global(.step--shot:has(> .step__art) .step__shot) {
-      grid-row: 2 / -1;
     }
   }
   /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu —
@@ -2989,10 +3018,11 @@ const year = new Date().getFullYear();
     background: var(--night);
     color: var(--on-night);
   }
+  /* Nagłówek zamknięcia w skali H1 strony — nie większy niż H1. */
   .closing__title {
     margin: 0;
     font-family: var(--font-display);
-    font-size: var(--fs-display);
+    font-size: var(--fs-hero);
     font-weight: 800;
     line-height: 0.96;
     letter-spacing: -0.05em;
@@ -3421,11 +3451,6 @@ const year = new Date().getFullYear();
     }
     .who__rest {
       grid-column: 8 / -1;
-    }
-    .who__lead {
-      position: sticky;
-      top: calc(var(--nav-h) + 2rem);
-      align-self: start;
     }
 
     .price {
@@ -4061,13 +4086,18 @@ const year = new Date().getFullYear();
     grid-column: 1 / -1;
     grid-row: 1;
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
   }
+  /* Godzina jest linkiem do momentu dnia: podkreślona od razu, jak każdy link w tekście. */
   .feat__clock {
     grid-row: 2;
+    text-decoration-line: underline;
+    text-decoration-thickness: max(1.5px, 0.05em);
+    text-underline-offset: 0.14em;
+    text-decoration-color: var(--primary);
   }
   .feat__when :global(svg) {
     grid-row: 2;

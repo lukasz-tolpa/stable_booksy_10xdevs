@@ -205,6 +205,23 @@ html[data-tone="night"] .pnav .pnav__cta {
 html[data-tone="night"] .pnav .pnav__cta:hover {
   background: var(--primary-soft);
 }
+/* Gdy na ekranie stoi główne wezwanie z treści (przy sekcji, w zamknięciu), wezwanie w pasku jest obrysem (nocą jasnym) — jedno pełne na ekranie. */
+html[data-cta-near] .pnav .pnav__cta {
+  background: transparent;
+  color: var(--primary-strong);
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+html[data-cta-near] .pnav .pnav__cta:hover {
+  background: var(--primary-soft);
+}
+html[data-tone="night"][data-cta-near] .pnav .pnav__cta {
+  background: transparent;
+  color: var(--on-night);
+  box-shadow: inset 0 0 0 1.5px var(--on-night-muted);
+}
+html[data-tone="night"][data-cta-near] .pnav .pnav__cta:hover {
+  background: var(--night-line);
+}
 html[data-tone="night"] .pnav a:focus-visible,
 html[data-tone="night"] .pnav button:focus-visible {
   outline-color: var(--accent-on-dark);
@@ -476,13 +493,18 @@ main.d .sec__label {
   grid-column: 1 / -1;
   grid-row: 1;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
 }
+/* Godzina jest linkiem do momentu dnia: podkreślona od razu, jak każdy link w tekście. */
 .feat__clock {
   grid-row: 2;
+  text-decoration-line: underline;
+  text-decoration-thickness: max(1.5px, 0.05em);
+  text-underline-offset: 0.14em;
+  text-decoration-color: var(--primary);
   font-family: var(--font-display);
   font-size: var(--fs-h3);
   font-weight: 800;
@@ -803,10 +825,11 @@ main.d .sec__label {
   background: var(--night);
   color: var(--on-night);
 }
+/* Na podstronie nagłówek zamknięcia stoi o stopień niżej niż jej H1 (`.ph__title`). */
 .closing__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--fs-display);
+  font-size: clamp(2.1rem, 0.7rem + 4vw, 5rem);
   font-weight: 800;
   line-height: 0.96;
   letter-spacing: -0.05em;
