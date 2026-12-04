@@ -41,7 +41,8 @@ const cost = split(PAGE.cost.heading);
   closingCopy={PAGE.closing}
   navCta={CTA.rider}
   visualMoment={{
-    moment: HOW.moments.find((m) => m.shot?.phone.src === HERO.preview.rider.phone.src),
+    // Ekran Anny z „Twoim zapisem” na 11:00 to jej moment (19:20), nie moment ośrodka, do którego należy zrzut.
+    moment: HOW.moments.find((m) => m.role === "rider"),
     href: `#${PAGE.ids.day}`,
   }}
 >

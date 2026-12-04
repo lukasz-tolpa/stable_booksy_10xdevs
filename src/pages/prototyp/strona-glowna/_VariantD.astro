@@ -52,7 +52,6 @@ import {
   MAIN_ID,
   NAV,
   PRICING,
-  SECTION_LABELS,
   SECTIONS,
   START,
   type Audience,
@@ -72,7 +71,6 @@ type Phase = (typeof TONES)[number];
 
 const hid = (key: SectionKey): string => `${SECTIONS[key]}-h`;
 const pad = (value: number): string => String(value).padStart(2, "0");
-const num = (key: SectionKey): string => pad(RENDERED.indexOf(key) + 1);
 /** Skład, nie treść: jednoliterowe słowo nie zostaje na końcu wiersza, a „e-mail” nie łamie się na łączniku. */
 const tidy = (text: string): string =>
   text.replace(/(?<=^|[\s(\u201e])([aiouwz])\s+/gi, "$1\u00a0").replace(/\b([eE])-mail/g, "$1\u2011mail");
@@ -180,7 +178,6 @@ const closingWords = [...steps].reverse().find((step) => step.abs === null)?.day
 const stepFor = (shot: DayShot | null): Step | undefined =>
   shot ? steps.find((step) => step.moment.shot?.desktop.src === shot.desktop.src) : undefined;
 const stableStep = stepFor(HERO.preview.stable);
-const riderStep = stepFor(HERO.preview.rider);
 
 // Scena dnia to kolumna bloków: grupy kroków i — tam, gdzie między krokami mija noc — oś godzin.
 // Każdy blok leży na polu swojej pory dnia; granica pól nocy i dnia jest linią świtu.
@@ -286,18 +283,6 @@ const year = new Date().getFullYear();
           }
           <Shot shot={HERO.preview.stable} crop={1.1} cropWide={0.47} shiftWide={0.278} eager class="hero__window" />
         </div>
-        <div class="hero__frame hero__frame--phone">
-          <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.25} class="hero__phone" />
-          {
-            riderStep && (
-              <Link link={riderStep.link} class="stamp">
-                <span class="stamp__day">{riderStep.day}</span>
-                <span class="stamp__face">{riderStep.face}</span>
-                <span class="stamp__title">{tidy(riderStep.moment.title)}</span>
-              </Link>
-            )
-          }
-        </div>
       </div>
       <div class="hero__base">
         <p class="label">{HERO.eyebrow}</p>
@@ -312,10 +297,6 @@ const year = new Date().getFullYear();
   <section id={SECTIONS.how} class="day" data-day aria-labelledby={hid("how")}>
     <div class="container-page">
       <div class="sec__head">
-        <p class="label sec__label">
-          <span class="sec__n">{num("how")}</span>
-          <span>{SECTION_LABELS.how}</span>
-        </p>
         <div class="sec__titles">
           <h2 id={hid("how")} class="h2">
             {titles.how.head && <span class="h2__kicker">{titles.how.head}</span>}{" "}<span class="h2__main"
@@ -435,7 +416,12 @@ const year = new Date().getFullYear();
                   {block.steps.map((step) => (
                     <li
                       id={step.id}
-                      class:list={["step", `step--${step.moment.role ?? "both"}`, step.peak && "step--peak"]}
+                      class:list={[
+                        "step",
+                        `step--${step.moment.role ?? "both"}`,
+                        step.peak && "step--peak",
+                        step.moment.shot && "step--shot",
+                      ]}
                       data-step
                       data-min={step.abs ?? undefined}
                       data-day={step.day}
@@ -519,10 +505,6 @@ const year = new Date().getFullYear();
   <section id={SECTIONS.features} class="sec" aria-labelledby={hid("features")}>
     <div class="container-page">
       <div class="sec__head">
-        <p class="label sec__label">
-          <span class="sec__n">{num("features")}</span>
-          <span>{SECTION_LABELS.features}</span>
-        </p>
         <div class="sec__titles">
           <h2 id={hid("features")} class="h2">
             {titles.features.head && <span class="h2__kicker">{titles.features.head}</span>}{" "}<span class="h2__main"
@@ -574,10 +556,6 @@ const year = new Date().getFullYear();
   <section id={SECTIONS.guarantees} class="sec sec--tint" aria-labelledby={hid("guarantees")}>
     <div class="container-page">
       <div class="sec__head">
-        <p class="label sec__label">
-          <span class="sec__n">{num("guarantees")}</span>
-          <span>{SECTION_LABELS.guarantees}</span>
-        </p>
         <div class="sec__titles">
           <h2 id={hid("guarantees")} class="h2">
             {titles.guarantees.head && <span class="h2__kicker">{titles.guarantees.head}</span>}{" "}<span
@@ -609,10 +587,6 @@ const year = new Date().getFullYear();
   <section id={SECTIONS.audiences} class="sec" aria-labelledby={hid("audiences")}>
     <div class="container-page">
       <div class="sec__head">
-        <p class="label sec__label">
-          <span class="sec__n">{num("audiences")}</span>
-          <span>{SECTION_LABELS.audiences}</span>
-        </p>
         <div class="sec__titles">
           <h2 id={hid("audiences")} class="h2 h2--sm">
             {titles.audiences.head && <span class="h2__kicker">{titles.audiences.head}</span>}{" "}<span
@@ -661,10 +635,6 @@ const year = new Date().getFullYear();
   <section id={SECTIONS.pricing} class="sec sec--tint" aria-labelledby={hid("pricing")}>
     <div class="container-page">
       <div class="sec__head">
-        <p class="label sec__label">
-          <span class="sec__n">{num("pricing")}</span>
-          <span>{SECTION_LABELS.pricing}</span>
-        </p>
         <div class="sec__titles">
           <h2 id={hid("pricing")} class="h2 h2--label">
             {titles.pricing.head && <span class="h2__kicker">{titles.pricing.head}</span>}{" "}<span class="h2__main"
@@ -715,10 +685,6 @@ const year = new Date().getFullYear();
   <section id={SECTIONS.start} class="sec" aria-labelledby={hid("start")}>
     <div class="container-page">
       <div class="sec__head">
-        <p class="label sec__label">
-          <span class="sec__n">{num("start")}</span>
-          <span>{SECTION_LABELS.start}</span>
-        </p>
         <div class="sec__titles">
           <h2 id={hid("start")} class="h2 h2--sm">
             {titles.start.head && <span class="h2__kicker">{titles.start.head}</span>}{" "}<span class="h2__main"
@@ -755,10 +721,6 @@ const year = new Date().getFullYear();
   <section id={SECTIONS.faq} class="sec faq" aria-labelledby={hid("faq")}>
     <div class="container-page faq__grid">
       <div class="faq__head">
-        <p class="label sec__label">
-          <span class="sec__n">{num("faq")}</span>
-          <span>{SECTION_LABELS.faq}</span>
-        </p>
         <h2 id={hid("faq")} class="h2 h2--sm">
           {titles.faq.head && <span class="h2__kicker">{titles.faq.head}</span>}{" "}<span class="h2__main"
             >{
@@ -1772,9 +1734,6 @@ const year = new Date().getFullYear();
     width: 100%;
     max-width: 24.375rem;
   }
-  .hero__frame--phone {
-    display: none;
-  }
   /* Godzina momentu przy ekranie produktu — i link do tego momentu w scenie dnia. */
   .stamp {
     display: inline-flex;
@@ -1813,24 +1772,6 @@ const year = new Date().getFullYear();
     color: var(--muted);
   }
 
-  @media (width >= 640px) {
-    /* Telefon jeźdźca stoi przy lewej krawędzi siatki, okno ośrodka — przy prawej. */
-    .hero__preview {
-      padding-bottom: 3.5rem;
-    }
-    .hero__frame--window {
-      width: min(100% - 9rem, 32rem);
-      max-width: none;
-      margin-left: auto;
-    }
-    .hero__frame--phone {
-      display: block;
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      width: 11.5rem;
-    }
-  }
   @media (width >= 900px) {
     /* Dwie kolumny na cały pierwszy ekran. Okno produktu jest większe niż kolumna i wychodzi
        poza prawą krawędź ekranu — zrzut jest wtedy na tyle duży, że da się go czytać. */
@@ -1848,16 +1789,21 @@ const year = new Date().getFullYear();
     .hero__preview {
       grid-column: 8 / -1;
       grid-row: 1;
-      padding: 0 0 4.5rem 16%;
+      padding-bottom: 2.5rem;
     }
-    /* Szerokość okna rośnie z ekranem tak, by przy telefonie mieściły się kolumna godzin i limity miejsc;
-       na szerokim ekranie dochodzi do skali 1:1 (zrzut ma 880 px). */
+    /* Okno ośrodka stoi w skali 1:1 (zrzut ma 880 px) i wychodzi za prawą krawędź ekranu: odsłonięta część —
+       kolumna godzin i limity miejsc — ma tekst tej samej wielkości co w aplikacji. */
     .hero__frame--window {
-      width: clamp(30rem, 50vw - 5rem, 55.125rem);
-      margin-left: 0;
+      width: auto;
+      max-width: none;
     }
-    .hero__frame--phone {
-      width: clamp(10rem, 14.5vw, 15rem);
+    .hero__preview :global(.hero__window) {
+      width: 55.125rem;
+      max-width: none;
+    }
+    /* Pierwszy kadr dnia: godzina w skali zegara sceny, który przejmuje ją po pierwszym przewinięciu. */
+    .hero__frame--window .stamp__face {
+      font-size: clamp(4rem, 0.5rem + 6.75vw, 8.25rem);
     }
     .hero__base {
       grid-column: 1 / -1;
@@ -1868,15 +1814,6 @@ const year = new Date().getFullYear();
     /* Okno to największy element pierwszego ekranu, więc wjeżdża samym przesunięciem — widać je od razu. */
     .hero__preview :global(.hero__window) {
       animation: vd-slide var(--dur-slow) var(--ease) both;
-    }
-    .hero__preview :global(.hero__phone) {
-      animation: vd-rise var(--dur-slow) var(--ease) 0.24s both;
-    }
-  }
-  @keyframes vd-rise {
-    from {
-      opacity: 0;
-      transform: translateY(18px);
     }
   }
   @keyframes vd-slide {
@@ -1902,13 +1839,6 @@ const year = new Date().getFullYear();
   .sec__head {
     display: grid;
     gap: 1rem var(--gap);
-  }
-  .sec__label {
-    display: flex;
-    gap: 0.75rem;
-  }
-  .sec__n {
-    color: var(--primary);
   }
 
   /* ── Scena dnia ───────────────────────────────────────────────────────────
@@ -2165,6 +2095,25 @@ const year = new Date().getFullYear();
   @media (width < 900px) {
     .step :global(.step__shot) {
       width: min(100%, 24.375rem);
+    }
+  }
+  /* Tablet: krok ze zrzutem ma dwie kolumny — tekst po lewej, ekran telefonu po prawej, zamiast telefonu
+     pod tekstem i pustej prawej połowy. Ostatni wiersz bierze nadmiar wysokości zrzutu. */
+  @media (640px <= width < 900px) {
+    .step--shot {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) min(24.375rem, 50%);
+      grid-template-rows: auto auto auto 1fr;
+      column-gap: var(--gap);
+    }
+    .step--shot > * {
+      grid-column: 1;
+    }
+    .step--shot :global(.step__shot) {
+      grid-row: 1 / -1;
+      grid-column: 2;
+      width: 100%;
+      margin-top: 0;
     }
   }
   /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu —
@@ -2833,10 +2782,6 @@ const year = new Date().getFullYear();
       grid-template-columns: repeat(12, minmax(0, 1fr));
     }
 
-    .sec__label {
-      grid-column: 1 / span 3;
-      padding-top: 0.9rem;
-    }
     .sec__titles {
       grid-column: 4 / -1;
     }
@@ -3215,10 +3160,6 @@ const year = new Date().getFullYear();
     .hero__base .label {
       display: none;
     }
-    /* Wejście dla jeźdźca stoi tuż pod wezwaniem ośrodka, przed ekranami produktu. */
-    .hero__preview {
-      order: 1;
-    }
     /* Nad hero w pasku stoi pełny znak, a wezwanie jest w hero; niżej zostaje koń i wezwanie. */
     /* Otwarte menu nad hero: wezwanie wraca do paska, bo wezwanie z hero jest pod zasłoną. */
     :global(html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
@@ -3230,73 +3171,6 @@ const year = new Date().getFullYear();
       background 0.15s,
       opacity 0.2s,
       visibility 0.2s;
-  }
-  @media (width >= 640px) and (width < 900px) {
-    /* Tablet: samo okno ośrodka, od lewej krawędzi siatki. */
-    .hero__preview {
-      padding-bottom: 0;
-    }
-    .hero__frame--window {
-      width: min(100%, 24.375rem);
-      margin-left: 0;
-    }
-    .hero__frame--phone {
-      display: none;
-    }
-  }
-  @media (width >= 900px) {
-    /* Telefon jeźdźca stoi na pierwszym planie i jest na tyle duży, że da się go czytać.
-       Okno ośrodka zaczyna się tuż przy telefonie, więc kolumna godzin grafiku jest odsłonięta.
-       Telefon i okno mają wspólną górną krawędź; telefon jest o 5 rem dłuższy i wyraźnie schodzi pod okno. */
-    .hero__preview {
-      --phone-w: clamp(12.5rem, 19vw, 18rem);
-      --win-w: clamp(30rem, 50vw - 5rem, 55.125rem);
-      display: grid;
-      grid-template-columns: calc(var(--phone-w) - 1.5rem) 1.5rem minmax(0, 1fr);
-      align-items: start;
-      padding: 0;
-    }
-    .hero__frame--window {
-      display: contents;
-    }
-    /* Podpis okna ma stałą kolumnę 14 znaków: stoi nad wąską odsłoniętą częścią okna, ale nie łamie się
-       na pojedyncze słowa. */
-    .hero__frame--window .stamp {
-      grid-column: 2 / -1;
-      grid-row: 1;
-      grid-template-columns: auto 14ch;
-      justify-self: start;
-    }
-    .hero__preview :global(.hero__window) {
-      grid-column: 2 / -1;
-      grid-row: 2;
-      width: var(--win-w);
-      max-width: none;
-    }
-    .hero__frame--phone {
-      position: relative;
-      bottom: auto;
-      left: auto;
-      z-index: 1;
-      grid-column: 1 / span 2;
-      grid-row: 2;
-      width: var(--phone-w);
-    }
-    /* Wysokość okna: kadr 0,47 szerokości plus pasek; ekran telefonu kończy się 5 rem niżej. */
-    .hero__frame--phone :global(.pshot__view) {
-      max-height: calc(var(--win-w) * 0.47 + 6.75rem);
-    }
-    .hero__frame--phone .stamp {
-      width: max-content;
-      max-width: min(26rem, 42vw);
-    }
-    /* Jedna godzina w skali tarczy (okno ośrodka); godzina przy telefonie mówi ciszej, krojem osi godzin. */
-    .hero__frame--phone .stamp__face {
-      font-family: var(--font-mono);
-      font-size: 0.875rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-    }
   }
   @media (width >= 900px) {
     /* Podpis okna łamie się w widocznej części okna — okno wychodzi za prawą krawędź ekranu. */
@@ -3504,6 +3378,19 @@ const year = new Date().getFullYear();
     .day[data-peak] .clock {
       pointer-events: none;
     }
+    /* Nocą rząd zegara zostaje cienkim paskiem postępu ze spisem momentów — godzinę pokazuje zegar nocy,
+       a do następnego momentu jest jedno stuknięcie. */
+    :global(.js) .day[data-stage="gap"] .clock:has(.clock__open) {
+      opacity: 1;
+      transform: none;
+      pointer-events: auto;
+    }
+    :global(.js) .day[data-stage="gap"] .clock:has(.clock__open) :is(.clock__day, .clock__stage) {
+      visibility: hidden;
+    }
+    .day[data-peak] .clock__open {
+      visibility: hidden;
+    }
   }
   @media (width < 900px) and (height >= 480px) {
     /* Godzinę bieżącego kroku pokazuje rząd zegara pod paskiem — ta sama przy kroku byłaby powtórzeniem.
@@ -3587,14 +3474,18 @@ const year = new Date().getFullYear();
   }
   .feat__day {
     grid-column: 1 / -1;
-    grid-row: 2;
+    grid-row: 1;
     font-family: var(--font-mono);
     font-size: 0.6875rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
   }
+  .feat__clock {
+    grid-row: 2;
+  }
   .feat__when :global(svg) {
+    grid-row: 2;
     color: var(--primary);
   }
   .feat__when:hover .feat__clock {
@@ -3655,9 +3546,6 @@ const year = new Date().getFullYear();
     color: var(--muted);
   }
   @media (width >= 900px) {
-    .sec__head:has(.h2--label) .sec__label {
-      padding-top: 0.3rem;
-    }
     /* Nagłówek cennika stoi tuż nad liczbą, w kolumnie ceny — nie na linii tytułów pozostałych sekcji. */
     .sec__head:has(.h2--label) .sec__titles {
       grid-row: 2;
