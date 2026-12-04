@@ -139,6 +139,8 @@ interface Step {
   abs: number | null;
   /** Kulminacja dnia: sam tytuł, bez opisu i zrzutu. */
   peak: boolean;
+  /** Ilustracja tej godziny (`ART.*.moment`): stoi w kroku pod jego ekranem. */
+  art: (typeof ART)["stable" | "rider"] | null;
 }
 
 const CLOCK_TIME = /(\d{1,2}):(\d{2})/;
@@ -169,6 +171,7 @@ for (const [index, moment] of moments.entries()) {
     phase: hour !== null && isNight(hour) ? "night" : "day",
     abs,
     peak: moment.text === null && moment.shot === null,
+    art: [ART.stable, ART.rider].find((art) => art.moment === moment.time) ?? null,
   });
 }
 
@@ -190,11 +193,6 @@ const closingWords = [...steps].reverse().find((step) => step.abs === null)?.day
 const stepFor = (shot: DayShot | null): Step | undefined =>
   shot ? steps.find((step) => step.moment.shot?.desktop.src === shot.desktop.src) : undefined;
 const stableStep = stepFor(HERO.preview.stable);
-/** Krok dnia, który pokazuje ilustracja. */
-const artStep = (art: { moment?: string }): Step | undefined =>
-  art.moment ? steps.find((step) => step.moment.time === art.moment) : undefined;
-const riderArt = artStep(ART.rider);
-const stableArt = artStep(ART.stable);
 
 // Scena dnia to kolumna bloków: grupy kroków i — tam, gdzie między krokami mija noc — oś godzin.
 // Każdy blok leży na polu swojej pory dnia; granica pól nocy i dnia jest linią świtu.
@@ -530,14 +528,24 @@ const year = new Date().getFullYear();
                         )}
                       </div>
                       {step.moment.text && <p class="step__text">{tidy(step.moment.text)}</p>}
-                      {step.moment.shot && (
-                        <Shot
-                          shot={step.moment.shot}
-                          crop={step.moment.shot === HERO.preview.stable ? 0.49 : 1.25}
-                          cropWide={step.moment.shot === HERO.preview.stable ? 0.212 : 0.72}
-                          class="step__shot"
-                        />
-                      )}
+                      {step.moment.shot &&
+                        (step.moment.role === "rider" ? (
+                          <Shot
+                            shot={step.moment.shot}
+                            source="phone"
+                            frame="phone"
+                            crop={1.2}
+                            class="step__shot step__shot--phone"
+                          />
+                        ) : (
+                          <Shot
+                            shot={step.moment.shot}
+                            crop={step.moment.shot === HERO.preview.stable ? 0.49 : 1.25}
+                            cropWide={step.moment.shot === HERO.preview.stable ? 0.212 : 0.72}
+                            class="step__shot"
+                          />
+                        ))}
+                      {step.art && <Art art={step.art} sizes="(width >= 900px) 46vw, 92vw" class="step__art" />}
                     </li>
                   ))}
                 </ol>
@@ -718,24 +726,6 @@ const year = new Date().getFullYear();
             ))
           }
         </ul>
-        {
-          [
-            { art: ART.stable, step: stableArt, mod: "who__fig--morning" },
-            { art: ART.rider, step: riderArt, mod: "who__fig--rider" },
-          ].map(({ art, step, mod }) => (
-            <div class:list={["who__fig", mod]}>
-              <Art art={art} sizes="(width >= 640px) 48vw, 92vw" />
-              {step && (
-                <Link link={step.link} class="feat__when who__when">
-                  {step.face && <span class="feat__day">{step.day}</span>}
-                  <span class="feat__clock">{step.face || step.moment.time}</span>
-                  <ArrowUp size={16} aria-hidden="true" />
-                  <span class="who__when-title">{tidy(step.moment.title)}</span>
-                </Link>
-              )}
-            </div>
-          ))
-        }
       </div>
     </div>
   </section>
@@ -1422,6 +1412,7 @@ const year = new Date().getFullYear();
       // Telefon: godzinę pokazuje rząd pod paskiem (jedna warstwa, bez cięcia), a linia odczytu stoi niżej, przy
       // zegarze nocy. Cyfry rzędu trzymają godzinę kroku, dopóki jego plakietka stoi pod rzędem, i przetaczają się,
       // gdy linia następnego kroku dochodzi do dolnej krawędzi rzędu — na ekranie nie ma dwóch różnych godzin.
+      // Przetoczenie trwa 12 px przewijania, więc zatrzymany ekran nie stoi na minucie pomiędzy krokami.
       const row = tonal.find((item) => item.height > 0 && !item.split);
       const edge = row && row.stick + row.height < read ? row.stick + row.height : null;
       const track = [];
@@ -1443,7 +1434,7 @@ const year = new Date().getFullYear();
           stages.push({ start: first, end: nextTop });
         } else if (edge !== null) {
           const under = nextTop + read - edge;
-          track.push({ p: under - height * 0.06, t: time }, { p: under, t: next, ease: true });
+          track.push({ p: under - 12, t: time }, { p: under, t: next, ease: true });
         } else {
           const before = Math.min(height * 0.3, (bottom - top) * 0.6);
           track.push({ p: nextTop - before, t: time }, { p: nextTop + height * 0.035, t: next, ease: true });
@@ -1848,7 +1839,7 @@ const year = new Date().getFullYear();
   }
   /* 1000–1279 px: zamknięty pasek ma znak, przycisk menu, sześć sekcji z kreską bieżącej i wezwanie — w kolejności
      z DOM, więc tabulator idzie tak jak oko. „Menu” otwiera panel pod sobą, od lewej krawędzi treści (pod znakiem
-     i przyciskiem), z sekcjami, poradnikiem, kontaktem i kontem. Reguły odwracają rząd paska od 1000 px (scoped
+     i przyciskiem), tylko z tym, czego w pasku nie ma: poradnik, kontakt i konto — sekcje zostają w pasku. Reguły odwracają rząd paska od 1000 px (scoped
      w `_Navbar.astro`), stąd powtórzone klasy. */
   @media (1000px <= width < 1280px) {
     :global(.js:where(:has(main.d)) .pnav .pnav__inner.pnav__inner) {
@@ -1864,7 +1855,8 @@ const year = new Date().getFullYear();
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta) {
       margin-left: auto;
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu) {
+    :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu),
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
       position: static;
       display: flex;
       visibility: visible;
@@ -1878,10 +1870,14 @@ const year = new Date().getFullYear();
     :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu > :not(.pnav__list)) {
       display: none;
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
-      right: auto;
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__extra.pnav__extra) {
+      position: absolute;
+      top: 100%;
       left: 24px;
       width: 22rem;
+      max-height: calc(100dvh - var(--nav-h));
+      overflow: auto;
+      overscroll-behavior: contain;
       display: grid;
       align-items: stretch;
       gap: 2px;
@@ -1889,15 +1885,12 @@ const year = new Date().getFullYear();
       border: 1px solid var(--border);
       border-top: 0;
       border-radius: 0 0 var(--r-lg) var(--r-lg);
+      background: var(--bg);
+      box-shadow: var(--shadow-md);
     }
-    :global(html[data-tone="night"] .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
+    :global(html[data-tone="night"] .pnav.pnav[data-open] .pnav__extra.pnav__extra) {
       border-color: var(--night-line);
-    }
-    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__list.pnav__list.pnav__list) {
-      display: grid;
-      margin: 0 0 6px;
-      padding: 0 0 6px;
-      border-bottom: 1px solid var(--pnav-rule, var(--border));
+      background: var(--night);
     }
     :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__more.pnav__more) {
       display: grid;
@@ -1905,20 +1898,12 @@ const year = new Date().getFullYear();
     :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__alt.pnav__alt) {
       display: flex;
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav.pnav[data-open] .pnav__menu .pnav__link) {
+    :global(.js:where(:has(main.d)) .pnav.pnav.pnav[data-open] .pnav__extra .pnav__link) {
       min-height: 46px;
       padding: 8px 12px;
       border-radius: var(--r);
       font-size: 16px;
       white-space: normal;
-    }
-    :global(
-      html:not([data-tone="night"]).js:where(:has(main.d))
-        .pnav[data-open]
-        .pnav__menu
-        .pnav__link:not(.pnav__link--quiet, :hover)
-    ) {
-      color: var(--fg);
     }
   }
   @media (width < 430px) {
@@ -2155,7 +2140,7 @@ const year = new Date().getFullYear();
     grid-template-columns: minmax(0, 1fr);
   }
   .hero__preview .stamp {
-    margin-bottom: 0.75rem;
+    margin-bottom: 1.25rem;
   }
   .hero__preview .stamp__title {
     margin-top: 0.5rem;
@@ -2203,14 +2188,17 @@ const year = new Date().getFullYear();
       align-items: center;
       min-height: min(calc(100svh - var(--nav-h)), 62rem);
     }
+    /* Nadtytuł i „WCZORAJ” zaczynają się na jednej linii — jak w nagłówkach podstron. */
     .hero__copy {
       grid-column: 1 / span 7;
       grid-row: 1;
-      padding-bottom: 1rem;
+      align-self: start;
+      padding-block: 1.75rem 1rem;
     }
     /* Pole nocy to pole, nie karta: od dolnej krawędzi paska do linii podstawy hero i za prawą krawędź ekranu
        (ujemne marginesy zjadają górny odstęp siatki i odstęp nad podstawą). Moment i okno stoją na dolnej
-       krawędzi pola, a okno wychodzi spod niej — na linię podstawy. */
+       linii nadtytułu (górne wcięcie = dopełnienie siatki + wcięcie tekstu), okno zaraz pod podpisem wychodzi spod
+       dolnej krawędzi pola — na linię podstawy. */
     .hero__preview {
       grid-column: 8 / -1;
       grid-row: 1;
@@ -2218,19 +2206,37 @@ const year = new Date().getFullYear();
       margin-block: calc(-1 * var(--hero-pad)) calc(-1 * var(--hero-gap));
       display: flex;
       flex-direction: column;
-      justify-content: flex-end;
-      padding: 1.75rem 0 0 clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
+      justify-content: flex-start;
+      padding: calc(var(--hero-pad) + 1.75rem) 0 0 clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
       clip-path: inset(0 -100vmax 0 0);
     }
     /* Okno ośrodka stoi w skali 1:1 (zrzut ma 880 px) i wychodzi za prawą krawędź ekranu: odsłonięta część —
        kolumna godzin i limity miejsc — ma tekst tej samej wielkości co w aplikacji. */
+    /* Godzina stoi na linii nadtytułu, okno na dolnej krawędzi pola (jak telefon w nagłówkach podstron) — kadr
+       wypełnia pole, a okno dostaje wolne miejsce nad sobą. */
     .hero__frame--window {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
       width: auto;
       max-width: none;
     }
     .hero__preview :global(.hero__window) {
       width: 55.125rem;
       max-width: none;
+      margin-top: auto;
+    }
+    /* Na wysokim ekranie okno pokazuje więcej wierszy grafiku (do 15:00), zamiast zostawiać pusty pas nocy między
+       godziną a oknem; kadr rośnie w górę od dolnej krawędzi pola, najwyżej do końca zrzutu. */
+    .hero__preview :global(.hero__window.pshot .pshot__view) {
+      max-height: clamp(100cqw * 0.415, min(100svh - var(--nav-h), 62rem) - 30rem, 100cqw * 0.56);
+    }
+    /* Do 1279 px z okna widać 342–494 px: okno maleje razem z polem tak, że na ekranie zawsze mieści się godzina
+       i cała kolumna instruktorki z licznikami miejsc (ok. 490 px kadru) — tabela nie urywa się w pół licznika. */
+    @media (width < 1280px) {
+      .hero__preview :global(.hero__window) {
+        width: min(55.125rem, calc(180% + 2.7rem));
+      }
     }
     /* Pierwszy kadr dnia: godzina w skali zegara sceny, który przejmuje ją po pierwszym przewinięciu. */
     .hero__frame--window .stamp__face {
@@ -2266,17 +2272,17 @@ const year = new Date().getFullYear();
     contain-intrinsic-size: auto 1200px;
   }
   /* Dwie najwyższe sekcje mają własny szacunek, bliski zmierzonej wysokości (telefon i tablet: funkcje 2,5–3,1 tys. px,
-     „Dla kogo” 2,1 tys. px na telefonie, 1,5 tys. px na tablecie, gdzie obrazy poranka stoją obok siebie): pasek przewijania nie zaniża długości strony, a treść sekcji jeszcze nie
+     „Dla kogo” 1,3 tys. px na telefonie, 1,1 tys. px na tablecie, 960 px od 900 px): pasek przewijania nie zaniża długości strony, a treść sekcji jeszcze nie
      malowanej nie wystaje w układzie na następną. */
   .sec#funkcje {
     contain-intrinsic-size: auto 3100px;
   }
   .sec#dla-kogo {
-    contain-intrinsic-size: auto 2100px;
+    contain-intrinsic-size: auto 1300px;
   }
   @media (640px <= width < 900px) {
     .sec#dla-kogo {
-      contain-intrinsic-size: auto 1500px;
+      contain-intrinsic-size: auto 1100px;
     }
   }
   @media (width >= 900px) {
@@ -2284,12 +2290,8 @@ const year = new Date().getFullYear();
       contain-intrinsic-size: auto 2700px;
     }
     .sec#dla-kogo {
-      contain-intrinsic-size: auto 1450px;
+      contain-intrinsic-size: auto 960px;
     }
-  }
-  /* Pas poranka zamyka sekcję: pod podpisami krótki odstęp jak pod linią sekcji, bez pustego papieru przed kreską. */
-  .sec#dla-kogo {
-    padding-bottom: clamp(1.75rem, 1rem + 2vw, 2.75rem);
   }
   /* Sekcje na tym samym papierze dzieli linia nad nagłówkiem, w szerokości treści. Pole koloru znaczy w tej
      stronie porę dnia (papier, łuna, noc), więc sekcja nie dostaje własnego tła. Linia to tło kontenera
@@ -2570,6 +2572,11 @@ const year = new Date().getFullYear();
     width: 100%;
     margin: 1.75rem 0 0;
   }
+  /* Krok jeźdźca pokazuje ekran telefonu w ramce telefonu, jak strona „Dla jeźdźców”: ośrodek pracuje na komputerze,
+     jeździec na telefonie, a „Odwołaj” nie ucina się na krawędzi ekranu. */
+  .step :global(.step__shot--phone) {
+    width: min(100%, 24.375rem);
+  }
   /* Poniżej 900 px zrzut pochodzi z telefonu (390 px) — na tablecie nie rośnie ponad swoją skalę. */
   @media (width < 900px) {
     .step :global(.step__shot) {
@@ -2598,9 +2605,27 @@ const year = new Date().getFullYear();
   /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu —
      tekst w nim da się przeczytać. */
   @media (width >= 1280px) {
-    :global(.js) .step :global(.step__shot) {
+    :global(.js) .step :global(.step__shot:not(.step__shot--phone)) {
       width: 55.125rem;
       max-width: none;
+    }
+  }
+  /* Obraz godziny pod ekranem kroku: o 8:00 stajenny wyprowadza z boksu konia, którego ośrodek właśnie przydzielił —
+     ta sama stajnia, którą zamknięcie pokazuje nocą; o 10:15 Anna stoi przy osiodłanej Belli, tuż przed galopem
+     „11:00 Jazda.”. W szerokości kolumny kroków, bez ramki: tło obrazu to papier strony. */
+  .step :global(.step__art),
+  .step :global(.step__art img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .step :global(.step__art) {
+    margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
+  }
+  /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
+  @media (640px <= width < 900px) {
+    .step--shot :global(.step__art) {
+      grid-column: 1 / -1;
     }
   }
   /* Kulminacja dnia: samo słowo, tak duże jak cyfry zegara. */
@@ -2951,70 +2976,12 @@ const year = new Date().getFullYear();
     line-height: 1.2;
     letter-spacing: -0.02em;
   }
+  /* Miara wiersza jak w tekstach kroków: na tablecie lista biegnie przez całą szerokość treści. */
   .who__item-text {
+    max-width: 60ch;
     margin: 0.5rem 0 0;
     font-size: var(--fs-small);
     color: var(--muted);
-  }
-  /* Ilustracje: jeden poranek w dwóch obrazach pod listą — 08:00 ośrodek wyprowadza konia z tej samej stajni,
-     którą zamknięcie pokazuje nocą, 10:15 Anna przy osiodłanej Belli sprawdza zapisy. Galop ze smugami zostaje
-     dla kulminacji „11:00 Jazda.”. Oba w jednym kadrze przyciętym do sceny, z linią ziemi w tym samym miejscu,
-     więc przy tej samej szerokości mają jedną ziemię. Język znaku: płaskie płaszczyzny, twarde krawędzie, bez
-     gradientów. Cień to jedna płaszczyzna w jednym odcieniu i mówi o porze dnia: o 8:00 długi, o 10:15 krótszy.
-     Tło ilustracji to dokładnie papier strony, więc stoją bez ramki; pod każdą godzina i tytuł momentu
-     dnia, do którego prowadzi link — widać, dokąd zabierze. */
-  .who__fig {
-    margin-top: 0.5rem;
-  }
-  /* Poniżej 900 px poranek też stoi w jednym rzędzie: dwa obrazy obok siebie, jak od 900 px — nie dwa pełne
-     ekrany papieru jeden pod drugim. */
-  @media (width < 900px) {
-    .who {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: 0;
-    }
-    .who > :not(.who__fig) {
-      grid-column: 1 / -1;
-    }
-    /* Obrazy od jednej górnej linii: podpisy mają różną liczbę wierszy, a ziemia ma być jedna. */
-    .who__fig {
-      align-self: start;
-    }
-  }
-  /* Na telefonie obrazy jeden pod drugim na pełną szerokość: postacie mają skalę ilustracji, nie ikon. */
-  @media (width < 640px) {
-    .who {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  /* Od 640 px obrazy stykają się bez przerwy — jeden pas z jedną linią ziemi; podpisy zostają w swoich kolumnach. */
-  @media (width >= 640px) {
-    .who__fig--morning .feat__when {
-      margin-right: calc(var(--gap) / 2);
-    }
-    .who__fig--rider .feat__when {
-      margin-left: calc(var(--gap) / 2);
-    }
-  }
-  .who__when-title {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    margin-top: 0.3rem;
-    font-size: var(--fs-small);
-    font-weight: 600;
-    line-height: 1.35;
-    color: var(--fg);
-  }
-  .who__fig :global(picture),
-  .who__fig :global(img) {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-  /* Tytuł momentu pod godziną nie rozpycha kolumny godziny: strzałka stoi tuż przy cyfrach. */
-  .who__fig .feat__when {
-    grid-template-columns: auto 1fr;
-    margin-top: 0.75rem;
   }
   .who__item-title {
     text-wrap: balance;
@@ -3637,29 +3604,32 @@ const year = new Date().getFullYear();
     .who {
       align-items: start;
     }
+    /* Właściciel to jeden szeroki wiersz jak wiersz funkcji: tytuł w kolumnach 1–6, tekst i wezwanie od 8. kolumny.
+       Pod nim trzej pozostali odbiorcy w trzech równych kolumnach — bez pustej lewej połowy pod wezwaniem. */
     .who__lead {
-      grid-column: 1 / span 5;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-column: 1 / -1;
+      column-gap: var(--gap);
+      align-items: start;
     }
-    /* Dwa obrazy poranka to jeden pas na całą szerokość treści: każdy na 6 kolumnach (jedna skala koni), stykają się
-       w połowie odstępu kolumn, więc linia ziemi biegnie bez przerwy od 08:00 do 10:15. Oba od górnej linii rzędu. */
-    .who__fig {
-      align-self: start;
-    }
-    .who__fig--morning {
+    .who__title {
       grid-column: 1 / span 6;
-      margin-right: calc(var(--gap) / -2);
+      grid-row: 1 / span 2;
     }
-    .who__fig--rider {
-      grid-column: 7 / -1;
-      margin-left: calc(var(--gap) / -2);
+    .who__text {
+      grid-column: 8 / -1;
+      margin-top: 0;
     }
-    /* Podpis 10:15 zaczyna się na 8. kolumnie, jak „Dla pensjonariusza…” nad nim; obraz zostaje od 7., żeby ziemia
-       była ciągła. Obraz ma 6 kolumn i 5,5 odstępu, więc do 8. kolumny jest szósta część jego szerokości i 7/12 odstępu. */
-    .who__fig--rider .feat__when {
-      margin-left: calc(100% / 6 + var(--gap) * 7 / 12);
+    .who__lead > :global(.who__cta) {
+      grid-column: 8 / -1;
+      justify-self: start;
     }
     .who__rest {
-      grid-column: 8 / -1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-column: 1 / -1;
+      column-gap: var(--gap);
     }
 
     .price {

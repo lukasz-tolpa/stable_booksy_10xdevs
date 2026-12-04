@@ -351,7 +351,8 @@ html:not(.js):where(:has(main.d)) .pnav {
   .js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta {
     margin-left: auto;
   }
-  .js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu {
+  .js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu,
+  .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu {
     position: static;
     display: flex;
     visibility: visible;
@@ -365,10 +366,15 @@ html:not(.js):where(:has(main.d)) .pnav {
   .js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu > :not(.pnav__list) {
     display: none;
   }
-  .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu {
-    right: auto;
+  /* Panel „Menu” ma tylko to, czego w pasku nie ma; sekcje zostają w pasku. */
+  .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__extra.pnav__extra {
+    position: absolute;
+    top: 100%;
     left: 24px;
     width: 22rem;
+    max-height: calc(100dvh - var(--nav-h));
+    overflow: auto;
+    overscroll-behavior: contain;
     display: grid;
     align-items: stretch;
     gap: 2px;
@@ -376,15 +382,12 @@ html:not(.js):where(:has(main.d)) .pnav {
     border: 1px solid var(--border);
     border-top: 0;
     border-radius: 0 0 var(--r-lg) var(--r-lg);
+    background: var(--bg);
+    box-shadow: var(--shadow-md);
   }
-  html[data-tone="night"] .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu {
+  html[data-tone="night"] .pnav.pnav[data-open] .pnav__extra.pnav__extra {
     border-color: var(--night-line);
-  }
-  .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__list.pnav__list.pnav__list {
-    display: grid;
-    margin: 0 0 6px;
-    padding: 0 0 6px;
-    border-bottom: 1px solid var(--pnav-rule, var(--border));
+    background: var(--night);
   }
   .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__more.pnav__more {
     display: grid;
@@ -392,18 +395,12 @@ html:not(.js):where(:has(main.d)) .pnav {
   .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__alt.pnav__alt {
     display: flex;
   }
-  .js:where(:has(main.d)) .pnav.pnav.pnav[data-open] .pnav__menu .pnav__link {
+  .js:where(:has(main.d)) .pnav.pnav.pnav[data-open] .pnav__extra .pnav__link {
     min-height: 46px;
     padding: 8px 12px;
     border-radius: var(--r);
     font-size: 16px;
     white-space: normal;
-  }
-  html:not([data-tone="night"]).js:where(:has(main.d))
-    .pnav[data-open]
-    .pnav__menu
-    .pnav__link:not(.pnav__link--quiet, :hover) {
-    color: var(--fg);
   }
 }
 /* Poniżej 900 px zrzut jest z telefonu: bez paska okna przeglądarki, zostaje karta z zaokrągleniem. */
