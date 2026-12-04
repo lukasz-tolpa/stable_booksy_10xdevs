@@ -913,11 +913,16 @@ const hasVisual = Astro.slots.has("visual");
       width: 100%;
       margin: 0;
     }
-    /* Kontakt: tytuł w kolumnach 1–8, pod nim e-mail, telefon i firma w jednym rzędzie na krawędziach 1, 5 i 9
+    /* Kontakt: tytuł w jednym wierszu, pod nim e-mail, telefon i firma w jednym rzędzie na krawędziach 1, 5 i 9
        (jak „Dla kogo”) — bez słupka kafli obok pustego pola pod tytułem. Ikona, etykieta i wartość trzech kafli
        stoją w wierszach wspólnych. */
     .ph__grid:has(.ph__visual > .tiles) .ph__copy {
-      grid-column: 1 / span 8;
+      grid-column: 1 / -1;
+    }
+    /* Jednowierszowy tytuł Kontaktu dostaje stopień tytułu strony głównej: inaczej szerszy nagłówek FAQ ekran
+       niżej ważył tyle co on. */
+    .ph__grid:has(.ph__visual > .tiles) .ph__title {
+      font-size: var(--fs-hero);
     }
     .ph__grid:has(.ph__visual > .tiles) {
       align-items: start;
@@ -936,7 +941,7 @@ const hasVisual = Astro.slots.has("visual");
       grid-template-rows: subgrid;
     }
     /* Adres e-mail mieści się w czterech kolumnach od 900 px. */
-    .ph__visual > :global(.tiles) :global(.tile__value) {
+    .ph__visual > :global(.tiles) :global(.tile__value:has(a)) {
       font-size: clamp(1.35rem, 0.8rem + 1.4vw, 2.125rem);
     }
     /* Nagłówek zamyka jedna linia w szerokości treści, w kolorze linii kafli, zaraz pod kaflami (ujemny margines
