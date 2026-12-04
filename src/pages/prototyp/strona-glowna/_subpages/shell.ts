@@ -1,7 +1,7 @@
 // PROTOTYP — do wyrzucenia. Wspólne narzędzia podstron wariantu D: napisy ramy (`_DShell.astro`),
 // skład (`tidy`, `stops`, `split`) i wycinki znaku marki. Teksty podstron trzymają pliki obok
 // (`audiences.ts`, `help.ts`, `legal.ts`) — fakty biorą wyłącznie z `../_content.ts`.
-import { TOC } from "../_content";
+import { HOW, TOC, type Moment } from "../_content";
 
 /** Napisy samej ramy podstrony — nie treść produktu. */
 export const SHELL = {
@@ -16,6 +16,30 @@ export const BRAND = { lockup: "101 222 1178 360", word: "101 259 617 255", mark
 
 /** Numer porządkowy w składzie „01”, „02”… */
 export const pad = (value: number): string => String(value).padStart(2, "0");
+
+/** Moment dnia na podstronie: kotwica (ten sam numer co krok sceny dnia na stronie głównej), godzina
+    jako tarcza („19:00” albo słowa „koniec miesiąca”) i podpis dnia — dziedziczony po ostatnim
+    momencie, który go miał („19:40” to jeszcze „wczoraj”). */
+export interface MomentWhen {
+  id: string;
+  face: string;
+  timed: boolean;
+  day: string | null;
+}
+export const momentWhen = (moment: Moment): MomentWhen => {
+  const moments: readonly Moment[] = HOW.moments;
+  const index = moments.indexOf(moment);
+  const comma = moment.time.indexOf(", ");
+  const face = comma >= 0 ? moment.time.slice(comma + 2) : moment.time;
+  const timed = /^\d{1,2}:\d{2}$/.test(face);
+  const owner = moments.slice(0, index + 1).findLast((m) => m.time.includes(", "));
+  return {
+    id: `moment-${String(index + 1)}`,
+    face,
+    timed,
+    day: timed && owner ? owner.time.slice(0, owner.time.indexOf(", ")) : null,
+  };
+};
 
 /** Skład, nie treść: jednoliterowe słowo nie zostaje na końcu wiersza, a „e-mail” nie łamie się na łączniku. */
 export const tidy = (text: string): string =>

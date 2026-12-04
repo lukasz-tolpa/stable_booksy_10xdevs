@@ -285,8 +285,8 @@ const year = new Date().getFullYear();
             shot={HERO.preview.stable}
             crop={1.13}
             shift={0.74}
-            cropWide={0.405}
-            shiftWide={0.278}
+            cropWide={0.45}
+            shiftWide={0.21}
             eager
             class="hero__window"
           />
@@ -670,7 +670,7 @@ const year = new Date().getFullYear();
             <span>{plan.period}</span>
             <span>{plan.unit}</span>
           </p>
-          <p class="price__trial">{plan.trial}</p>
+          <p class="price__trial"><BadgeCheck size={18} aria-hidden="true" /><span>{plan.trial}</span></p>
           <Link link={plan.cta} primary class="btn btn--primary price__cta">
             {plan.cta.label}
             <ArrowRight size={18} aria-hidden="true" />
@@ -1094,6 +1094,8 @@ const year = new Date().getFullYear();
         ticks.forEach((tick, index) => {
           tick.toggleAttribute("data-on", index === now);
           tick.toggleAttribute("data-done", index < at || (index === at && now === -1));
+          // Nocą znacznik „tu jesteś” stoi za ostatnim wieczornym momentem — między nim a porannym.
+          tick.toggleAttribute("data-after", now === -1 && index === at);
           // Zapowiedziana godzina (zapis na 11:00) jest oznaczona od zapisu do jazdy; w samej kulminacji
           // kolor należy już do konia z logo.
           const from = tick.dataset.bookedFrom;
@@ -1763,7 +1765,7 @@ const year = new Date().getFullYear();
   .hero__preview {
     position: relative;
     min-width: 0;
-    padding-block: 1.25rem 2rem;
+    padding-block: 1.25rem 0;
     background: var(--night);
     box-shadow: 0 0 0 100vmax var(--night);
     clip-path: inset(0 -100vmax);
@@ -1779,6 +1781,12 @@ const year = new Date().getFullYear();
   .hero__frame--window {
     width: 100%;
     max-width: 24.375rem;
+  }
+  /* Okno wychodzi spod dolnej krawędzi pola nocy, jak telefon w nagłówkach podstron: bez dolnej ramy. */
+  .hero__preview :global(.hero__window) {
+    border-bottom-width: 0;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
   }
   /* Godzina momentu przy ekranie produktu — i link do tego momentu w scenie dnia. */
   .stamp {
@@ -1833,15 +1841,15 @@ const year = new Date().getFullYear();
       padding-bottom: 1rem;
     }
     /* Pole nocy to rama od górnej krawędzi siatki hero do jej podstawy i za prawą krawędź ekranu — z odstępem
-       od paska, więc wezwanie w pasku nie wisi nad jego krawędzią; moment i okno stoją w nim na środku. */
+       od paska, więc wezwanie w pasku nie wisi nad jego krawędzią; moment i okno stoją na jego dolnej krawędzi, a okno wychodzi spod niej. */
     .hero__preview {
       grid-column: 8 / -1;
       grid-row: 1;
       align-self: stretch;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      padding: 1.75rem 0 2rem clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
+      justify-content: flex-end;
+      padding: 1.75rem 0 0 clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
       clip-path: inset(0 -100vmax 0 0);
     }
     /* Opis momentu czyta się jak nagłówek przy godzinie, nie jak przypis. */
@@ -2579,15 +2587,21 @@ const year = new Date().getFullYear();
     font-size: var(--fs-lead);
     line-height: 1.3;
   }
+  /* Okres próbny czyta się jak notka przy cenie w hero: znak i zdanie, bez plakietki. */
   .price__trial {
-    display: inline-flex;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
     margin: 1.25rem 0 0;
-    padding: 0.4rem 0.95rem;
-    border-radius: 999px;
-    background: var(--surface);
     font-size: var(--fs-small);
     font-weight: 600;
+    line-height: 1.45;
     color: var(--primary-strong);
+  }
+  .price__trial :global(svg) {
+    flex: none;
+    margin-top: 0.12rem;
+    color: var(--primary);
   }
   .price :global(.price__cta) {
     display: flex;
@@ -2930,11 +2944,13 @@ const year = new Date().getFullYear();
     }
     .tick__link {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       gap: 0.9rem;
-      min-height: 1.75rem;
+      min-height: 2.25rem;
+      padding-block: 0.45rem;
       font-family: var(--font-mono);
-      font-size: 0.75rem;
+      font-size: 0.8125rem;
+      line-height: 1.3;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--label);
@@ -2946,6 +2962,9 @@ const year = new Date().getFullYear();
       width: 1.25rem;
       height: 1px;
       background: currentColor;
+      /* Kreska stoi na wysokości małych liter pierwszego wiersza, nie na linii pisma. */
+      position: relative;
+      top: -0.3em;
       transform: scaleX(0.5);
       transform-origin: 0 50%;
       transition: transform var(--dur-base) var(--ease);
@@ -2957,18 +2976,15 @@ const year = new Date().getFullYear();
        na telefonie. Godziny mają stałą kolumnę, więc tytuły zaczynają się w jednej linii. */
     .tick__time {
       flex: none;
-      width: 8.5rem;
+      width: 9rem;
     }
     .tick__name {
-      overflow: hidden;
       min-width: 0;
       font-family: var(--font-body);
-      font-size: 0.8125rem;
+      font-size: 0.9375rem;
       font-weight: 400;
       letter-spacing: 0;
       text-transform: none;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
     .tick__link:hover .tick__name {
       text-decoration: underline;
@@ -2990,6 +3006,22 @@ const year = new Date().getFullYear();
     .tick[data-on] .tick__link::before {
       transform: scaleX(1.6);
     }
+    /* W nocy żaden moment nie trwa: między ostatnim wieczornym a pierwszym porannym stoi kreska w kolorze
+       konia — „tu jesteś”. */
+    .tick {
+      position: relative;
+    }
+    .tick[data-after]::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 0;
+      width: 2rem;
+      height: 2px;
+      margin-top: -1px;
+      border-radius: 1px;
+      background: var(--brand);
+    }
     /* W kulminacji lista godzin zostaje: 11:00 jest w niej bieżącą godziną dnia, a kolumna pod zegarem
        nie stoi pusta. */
 
@@ -3002,9 +3034,14 @@ const year = new Date().getFullYear();
       border-top: 0;
       padding-top: 0;
     }
+    /* Noc na komputerze mija w ok. pół ekranu: godzina ma niższy wiersz, a jej etykieta jest stopień większa. */
+    .day {
+      --hour: clamp(2.5rem, 4.9svh, 3.25rem);
+    }
     /* Oś nocy to linijka przy etykietach godzin, a nie pusta tabela na całą szerokość kolumny. */
     .hours__row {
       padding: 0.6rem 0 0;
+      font-size: 0.8125rem;
     }
     .hours__row::before {
       width: 5rem;
@@ -3388,13 +3425,19 @@ const year = new Date().getFullYear();
       -webkit-tap-highlight-color: transparent;
     }
     :global(.js) .clock:has(.clock__open) .layer {
-      padding-right: 3.25rem;
+      padding-right: 3.75rem;
     }
     .clock__open:focus-visible {
       outline: 2px solid currentColor;
       outline-offset: -5px;
     }
+    /* Strzałka w kółku: rząd zegara czyta się jako przycisk, który otwiera spis, a nie ozdobnik przy godzinie. */
     .clock__open :global(.clock__chev) {
+      box-sizing: content-box;
+      flex: none;
+      padding: 7px;
+      border: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+      border-radius: 50%;
       transition: transform var(--dur-base) var(--ease);
     }
     .clock-rail:has(.dindex:popover-open) .clock__open :global(.clock__chev) {
@@ -3438,8 +3481,11 @@ const year = new Date().getFullYear();
     background: color-mix(in oklab, var(--fg) 45%, transparent);
     clip-path: inset(var(--index-top, 7.5rem) 0 0 0);
   }
-  .dindex__title {
+  /* Nocą nazwę spisu pokazuje już rząd zegara nad listą — tytuł listy byłby jej powtórzeniem. */
+  .day[data-stage="gap"] .dindex__title {
     display: none;
+  }
+  .dindex__title {
     margin: 0;
     padding: 0.875rem 1.125rem 0.625rem;
     color: var(--on-night-muted);
@@ -3481,6 +3527,20 @@ const year = new Date().getFullYear();
   }
   .dindex__item[data-on] .dindex__time {
     color: inherit;
+  }
+  .dindex__item {
+    position: relative;
+  }
+  .dindex__item[data-after]::after {
+    content: "";
+    position: absolute;
+    bottom: -2px;
+    left: 1.125rem;
+    z-index: 1;
+    width: 2.5rem;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--brand);
   }
   .dindex :global(.dindex__link:focus-visible) {
     outline: 2px solid currentColor;

@@ -6,8 +6,8 @@
 import { ROLE_LABELS } from "@/lib/auth/constants";
 import type { DayShot } from "@/lib/landing/day";
 import Shot from "./_Shot.astro";
-import { HOW, type Moment } from "./_content";
-import { BRAND, stops, tidy } from "./_subpages/shell";
+import type { Moment } from "./_content";
+import { BRAND, momentWhen, stops, tidy } from "./_subpages/shell";
 
 interface Props {
   /** Momenty dnia w kolejności z `HOW.moments` (podzbiór dla roli strony). */
@@ -18,26 +18,17 @@ interface Props {
 
 const { moments, extraShots = {} } = Astro.props;
 
-// Podpis dnia („wczoraj”, „dziś”) bierze się z całej osi dnia: moment bez podpisu należy do dnia
-// ostatniego momentu, który go miał — tak jak na stronie głównej.
-const dayOf = new Map<Moment, string | null>();
-let current: string | null = null;
-for (const moment of HOW.moments) {
-  const comma = moment.time.indexOf(", ");
-  if (comma >= 0) current = moment.time.slice(0, comma);
-  dayOf.set(moment, current);
-}
-
+// Podpis dnia („wczoraj”, „dziś”) bierze się z całej osi dnia, a kotwica momentu ma ten sam numer co
+// krok sceny dnia na stronie głównej — wiersze funkcji linkują do niej.
 const items = moments.map((moment) => {
-  const comma = moment.time.indexOf(", ");
-  const face = comma >= 0 ? moment.time.slice(comma + 2) : moment.time;
-  const timed = /^\d{1,2}:\d{2}$/.test(face);
-  const hour = timed ? Number(face.split(":")[0]) : null;
+  const when = momentWhen(moment);
+  const hour = when.timed ? Number(when.face.split(":")[0]) : null;
   return {
     moment,
-    face,
-    timed,
-    day: timed ? (dayOf.get(moment) ?? null) : null,
+    id: when.id,
+    face: when.face,
+    timed: when.timed,
+    day: when.day,
     night: hour !== null && hour >= 18,
     peak: moment.role === null && moment.text === null,
     extra: extraShots[moment.time] ?? null,
@@ -51,6 +42,7 @@ const lastNight = items.findLastIndex((item) => item.night);
   {
     items.map((item, index) => (
       <li
+        id={item.id}
         class:list={[
           "dl__m",
           item.night ? "dl__m--night" : "dl__m--day",
@@ -172,6 +164,11 @@ const lastNight = items.findLastIndex((item) => item.night);
   .dl__m--night + .dl__m--night .dl__row {
     border-top-color: var(--night-line);
   }
+  /* Kulminacja nie ma linii ani nad, ani pod sobą: na ekranie stoi sam tusz i koń. */
+  .dl__m + .dl__m.dl__m--peak .dl__row,
+  .dl__m--peak + .dl__m.dl__m .dl__row {
+    border-top-color: transparent;
+  }
 
   .dl__when {
     margin: 0;
@@ -258,20 +255,19 @@ const lastNight = items.findLastIndex((item) => item.night);
     line-height: 0.95;
     letter-spacing: -0.05em;
   }
+  /* Koń dostaje własny wiersz pod „11:00 Jazda.”: na telefonie w pełnej szerokości, od 900 px w skali,
+     w której kulminacja czyta się z daleka — jak na stronie głównej. */
   .dl__horse {
-    flex: 0 1 calc(var(--face) * 2);
-    align-self: center;
-    min-width: 0;
-    width: calc(var(--face) * 2);
+    flex: 1 0 100%;
+    max-width: 22rem;
     height: auto;
+    margin-top: 1rem;
     aspect-ratio: 565 / 364;
   }
-  /* Telefon: koń nie mieści się obok słowa — dostaje własny wiersz w pełnej skali, jak na stronie głównej. */
-  @media (width < 900px) {
+  @media (width >= 900px) {
     .dl__horse {
-      flex: 1 0 100%;
-      max-width: 22rem;
-      margin-top: 1rem;
+      max-width: 40rem;
+      margin-top: clamp(1rem, 2vw, 2rem);
     }
   }
 
