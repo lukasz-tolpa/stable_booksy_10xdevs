@@ -1846,22 +1846,41 @@ const year = new Date().getFullYear();
       position: static;
     }
   }
-  /* 1000–1279 px: sekcje, podstrony i konto nie mieszczą się w jednym rzędzie — pasek ma znak, wezwanie i przycisk
-     menu, a menu jest panelem pod przyciskiem, z poradnikiem i kontaktem. Reguły odwracają rząd paska od 1000 px
-     (scoped w `_Navbar.astro`), stąd powtórzone klasy. */
+  /* 1000–1279 px: zamknięty pasek ma znak, przycisk menu, sześć sekcji z kreską bieżącej i wezwanie — w kolejności
+     z DOM, więc tabulator idzie tak jak oko. „Menu” otwiera panel pod sobą, od lewej krawędzi treści (pod znakiem
+     i przyciskiem), z sekcjami, poradnikiem, kontaktem i kontem. Reguły odwracają rząd paska od 1000 px (scoped
+     w `_Navbar.astro`), stąd powtórzone klasy. */
   @media (1000px <= width < 1280px) {
     :global(.js:where(:has(main.d)) .pnav .pnav__inner.pnav__inner) {
       position: relative;
     }
     :global(.js:where(:has(main.d)) .pnav .pnav__brand.pnav__brand) {
-      margin-right: auto;
+      margin-right: 0;
     }
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__toggle.pnav__toggle) {
-      order: 4;
+      order: 1;
       display: inline-flex;
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__menu.pnav__menu.pnav__menu) {
-      left: auto;
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta) {
+      margin-left: auto;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu) {
+      position: static;
+      display: flex;
+      visibility: visible;
+      max-height: none;
+      overflow: visible;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu > :not(.pnav__list)) {
+      display: none;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
+      right: auto;
+      left: 24px;
       width: 22rem;
       display: grid;
       align-items: stretch;
@@ -1871,22 +1890,22 @@ const year = new Date().getFullYear();
       border-top: 0;
       border-radius: 0 0 var(--r-lg) var(--r-lg);
     }
-    :global(html[data-tone="night"] .pnav.pnav .pnav__menu.pnav__menu.pnav__menu) {
+    :global(html[data-tone="night"] .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
       border-color: var(--night-line);
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__list.pnav__list.pnav__list) {
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__list.pnav__list.pnav__list) {
       display: grid;
       margin: 0 0 6px;
       padding: 0 0 6px;
       border-bottom: 1px solid var(--pnav-rule, var(--border));
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__more.pnav__more) {
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__more.pnav__more) {
       display: grid;
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__alt.pnav__alt) {
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__alt.pnav__alt) {
       display: flex;
     }
-    :global(.js:where(:has(main.d)) .pnav.pnav.pnav .pnav__menu .pnav__link) {
+    :global(.js:where(:has(main.d)) .pnav.pnav.pnav[data-open] .pnav__menu .pnav__link) {
       min-height: 46px;
       padding: 8px 12px;
       border-radius: var(--r);
@@ -1894,7 +1913,10 @@ const year = new Date().getFullYear();
       white-space: normal;
     }
     :global(
-      html:not([data-tone="night"]).js:where(:has(main.d)) .pnav .pnav__menu .pnav__link:not(.pnav__link--quiet, :hover)
+      html:not([data-tone="night"]).js:where(:has(main.d))
+        .pnav[data-open]
+        .pnav__menu
+        .pnav__link:not(.pnav__link--quiet, :hover)
     ) {
       color: var(--fg);
     }
@@ -2122,6 +2144,12 @@ const year = new Date().getFullYear();
     inset: 0;
     z-index: 1;
   }
+  /* Na dotyku linkiem jest tylko godzina z podpisem: stuknięcie w przyciski na zrzucie nie przewija strony. */
+  @media (hover: none) {
+    .hero__frame--window .stamp::after {
+      content: none;
+    }
+  }
   /* Opis momentu czyta się jak nagłówek pod godziną, nie jak przypis — także na telefonie. */
   .hero__frame--window .stamp {
     grid-template-columns: minmax(0, 1fr);
@@ -2258,6 +2286,10 @@ const year = new Date().getFullYear();
     .sec#dla-kogo {
       contain-intrinsic-size: auto 1450px;
     }
+  }
+  /* Pas poranka zamyka sekcję: pod podpisami krótki odstęp jak pod linią sekcji, bez pustego papieru przed kreską. */
+  .sec#dla-kogo {
+    padding-bottom: clamp(1.75rem, 1rem + 2vw, 2.75rem);
   }
   /* Sekcje na tym samym papierze dzieli linia nad nagłówkiem, w szerokości treści. Pole koloru znaczy w tej
      stronie porę dnia (papier, łuna, noc), więc sekcja nie dostaje własnego tła. Linia to tło kontenera
@@ -3621,6 +3653,11 @@ const year = new Date().getFullYear();
       grid-column: 7 / -1;
       margin-left: calc(var(--gap) / -2);
     }
+    /* Podpis 10:15 zaczyna się na 8. kolumnie, jak „Dla pensjonariusza…” nad nim; obraz zostaje od 7., żeby ziemia
+       była ciągła. Obraz ma 6 kolumn i 5,5 odstępu, więc do 8. kolumny jest szósta część jego szerokości i 7/12 odstępu. */
+    .who__fig--rider .feat__when {
+      margin-left: calc(100% / 6 + var(--gap) * 7 / 12);
+    }
     .who__rest {
       grid-column: 8 / -1;
     }
@@ -3756,9 +3793,10 @@ const year = new Date().getFullYear();
       display: none;
     }
   }
-  /* 1000–1099 px bez JavaScriptu: sześć pozycji, „Zaloguj się” i wezwanie w jednym rzędzie — ze znaku zostaje sam koń. */
-  @media (1000px <= width < 1100px) {
-    :global(html:not(.js) .pnav) .brand--word {
+  /* 1000–1179 px: w rzędzie paska stoją sześć sekcji, przycisk menu (bez JavaScriptu „Zaloguj się”) i wezwanie —
+     ze znaku zostaje sam koń. */
+  @media (1000px <= width < 1180px) {
+    :global(.pnav) .brand--word {
       display: none;
     }
   }

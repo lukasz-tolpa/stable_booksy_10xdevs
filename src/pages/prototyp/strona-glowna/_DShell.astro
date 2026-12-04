@@ -882,10 +882,10 @@ const hasVisual = Astro.slots.has("visual");
       max-width: none;
     }
     .ph__grid:not(:has(.ph__visual, .toc)) .ph__copy:has(.ph__actions) > * {
-      grid-column: 1 / span 8;
+      grid-column: 1 / span 7;
     }
     .ph__grid:not(:has(.ph__visual, .toc)) .ph__copy:has(.ph__actions) > .ph__actions {
-      grid-column: 9 / -1;
+      grid-column: 8 / -1;
       grid-row: 1 / span 3;
       flex-direction: column;
       align-items: flex-start;
@@ -944,6 +944,12 @@ const hasVisual = Astro.slots.has("visual");
       position: absolute;
       inset: 0;
       z-index: 1;
+    }
+    /* Na dotyku linkiem jest tylko godzina z podpisem — stuknięcie w zrzut nie przewija strony. */
+    @media (hover: none) {
+      .ph__stamp::after {
+        content: none;
+      }
     }
     /* Telefon wychodzi spod dolnej krawędzi pola — jak okno na stronie głównej wychodzi za prawą krawędź
        ekranu. Ramka ma wysokość kadru (`cropWide` w `_Shot` kończy go na linii wiersza zrzutu) i stoi na

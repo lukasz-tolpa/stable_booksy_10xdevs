@@ -772,7 +772,7 @@ export const ART = {
   },
   /** Ośrodek rano: ta sama stajnia co nocą (drzwi boksów z krzyżem, okna o czterech szybach), w dziennym świetle —
       stajenny wyprowadza konia z boksu. W „Dla kogo” obok jeźdźca, jako 08:00 tego samego poranka. */
-  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 676, moment: "dziś, 08:00" },
+  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 635, moment: "dziś, 08:00" },
   /** Przed jazdą, 10:15: Anna stoi przy osiodłanej Belli i sprawdza w telefonie swoje zapisy. Spokojny koń bez
       smug — galop i smugi znaku należą tylko do kulminacji „11:00 Jazda.”. Ten sam kadr i ta sama ziemia co
       poranek; cień krótszy niż o 8:00. */
@@ -780,7 +780,7 @@ export const ART = {
     name: "jezdziec-przed-jazda",
     widths: [640, 1280],
     width: 1280,
-    height: 676,
+    height: 635,
     moment: "10:15",
     audience: AUDIENCE_IDS.rider,
   },
