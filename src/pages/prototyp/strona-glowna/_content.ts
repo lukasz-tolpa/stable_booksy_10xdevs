@@ -749,9 +749,9 @@ export const ART = {
   /** Stajnia nocą — zamknięcie każdej strony, stoi na linii stopki. */
   night: { name: "stajnia-noc", widths: [800, 1600, 2400], width: 2400, height: 845 },
   /** Ośrodek rano: prowadzenie konia ze stajni. */
-  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 956 },
+  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 918 },
   /** Jeździec na ujeżdżalni. */
-  rider: { name: "jezdziec-ujezdzalnia", widths: [640, 1280], width: 1280, height: 956 },
+  rider: { name: "jezdziec-ujezdzalnia", widths: [640, 1280], width: 1280, height: 764 },
 } as const satisfies Record<string, Art>;
 
 // ── Zamknięcie ───────────────────────────────────────────────────────────────
