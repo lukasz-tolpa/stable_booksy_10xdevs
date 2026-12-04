@@ -1053,13 +1053,12 @@ const year = new Date().getFullYear();
       put(3, minute % 10, after % 10, minuteShift);
       const lead = hourShift > 0.5 ? soon : now;
       kern(tens(lead) === 1, !hourly && lead % 10 === 1);
-      return now;
     };
 
     const render = (at, time, p) => {
       const step = steps[at];
       const timed = times[at] !== null;
-      const hour = paint(time);
+      paint(time);
       // Podpis dnia idzie za pokazywaną godziną: po północy to już dzień następnego kroku.
       let owner = at;
       if (timed && Math.floor(time / DAY) !== Math.floor(times[at] / DAY)) owner = time > times[at] ? at + 1 : at - 1;
