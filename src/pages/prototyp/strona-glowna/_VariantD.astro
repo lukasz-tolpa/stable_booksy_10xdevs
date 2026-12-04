@@ -2791,10 +2791,11 @@ const year = new Date().getFullYear();
   .who :global(.who__cta) {
     margin-top: 1.75rem;
   }
+  /* Bez dolnej linii: listę zamyka linia nad cennikiem (`.sec--ruled`), a dwie linie z pustym papierem
+     między nimi czytały się jak pusty wiersz listy. */
   .who__rest {
     margin: 0;
     padding: 0;
-    border-bottom: 1px solid var(--border-2);
     list-style: none;
   }
   .who__item {
@@ -2819,9 +2820,6 @@ const year = new Date().getFullYear();
      dokładnie papier strony, więc stoją bez ramki; pod każdą godzina momentu dnia, który pokazuje. */
   .who__fig {
     margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
-  }
-  .who__fig--row {
-    margin-top: 1.5rem;
   }
   .who__fig :global(picture),
   .who__fig :global(img) {
@@ -3449,6 +3447,10 @@ const year = new Date().getFullYear();
     .who__lead {
       grid-column: 1 / span 6;
     }
+    /* Poranek ma szerokość kolumny jeźdźca (5 kolumn i 4 odstępy z 6 i 5) — oba konie w jednej skali. */
+    .who__lead .who__fig {
+      max-width: calc(100% * 5 / 6 - var(--gap) / 6);
+    }
     .who__rest {
       grid-column: 8 / -1;
     }
@@ -3458,6 +3460,8 @@ const year = new Date().getFullYear();
     }
     .price__main {
       grid-column: 1 / span 7;
+      position: sticky;
+      top: calc(var(--nav-h) + 2rem);
     }
     .price__detail {
       grid-column: 8 / -1;
@@ -3658,6 +3662,12 @@ const year = new Date().getFullYear();
     /* Otwarte menu nad hero: wezwanie wraca do paska, bo wezwanie z hero jest pod zasłoną. */
     :global(html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
       display: none;
+    }
+    /* Przy głównym wezwaniu z treści te same słowa w pasku byłyby powtórzeniem: wezwanie w pasku gaśnie
+       (zostaje jego miejsce, więc pasek się nie przestawia) i wraca w otwartym menu. */
+    :global(html[data-cta-near] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
+      opacity: 0;
+      visibility: hidden;
     }
   }
   :global(:where(html:has(main.d)) .pnav .pnav__cta) {

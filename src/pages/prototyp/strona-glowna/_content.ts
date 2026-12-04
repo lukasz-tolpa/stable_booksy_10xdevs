@@ -1,6 +1,6 @@
 import { SIGN_IN_ROUTE, signupRouteForRole } from "@/lib/auth/roles";
 import { PRODUCT_NAME } from "@/lib/brand";
-import { DAY_CLOSING_HEADING, DAY_MOMENTS, type DayShot } from "@/lib/landing/day";
+import { DAY_MOMENTS, type DayShot } from "@/lib/landing/day";
 import dayShots from "@/lib/landing/day-shots.json";
 import type { UserRole } from "@/types";
 
@@ -784,12 +784,10 @@ export const ART = {
 // ── Zamknięcie ───────────────────────────────────────────────────────────────
 
 export const CLOSING = {
-  /** Nagłówek zamknięcia z dzisiejszej strony głównej. */
-  heading: DAY_CLOSING_HEADING,
-  /** Nagłówek zamknięcia na stronach, które nie pokazują dnia (kontakt, poradnik, strony prawne) — bez „tak”,
-      które wskazuje na dzień pokazany wyżej. */
-  headingPlain: "Jutro zaczyna się dziś wieczorem.",
-  text: `Ułóż grafik dziś wieczorem, a jeźdźcy zapiszą się na wolne miejsca sami. ${TRIAL_LABEL}.`,
+  /** Nagłówek zamknięcia na każdej stronie: strona kończy się wieczorem, od którego zaczyna się jutro — tą samą
+      godziną, którą otwiera hero (19:00, ośrodek układa grafik). Zdanie pod nim nie powtarza „dziś wieczorem”. */
+  heading: "Jutro zaczyna się dziś wieczorem.",
+  text: `Ułóż grafik, a jeźdźcy zapiszą się na wolne miejsca sami. ${TRIAL_LABEL}.`,
   cta: CTA.primary,
   rider: HERO.rider,
 } as const;

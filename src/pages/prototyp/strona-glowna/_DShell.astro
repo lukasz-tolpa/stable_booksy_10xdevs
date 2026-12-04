@@ -355,7 +355,7 @@ const hasVisual = Astro.slots.has("visual");
           <section class="closing" data-zone="night" aria-labelledby="closing-h">
             <div class="container-page">
               <h2 id="closing-h" class="closing__title">
-                {stops(closingArt ? CLOSING.heading : CLOSING.headingPlain).map((part) => [
+                {stops(CLOSING.heading).map((part) => [
                   part.text,
                   part.stop && <span class:list={[part.stop]}>.</span>,
                 ])}

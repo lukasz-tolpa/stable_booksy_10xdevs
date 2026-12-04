@@ -43,7 +43,7 @@ const { data } = CONTACT;
   structuredData={[contactNode, faqNode]}
 >
   <Fragment slot="actions">
-    <a class="btn btn--primary" href={`mailto:${data.email.value}`}>
+    <a class="btn btn--primary" href={`mailto:${data.email.value}`} data-cta="primary">
       <Mail size={18} aria-hidden="true" />{CONTACT.actions.email}
     </a>
     <a class="ulink" href={data.phone.href}>
