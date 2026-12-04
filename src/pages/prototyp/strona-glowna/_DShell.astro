@@ -937,6 +937,22 @@ const hasVisual = Astro.slots.has("visual");
     .ph__visual > :global(.tiles) > :global(.tile) {
       grid-column: auto;
     }
+    /* Nagłówek zamyka jedna linia w szerokości treści, w kolorze linii kafli, zaraz pod kaflami (ujemny margines
+       zjada odstęp siatki): krótka linia pod samym telefonem urywała się w ósmej kolumnie, a „Dane firmy” stało
+       pod nią bez linii, jak jedyna sekcja strony bez kreski nad nagłówkiem. */
+    .ph__grid:has(.ph__visual > .tiles)::after {
+      content: "";
+      margin-top: calc(-1 * var(--ph-gap));
+      background: var(--fg);
+    }
+    /* Wiersz linii dalej liczy odstęp siatki pod sobą — siatka oddaje go, więc „Dane firmy” stoi pod linią w odstępie
+       linii sekcji, jak każdy nagłówek sekcji na stronie. */
+    .ph__grid:has(.ph__visual > .tiles) {
+      margin-bottom: calc(-1 * var(--ph-gap));
+    }
+    .ph__visual > :global(.tiles) {
+      border-bottom: 0;
+    }
     /* Moment nocny (19:00, 19:20) stoi na polu nocy jak pierwszy kadr strony głównej: od ósmej kolumny za prawą
        krawędź ekranu, godzina w skali zegara, podpis w kroju nagłówków. Tło ma sam element (narzędzia kontrastu
        widzą je pod podpisem); cień przycięty `clip-path` przedłuża je do krawędzi ekranu. */

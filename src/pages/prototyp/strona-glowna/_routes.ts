@@ -4,8 +4,8 @@
 import { PLANNED } from "./_content";
 
 export const PROTO_BASE = "/prototyp/strona-glowna";
-/** Strona główna wariantu D — dokąd prowadzą logo i kotwice z podstron. */
-export const PROTO_HOME = `${PROTO_BASE}?variant=D`;
+/** Strona główna wariantu D — dokąd prowadzą logo, okruszki i kotwice z podstron. Wariant D stoi pod „/”. */
+export const PROTO_HOME = "/";
 /** Trasa, na którą `index.astro` przepisuje `?variant=D` (adres w przeglądarce zostaje ten sam). */
 export const D_HOME_ROUTE = `${PROTO_BASE}/wariant-d`;
 
@@ -43,7 +43,10 @@ export const onSubpage = (url: URL): boolean => {
 
 /** Czy linki do planowanych stron mają prowadzić do podstron prototypu: wariant D i jego podstrony. */
 export const routesActive = (url: URL): boolean =>
-  onSubpage(url) || path(url) === D_HOME_ROUTE || url.searchParams.get("variant")?.toUpperCase() === "D";
+  onSubpage(url) ||
+  path(url) === "" ||
+  path(url) === D_HOME_ROUTE ||
+  url.searchParams.get("variant")?.toUpperCase() === "D";
 
 /** Czy `href` (już zmapowany) wskazuje bieżącą stronę — do `aria-current`. */
 export const isCurrent = (href: string, url: URL): boolean => href.replace(/\/$/, "") === path(url);

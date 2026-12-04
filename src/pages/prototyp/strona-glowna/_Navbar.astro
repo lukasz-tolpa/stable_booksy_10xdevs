@@ -8,8 +8,9 @@
 // Bez JavaScriptu menu jest po prostu rozwinięte (klasę `js` dokłada `index.astro`).
 import { Menu, X } from "lucide-react";
 import Logo from "@/components/Logo.astro";
+import { homeRouteForRole, isUserRole } from "@/lib/auth/roles";
 import Link from "./_Link.astro";
-import { CTA, NAV, type SectionKey, type SiteLink } from "./_content";
+import { CTA, NAV, PANEL_LABEL, type SectionKey, type SiteLink } from "./_content";
 
 interface Props {
   /** Sekcje, które wariant rysuje — pozycja prowadząca do sekcji spoza tej listy wypada. */
@@ -43,6 +44,14 @@ const {
 const listed = NAV.items.filter((item) => sections.includes(item.section));
 const items =
   order === "page" ? [...listed].sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section)) : listed;
+// Gość: „Zaloguj się”. Zalogowany: „Mój panel” jego roli; profil bez rozpoznanej roli nie dostaje żadnego linku.
+const { user, profile } = Astro.locals;
+const role = profile?.role;
+const account: SiteLink | null = !user
+  ? NAV.signIn
+  : isUserRole(role)
+    ? { label: PANEL_LABEL, href: homeRouteForRole(role) }
+    : null;
 ---
 
 <header class:list={["pnav", `pnav--cta-${cta}`]} data-nav>
@@ -84,7 +93,13 @@ const items =
             </ul>
           )
         }
-        <a href={NAV.signIn.href} class="pnav__link pnav__link--quiet">{NAV.signIn.label}</a>
+        {
+          account && (
+            <a href={account.href} class="pnav__link pnav__link--quiet">
+              {account.label}
+            </a>
+          )
+        }
         {
           alternate && (
             <a
