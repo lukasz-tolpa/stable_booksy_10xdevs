@@ -167,4 +167,11 @@ const crops = [
     width: 100%;
     height: auto;
   }
+  /* Zrzut w całości stoi bez ramki: margines aplikacji wokół karty (17 z 390 px) chowa się za lewą krawędzią
+     figury, więc krawędź karty stoi na linii kolumny tekstu, a nie 17 px w głąb. Szerokość widoku zostaje 100%,
+     więc skala się nie zmienia; ramka karty (od 16,5 px) zostaje cała. */
+  .pshot--whole .pshot__view {
+    width: 100%;
+    margin-inline-start: calc(-16 / 390 * 100cqw);
+  }
 </style>

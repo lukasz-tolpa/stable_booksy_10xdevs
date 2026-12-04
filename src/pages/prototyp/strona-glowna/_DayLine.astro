@@ -34,7 +34,7 @@ const items = moments.map((moment) => {
     night: hour !== null && hour >= 18,
     peak: moment.role === null && moment.text === null,
     extra: extraShots[moment.time] ?? null,
-    art: moment.time === ART.rider.moment ? ART.rider.phone : ART.stable.moment === moment.time ? ART.stable : null,
+    art: moment.time === ART.rider.moment ? ART.rider : ART.stable.moment === moment.time ? ART.stable : null,
   };
 });
 const firstNight = items.findIndex((item) => item.night);
