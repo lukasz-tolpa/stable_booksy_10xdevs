@@ -92,7 +92,10 @@ const stamp = (() => {
     if (comma >= 0) day = moment.time.slice(0, comma);
     if (moment === visualMoment.moment) {
       const face = comma >= 0 ? moment.time.slice(comma + 2) : moment.time;
-      return { day, face, title: moment.title, href: visualMoment.href };
+      // Jak w scenie dnia: od 18:00 do 6:00 moment stoi na polu nocy.
+      const hour = Number.parseInt(face, 10);
+      const night = hour >= 18 || hour < 6;
+      return { day, face, title: moment.title, href: visualMoment.href, night };
     }
   }
   return null;
@@ -172,7 +175,17 @@ const hasVisual = Astro.slots.has("visual");
     <meta name="color-scheme" content="light" />
     <script is:inline>
       document.documentElement.classList.add("js");
+      // Strona otwiera się u góry: pasek bez tła od pierwszej klatki (skrypt na końcu strony to potwierdza).
+      document.documentElement.setAttribute("data-top", "");
     </script>
+    {
+      hasActions && (
+        <script is:inline>
+          // Wezwanie z nagłówka strony jest na ekranie, więc w pasku jest obrysem (na telefonie znika).
+          document.documentElement.setAttribute("data-hero", "");
+        </script>
+      )
+    }
     <link rel="icon" type="image/png" href="/favicon.png" sizes="32x32" />
     <link rel="icon" type="image/png" href="/icon-512.png" sizes="512x512" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -239,7 +252,7 @@ const hasVisual = Astro.slots.has("visual");
           </div>
           {
             hasVisual ? (
-              <div class="ph__visual">
+              <div class:list={["ph__visual", stamp?.night && "ph__visual--night"]}>
                 {stamp && (
                   <a href={stamp.href} class="ph__stamp">
                     {stamp.day && <span class="ph__stamp-day">{stamp.day}</span>}
@@ -441,6 +454,36 @@ const hasVisual = Astro.slots.has("visual");
           },
           { passive: true },
         );
+      })();
+    </script>
+    <script is:inline>
+      // Pasek jak na stronie głównej: bez tła nad samą górą strony, a wezwanie w pasku jest obrysem,
+      // dopóki wezwanie z nagłówka strony nie zjedzie pod pasek.
+      (() => {
+        const root = document.documentElement;
+        const cta = document.querySelector(".ph__actions [data-cta='primary']");
+        let nav = 68;
+        let queued = false;
+        const measure = () => {
+          nav = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
+        };
+        const frame = () => {
+          queued = false;
+          root.toggleAttribute("data-top", window.scrollY < 8);
+          root.toggleAttribute("data-hero", cta !== null && cta.getBoundingClientRect().bottom > nav);
+        };
+        const request = () => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(frame);
+        };
+        window.addEventListener("scroll", request, { passive: true });
+        window.addEventListener("resize", () => {
+          measure();
+          request();
+        });
+        measure();
+        frame();
       })();
     </script>
     <script is:inline>
@@ -724,6 +767,24 @@ const hasVisual = Astro.slots.has("visual");
       width: 100%;
       margin: 0;
     }
+    /* Moment nocny (19:00, 19:20) stoi na polu nocy, jak pierwszy kadr strony głównej. Tło ma sam element
+       (narzędzia kontrastu widzą je pod podpisem); cień przycięty `clip-path` wysuwa pole o margines wokół
+       zrzutu i za prawą krawędź ekranu, bez zmiany układu. */
+    .ph__visual--night {
+      background: var(--night);
+      box-shadow: 0 0 0 100vmax var(--night);
+      clip-path: inset(-1.5rem -100vmax -1.25rem -1.75rem);
+    }
+    .ph__visual--night .ph__stamp {
+      color: var(--on-night-muted);
+    }
+    .ph__visual--night .ph__stamp-face,
+    .ph__visual--night .ph__stamp:hover .ph__stamp-title {
+      color: var(--on-night);
+    }
+    .ph__visual--night .ph__stamp:focus-visible {
+      outline-color: var(--accent-on-dark);
+    }
   }
 
   /* Podpis zrzutu w nagłówku: godzina momentu w kroju zegara, jak przy ekranach na stronie głównej. */
@@ -741,7 +802,7 @@ const hasVisual = Astro.slots.has("visual");
   .ph__stamp-day {
     grid-column: 1 / -1;
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
   }

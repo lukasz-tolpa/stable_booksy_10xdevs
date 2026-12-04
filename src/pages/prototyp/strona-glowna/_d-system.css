@@ -148,8 +148,23 @@ main.d:focus {
     background-color 0.4s,
     border-color 0.4s;
 }
-/* Nad hero pasek nie ma tła ani linii — stoi na tej samej powierzchni co pierwszy ekran. */
+/* Nad hero pasek nie ma tła ani linii — stoi na tej samej powierzchni co pierwszy ekran. Atrybuty
+   `data-top` i `data-hero` ustawia na podstronach skrypt powłoki, na stronie głównej — skrypt zegara. */
+html[data-top] .pnav:not([data-open]) {
+  background: transparent;
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 /* Dopóki widać wezwanie w hero, wezwanie w pasku jest obrysem: na ekranie jest jedno pełne. */
+html[data-hero] .pnav .pnav__cta {
+  background: transparent;
+  color: var(--primary-strong);
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+html[data-hero] .pnav .pnav__cta:hover {
+  background: var(--primary-soft);
+}
 /* Podwójna klasa: reguła paska (scoped, `text-decoration: none`) ma tę samą wagę, a kolejność
    arkuszy różni się między trasami — na podstronach bieżąca strona traciła podkreślenie. */
 :where(html:has(main.d)) .pnav .pnav__link.pnav__link[aria-current] {
@@ -313,8 +328,20 @@ html:not(.js):where(:has(main.d)) .pnav {
 .sec {
   padding-block: calc(var(--sp-section) * 0.72);
 }
-.sec--tint {
-  background: var(--primary-soft);
+/* Sekcje na tym samym papierze dzieli linia nad nagłówkiem, w szerokości treści. Pole koloru znaczy porę
+   dnia (papier, łuna, noc), więc sekcja nie dostaje własnego tła. Linia to tło kontenera liczone od jego
+   treści (bez marginesów), przesunięte w górę o odstęp nad nagłówkiem. */
+.sec--ruled {
+  padding-top: 0;
+}
+.sec--ruled > .container-page {
+  --rule-gap: calc(var(--sp-section) * 0.72);
+  padding-top: var(--rule-gap);
+  background-image: linear-gradient(var(--border-2), var(--border-2));
+  background-repeat: no-repeat;
+  background-origin: content-box;
+  background-position: left 0 top calc(var(--rule-gap) * -1);
+  background-size: 100% 1px;
 }
 .sec__head {
   display: grid;
@@ -952,6 +979,10 @@ main.d:has(> .where) .sec__label {
   }
   /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń. */
   html:not([data-hero]) .pnav .brand--word {
+    display: none;
+  }
+  /* Nad hero w pasku stoi pełny znak, a wezwanie jest w hero; otwarte menu przywraca wezwanie do paska. */
+  html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
     display: none;
   }
 }

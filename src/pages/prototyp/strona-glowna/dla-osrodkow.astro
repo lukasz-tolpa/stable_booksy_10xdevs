@@ -100,7 +100,7 @@ const plan = PAGE.pricing.plan;
     [PAGE.ids.features].map((id) => {
       const { n, section, t } = head(id);
       return (
-        <section id={id} class="sec sec--tint" aria-labelledby={`${id}-h`}>
+        <section id={id} class="sec sec--ruled" aria-labelledby={`${id}-h`}>
           <div class="container-page">
             <div class="sec__head">
               <p class="label sec__label">
@@ -180,7 +180,7 @@ const plan = PAGE.pricing.plan;
     [PAGE.ids.pricing].map((id) => {
       const { n, section, t } = head(id);
       return (
-        <section id={id} class="sec sec--tint" aria-labelledby={`${id}-h`}>
+        <section id={id} class="sec sec--ruled" aria-labelledby={`${id}-h`}>
           <div class="container-page">
             <div class="sec__head">
               <p class="label sec__label">
@@ -276,7 +276,7 @@ const plan = PAGE.pricing.plan;
     })
   }
 
-  <section id={PAGE.ids.faq} class="sec sec--tint faq" aria-labelledby="faq-h">
+  <section id={PAGE.ids.faq} class="sec sec--ruled faq" aria-labelledby="faq-h">
     <div class="container-page faq__grid">
       <div class="faq__head">
         <p class="label sec__label">{PAGE.faq.label}</p>
