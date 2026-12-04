@@ -1,6 +1,6 @@
 ---
 /* eslint-disable astro/no-unused-css-selector -- atrybuty `data-tone`, `data-on`, `data-done`,
-   `data-lead0`, `data-words`, `data-peak`, `data-stage`, `data-top`, `data-hero`, `aria-current`
+   `data-words`, `data-peak`, `data-stage`, `data-top`, `data-hero`, `aria-current`
    i `open` dokłada skrypt albo przeglądarka, więc część reguł nie ma odpowiednika w statycznym markupie */
 // PROTOTYP — do wyrzucenia. Wariant D: „Dzień jako zegar” (poziom Awwwards).
 //
@@ -281,7 +281,15 @@ const year = new Date().getFullYear();
               </Link>
             )
           }
-          <Shot shot={HERO.preview.stable} crop={1.1} cropWide={0.405} shiftWide={0.278} eager class="hero__window" />
+          <Shot
+            shot={HERO.preview.stable}
+            crop={1.13}
+            shift={0.74}
+            cropWide={0.405}
+            shiftWide={0.278}
+            eager
+            class="hero__window"
+          />
         </div>
       </div>
       <div class="hero__base">
@@ -449,7 +457,7 @@ const year = new Date().getFullYear();
                       {step.moment.shot && (
                         <Shot
                           shot={step.moment.shot}
-                          crop={1.25}
+                          crop={step.moment.shot === HERO.preview.stable ? 0.49 : 1.25}
                           cropWide={step.moment.shot === HERO.preview.stable ? 0.212 : 0.72}
                           class="step__shot"
                         />
@@ -594,7 +602,7 @@ const year = new Date().getFullYear();
     <div class="container-page">
       <div class="sec__head">
         <div class="sec__titles">
-          <h2 id={hid("audiences")} class="h2 h2--sm">
+          <h2 id={hid("audiences")} class="h2">
             {titles.audiences.head && <span class="h2__kicker">{titles.audiences.head}</span>}{" "}<span
               class="h2__main"
               >{
@@ -692,7 +700,7 @@ const year = new Date().getFullYear();
     <div class="container-page">
       <div class="sec__head">
         <div class="sec__titles">
-          <h2 id={hid("start")} class="h2 h2--sm">
+          <h2 id={hid("start")} class="h2">
             {titles.start.head && <span class="h2__kicker">{titles.start.head}</span>}{" "}<span class="h2__main"
               >{
                 stops(titles.start.tail).map((part) => [
@@ -1052,7 +1060,6 @@ const year = new Date().getFullYear();
       const step = steps[at];
       const timed = times[at] !== null;
       const hour = paint(time);
-      flag(scene, "data-lead0", hour < 10);
       // Podpis dnia idzie za pokazywaną godziną: po północy to już dzień następnego kroku.
       let owner = at;
       if (timed && Math.floor(time / DAY) !== Math.floor(times[at] / DAY)) owner = time > times[at] ? at + 1 : at - 1;
@@ -1893,11 +1900,12 @@ const year = new Date().getFullYear();
   /* Sekcje na tym samym papierze dzieli linia nad nagłówkiem, w szerokości treści. Pole koloru znaczy w tej
      stronie porę dnia (papier, łuna, noc), więc sekcja nie dostaje własnego tła. Linia to tło kontenera
      liczone od jego treści (bez marginesów), przesunięte w górę o odstęp nad nagłówkiem. */
+  /* Linia należy do nagłówka pod nią: odstęp sekcji idzie nad linię, pod nią zostaje krótki odstęp. */
   .sec--ruled {
-    padding-top: 0;
+    --rule-gap: clamp(1.75rem, 1rem + 2vw, 2.75rem);
+    padding-top: calc(var(--sp-section) * 0.72 - var(--rule-gap));
   }
   .sec--ruled > .container-page {
-    --rule-gap: calc(var(--sp-section) * 0.72);
     padding-top: var(--rule-gap);
     background-image: linear-gradient(var(--border-2), var(--border-2));
     background-repeat: no-repeat;
@@ -2063,10 +2071,6 @@ const year = new Date().getFullYear();
     transform: translate(-0.078em, -0.07em);
     transition: transform var(--dur-base) var(--ease);
   }
-  /* Zero wiodące ma własny ton pola (linia nocy albo dnia), a nie przezroczystość, która na łunie szarzeje. */
-  .day[data-lead0] .clock__digit:first-child {
-    color: var(--line);
-  }
   /* Moment bez godziny: cyfry ustępują słowom („koniec miesiąca”). */
   .clock__words {
     position: absolute;
@@ -2206,6 +2210,10 @@ const year = new Date().getFullYear();
     .step--peak {
       border-top-color: transparent;
     }
+  }
+  /* Ekran kulminacji to tylko tusz i koń: krok po niej nie ma linii nad sobą. */
+  .step--peak + .step {
+    border-top-color: transparent;
   }
   /* „Jazda.” stoi tuszem jak cyfry zegara — jedynym kolorem kulminacji jest koń z logo. */
   .step--peak .step__title {
@@ -2639,6 +2647,12 @@ const year = new Date().getFullYear();
   }
   .faq__head .h2 {
     margin-top: 1rem;
+  }
+  /* Sekcja pytań otwiera się jak każda inna: tytuł w skali H2 (od 900 px od 4. kolumny, lista od 8. pod nim).
+     Grupy poradnika zostają przy mniejszym, przyklejonym tytule z boku — to spis do czytania, nie sekcja strony. */
+  .faq .faq__head .h2 {
+    font-size: var(--fs-h2);
+    letter-spacing: -0.04em;
   }
   .faq__list {
     border-bottom: 1px solid var(--border-2);
@@ -3087,6 +3101,10 @@ const year = new Date().getFullYear();
       grid-column: 1 / span 6;
       position: sticky;
       top: calc(var(--nav-h) + 2.5rem);
+    }
+    .faq .faq__head {
+      grid-column: 4 / -1;
+      position: static;
     }
     .faq__list {
       grid-column: 8 / -1;
@@ -3678,7 +3696,6 @@ const year = new Date().getFullYear();
   @media (width >= 900px) {
     /* Nagłówek cennika stoi tuż nad liczbą, w kolumnie ceny — nie na linii tytułów pozostałych sekcji. */
     .sec__head:has(.h2--label) .sec__titles {
-      grid-row: 2;
       grid-column: 1 / span 7;
     }
   }

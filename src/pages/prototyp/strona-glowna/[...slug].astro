@@ -151,6 +151,8 @@ const page = { label: NOT_FOUND.crumb, href: Astro.url.pathname };
       position: sticky;
       top: calc(var(--nav-h) + 2.5rem);
       grid-column: 1 / span 7;
+      /* Tarcza stoi na środku wysokości listy godzin — pole nocy nie zostaje puste pod nią. */
+      align-self: center;
     }
     .nf__copy {
       grid-column: 8 / -1;

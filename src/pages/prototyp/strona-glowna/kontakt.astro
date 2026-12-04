@@ -29,6 +29,7 @@ const faqNode = {
 };
 
 const dataTitle = split(CONTACT.data.heading);
+const beforeTitle = split(CONTACT.before.heading);
 const { data } = CONTACT;
 ---
 
@@ -99,7 +100,11 @@ const { data } = CONTACT;
     <div class="container-page faq__grid">
       <div class="faq__head">
         <p class="label sec__label"><span class="sec__n">{pad(2)}</span><span>{CONTACT.before.label}</span></p>
-        <h2 id="zanim-napiszesz-h" class="h2 h2--sm">{tidy(CONTACT.before.heading)}</h2>
+        <h2 id="zanim-napiszesz-h" class="h2">
+          {beforeTitle.head && <span class="h2__kicker">{beforeTitle.head}</span>}{" "}<span class="h2__main"
+            >{stops(beforeTitle.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}</span
+          >
+        </h2>
         <p class="lead lead--sm">{tidy(CONTACT.before.intro)}</p>
         <p class="faq__more">
           <Link link={CONTACT.before.guide} class="ulink">

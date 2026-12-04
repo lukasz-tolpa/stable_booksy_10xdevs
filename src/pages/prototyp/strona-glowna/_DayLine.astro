@@ -194,9 +194,9 @@ const lastNight = items.findLastIndex((item) => item.night);
     line-height: 0.95;
     letter-spacing: -0.05em;
   }
-  /* Słowa zamiast godziny stoją ciszej niż cyfry — rozmiarem, nie szarością. */
+  /* Słowa zamiast godziny stoją stopień pod tytułem momentu — prowadzi tytuł, jak na stronie głównej. */
   .dl__face--words {
-    font-size: calc(var(--face) * 0.45);
+    font-size: clamp(1.35rem, 1rem + 1vw, 2rem);
     line-height: 1.04;
     letter-spacing: -0.04em;
   }

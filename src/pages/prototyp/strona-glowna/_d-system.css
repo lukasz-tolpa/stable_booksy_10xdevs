@@ -338,11 +338,12 @@ html:not(.js):where(:has(main.d)) .pnav {
 /* Sekcje na tym samym papierze dzieli linia nad nagłówkiem, w szerokości treści. Pole koloru znaczy porę
    dnia (papier, łuna, noc), więc sekcja nie dostaje własnego tła. Linia to tło kontenera liczone od jego
    treści (bez marginesów), przesunięte w górę o odstęp nad nagłówkiem. */
+/* Linia należy do nagłówka pod nią: odstęp sekcji idzie nad linię, pod nią zostaje krótki odstęp. */
 .sec--ruled {
-  padding-top: 0;
+  --rule-gap: clamp(1.75rem, 1rem + 2vw, 2.75rem);
+  padding-top: calc(var(--sp-section) * 0.72 - var(--rule-gap));
 }
 .sec--ruled > .container-page {
-  --rule-gap: calc(var(--sp-section) * 0.72);
   padding-top: var(--rule-gap);
   background-image: linear-gradient(var(--border-2), var(--border-2));
   background-repeat: no-repeat;
@@ -361,9 +362,9 @@ html:not(.js):where(:has(main.d)) .pnav {
 .sec__n {
   color: var(--primary);
 }
-/* Na długich podstronach numer i nazwę sekcji pokazuje pasek „Na tej stronie” — etykieta nad tytułem
-   byłaby trzecim podpisem tej samej sekcji na jednym ekranie (obok paska i nadtytułu H2). */
-main.d:has(> .where) .sec__label {
+/* Sekcje otwiera nadtytuł H2 jak na stronie głównej; numer i nazwę sekcji pokazuje spis „Na tej stronie”
+   (na długich podstronach także pasek pod nawigacją), więc etykieta nad tytułem byłaby kolejnym podpisem. */
+main.d .sec__label {
   display: none;
 }
 
@@ -482,10 +483,10 @@ main.d:has(> .where) .sec__label {
   gap: 2rem var(--gap);
   margin-top: var(--sp-block);
 }
+/* Pierwszy odbiorca to pierwszy wiersz listy, na linii jak pozostałe — bez karty i tła, jak na stronie głównej. */
 .who__lead {
-  padding: clamp(1.5rem, 1rem + 2.4vw, 2.75rem);
-  border-radius: var(--r-xl);
-  background: var(--primary-soft);
+  padding-block: 1.4rem 2rem;
+  border-top: 1px solid var(--border-2);
   scroll-margin-top: calc(var(--nav-h) + 1rem);
 }
 .who__title {
@@ -629,6 +630,12 @@ main.d:has(> .where) .sec__label {
 }
 .faq__head .h2 {
   margin-top: 1rem;
+}
+/* Sekcja pytań otwiera się jak każda inna: tytuł w skali H2 (od 900 px od 4. kolumny, lista od 8. pod nim).
+   Grupy poradnika zostają przy mniejszym, przyklejonym tytule z boku — to spis do czytania, nie sekcja strony. */
+.faq .faq__head .h2 {
+  font-size: var(--fs-h2);
+  letter-spacing: -0.04em;
 }
 .faq__list {
   border-bottom: 1px solid var(--border-2);
@@ -903,6 +910,10 @@ main.d:has(> .where) .sec__label {
     position: sticky;
     top: calc(var(--nav-h) + 2.5rem);
   }
+  .faq .faq__head {
+    grid-column: 4 / -1;
+    position: static;
+  }
   .faq__list {
     grid-column: 8 / -1;
   }
@@ -1078,7 +1089,6 @@ main.d:has(> .where) .sec__label {
   }
   /* Nagłówek cennika stoi tuż nad liczbą, w kolumnie ceny — nie na linii tytułów pozostałych sekcji. */
   .sec__head:has(.h2--label) .sec__titles {
-    grid-row: 2;
     grid-column: 1 / span 7;
   }
 }

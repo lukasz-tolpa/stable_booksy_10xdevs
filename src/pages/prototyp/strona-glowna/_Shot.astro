@@ -15,6 +15,8 @@ interface Props {
   crop?: number;
   /** Kadr od 900 px (plik „komputer” ma inne proporcje niż „telefon”). Domyślnie taki jak `crop`. */
   cropWide?: number;
+  /** Poniżej 900 px kadr zaczyna się niżej: zrzut przesunięty w górę o ten ułamek szerokości ramki. */
+  shift?: number;
   /** Od 900 px kadr zaczyna się niżej: zrzut przesunięty w górę o ten ułamek szerokości ramki. */
   shiftWide?: number;
   /** Pierwszy ekran strony: bez `loading="lazy"`, z wysokim priorytetem pobierania. */
@@ -31,6 +33,7 @@ const {
   frame = "window",
   crop,
   cropWide,
+  shift,
   shiftWide,
   eager = false,
   class: className,
@@ -40,6 +43,7 @@ const file = source === "desktop" ? shot.desktop : shot.phone;
 const crops = [
   crop === undefined ? null : `--shot-crop:${String(crop)}`,
   cropWide === undefined ? null : `--shot-crop-wide:${String(cropWide)}`,
+  shift === undefined ? null : `--shot-shift:${String(shift)}`,
   shiftWide === undefined ? null : `--shot-shift-wide:${String(shiftWide)}`,
 ].filter((entry) => entry !== null);
 ---
@@ -111,6 +115,11 @@ const crops = [
   .pshot__view {
     max-height: calc(100cqw * var(--shot-crop, 99));
     overflow: hidden;
+  }
+  @media (width < 900px) {
+    .pshot img {
+      margin-top: calc(-100cqw * var(--shot-shift, 0));
+    }
   }
   @media (width >= 900px) {
     .pshot__view {
