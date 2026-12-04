@@ -189,12 +189,11 @@ const lastNight = items.findLastIndex((item) => item.night);
     line-height: 0.95;
     letter-spacing: -0.05em;
   }
-  /* Słowa zamiast godziny stoją ciszej niż tytuł momentu obok — inaczej dwa nagłówki mówią to samo. */
+  /* Słowa zamiast godziny stoją ciszej niż cyfry — rozmiarem, nie szarością. */
   .dl__face--words {
-    font-size: calc(var(--face) * 0.5);
+    font-size: calc(var(--face) * 0.45);
     line-height: 1.04;
     letter-spacing: -0.04em;
-    color: var(--muted);
   }
   .dl__face--words::first-letter {
     text-transform: uppercase;
@@ -230,20 +229,13 @@ const lastNight = items.findLastIndex((item) => item.night);
     margin: 0.9rem 0 0;
     color: var(--soft);
   }
+  /* Zrzut z telefonu stoi w pełnej szerokości (390 px), tak jak w nagłówku strony. Poniżej 900 px każdy zrzut
+     jest zrzutem z telefonu, więc na tablecie żaden nie rośnie ponad swoją skalę; zrzut z komputera —
+     w bloku od 900 px niżej. Arkusz tego komponentu ma zostać pod 4 KB: wtedy Astro wkleja go do HTML
+     i strona nie czeka na dodatkowe zapytanie. */
   .dl :global(.dl__shot) {
-    width: 100%;
-    margin: 1.75rem 0 0;
-  }
-  /* Zrzut z telefonu w pełnej szerokości (390 px) — tak jak w nagłówku strony. */
-  .dl :global(.dl__shot--phone) {
     width: min(100%, 24.375rem);
-  }
-  /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu. */
-  @media (width >= 1280px) {
-    .dl :global(.dl__shot:not(.dl__shot--phone)) {
-      width: 55.125rem;
-      max-width: none;
-    }
+    margin: 1.75rem 0 0;
   }
 
   /* Kulminacja: godzina, słowo i koń w jednym wierszu, w skali tarczy. */
@@ -260,7 +252,6 @@ const lastNight = items.findLastIndex((item) => item.night);
     font-size: var(--face);
     line-height: 0.95;
     letter-spacing: -0.05em;
-    color: var(--inst);
   }
   .dl__horse {
     flex: 0 1 calc(var(--face) * 2);
@@ -292,6 +283,16 @@ const lastNight = items.findLastIndex((item) => item.night);
     }
     .dl__face--words {
       padding-top: 0.35em;
+    }
+    .dl :global(.dl__shot:not(.dl__shot--phone)) {
+      width: 100%;
+    }
+  }
+  /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu. */
+  @media (width >= 1280px) {
+    .dl :global(.dl__shot:not(.dl__shot--phone)) {
+      width: 55.125rem;
+      max-width: none;
     }
   }
 
