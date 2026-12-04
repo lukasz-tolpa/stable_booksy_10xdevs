@@ -392,6 +392,17 @@ html:not(.js):where(:has(main.d)) .pnav {
   .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__more.pnav__more {
     display: grid;
   }
+  /* Bieżąca podstrona stoi w panelu (poradnik, kontakt): kreskę bieżącej pozycji ma „Menu” — w pasku zawsze coś
+     mówi, gdzie jesteś, nie tylko okruszki pod nim. */
+  .js:where(:has(main.d)) .pnav.pnav .pnav__toggle[data-here] .pnav__toggle-label {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.5em;
+  }
+  html[data-tone="night"] .pnav.pnav .pnav__toggle[data-here] .pnav__toggle-label {
+    color: var(--on-night);
+  }
   .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__alt.pnav__alt {
     display: flex;
   }
@@ -408,10 +419,24 @@ html:not(.js):where(:has(main.d)) .pnav {
    miejsca, więc zostaje w panelu. */
 @media (1080px <= width < 1280px) {
   .js:where(:has(main.d)) .pnav.pnav .pnav__account.pnav__account {
+    position: relative;
     display: flex;
     order: 2;
     margin-left: auto;
     font-size: 13.5px;
+  }
+  /* Ta sama krótka kreska grupy co od 1280 px (sekcje | konto): konto nie wisi samo w dziurze przed wezwaniem.
+     Kreska stoi poza tłem najechania linku. */
+  .js:where(:has(main.d)) .pnav.pnav .pnav__account.pnav__account::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -4px;
+    width: 1px;
+    height: 16px;
+    translate: 0 -50%;
+    background: var(--pnav-quiet);
+    opacity: 0.55;
   }
   .js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta {
     margin-left: 4px;
@@ -1485,6 +1510,34 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
 .prose li::marker {
   color: var(--primary);
 }
+/* Pozycja listy ma kreskę strony (jak lista funkcji): kropki zdejmuje reset stylów, więc lista stała wcięta bez
+   znaku. Kreska stoi na linii akapitu, tekst pozycji o wcięcie dalej. */
+.prose {
+  --list-indent: 1.6rem;
+}
+.prose ul {
+  padding-left: var(--list-indent);
+  list-style: none;
+}
+.prose ul > li {
+  position: relative;
+}
+.prose ul > li::before {
+  content: "\2014" / "";
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--list-indent));
+  color: var(--primary);
+}
+/* Dokument z numerami rozdziałów (regulamin, polityka): tekst nagłówka i tekst pozycji listy stoją na jednej
+   linii — numer rozdziału zajmuje to samo wcięcie co kreska listy. Rozdział ma dwie lewe krawędzie, nie trzy. */
+.doc__body:has(> h2 > .doc__hn) {
+  --list-indent: 2.375rem;
+}
+.doc__body h2:has(> .doc__hn) {
+  display: flex;
+  align-items: baseline;
+}
 .prose a {
   color: var(--primary-strong);
   font-weight: 600;
@@ -1741,7 +1794,8 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
 }
 /* Numer rozdziału w nagłówku dokumentu: ten sam mono i kolor co numer w spisie obok. */
 .doc__hn {
-  margin-right: 0.35em;
+  flex: none;
+  width: var(--list-indent);
   font-family: var(--font-mono);
   font-size: 0.55em;
   font-weight: 500;
@@ -1811,6 +1865,12 @@ main.d .prose .doc__shot {
   .doc:has(> .doc__body > h2:first-child) .doc__list {
     border-top-color: var(--fg);
   }
+}
+
+/* Dokument zaczyna się rozdziałem z linią (regulamin, polityka): nagłówek strony zamykają linia spisu i linia
+   pierwszego rozdziału — linia nagłówka 45 px wyżej robiła z nimi podwójną kreskę. Odstęp po niej zostaje. */
+main.d--sub:has(.doc > .doc__body > h2:first-child) .ph__grid::after {
+  background: transparent;
 }
 
 /* ── Poradnik: grupy pytań jedna pod drugą, rozdzielone linią ─────────── */

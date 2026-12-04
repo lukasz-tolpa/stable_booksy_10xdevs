@@ -207,6 +207,11 @@ function shot(name: keyof typeof dayShots): DayShot {
   return found;
 }
 
+/** Zrzut z telefonu nie wyższy niż 1,25 szerokości to jedna karta, nie ekran (8:00 „Aktywne”, 10:15 „Nadchodzące”):
+    na każdej szerokości stoi sama na papierze — okno przeglądarki wokół niskiej karty rozpadało się na pasek
+    z kropkami i osobną kartę. */
+export const isCard = (shot: DayShot): boolean => shot.phone.height / shot.phone.width <= 1.25;
+
 // ── Hero ─────────────────────────────────────────────────────────────────────
 
 export const HERO = {
