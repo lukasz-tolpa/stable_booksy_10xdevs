@@ -1363,6 +1363,40 @@ main.d .pshot--phone {
     box-shadow: none;
   }
 }
+/* Telefon w linii dnia jest otwarty od dołu, jak w krokach strony głównej: góra z głośnikiem, boki ramki,
+   dół ekranu przechodzi w papier. */
+main.d .dl .dl__shot--phone {
+  border-bottom-width: 0;
+  border-radius: 30px 30px 0 0;
+  box-shadow: none;
+  mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 2rem), transparent);
+}
+main.d .dl .dl__shot--phone::before {
+  content: "";
+  display: block;
+  width: 4.5rem;
+  height: 0.3125rem;
+  margin: 0.625rem auto;
+  border-radius: 999px;
+  background: var(--fg);
+}
+@media (width < 900px) {
+  main.d .dl .dl__shot {
+    border-bottom-width: 0;
+    border-radius: 30px 30px 0 0;
+    box-shadow: none;
+    mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 2rem), transparent);
+  }
+  main.d .dl .dl__shot::before {
+    content: "";
+    display: block;
+    width: 4.5rem;
+    height: 0.3125rem;
+    margin: 0.625rem auto;
+    border-radius: 999px;
+    background: var(--fg);
+  }
+}
 .prose > :first-child {
   margin-top: 0;
 }
