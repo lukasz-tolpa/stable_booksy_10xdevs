@@ -116,6 +116,18 @@ const items =
 
     toggle.addEventListener("click", () => {
       set(!isOpen());
+      // Gdy sekcje zostają w pasku, a panel pod „Menu” ma tylko resztę (wariant D, 1000–1279 px), fokus idzie
+      // od razu do panelu — bez sześciu linków paska po drodze.
+      const extra = menu.querySelector(".pnav__extra");
+      if (isOpen() && extra && getComputedStyle(extra).position === "absolute") extra.querySelector("a")?.focus();
+    });
+    // Shift+Tab z pierwszej pozycji panelu wraca do „Menu” — w DOM-ie przed panelem stoją linki sekcji paska.
+    menu.querySelector(".pnav__extra a")?.addEventListener("keydown", (event) => {
+      const extra = menu.querySelector(".pnav__extra");
+      if (event.key !== "Tab" || !event.shiftKey || !isOpen() || !extra) return;
+      if (getComputedStyle(extra).position !== "absolute") return;
+      event.preventDefault();
+      toggle.focus();
     });
     // Escape zamyka menu z dowolnego miejsca paska i oddaje fokus przyciskowi.
     header.addEventListener("keydown", (event) => {

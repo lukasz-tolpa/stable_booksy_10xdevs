@@ -62,6 +62,11 @@ const phoneCrop = crop === undefined || source === "desktop" ? crop : fit(shift 
 // Kadr zrzutu z telefonu od 900 px też kończy się na linii — także gdy strona podaje własną wysokość kadru.
 let wideCrop = cropWide ?? crop;
 if (wideCrop !== undefined && source === "phone") wideCrop = fit(shiftWide ?? 0, wideCrop);
+/** Zrzut z telefonu stoi w całości (kadr kończy się na dole zrzutu): ramka telefonu jest wtedy zamknięta —
+    otwarty dół bez ucięcia stałby na niczym, w pół papieru. */
+const ends = (from: number, size: number | undefined) => size === undefined || Math.abs(from + size - bottom) < 0.002;
+const whole =
+  source !== "desktop" && ends(shift ?? 0, phoneCrop) && (source !== "phone" || ends(shiftWide ?? 0, wideCrop));
 const crops = [
   phoneCrop === undefined ? null : `--shot-crop:${String(phoneCrop)}`,
   wideCrop === undefined ? null : `--shot-crop-wide:${String(wideCrop)}`,
@@ -71,7 +76,13 @@ const crops = [
 ---
 
 <figure
-  class:list={["pshot", `pshot--${frame}`, source === "responsive" && "pshot--responsive", className]}
+  class:list={[
+    "pshot",
+    `pshot--${frame}`,
+    source === "responsive" && "pshot--responsive",
+    whole && "pshot--whole",
+    className,
+  ]}
   style={crops.length > 0 ? crops.join(";") : undefined}
   {...rest}
 >

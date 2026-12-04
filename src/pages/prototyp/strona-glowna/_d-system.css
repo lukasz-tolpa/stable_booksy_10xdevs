@@ -1363,6 +1363,72 @@ main.d .pshot--phone {
     box-shadow: none;
   }
 }
+/* Telefon w linii dnia jak w krokach strony głównej: góra z głośnikiem; ucięty zrzut ma otwarty dół, który
+   przechodzi w papier. Zrzut w całości to karta, nie ekran — stoi sama na papierze, bez ramki telefonu. */
+main.d .dl .dl__shot.pshot--whole {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+/* Obraz godziny na telefonie i tablecie dochodzi do prawej krawędzi ekranu, jak na stronie głównej. */
+@media (width < 900px) {
+  main.d .dl .dl__art {
+    width: calc(100% + 18px);
+    max-width: none;
+  }
+}
+@media (640px <= width < 900px) {
+  main.d .dl .dl__art {
+    width: calc(100% + 24px);
+  }
+}
+/* Kotwica momentu (spis, wiersze funkcji ze strony głównej) ląduje pod paskami: treść wiersza zaczyna się tam, gdzie
+   przypięta godzina obok niej, a na telefonie pod rzędem „Na tej stronie”. */
+main.d .dl__m {
+  scroll-margin-top: calc(var(--nav-h) + 3.75rem - clamp(2.5rem, 1.5rem + 3vw, 4.5rem));
+}
+@media (width >= 900px) {
+  main.d .dl__m {
+    scroll-margin-top: calc(var(--nav-h) + 4.5rem - clamp(2.5rem, 1.5rem + 3vw, 4.5rem));
+  }
+}
+main.d .dl .dl__shot--phone {
+  box-shadow: none;
+}
+main.d .dl .dl__shot--phone:not(.pshot--whole) {
+  border-bottom-width: 0;
+  border-radius: 30px 30px 0 0;
+  mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 2rem), transparent);
+}
+main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
+  content: "";
+  display: block;
+  width: 4.5rem;
+  height: 0.3125rem;
+  margin: 0.625rem auto;
+  border-radius: 999px;
+  background: var(--fg);
+}
+@media (width < 900px) {
+  main.d .dl .dl__shot {
+    box-shadow: none;
+  }
+  main.d .dl .dl__shot:not(.pshot--whole) {
+    border-bottom-width: 0;
+    border-radius: 30px 30px 0 0;
+    mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 2rem), transparent);
+  }
+  main.d .dl .dl__shot:not(.pshot--whole)::before {
+    content: "";
+    display: block;
+    width: 4.5rem;
+    height: 0.3125rem;
+    margin: 0.625rem auto;
+    border-radius: 999px;
+    background: var(--fg);
+  }
+}
 .prose > :first-child {
   margin-top: 0;
 }
@@ -1491,6 +1557,96 @@ main.d .pshot--phone {
 @media (width >= 900px) {
   .dl__face--words {
     margin-top: max(0px, 2.64rem + 0.93 * clamp(1.65rem, 1.2rem + 1.8vw, 2.75rem) - 0.449 * var(--face));
+  }
+}
+
+/* Linia dnia od 900 px: pod przypiętą godziną spis momentów tej strony, jak lista godzin obok zegara na stronie
+   głównej i tym samym wierszem — bieżący moment pogrubiony z długą kreską, pozostałe przygaszone, dzień tylko przy
+   pierwszym momencie dnia, kropka koloru konia przy 11:00; klik przenosi do momentu. Pierwsza kopia spisu to
+   nawigacja (klawiatura, czytnik), kolejne powtarzają ją dla myszy (`aria-hidden`, poza kolejnością Tab). Reguły
+   tu, nie w `_DayLine`, którego arkusz musi zostać pod 4 KB. */
+.dl__index {
+  display: none;
+}
+@media (width >= 900px) {
+  .dl__index {
+    display: block;
+    margin: 1.5rem 0 0;
+  }
+  .dl__index ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dl__index a {
+    display: flex;
+    align-items: baseline;
+    gap: 0.9rem;
+    min-height: 2.25rem;
+    padding-block: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--soft);
+    text-decoration: none;
+  }
+  .dl__index a::before {
+    content: "";
+    flex: none;
+    position: relative;
+    top: -0.3em;
+    width: 2rem;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0.3125);
+    transform-origin: 0 50%;
+  }
+  .dl__index-time {
+    flex: none;
+    width: 9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .dl__index-title {
+    min-width: 0;
+    font-family: var(--font-body);
+    font-size: 0.9375rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .dl__index a:hover {
+    color: inherit;
+  }
+  .dl__index a:hover .dl__index-title {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .dl__index .is-now a {
+    font-weight: 700;
+    color: inherit;
+  }
+  .dl__index .is-now a::before {
+    transform: none;
+  }
+  .dl__index .is-now .dl__index-title {
+    font-weight: 600;
+  }
+  .dl__index .is-peak .dl__index-time::after {
+    content: "";
+    display: inline-block;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin-left: 0.45rem;
+    vertical-align: 0.1em;
+    border-radius: 50%;
+    background: var(--brand);
+  }
+}
+@media (width >= 900px) and (pointer: coarse) {
+  .dl__index a {
+    min-height: 2.75rem;
   }
 }
 

@@ -67,7 +67,6 @@ export const CONTACT = {
   description: `Kontakt z operatorem aplikacji ${PRODUCT_NAME} dla stajni i szkółek jeździeckich: e-mail, telefon i dane firmy ${OPERATOR.name}. Zajrzyj też do odpowiedzi na pytania.`,
   heading: "Kontakt: napisz albo zadzwoń.",
   label: "Kontakt",
-  lead: `${PRODUCT_NAME} prowadzi ${OPERATOR.name}.`,
   ids: contactIds,
   actions: {
     email: "Napisz e-mail",
@@ -75,7 +74,7 @@ export const CONTACT = {
   },
   data: {
     label: "Dane",
-    heading: "Dane kontaktowe: e-mail, telefon i firma.",
+    heading: "Dane firmy: kto prowadzi aplikację.",
     email: { label: "E-mail", value: OPERATOR.email },
     phone: {
       label: "Telefon",

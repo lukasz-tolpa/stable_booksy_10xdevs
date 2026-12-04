@@ -7,7 +7,7 @@ import { ROLE_LABELS } from "@/lib/auth/constants";
 import type { DayShot } from "@/lib/landing/day";
 import Art from "./_Art.astro";
 import Shot from "./_Shot.astro";
-import { ART, type Moment } from "./_content";
+import { ART, HOW, type Moment } from "./_content";
 import { GALLOP_BANDS } from "./_gallop";
 import { BRAND, momentWhen, stops, tidy } from "./_subpages/shell";
 
@@ -34,10 +34,17 @@ const items = moments.map((moment) => {
     night: hour !== null && hour >= 18,
     peak: moment.role === null && moment.text === null,
     extra: extraShots[moment.time] ?? null,
-    art: [ART.stable, ART.rider].find((art) => art.moment === moment.time) ?? null,
+    art: moment.time === ART.rider.moment ? ART.rider.phone : ART.stable.moment === moment.time ? ART.stable : null,
   };
 });
 const firstNight = items.findIndex((item) => item.night);
+// Spis momentów: dzień tylko przy pierwszym momencie dnia (jak lista godzin na stronie głównej); pierwsza kopia
+// spisu jest nawigacją, kolejne — jej obrazem przy następnych godzinach.
+const firstIndexed = items.length > 2 ? items.findIndex((item) => !item.peak) : -1;
+const indexTime = (n: number) => {
+  const other = items[n];
+  return other.day && other.day !== items[n - 1]?.day ? `${other.day}, ${other.face}` : other.face;
+};
 const lastNight = items.findLastIndex((item) => item.night);
 ---
 
@@ -57,10 +64,34 @@ const lastNight = items.findLastIndex((item) => item.night);
       >
         <div class="container-page">
           <div class="dl__row">
-            <p class="dl__when">
-              {item.day && <span class="dl__day">{item.day}</span>}
-              <span class:list={["dl__face", !item.timed && "dl__face--words"]}>{item.face}</span>
-            </p>
+            <div class="dl__side">
+              <p class="dl__when">
+                {item.day && <span class="dl__day">{item.day}</span>}
+                <span class:list={["dl__face", !item.timed && "dl__face--words"]}>{item.face}</span>
+              </p>
+              {!item.peak && firstIndexed >= 0 && (
+                <nav
+                  class="dl__index"
+                  aria-label={index === firstIndexed ? HOW.index.label : undefined}
+                  aria-hidden={index === firstIndexed ? undefined : "true"}
+                >
+                  <ol>
+                    {items.map((other, n) => (
+                      <li class:list={[other === item && "is-now", other.peak && "is-peak"]}>
+                        <a
+                          href={`#${other.id}`}
+                          tabindex={index === firstIndexed ? undefined : "-1"}
+                          aria-current={index === firstIndexed && other === item ? "location" : undefined}
+                        >
+                          <span class="dl__index-time">{indexTime(n)}</span>
+                          <span class="dl__index-title">{tidy(other.moment.title)}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                </nav>
+              )}
+            </div>
             <div class="dl__body">
               {item.moment.role && <span class="dl__role">{ROLE_LABELS[item.moment.role]}</span>}
               <h3 class="dl__title">
@@ -309,12 +340,12 @@ const lastNight = items.findLastIndex((item) => item.night);
       grid-template-columns: repeat(12, minmax(0, 1fr));
       align-items: start;
     }
-    .dl__when {
+    .dl__side {
       grid-column: 1 / span 5;
     }
-    /* Godzina zostaje przy swoim ekranie i obrazie, dopóki jej moment jest na ekranie — nieruchoma wersja
-       przyklejonego zegara strony głównej (pod paskiem i wierszem spisu treści). */
-    .dl__m:not(.dl__m--peak) .dl__when {
+    /* Godzina i spis momentów zostają przy swoim ekranie i obrazie, dopóki ich moment jest na ekranie — nieruchoma
+       wersja przyklejonego zegara strony głównej (pod paskiem i wierszem spisu treści). */
+    .dl__m:not(.dl__m--peak) .dl__side {
       position: sticky;
       top: calc(var(--nav-h) + 4.5rem);
     }

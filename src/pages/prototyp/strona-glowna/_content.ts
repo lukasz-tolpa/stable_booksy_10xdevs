@@ -496,6 +496,8 @@ export interface Audience {
   cta?: SiteLink;
   /** Planowana podstrona z rozwinięciem. */
   more?: SiteLink;
+  /** Moment dnia tej roli (`time` z `HOW.moments`): jego godzina stoi nad tytułem odbiorcy i prowadzi do sceny dnia. */
+  moment?: string;
 }
 
 export const AUDIENCES = {
@@ -509,11 +511,13 @@ export const AUDIENCES = {
       text: "Układasz grafik, przyjmujesz zapisy, przydzielasz konie i przygotowujesz rozliczenia. W panelu widzisz najbliższe 7 dni i ostatnie 30.",
       cta: CTA.primary,
       more: { ...PLANNED.forStables, label: "Więcej dla ośrodków" },
+      moment: "wczoraj, 19:00",
     },
     {
       id: AUDIENCE_IDS.instructor,
       title: "Dla instruktora jazdy konnej",
       text: "Właściciel przekazuje Ci link z zaproszeniem, a Ty zakładasz własne konto, w którym masz swoje jazdy z listą jeźdźców i koni, zapisy do przyjęcia i podsumowanie miesiąca. Z uprawnieniem od właściciela układasz też grafik całego ośrodka.",
+      moment: "11:00",
     },
     {
       id: AUDIENCE_IDS.rider,
@@ -521,6 +525,7 @@ export const AUDIENCES = {
       text: `Zakładasz jedno konto i zapisujesz się w każdym ośrodku, który korzysta z ${PRODUCT_NAME}. Widzisz wolne miejsca, stan swojego zapisu, przydzielonego konia i podsumowanie jazd w miesiącu.`,
       cta: CTA.rider,
       more: { ...PLANNED.forRiders, label: "Więcej dla jeźdźców" },
+      moment: "19:20",
     },
     {
       id: AUDIENCE_IDS.boarder,
@@ -767,18 +772,31 @@ export const ART = {
     height: 937,
     phone: { name: "stajnia-noc-tel", widths: [640, 1280], width: 1280, height: 781 },
   },
-  /** Ośrodek rano: ta sama stajnia co nocą (drzwi boksów z krzyżem, okna o czterech szybach), w dziennym świetle —
-      stajenny wyprowadza Bellę z boksu. Ta sama Bella (maść i skala) co o 10:15, budynek bez podmurówki na jednej linii
-      ziemi, płaski cień w odcieniu z 10:15. W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. */
-  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 658, moment: "dziś, 08:00" },
-  /** Przed jazdą, 10:15: Anna stoi przy osiodłanej Belli i sprawdza w telefonie swoje zapisy. Spokojny koń bez
-      smug — galop i smugi znaku należą tylko do kulminacji „11:00 Jazda.”. Kadr przycięty do postaci (10% zapasu
-      nad uszami konia), ta sama skala i ta sama ziemia co poranek; cień krótszy niż o 8:00. */
+  /** Ośrodek rano: ta sama stajnia co nocą, z tego samego miejsca (widok z ukosa, dwuspadowy dach, cztery boksy
+      w tej samej kolejności), w niskim porannym słońcu: łuna na szczycie, długie cienie w prawo — stajenny
+      wyprowadza Bellę z pierwszego boksu. W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. Ten sam
+      kadr co 10:15, więc dzień czyta się jak poklatkowe ujęcie jednego miejsca, a godzinę niesie światło. Budynek
+      w leśnej zieleni pola nocy (nie w morskim modelu), Bella w jednej maści o każdej godzinie: kasztan, kremowa
+      łata na zadzie, kremowa strzałka, ciemna grzywa i ogon. Na telefonie szczyt i dwa pierwsze boksy — postacie
+      większe. */
+  stable: {
+    name: "osrodek-rano",
+    widths: [640, 1280],
+    width: 1280,
+    height: 576,
+    phone: { name: "osrodek-rano-tel", widths: [640, 1280], width: 1280, height: 842 },
+    moment: "dziś, 08:00",
+  },
+  /** Przed jazdą, 10:15: przed tą samą stajnią (pierwszy boks pusty, Bella już wyszła) Anna stoi przy osiodłanej
+      Belli i sprawdza w telefonie swoje zapisy. Spokojny koń bez smug — galop i smugi znaku należą tylko do
+      kulminacji „11:00 Jazda.”. Kadr i skala jak o 8:00; słońce stoi wyżej: szczyt bledszy, cienie krótkie, pod
+      nogami. */
   rider: {
     name: "jezdziec-przed-jazda",
     widths: [640, 1280],
     width: 1280,
-    height: 498,
+    height: 576,
+    phone: { name: "jezdziec-przed-jazda-tel", widths: [640, 1280], width: 1280, height: 842 },
     moment: "10:15",
   },
 } as const satisfies Record<string, Art>;

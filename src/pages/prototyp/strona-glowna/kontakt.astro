@@ -39,13 +39,23 @@ const { data } = CONTACT;
   description={CONTACT.description}
   heading={CONTACT.heading}
   label={CONTACT.label}
-  lead={CONTACT.lead}
   structuredData={[contactNode, faqNode]}
 >
-  <Fragment slot="actions">
-    <a class="btn btn--primary" href={`mailto:${data.email.value}`} data-cta="primary">
-      <Mail size={18} aria-hidden="true" />{CONTACT.actions.email}
-    </a>
+  <Fragment slot="visual">
+    <ul class="tiles">
+      <li class="tile">
+        <p class="label">
+          <Mail size={16} aria-hidden="true" />{" "}{data.email.label}
+        </p>
+        <p class="tile__value"><a href={`mailto:${data.email.value}`}>{tidy(data.email.value)}</a></p>
+      </li>
+      <li class="tile">
+        <p class="label">
+          <Phone size={16} aria-hidden="true" />{" "}{data.phone.label}
+        </p>
+        <p class="tile__value"><a href={data.phone.href}>{data.phone.value}</a></p>
+      </li>
+    </ul>
   </Fragment>
 
   <section id={CONTACT.ids.data} class="sec" aria-labelledby="dane-h">
@@ -61,18 +71,6 @@ const { data } = CONTACT;
         </div>
       </div>
       <ul class="tiles">
-        <li class="tile">
-          <p class="label">
-            <Mail size={16} aria-hidden="true" />{" "}{data.email.label}
-          </p>
-          <p class="tile__value"><a href={`mailto:${data.email.value}`}>{tidy(data.email.value)}</a></p>
-        </li>
-        <li class="tile">
-          <p class="label">
-            <Phone size={16} aria-hidden="true" />{" "}{data.phone.label}
-          </p>
-          <p class="tile__value"><a href={data.phone.href}>{data.phone.value}</a></p>
-        </li>
         <li class="tile">
           <p class="label">
             <Globe size={16} aria-hidden="true" />{" "}{data.site.label}

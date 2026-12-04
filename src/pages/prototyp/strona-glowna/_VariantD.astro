@@ -244,6 +244,10 @@ const nightRows = new Map(
 const audiences: readonly Audience[] = AUDIENCES.items;
 const leadAudience = audiences.find((item) => item.cta && isPrimary(item.cta));
 const otherAudiences = audiences.filter((item) => item !== leadAudience);
+/** Krok sceny dnia, w którym działa dana rola — jego godzina stoi nad tytułem odbiorcy. */
+const audienceStep = (audience: Audience | undefined): Step | undefined =>
+  audience?.moment ? steps.find((step) => step.moment.time === audience.moment) : undefined;
+const leadWhen = audienceStep(leadAudience);
 
 const plan = PRICING.plan;
 /** Nagłówek cennika: kwota z nagłówka staje się liczbą na tarczy, reszta zdania stoi pod nią — cena pada raz. */
@@ -704,6 +708,17 @@ const year = new Date().getFullYear();
         {
           leadAudience && (
             <div id={leadAudience.id} class="who__lead">
+              {leadWhen && (
+                <Link link={leadWhen.link} class="who__when">
+                  <span class="who__clock">
+                    {leadWhen.face && leadWhen.day
+                      ? `${leadWhen.day}, ${leadWhen.face}`
+                      : leadWhen.face || leadWhen.moment.time}
+                  </span>
+                  <ArrowUp size={14} aria-hidden="true" />
+                  <span class="sr">{tidy(leadWhen.moment.title)}</span>
+                </Link>
+              )}
               <h3 class="who__title">{tidy(leadAudience.title)}</h3>
               <p class="who__text">{tidy(leadAudience.text)}</p>
               {leadAudience.cta && (
@@ -717,13 +732,27 @@ const year = new Date().getFullYear();
         }
         <ul class="who__rest">
           {
-            otherAudiences.map((item) => (
-              <li id={item.id} class="who__item">
-                <h3 class="who__item-title">{tidy(item.title)}</h3>
-                <p class="who__item-text">{tidy(item.text)}</p>
-                {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
-              </li>
-            ))
+            otherAudiences.map((item) => {
+              const itemWhen = audienceStep(item);
+              return (
+                <li id={item.id} class="who__item">
+                  {itemWhen && (
+                    <Link link={itemWhen.link} class="who__when">
+                      <span class="who__clock">
+                        {itemWhen.face && itemWhen.day
+                          ? `${itemWhen.day}, ${itemWhen.face}`
+                          : itemWhen.face || itemWhen.moment.time}
+                      </span>
+                      <ArrowUp size={14} aria-hidden="true" />
+                      <span class="sr">{tidy(itemWhen.moment.title)}</span>
+                    </Link>
+                  )}
+                  <h3 class="who__item-title">{tidy(item.title)}</h3>
+                  <p class="who__item-text">{tidy(item.text)}</p>
+                  {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
+                </li>
+              );
+            })
           }
         </ul>
       </div>
@@ -1110,18 +1139,26 @@ const year = new Date().getFullYear();
       return at;
     };
 
-    // Jedynka jest wąska, a kolumny cyfr równe: przy „19” i „11” cyfry godziny dosuwają się do siebie
-    // (samym `transform`), żeby w zegarze nie było dziur i lewa krawędź trzymała siatkę.
+    // Jedynka jest wąska, a kolumny cyfr równe: przy „19”, „11” i „10:15” cyfry dosuwają się do siebie
+    // (samym `transform`), żeby w zegarze nie było dziur i lewa krawędź trzymała siatkę — tak jak cyfry
+    // proporcjonalne zegara na podstronach.
     const ONE_LEFT = 0.118;
     const ONE_TRIM = 0.263;
     let kerned = null;
-    const kern = (tensOne, unitOne) => {
-      const key = (tensOne ? 1 : 0) + (unitOne ? 2 : 0);
+    const kern = (tensOne, unitOne, minuteTensOne, minuteOne) => {
+      const key = (tensOne ? 1 : 0) + (unitOne ? 2 : 0) + (minuteTensOne ? 4 : 0) + (minuteOne ? 8 : 0);
       if (key === kerned) return;
       kerned = key;
       const second = tensOne ? -ONE_TRIM : 0;
       const rest = second - (unitOne ? ONE_TRIM : 0);
-      const shifts = [tensOne ? -ONE_LEFT : 0, second - (unitOne ? ONE_LEFT : 0), rest, rest, rest];
+      const last = rest - (minuteTensOne ? ONE_TRIM : 0);
+      const shifts = [
+        tensOne ? -ONE_LEFT : 0,
+        second - (unitOne ? ONE_LEFT : 0),
+        rest,
+        rest - (minuteTensOne ? ONE_LEFT : 0),
+        last - (minuteOne ? ONE_LEFT : 0),
+      ];
       for (const face of faces) {
         face.parts.forEach((part, index) => {
           const x = `${String(Math.round(shifts[index] * 1000) / 1000)}em`;
@@ -1177,8 +1214,14 @@ const year = new Date().getFullYear();
       put(2, tens(minute), tens(after), tens(minute) === tens(after) ? 0 : minuteShift);
       put(3, minute % 10, after % 10, minuteShift);
       const lead = hourShift > 0.5 ? soon : now;
+      const minuteLead = minuteShift > 0.5 ? after : minute;
       hourShown = lead;
-      kern(tens(lead) === 1, !hourly && lead % 10 === 1);
+      kern(
+        tens(lead) === 1,
+        !hourly && lead % 10 === 1,
+        !hourly && tens(minuteLead) === 1,
+        !hourly && minuteLead % 10 === 1,
+      );
     };
 
     const render = (at, time, p) => {
@@ -1410,8 +1453,9 @@ const year = new Date().getFullYear();
       }
 
       // Telefon: godzinę pokazuje rząd pod paskiem (jedna warstwa, bez cięcia), a linia odczytu stoi niżej, przy
-      // zegarze nocy. Cyfry rzędu trzymają godzinę kroku, dopóki jego plakietka stoi pod rzędem, i przetaczają się,
-      // gdy linia następnego kroku dochodzi do dolnej krawędzi rzędu — na ekranie nie ma dwóch różnych godzin.
+      // zegarze nocy. Cyfry rzędu trzymają godzinę kroku, dopóki pod rzędem widać jego treść, i przetaczają się,
+      // gdy ta treść schowa się pod rzędem (zostaje najwyżej pas cienia obrazu) — choć plakietka następnego kroku
+      // stoi jeszcze niżej, na ekranie nie ma dwóch różnych godzin.
       // Przetoczenie trwa 12 px przewijania, więc zatrzymany ekran nie stoi na minucie pomiędzy krokami.
       const row = tonal.find((item) => item.height > 0 && !item.split);
       const edge = row && row.stick + row.height < read ? row.stick + row.height : null;
@@ -1433,7 +1477,8 @@ const year = new Date().getFullYear();
           );
           stages.push({ start: first, end: nextTop });
         } else if (edge !== null) {
-          const under = nextTop + read - edge;
+          const end = Math.max(top, ...[...steps[index].children].map((child) => box(child)[1]));
+          const under = Math.min(nextTop, end - 24) + read - edge;
           track.push({ p: under - 12, t: time }, { p: under, t: next, ease: true });
         } else {
           const before = Math.min(height * 0.3, (bottom - top) * 0.6);
@@ -2248,6 +2293,32 @@ const year = new Date().getFullYear();
       grid-row: 2;
     }
   }
+  /* Niski ekran laptopa (1100×800, 1280×720, 1366×768, 1440×900): pierwszy ekran kończy się linią podstawy
+     i wierszem jeźdźca nad dolną krawędzią — tytuł skaluje się też z wysokością ekranu, odstępy hero są ciaśniejsze.
+     Pole nocy liczy swoje wcięcia z tych samych zmiennych, więc godzina dalej stoi na linii nadtytułu. */
+  @media (width >= 900px) and (height < 920px) {
+    .hero__grid {
+      --hero-pad: 1.25rem;
+      --hero-gap: 1.5rem;
+    }
+    .hero__copy {
+      padding-bottom: 0;
+    }
+    .hero__title {
+      font-size: min(var(--fs-hero), 9.2svh);
+    }
+    .hero__deck {
+      margin-top: 1rem;
+    }
+    .hero__actions {
+      margin-top: 1.25rem;
+    }
+    /* Okno pokazuje na niskim ekranie mniej wierszy grafiku (od 10:00 do 12:00), zamiast wypychać podstawę pod
+       krawędź. */
+    .hero__preview :global(.hero__window.pshot .pshot__view) {
+      max-height: clamp(100cqw * 0.3, min(100svh - var(--nav-h), 62rem) - 30rem, 100cqw * 0.56);
+    }
+  }
   @media (prefers-reduced-motion: no-preference) {
     /* Okno to największy element pierwszego ekranu, więc wjeżdża samym przesunięciem — widać je od razu. */
     .hero__preview :global(.hero__window) {
@@ -2622,6 +2693,18 @@ const year = new Date().getFullYear();
   .step :global(.step__art) {
     margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
   }
+  /* Telefon i tablet: obraz dochodzi do prawej krawędzi ekranu — ucięcie dachu leży na krawędzi, a nie w pół papieru. */
+  @media (width < 900px) {
+    .step :global(.step__art) {
+      width: calc(100% + 18px);
+      max-width: none;
+    }
+  }
+  @media (640px <= width < 900px) {
+    .step :global(.step__art) {
+      width: calc(100% + 24px);
+    }
+  }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
   @media (640px <= width < 900px) {
     .step--shot :global(.step__art) {
@@ -2985,6 +3068,33 @@ const year = new Date().getFullYear();
   }
   .who__item-title {
     text-wrap: balance;
+  }
+  /* Godzina roli nad tytułem odbiorcy: kotwica do jej momentu w scenie dnia, jak godzina przy wierszu funkcji.
+     Pole dotyku ma 44 px, a etykieta stoi na górnej linii wiersza (ujemny margines zjada dopełnienie pola). */
+  .who :global(.who__when) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    margin: -0.85rem 0 -0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .who__clock {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+    text-decoration-color: var(--primary);
+  }
+  .who :global(.who__when svg) {
+    color: var(--primary);
+  }
+  .who :global(.who__when:hover) {
+    color: var(--primary-strong);
   }
 
   /* ── Cennik: liczba jest obrazem ──────────────────────────────────────── */
@@ -3614,15 +3724,30 @@ const year = new Date().getFullYear();
       align-items: start;
     }
     .who__title {
-      grid-column: 1 / span 6;
+      grid-column: 1 / span 7;
       grid-row: 1 / span 2;
     }
+    .who__lead > :global(.who__when) {
+      grid-column: 1 / span 7;
+      grid-row: 1;
+      justify-self: start;
+    }
+    .who__lead:has(> .who__when) .who__title {
+      grid-row: 2 / span 2;
+    }
+    .who__lead:has(> .who__when) .who__text {
+      grid-row: 1 / span 2;
+    }
+    .who__lead:has(> .who__when) > :global(.who__cta) {
+      grid-row: 3;
+    }
+    /* Tekst i wezwanie właściciela od 9. kolumny — nad trzecim odbiorcą, więc sekcja ma tylko krawędzie 1, 5 i 9. */
     .who__text {
-      grid-column: 8 / -1;
+      grid-column: 9 / -1;
       margin-top: 0;
     }
     .who__lead > :global(.who__cta) {
-      grid-column: 8 / -1;
+      grid-column: 9 / -1;
       justify-self: start;
     }
     .who__rest {
@@ -3630,6 +3755,31 @@ const year = new Date().getFullYear();
       grid-template-columns: repeat(3, minmax(0, 1fr));
       grid-column: 1 / -1;
       column-gap: var(--gap);
+    }
+    /* Tytuł, tekst i wezwanie każdego odbiorcy stoją w wierszach wspólnych dla trzech kolumn: tekst pod tytułem
+       w dwóch wierszach zaczyna się na tej samej linii co pozostałe dwa. */
+    .who__item {
+      display: grid;
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      align-content: start;
+    }
+    /* Wiersze wspólne trzem kolumnom: godzina, tytuł, tekst, wezwanie — odbiorca bez godziny (pensjonariusz)
+       zostawia pierwszy wiersz pusty, a jego tytuł stoi na linii pozostałych. */
+    .who__item > :global(.who__when) {
+      grid-row: 1;
+      justify-self: start;
+    }
+    .who__item-title {
+      grid-row: 2;
+    }
+    .who__item-text {
+      grid-row: 3;
+    }
+    .who__item > :global(.ulink) {
+      grid-row: 4;
+      justify-self: start;
+      align-self: start;
     }
 
     .price {
@@ -4270,6 +4420,53 @@ const year = new Date().getFullYear();
       border: 2px solid var(--fg);
       border-radius: 30px;
       box-shadow: none;
+    }
+  }
+  /* Zrzut w całości (karta „Nadchodzące” o 10:15, karta 8:00 na telefonie) to karta, nie ekran: stoi sama na papierze,
+     z własnym zaokrągleniem i cieniem — ramka telefonu wokół niskiej karty robiła z niej leżący prostokąt. */
+  .d .step :global(.step__shot.pshot--whole) {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  /* Telefon w kroku dnia: zaokrąglona góra z głośnikiem. Ucięty zrzut ma otwarty dół — ekran przechodzi w papier,
+     jak telefony na polu nocy na podstronach; zrzut w całości (10:15) stoi w zamkniętej ramce, bo otwarty dół bez
+     ucięcia stał na niczym. */
+  .d .step :global(.step__shot--phone) {
+    box-shadow: none;
+  }
+  .d .step :global(.step__shot--phone:not(.pshot--whole)) {
+    border-bottom-width: 0;
+    border-radius: 30px 30px 0 0;
+    mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 2rem), transparent);
+  }
+  .d .step :global(.step__shot--phone:not(.pshot--whole))::before {
+    content: "";
+    display: block;
+    width: 4.5rem;
+    height: 0.3125rem;
+    margin: 0.625rem auto;
+    border-radius: 999px;
+    background: var(--fg);
+  }
+  @media (width < 900px) {
+    .d .step :global(.step__shot) {
+      box-shadow: none;
+    }
+    .d .step :global(.step__shot:not(.pshot--whole)) {
+      border-bottom-width: 0;
+      border-radius: 30px 30px 0 0;
+      mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 2rem), transparent);
+    }
+    .d .step :global(.step__shot:not(.pshot--whole))::before {
+      content: "";
+      display: block;
+      width: 4.5rem;
+      height: 0.3125rem;
+      margin: 0.625rem auto;
+      border-radius: 999px;
+      background: var(--fg);
     }
   }
 
