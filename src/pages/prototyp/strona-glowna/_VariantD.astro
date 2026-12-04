@@ -288,8 +288,8 @@ const year = new Date().getFullYear();
           }
           <Shot
             shot={HERO.preview.stable}
-            crop={1.13}
-            shift={0.74}
+            crop={1.1}
+            shift={0.475}
             cropWide={0.415}
             shiftWide={0.21}
             eager
@@ -2135,12 +2135,12 @@ const year = new Date().getFullYear();
     inset: 0 auto auto 0;
     margin: 0;
     font-family: var(--font-display);
-    /* Słowa stoją ciszej niż cyfry i stopień pod tytułem kroku obok — jak na podstronach: prowadzi tytuł,
-       a ostatnia chwila dnia nie wygląda na wyłączoną. */
-    font-size: clamp(1.35rem, 1rem + 1vw, 2rem);
+    /* Słowa stoją w skali tytułu kroku obok i w jego wierszu: „Koniec miesiąca” i tytuł czyta się jak
+       jedno zdanie, a ostatnia chwila dnia nie wygląda na wyłączoną. */
+    font-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.75rem);
     font-weight: 800;
     line-height: 1.04;
-    letter-spacing: -0.04em;
+    letter-spacing: -0.035em;
     color: inherit;
     opacity: 0;
     transform: translateY(0.35em);
@@ -2178,6 +2178,10 @@ const year = new Date().getFullYear();
     padding-block: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
     border-top: 1px solid var(--line);
     scroll-margin-top: calc(var(--nav-h) + 4rem + 8svh);
+  }
+  /* Pierwszy krok wieczoru stoi pod rzędem zegara (na telefonie) albo pod nagłówkiem sekcji — bez drugiej linii. */
+  .flow__first > .step:first-child {
+    border-top: 0;
   }
   .step__meta {
     display: flex;
@@ -2983,6 +2987,10 @@ const year = new Date().getFullYear();
     .day[data-words] .clock .clock__day {
       opacity: 0;
     }
+    /* Wiersz słów to wiersz tytułu ostatniego kroku, którego plakietka stoi na linii podpisu dnia. */
+    .clock .clock__words {
+      top: var(--words-drop);
+    }
     .clock__ticks {
       margin-top: 1.5rem;
       transition:
@@ -3057,12 +3065,19 @@ const year = new Date().getFullYear();
        momentem — ta sama długa kreska i pogrubienie co bieżący moment w dzień, z godziną z zegara. Miejsce
        na wiersz stoi przez cały dzień (lista nie skacze, gdy zapada noc); w dzień jest pustą przerwą między
        wczoraj a dziś. */
-    .tick--night {
-      opacity: 0;
+    .tick--night,
+    .tick--night .tick__time {
       transition: opacity var(--dur-base) var(--ease);
     }
-    .tick--night[data-show] {
-      opacity: 1;
+    /* W dzień to przygaszona krótka kreska bez godziny: lista pokazuje, gdzie w dniu wypada noc. */
+    .tick--night:not([data-show]) {
+      opacity: 0.45;
+    }
+    .tick--night:not([data-show]) .tick__time {
+      opacity: 0;
+    }
+    .tick--night:not([data-show]) .tick__link::before {
+      transform: scaleX(0.5);
     }
     .tick--night .tick__link {
       min-height: 1.75rem;
@@ -3085,10 +3100,13 @@ const year = new Date().getFullYear();
       border-top: 0;
       padding-top: 0;
     }
-    /* Krok bez godziny („koniec miesiąca”): skok z listy kończy się, gdy tytuł kroku stoi w wierszu słów
-       zegara — na ekranie jedna linia pisma. */
+    /* Krok bez godziny („koniec miesiąca”): skok z listy kończy się, gdy plakietka kroku stoi na linii
+       podpisu dnia, a tytuł w wierszu słów zegara — na ekranie jedna linia pisma. */
+    .day {
+      --words-drop: 0.8rem;
+    }
     :global(.js) .step:not([data-min]) {
-      scroll-margin-top: calc(var(--face-top) - var(--step-pad) - var(--words-lead, 3rem));
+      scroll-margin-top: calc(var(--clock-top) - var(--step-pad) - 0.2rem);
     }
     /* Noc na komputerze mija w ok. pół ekranu: godzina ma niższy wiersz, a jej etykieta jest stopień większa. */
     .day {
@@ -3549,7 +3567,7 @@ const year = new Date().getFullYear();
     border-top-color: transparent;
   }
   .dindex:not([data-tone="day"])::backdrop {
-    background: color-mix(in oklab, var(--night, var(--fg)) 55%, transparent);
+    background: color-mix(in oklab, var(--night, var(--fg)) 85%, transparent);
   }
   .dindex__title {
     margin: 0;
@@ -3607,6 +3625,14 @@ const year = new Date().getFullYear();
   .dindex__item--night .dindex__time {
     font-weight: 700;
     color: inherit;
+  }
+  /* Kolumna nazwy w wierszu nocy jest pusta — biegnie przez nią linia: noc mija bez momentów. */
+  .dindex__item--night :global(.dindex__link)::after {
+    content: "";
+    align-self: center;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.5;
   }
   .dindex :global(.dindex__link:focus-visible) {
     outline: 2px solid currentColor;

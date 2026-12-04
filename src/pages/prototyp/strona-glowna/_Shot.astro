@@ -40,9 +40,32 @@ const {
   ...rest
 } = Astro.props;
 const file = source === "desktop" ? shot.desktop : shot.phone;
+/** Linie cięcia zrzutów z telefonu (ułamki szerokości): przerwy między kartami i linie wierszy tabeli.
+    Kadr zrzutu z telefonu kończy się na najbliższej z nich albo na dole zrzutu — nigdy w pół karty
+    ani w pół wiersza. Zrzut bez listy linii stoi w całości. */
+const PHONE_CUTS: Readonly<Partial<Record<string, readonly number[]>>> = {
+  "/jeden-dzien/grafik-telefon.webp": [0.48, 1.146, 1.2895, 1.4335, 1.5765, 1.723, 1.8665, 2.01],
+  "/jeden-dzien/sloty-telefon.webp": [0.605, 1.025, 1.446, 1.866, 2.287],
+};
+const bottom = shot.phone.height / shot.phone.width;
+/** Wysokość kadru zaczynającego się `from` pod górą zrzutu: najbliższa `size`, z dołem na linii cięcia. */
+const fit = (from: number, size: number) => {
+  const lines = [...(PHONE_CUTS[shot.phone.src] ?? []), bottom].filter((line) => line > from + 0.25);
+  const end = lines.reduce(
+    (best, line) => (Math.abs(line - from - size) < Math.abs(best - from - size) ? line : best),
+    bottom,
+  );
+  return Math.round((end - from) * 1000) / 1000;
+};
+const phoneCrop = crop === undefined || source === "desktop" ? crop : fit(shift ?? 0, crop);
+// Od 900 px plik „komputer” (`responsive`) ma własne proporcje — tam kadr zostaje taki, jak podany.
+let wideCrop = cropWide;
+if (wideCrop === undefined && crop !== undefined) {
+  wideCrop = source === "phone" ? fit(shiftWide ?? 0, crop) : crop;
+}
 const crops = [
-  crop === undefined ? null : `--shot-crop:${String(crop)}`,
-  cropWide === undefined ? null : `--shot-crop-wide:${String(cropWide)}`,
+  phoneCrop === undefined ? null : `--shot-crop:${String(phoneCrop)}`,
+  wideCrop === undefined ? null : `--shot-crop-wide:${String(wideCrop)}`,
   shift === undefined ? null : `--shot-shift:${String(shift)}`,
   shiftWide === undefined ? null : `--shot-shift-wide:${String(shiftWide)}`,
 ].filter((entry) => entry !== null);

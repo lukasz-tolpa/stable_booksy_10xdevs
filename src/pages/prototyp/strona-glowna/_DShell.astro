@@ -300,6 +300,9 @@ const hasVisual = Astro.slots.has("visual");
                 <span class="where__label" data-where-label>
                   {toc[0]?.label}
                 </span>
+                <span class="where__toc" aria-hidden="true">
+                  {SHELL.tocLabel}
+                </span>
                 <ChevronDown size={20} aria-hidden="true" className="where__chev" />
               </button>
             </div>
@@ -928,6 +931,32 @@ const hasVisual = Astro.slots.has("visual");
     white-space: nowrap;
   }
   /* Strzałka w kółku, jak w rzędzie zegara na stronie głównej: rząd czyta się jako przycisk. */
+  /* Przy otwartym spisie rząd nad nim pokazuje nazwę spisu: bieżąca sekcja stoi już w spisie, oznaczona
+     kreską, a spis nie powtarza swojej nazwy w nagłówku — wisi wprost na linii rzędu. */
+  .where__toc {
+    display: none;
+    flex: 1;
+    min-width: 0;
+  }
+  .where:has(.wlist:popover-open) .where__toc {
+    display: block;
+  }
+  .where:has(.wlist:popover-open) .wlist__title {
+    display: none;
+  }
+  /* Numer i nazwa bieżącej sekcji znikają z widoku, ale zostają w nazwie przycisku dla czytnika ekranu. */
+  .where:has(.wlist:popover-open) .where__n,
+  .where:has(.wlist:popover-open) .where__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .where:has(.wlist:popover-open) .wlist__list > li:first-child :global(.wlist__link) {
+    border-top-color: transparent;
+  }
   .where__open :global(.where__chev) {
     box-sizing: content-box;
     flex: none;
@@ -1065,7 +1094,7 @@ const hasVisual = Astro.slots.has("visual");
   }
   .next :global(.next__arrow) {
     flex: none;
-    color: var(--brand);
+    color: currentColor;
     transition: transform var(--dur-base) var(--ease);
   }
   .next :global(.next__link:hover .next__arrow),

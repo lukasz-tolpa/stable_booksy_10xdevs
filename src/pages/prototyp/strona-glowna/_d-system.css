@@ -1339,10 +1339,18 @@ main.d .prose .doc__shot {
     width: 100%;
   }
 }
+/* Od 1280 px ramka okna jest o 8 rem szersza niż zrzut i wychodzi za prawą krawędź ekranu. Zrzut stoi
+   w skali 1:1 przy lewej krawędzi ramki; jego tło to tło ramki, więc szwu nie widać. Kadr liczy się od zrzutu. */
 @media (width >= 1280px) {
   main.d .prose .doc__shot {
-    width: 55.125rem;
+    width: 63.125rem;
     max-width: none;
+  }
+  main.d .prose .doc__shot .pshot__view {
+    max-height: calc(55rem * var(--shot-crop-wide, 99));
+  }
+  main.d .prose .doc__shot img {
+    width: 55rem;
   }
 }
 @media (width >= 900px) {

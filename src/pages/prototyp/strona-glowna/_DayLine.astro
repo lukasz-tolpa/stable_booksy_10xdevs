@@ -112,11 +112,6 @@ const lastNight = items.findLastIndex((item) => item.night);
     padding: 0;
     list-style: none;
   }
-  @media (width >= 900px) {
-    .dl {
-      --face: var(--fs-face);
-    }
-  }
   .dl__m {
     position: relative;
     /* Zrzuty w skali 1:1 wychodzą za prawą krawędź ekranu — bez poziomego przewijania strony. */
@@ -141,9 +136,7 @@ const lastNight = items.findLastIndex((item) => item.night);
   .dl__m--dusk::before {
     content: "";
     position: absolute;
-    right: 0;
-    bottom: 100%;
-    left: 0;
+    inset: auto 0 100%;
     height: var(--sp-block);
     background: linear-gradient(to top, var(--glow), transparent);
     pointer-events: none;
@@ -162,13 +155,10 @@ const lastNight = items.findLastIndex((item) => item.night);
   .dl__m + .dl__m:not(.dl__m--dawn) .dl__row {
     border-top: 1px solid var(--line);
   }
-  .dl__m--night + .dl__m--night .dl__row {
-    border-top-color: var(--night-line);
-  }
   /* Kulminacja nie ma linii ani nad, ani pod sobą: na ekranie stoi sam tusz i koń. */
-  .dl__m + .dl__m.dl__m--peak .dl__row,
-  .dl__m--peak + .dl__m.dl__m .dl__row {
-    border-top-color: transparent;
+  .dl__m--peak,
+  .dl__m--peak + .dl__m {
+    --line: transparent;
   }
 
   .dl__when {
@@ -192,7 +182,7 @@ const lastNight = items.findLastIndex((item) => item.night);
     line-height: 0.95;
     letter-spacing: -0.05em;
   }
-  /* Słowa zamiast godziny stoją stopień pod tytułem momentu — prowadzi tytuł, jak na stronie głównej. */
+  /* Słowa zamiast godziny stoją stopień pod tytułem momentu — prowadzi tytuł. */
   .dl__face--words {
     font-size: clamp(1.35rem, 1rem + 1vw, 2rem);
     line-height: 1.04;
@@ -247,7 +237,7 @@ const lastNight = items.findLastIndex((item) => item.night);
     flex-wrap: wrap;
     /* Słowo stoi na linii pisma cyfr, nie na środku bloku z podpisem dnia. */
     align-items: last baseline;
-    gap: 0.25rem clamp(0.75rem, 1.6vw, 2rem);
+    gap: 0.25rem var(--gap);
     padding-block: clamp(3rem, 2rem + 4vw, 6rem);
   }
   .dl__m--peak .dl__title {
@@ -261,24 +251,24 @@ const lastNight = items.findLastIndex((item) => item.night);
   .dl__horse {
     flex: 1 0 100%;
     max-width: 22rem;
-    height: auto;
     margin-top: 1rem;
     aspect-ratio: 565 / 364;
   }
-  /* Od 900 px koń zaczyna się w kolumnie treści momentów (6. z 12) i biegnie do prawej krawędzi treści:
-     „11:00 Jazda.” z lewej i galop z prawej to przekątna przez siatkę, jak na stronie głównej. */
+  /* Od 900 px kulminacja stoi na tej samej siatce co pozostałe momenty: „11:00” w kolumnach 1–5,
+     „Jazda.” na linii pisma cyfr w kolumnie treści (6–12), a koń w drugim wierszu tej samej kolumny. */
   @media (width >= 900px) {
+    .dl {
+      --face: var(--fs-face);
+    }
+    .dl__m--peak .dl__row {
+      display: grid;
+    }
     .dl__horse {
-      --horse-in: calc((100% - 11 * var(--gap)) / 12 * 5 + 5 * var(--gap));
-      flex: 0 1 auto;
-      width: calc(100% - var(--horse-in));
+      grid-column: 6 / -1;
+      width: 100%;
       max-width: 40rem;
       margin-top: clamp(1rem, 2vw, 2rem);
-      margin-left: var(--horse-in);
     }
-  }
-
-  @media (width >= 900px) {
     .dl__row {
       grid-template-columns: repeat(12, minmax(0, 1fr));
       align-items: start;
@@ -305,19 +295,17 @@ const lastNight = items.findLastIndex((item) => item.night);
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    /* Koń wbiega za słowem, gdy kulminacja wchodzi na ekran — tylko tam, gdzie przeglądarka zna
-       animacje sterowane przewijaniem; gdzie indziej stoi od razu. */
-    @supports (animation-timeline: view()) {
-      .dl__horse {
-        animation: dl-gallop linear both;
-        animation-timeline: view();
-        animation-range: entry 10% cover 45%;
-      }
-      @keyframes dl-gallop {
-        from {
-          opacity: 0;
-          transform: translateX(-14%);
-        }
+    /* Koń wbiega za słowem, gdy kulminacja wchodzi na ekran. Przeglądarka bez animacji sterowanych
+       przewijaniem daje animacji zerowy czas, więc koń od razu stoi na miejscu. */
+    .dl__horse {
+      animation: dl-gallop linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 45%;
+    }
+    @keyframes dl-gallop {
+      from {
+        opacity: 0;
+        transform: translateX(-14%);
       }
     }
   }
