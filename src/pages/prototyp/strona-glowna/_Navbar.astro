@@ -112,6 +112,13 @@ const account: SiteLink | null = !user
         }
       </div>
     </nav>
+    {
+      account && (
+        <a href={account.href} class="pnav__link pnav__link--quiet pnav__account">
+          {account.label}
+        </a>
+      )
+    }
     <a href={action.href} class="pnav__cta" data-cta="primary">{action.label}</a>
   </div>
 </header>
@@ -245,6 +252,11 @@ const account: SiteLink | null = !user
      robi z nich osobny panel, a sekcje zostają w pasku. */
   .pnav__extra {
     display: contents;
+  }
+  /* Kopia konta przed wezwaniem: domyślnie jej nie ma (konto stoi w menu); wariant D pokazuje ją w pasku
+     1080–1279 px, gdzie sekcje stoją w pasku, a reszta czeka w panelu „Menu”. */
+  .pnav .pnav__account {
+    display: none;
   }
   .pnav__list {
     display: grid;

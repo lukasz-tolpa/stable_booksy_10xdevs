@@ -49,14 +49,13 @@ export const PRICE = {
 const PRICE_LABEL = `${String(PRICE.amount)} zł`;
 const TRIAL_LABEL = `Pierwsze ${String(PRICE.trialMonths)} miesiące bezpłatnie`;
 
-/** Kto prowadzi serwis. Nazwa, adres strony, e-mail i telefon — ze strony devtosky.com. */
+/** Kto prowadzi serwis. Nazwa, adres strony, e-mail i telefon — ze strony devtosky.com. NIP-u i adresu siedziby
+    strona nie pokazuje (decyzja właściciela). */
 export const OPERATOR = {
   name: "Dev to Sky",
   url: "https://devtosky.com/",
   email: "hello@devtosky.com",
   phone: { label: "+48 503 525 003", href: "tel:+48503525003" },
-  taxId: todo("NIP"),
-  address: todo("adres siedziby"),
 } as const;
 
 // ── Linki ────────────────────────────────────────────────────────────────────
@@ -778,7 +777,7 @@ export const ART = {
   },
   /** Ośrodek rano: ta sama stajnia co nocą, z tego samego miejsca (widok z ukosa, dwuspadowy dach, cztery boksy
       w tej samej kolejności), w niskim porannym słońcu: łuna na szczycie, długie cienie w prawo — stajenny
-      wyprowadza Bellę z pierwszego boksu. W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. Ten sam
+      prowadzi Bellę wzdłuż boksów (w pierwszym otwarta górna połówka drzwi). W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. Ten sam
       kadr co 10:15, więc dzień czyta się jak poklatkowe ujęcie jednego miejsca, a godzinę niesie światło. Budynek
       w leśnej zieleni pola nocy (nie w morskim modelu), Bella w jednej maści o każdej godzinie: kasztan, kremowa
       łata na zadzie, kremowa strzałka, ciemna grzywa i ogon. Na telefonie szczyt i dwa pierwsze boksy — postacie
@@ -856,10 +855,9 @@ export const FOOTER = {
       links: [PLANNED.terms, PLANNED.privacy],
     },
   ] satisfies FooterColumn[],
-  /** Dane firmy pod kolumnami. NIP i adres czekają na potwierdzenie. */
+  /** Kto prowadzi serwis, pod kolumnami: zdanie i link do strony operatora. */
   operator: {
     line: `${PRODUCT_NAME} to produkt ${OPERATOR.name}.`,
-    details: [`NIP: ${OPERATOR.taxId}`, `Adres: ${OPERATOR.address}`],
     link: { label: "devtosky.com", href: OPERATOR.url, external: true } satisfies SiteLink,
   },
   /** Profile społecznościowe: prawdziwych nie ma, więc stopka nie pokazuje tej części. */

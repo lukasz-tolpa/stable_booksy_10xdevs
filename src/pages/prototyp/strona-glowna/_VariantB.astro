@@ -449,15 +449,6 @@ const year = new Date().getFullYear();
         {FOOTER.operator.line}
         <Link link={FOOTER.operator.link} class="b-foot__inline" />
       </p>
-      <ul class="b-foot__details">
-        {
-          FOOTER.operator.details.map((detail) => (
-            <li>
-              <Marked text={detail} />
-            </li>
-          ))
-        }
-      </ul>
       <p class="b-foot__copy mono-nums">{FOOTER.copyright(year)}</p>
     </div>
   </div>
@@ -1220,14 +1211,6 @@ const year = new Date().getFullYear();
     color: var(--color-primary-foreground);
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-  .b-foot__details {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 28px;
-    margin: 0 0 12px;
-    padding: 0;
-    list-style: none;
   }
 
   @media (width >= 520px) {

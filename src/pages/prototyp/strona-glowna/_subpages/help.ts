@@ -58,7 +58,6 @@ export const GUIDE = {
 // ── Kontakt ──────────────────────────────────────────────────────────────────
 
 const contactIds = {
-  data: "dane",
   before: "zanim-napiszesz",
 } as const;
 
@@ -73,8 +72,6 @@ export const CONTACT = {
     phone: `Zadzwoń: ${OPERATOR.phone.label}`,
   },
   data: {
-    label: "Dane",
-    heading: "Dane firmy: kto prowadzi aplikację.",
     email: { label: "E-mail", value: OPERATOR.email },
     phone: {
       label: "Telefon",
@@ -82,16 +79,13 @@ export const CONTACT = {
       href: OPERATOR.phone.href,
     },
     site: {
-      label: "Strona operatora",
+      label: "Strona",
       value: "devtosky.com",
       href: OPERATOR.url,
-      note: `Strona firmy ${OPERATOR.name}.`,
     },
     company: {
       label: "Firma",
       value: OPERATOR.name,
-      taxId: `NIP: ${OPERATOR.taxId}`,
-      address: `Adres: ${OPERATOR.address}`,
     },
   },
   before: {
