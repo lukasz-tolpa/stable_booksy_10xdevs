@@ -1,6 +1,6 @@
 ---
 // PROTOTYP — do wyrzucenia. Kontakt: dane operatora i odpowiedzi na częste pytania. Teksty: `./_subpages/help.ts`.
-import { ArrowRight, ArrowUpRight, Mail, Phone, Plus } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Building2, Mail, Phone, Plus } from "lucide-react";
 import DShell from "./_DShell.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
@@ -87,7 +87,9 @@ const { data } = CONTACT;
           <p class="tile__note">{tidy(data.site.note)}</p>
         </li>
         <li class="tile">
-          <p class="label">{data.company.label}</p>
+          <p class="label">
+            <Building2 size={16} aria-hidden="true" />{" "}{data.company.label}
+          </p>
           <p class="tile__value">{data.company.value}</p>
           <p class="tile__note"><Marked text={tidy(data.company.taxId)} /></p>
           <p class="tile__note"><Marked text={tidy(data.company.address)} /></p>

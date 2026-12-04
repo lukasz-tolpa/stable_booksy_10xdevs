@@ -59,10 +59,9 @@ const fit = (from: number, size: number) => {
 };
 const phoneCrop = crop === undefined || source === "desktop" ? crop : fit(shift ?? 0, crop);
 // Od 900 px plik „komputer” (`responsive`) ma własne proporcje — tam kadr zostaje taki, jak podany.
-let wideCrop = cropWide;
-if (wideCrop === undefined && crop !== undefined) {
-  wideCrop = source === "phone" ? fit(shiftWide ?? 0, crop) : crop;
-}
+// Kadr zrzutu z telefonu od 900 px też kończy się na linii — także gdy strona podaje własną wysokość kadru.
+let wideCrop = cropWide ?? crop;
+if (wideCrop !== undefined && source === "phone") wideCrop = fit(shiftWide ?? 0, wideCrop);
 const crops = [
   phoneCrop === undefined ? null : `--shot-crop:${String(phoneCrop)}`,
   wideCrop === undefined ? null : `--shot-crop-wide:${String(wideCrop)}`,

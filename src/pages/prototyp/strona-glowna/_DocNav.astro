@@ -7,12 +7,14 @@ interface Props {
   id: string;
   label: string;
   links: readonly SiteLink[];
+  /** Numer sekcji, w której stoi spis: pozycje dostają numery „02.1”, „02.2”… */
+  prefix?: string;
 }
 
-const { id, label, links } = Astro.props;
+const { id, label, links, prefix } = Astro.props;
 ---
 
-<nav class="doc__nav" aria-labelledby={id} data-doc-nav>
+<nav class:list={["doc__nav", prefix && "doc__nav--sub"]} aria-labelledby={id} data-doc-nav>
   <p id={id} class="label doc__title">{label}</p>
   <ol class="doc__list">
     {
@@ -20,7 +22,7 @@ const { id, label, links } = Astro.props;
         <li>
           <a class="doc__link" href={link.href}>
             <span class="doc__n" aria-hidden="true">
-              {pad(index + 1)}
+              {prefix ? `${prefix}.${String(index + 1)}` : pad(index + 1)}
             </span>
             <span>{tidy(link.label)}</span>
           </a>

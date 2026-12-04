@@ -84,7 +84,7 @@ const featureLinks = GUIDE.features.items.map((f) => ({ label: f.title, href: `#
         </div>
       </div>
       <div class="doc">
-        <DocNav id="spis-funkcji" label={GUIDE.features.navLabel} links={featureLinks} />
+        <DocNav id="spis-funkcji" label={GUIDE.features.navLabel} links={featureLinks} prefix={pad(2)} />
         <div class="prose doc__body">
           {
             GUIDE.features.items.map((f) => (

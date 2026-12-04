@@ -121,14 +121,14 @@ const lastNight = items.findLastIndex((item) => item.night);
     --soft: var(--muted);
     --line: var(--border-2);
     --inst: var(--primary);
-    --rider: var(--accent-ink);
+    --rider: var(--fg);
     color: var(--fg);
   }
   .dl__m--night {
     --soft: var(--on-night-muted);
     --line: var(--night-line);
     --inst: var(--primary-soft);
-    --rider: var(--accent-on-dark);
+    --rider: var(--on-night);
     background: var(--night);
     color: var(--on-night);
   }
@@ -182,11 +182,12 @@ const lastNight = items.findLastIndex((item) => item.night);
     line-height: 0.95;
     letter-spacing: -0.05em;
   }
-  /* Słowa zamiast godziny stoją stopień pod tytułem momentu — prowadzi tytuł. */
+  /* Słowa zamiast godziny stoją na miejscu cyfr: dwa wiersze o łącznej wysokości cyfr. */
   .dl__face--words {
-    font-size: clamp(1.35rem, 1rem + 1vw, 2rem);
-    line-height: 1.04;
-    letter-spacing: -0.04em;
+    width: min-content;
+    font-size: calc(var(--face) / 2);
+    line-height: 1;
+    letter-spacing: -0.045em;
   }
   .dl__face--words::first-letter {
     text-transform: uppercase;
@@ -278,9 +279,6 @@ const lastNight = items.findLastIndex((item) => item.night);
     }
     .dl__body {
       grid-column: 6 / -1;
-    }
-    .dl__face--words {
-      padding-top: 0.35em;
     }
     .dl :global(.dl__shot:not(.dl__shot--phone)) {
       width: 100%;

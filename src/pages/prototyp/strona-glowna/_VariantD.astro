@@ -216,9 +216,14 @@ for (const [index, block] of blocks.entries()) {
   else skies.push({ from: index + 1, to: index + 1 });
 }
 
-/** Noc między krokami: za którym krokiem stoi wiersz „teraz” i od której godziny zaczyna się oś. */
+/** Noc między krokami: za którym krokiem stoi wiersz „teraz” i jakie godziny obejmuje oś (w dzień wiersz je pokazuje). */
 const nightRows = new Map(
-  blocks.flatMap((block) => (block.kind === "hours" && block.axis ? [[block.axis.after, block.rows[0] ?? ""]] : [])),
+  blocks.flatMap((block) => {
+    if (block.kind !== "hours" || !block.axis) return [];
+    // Ostatni wiersz osi to godzina przed świtem — noc kończy się godzinę po nim.
+    const end = (Number((block.rows.at(-1) ?? "0").slice(0, 2)) + 1) % 24;
+    return [[block.axis.after, `${block.rows[0] ?? ""}–${pad(end)}:00`] as const];
+  }),
 );
 
 const audiences: readonly Audience[] = AUDIENCES.items;
@@ -370,7 +375,7 @@ const year = new Date().getFullYear();
                           {nightRows.has(index) && (
                             <li class="tick tick--night" aria-hidden="true" data-night={index}>
                               <span class="tick__link">
-                                <span class="tick__time" data-night-time>
+                                <span class="tick__time" data-night-time={nightRows.get(index)}>
                                   {nightRows.get(index)}
                                 </span>
                               </span>
@@ -414,7 +419,7 @@ const year = new Date().getFullYear();
                     {nightRows.has(index) && (
                       <li class="dindex__item dindex__item--night" aria-hidden="true" data-night={index}>
                         <span class="dindex__link">
-                          <span class="dindex__time" data-night-time>
+                          <span class="dindex__time" data-night-time={nightRows.get(index)}>
                             {nightRows.get(index)}
                           </span>
                         </span>
@@ -944,6 +949,7 @@ const year = new Date().getFullYear();
       max: 0,
       cut: null,
       tone: null,
+      bands: [],
     }));
     // Oś godzin: pierwszy wiersz to pierwsza pełna godzina po kroku `after`.
     const axes = [...scene.querySelectorAll("[data-axis]")].map((el) => ({
@@ -1120,6 +1126,12 @@ const year = new Date().getFullYear();
             el.textContent = label;
           });
         }
+      } else if (nightLabel !== "") {
+        // Za dniem wiersz nocy wraca do rozpiętości nocy z osi godzin.
+        nightLabel = "";
+        nightTimes.forEach((el) => {
+          el.textContent = el.dataset.nightTime ?? "";
+        });
       }
       const key = `${String(at)}${stage}`;
       if (key === active) return;
@@ -1182,7 +1194,12 @@ const year = new Date().getFullYear();
       for (const item of tonal) {
         if (item.height === 0) continue;
         const top = Math.min(Math.max(y + item.stick, item.min), item.max);
-        const cut = Math.round(Math.min(Math.max(geo.horizon - top, -32), item.height + 32) * 2) / 2;
+        let cut = Math.round(Math.min(Math.max(geo.horizon - top, -32), item.height + 32) * 2) / 2;
+        // Cyfry linia świtu tnie co do piksela, ale wiersza tekstu nie przecina: w podpisie dnia i w liście
+        // godzin staje w przerwie między wierszami — wiersz zmienia ton w całości, gdy krawędź minie jego środek.
+        for (const [from, to] of item.bands) {
+          if (cut > from && cut < to) cut = cut < (from + to) / 2 ? from : to;
+        }
         if (cut === item.cut) continue;
         item.cut = cut;
         if (item.split) {
@@ -1254,6 +1271,12 @@ const year = new Date().getFullYear();
         const rect = item.el.getBoundingClientRect();
         item.stick = parseFloat(style.top) || 0;
         item.height = rect.height;
+        item.bands = item.split
+          ? [...item.layers[0].querySelectorAll(".clock__day, .tick")]
+              .map((el) => el.getBoundingClientRect())
+              .filter((band) => band.height > 0)
+              .map((band) => [band.top - rect.top, band.bottom - rect.top])
+          : [];
         item.min = top + (parseFloat(getComputedStyle(rail).paddingTop) || 0);
         item.max = Math.max(item.min, bottom - rect.height);
         const digits = item.face?.getBoundingClientRect();
@@ -1373,7 +1396,7 @@ const year = new Date().getFullYear();
 
 <style>
   /* ── System: role kroju, rytm, ruch, kolory z tokenów ─────────────────── */
-  /* Dwie powierzchnie: papier (`--bg`) i noc. Zieleń należy do ośrodka, terakota do jeźdźca
+  /* Dwie powierzchnie: papier (`--bg`) i noc. Zieleń należy do ośrodka; terakota do konia ze znaku, do zapisu
      i do nieba o zmierzchu i świcie. Na `:root`, bo noc przejmuje też wspólny pasek nawigacji. */
   :global(:root:has(main.d)) {
     --night: color-mix(in oklab, var(--primary-strong) 82%, var(--fg));
@@ -1560,7 +1583,7 @@ const year = new Date().getFullYear();
     --pnav-rule: var(--night-line);
   }
   :global(html[data-tone="night"] .pnav .pnav__alt.pnav__alt--rider) {
-    --pnav-alt: var(--accent-on-dark);
+    --pnav-alt: var(--on-night);
   }
   :global(html[data-tone="night"] .pnav .pnav__link:hover) {
     background: var(--night-line);
@@ -1724,9 +1747,6 @@ const year = new Date().getFullYear();
   }
   .ulink:hover::after {
     transform: scaleY(2.5);
-  }
-  .ulink--rider {
-    color: var(--accent-ink);
   }
 
   /* ── Hero: obietnica po lewej, produkt po prawej (układ wariantu A) ─────
@@ -2003,7 +2023,7 @@ const year = new Date().getFullYear();
     --label: var(--label-day);
     --line: var(--border-2);
     --inst: var(--primary);
-    --rider: var(--accent-ink);
+    --rider: var(--fg);
     color: var(--fg);
   }
   .tone--night {
@@ -2011,7 +2031,7 @@ const year = new Date().getFullYear();
     --label: var(--on-night-muted);
     --line: var(--night-line);
     --inst: var(--primary-soft);
-    --rider: var(--accent-on-dark);
+    --rider: var(--on-night);
     color: var(--on-night);
   }
   .tone--night :global(a:focus-visible) {
@@ -2135,12 +2155,13 @@ const year = new Date().getFullYear();
     inset: 0 auto auto 0;
     margin: 0;
     font-family: var(--font-display);
-    /* Słowa stoją w skali tytułu kroku obok i w jego wierszu: „Koniec miesiąca” i tytuł czyta się jak
-       jedno zdanie, a ostatnia chwila dnia nie wygląda na wyłączoną. */
-    font-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.75rem);
+    /* Słowa stoją na miejscu cyfr w dwóch wierszach („Koniec / miesiąca”), które razem mają wysokość cyfr:
+       ostatnia chwila dnia zostaje na zegarze, a tytuł kroku obok jest jak przy każdej godzinie stopień niżej. */
+    width: min-content;
+    font-size: calc(var(--clock-size) * 0.5);
     font-weight: 800;
-    line-height: 1.04;
-    letter-spacing: -0.035em;
+    line-height: 1;
+    letter-spacing: -0.045em;
     color: inherit;
     opacity: 0;
     transform: translateY(0.35em);
@@ -2330,7 +2351,7 @@ const year = new Date().getFullYear();
     .clock[data-tone="day"] .layer {
       --soft: var(--muted);
       --label: var(--label-day);
-      --rider: var(--accent-ink);
+      --rider: var(--fg);
     }
     .clock .layer {
       display: flex;
@@ -2881,7 +2902,8 @@ const year = new Date().getFullYear();
     transition: color var(--dur-fast);
   }
   .foot :global(.foot__link:hover) {
-    color: var(--accent-on-dark);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
   }
   .foot__legal {
     display: flex;
@@ -2987,10 +3009,6 @@ const year = new Date().getFullYear();
     .day[data-words] .clock .clock__day {
       opacity: 0;
     }
-    /* Wiersz słów to wiersz tytułu ostatniego kroku, którego plakietka stoi na linii podpisu dnia. */
-    .clock .clock__words {
-      top: var(--words-drop);
-    }
     .clock__ticks {
       margin-top: 1.5rem;
       transition:
@@ -3063,18 +3081,18 @@ const year = new Date().getFullYear();
     }
     /* W nocy żaden moment nie trwa: „tu jesteś” to wiersz między ostatnim wieczornym a pierwszym porannym
        momentem — ta sama długa kreska i pogrubienie co bieżący moment w dzień, z godziną z zegara. Miejsce
-       na wiersz stoi przez cały dzień (lista nie skacze, gdy zapada noc); w dzień jest pustą przerwą między
-       wczoraj a dziś. */
+       na wiersz stoi przez cały dzień (lista nie skacze, gdy zapada noc). */
     .tick--night,
     .tick--night .tick__time {
       transition: opacity var(--dur-base) var(--ease);
     }
-    /* W dzień to przygaszona krótka kreska bez godziny: lista pokazuje, gdzie w dniu wypada noc. */
+    /* W dzień to przygaszony wiersz z krótką kreską i godzinami nocy z osi („20:00–07:00”): lista pokazuje,
+       gdzie w dniu wypada noc. */
     .tick--night:not([data-show]) {
-      opacity: 0.45;
+      opacity: 0.6;
     }
-    .tick--night:not([data-show]) .tick__time {
-      opacity: 0;
+    .tick--night:not([data-show]) .tick__link {
+      font-weight: 400;
     }
     .tick--night:not([data-show]) .tick__link::before {
       transform: scaleX(0.5);
@@ -3100,13 +3118,11 @@ const year = new Date().getFullYear();
       border-top: 0;
       padding-top: 0;
     }
-    /* Krok bez godziny („koniec miesiąca”): skok z listy kończy się, gdy plakietka kroku stoi na linii
-       podpisu dnia, a tytuł w wierszu słów zegara — na ekranie jedna linia pisma. */
-    .day {
-      --words-drop: 0.8rem;
-    }
+    /* Krok bez godziny („koniec miesiąca”): skok z listy kończy się, gdy pierwszy wiersz tytułu kroku stoi na
+       linii pisma pierwszego słowa zegara („Koniec”). Słowa rosną z zegarem, więc poprawka też (zmierzona
+       przy 1024, 1440 i 1920 px). */
     :global(.js) .step:not([data-min]) {
-      scroll-margin-top: calc(var(--clock-top) - var(--step-pad) - 0.2rem);
+      scroll-margin-top: calc(var(--clock-top) - var(--step-pad) - 2.6rem + 0.36 * var(--clock-size));
     }
     /* Noc na komputerze mija w ok. pół ekranu: godzina ma niższy wiersz, a jej etykieta jest stopień większa. */
     .day {
@@ -3132,6 +3148,10 @@ const year = new Date().getFullYear();
       height: 1px;
       background: var(--line);
       opacity: 0.45;
+    }
+    /* Linia zamykająca oś (nad pierwszym porannym krokiem) biegnie jak linie godzin za prawą krawędź ekranu. */
+    .hours + .steps > .step:first-child {
+      border-image: linear-gradient(var(--line), var(--line)) 1 0 0 / 1px 0 0 / 0 100vw 0 0;
     }
     /* „Jazda.” zatrzymuje się w jednym wierszu z cyframi zegara: na ekranie stoi „11:00 Jazda.”. */
     /* Krok jest o ćwierć ekranu dłuższy niż ekran: przez cały czas, gdy zegar stoi na 11:00, słowo i koń
@@ -3566,8 +3586,9 @@ const year = new Date().getFullYear();
   .day[data-stage="gap"] .dindex__item:first-child :global(.dindex__link) {
     border-top-color: transparent;
   }
+  /* Nocą strona pod listą przygasa tuszem, nie kolorem nocy: lista (w kolorze nocy) ma wtedy widoczną dolną krawędź. */
   .dindex:not([data-tone="day"])::backdrop {
-    background: color-mix(in oklab, var(--night, var(--fg)) 85%, transparent);
+    background: color-mix(in oklab, var(--fg) 72%, transparent);
   }
   .dindex__title {
     margin: 0;
