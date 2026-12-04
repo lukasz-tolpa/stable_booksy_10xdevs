@@ -5,8 +5,9 @@
 // opowiada tylko swoją część dnia, a sygnaturę ma rozpoznać ktoś, kto przyszedł ze strony głównej.
 import { ROLE_LABELS } from "@/lib/auth/constants";
 import type { DayShot } from "@/lib/landing/day";
+import Art from "./_Art.astro";
 import Shot from "./_Shot.astro";
-import type { Moment } from "./_content";
+import { ART, type Moment } from "./_content";
 import { GALLOP_BANDS } from "./_gallop";
 import { BRAND, momentWhen, stops, tidy } from "./_subpages/shell";
 
@@ -33,6 +34,7 @@ const items = moments.map((moment) => {
     night: hour !== null && hour >= 18,
     peak: moment.role === null && moment.text === null,
     extra: extraShots[moment.time] ?? null,
+    art: [ART.stable, ART.rider].find((art) => art.moment === moment.time) ?? null,
   };
 });
 const firstNight = items.findIndex((item) => item.night);
@@ -89,6 +91,7 @@ const lastNight = items.findLastIndex((item) => item.night);
                   class="dl__shot dl__shot--phone"
                 />
               )}
+              {item.art && <Art art={item.art} sizes="(width >= 900px) 54vw, 92vw" class="dl__art" />}
             </div>
             {item.peak && (
               <svg class="dl__horse" viewBox={BRAND.mark} aria-hidden="true" focusable="false">
@@ -245,6 +248,17 @@ const lastNight = items.findLastIndex((item) => item.night);
   .dl :global(.dl__shot) {
     width: min(100%, 24.375rem);
     margin: 1.75rem 0 0;
+  }
+
+  /* Obraz godziny pod zrzutem, jak na stronie głównej: o 8:00 koń wychodzi z boksu, o 10:15 Anna przy Belli. */
+  .dl :global(.dl__art),
+  .dl :global(.dl__art img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .dl :global(.dl__art) {
+    margin-top: 2rem;
   }
 
   /* Kulminacja: godzina, słowo i koń w jednym wierszu, w skali tarczy. */

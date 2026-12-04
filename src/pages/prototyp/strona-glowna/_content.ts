@@ -750,11 +750,8 @@ export interface ArtFile {
 export interface Art extends ArtFile {
   /** Kadr na telefon (poniżej 640 px): mniej budynku, większe konie. */
   phone?: ArtFile;
-  /** Moment dnia (`time` z `HOW.moments`), który ilustracja pokazuje: stoi w jego kroku sceny dnia albo ma pod
-      sobą jego godzinę jako link. */
+  /** Moment dnia (`time` z `HOW.moments`), który ilustracja pokazuje: stoi w jego kroku sceny dnia, pod ekranem. */
   moment?: string;
-  /** Odbiorca (`id` z `AUDIENCES`), w którego wierszu stoi ilustracja. */
-  audience?: string;
 }
 
 /** Ilustracje: wycinane, kanciaste płaszczyzny w języku znaku konia (terakota, papier, tusz), bez tekstu. Pora dnia
@@ -771,7 +768,7 @@ export const ART = {
     phone: { name: "stajnia-noc-tel", widths: [640, 1280], width: 1280, height: 781 },
   },
   /** Ośrodek rano: ta sama stajnia co nocą (drzwi boksów z krzyżem, okna o czterech szybach), w dziennym świetle —
-      stajenny wyprowadza konia z boksu. W „Dla kogo” obok jeźdźca, jako 08:00 tego samego poranka. */
+      stajenny wyprowadza konia z boksu. W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. */
   stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 635, moment: "dziś, 08:00" },
   /** Przed jazdą, 10:15: Anna stoi przy osiodłanej Belli i sprawdza w telefonie swoje zapisy. Spokojny koń bez
       smug — galop i smugi znaku należą tylko do kulminacji „11:00 Jazda.”. Ten sam kadr i ta sama ziemia co
@@ -782,7 +779,6 @@ export const ART = {
     width: 1280,
     height: 635,
     moment: "10:15",
-    audience: AUDIENCE_IDS.rider,
   },
 } as const satisfies Record<string, Art>;
 
