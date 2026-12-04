@@ -216,6 +216,11 @@ for (const [index, block] of blocks.entries()) {
   else skies.push({ from: index + 1, to: index + 1 });
 }
 
+/** Noc między krokami: za którym krokiem stoi wiersz „teraz” i od której godziny zaczyna się oś. */
+const nightRows = new Map(
+  blocks.flatMap((block) => (block.kind === "hours" && block.axis ? [[block.axis.after, block.rows[0] ?? ""]] : [])),
+);
+
 const audiences: readonly Audience[] = AUDIENCES.items;
 const leadAudience = audiences.find((item) => item.cta && isPrimary(item.cta));
 const otherAudiences = audiences.filter((item) => item !== leadAudience);
@@ -285,7 +290,7 @@ const year = new Date().getFullYear();
             shot={HERO.preview.stable}
             crop={1.13}
             shift={0.74}
-            cropWide={0.45}
+            cropWide={0.415}
             shiftWide={0.21}
             eager
             class="hero__window"
@@ -350,17 +355,28 @@ const year = new Date().getFullYear();
                   <nav class="clock__ticks" aria-labelledby={hid("how")}>
                     <ol class="clock__list" data-ticks>
                       {steps.map((step, index) => (
-                        <li
-                          class="tick"
-                          data-tick
-                          data-on={index === 0 ? "" : undefined}
-                          data-booked-from={booked?.target === index ? booked.from : undefined}
-                        >
-                          <Link link={step.link} class="tick__link" aria-current={index === 0 ? "step" : undefined}>
-                            <span class="tick__time">{step.moment.time}</span>
-                            <span class="tick__name">{tidy(step.moment.title)}</span>
-                          </Link>
-                        </li>
+                        <>
+                          <li
+                            class="tick"
+                            data-tick
+                            data-on={index === 0 ? "" : undefined}
+                            data-booked-from={booked?.target === index ? booked.from : undefined}
+                          >
+                            <Link link={step.link} class="tick__link" aria-current={index === 0 ? "step" : undefined}>
+                              <span class="tick__time">{step.moment.time}</span>
+                              <span class="tick__name">{tidy(step.moment.title)}</span>
+                            </Link>
+                          </li>
+                          {nightRows.has(index) && (
+                            <li class="tick tick--night" aria-hidden="true" data-night={index}>
+                              <span class="tick__link">
+                                <span class="tick__time" data-night-time>
+                                  {nightRows.get(index)}
+                                </span>
+                              </span>
+                            </li>
+                          )}
+                        </>
                       ))}
                     </ol>
                   </nav>
@@ -388,12 +404,23 @@ const year = new Date().getFullYear();
             <ol class="dindex__list" data-ticks>
               {
                 steps.map((step, index) => (
-                  <li class="dindex__item" data-tick data-on={index === 0 ? "" : undefined}>
-                    <Link link={step.link} class="dindex__link" aria-current={index === 0 ? "step" : undefined}>
-                      <span class="dindex__time">{step.moment.time}</span>
-                      <span class="dindex__name">{tidy(step.moment.title)}</span>
-                    </Link>
-                  </li>
+                  <>
+                    <li class="dindex__item" data-tick data-on={index === 0 ? "" : undefined}>
+                      <Link link={step.link} class="dindex__link" aria-current={index === 0 ? "step" : undefined}>
+                        <span class="dindex__time">{step.moment.time}</span>
+                        <span class="dindex__name">{tidy(step.moment.title)}</span>
+                      </Link>
+                    </li>
+                    {nightRows.has(index) && (
+                      <li class="dindex__item dindex__item--night" aria-hidden="true" data-night={index}>
+                        <span class="dindex__link">
+                          <span class="dindex__time" data-night-time>
+                            {nightRows.get(index)}
+                          </span>
+                        </span>
+                      </li>
+                    )}
+                  </>
                 ))
               }
             </ol>
@@ -1026,7 +1053,12 @@ const year = new Date().getFullYear();
       }
     };
 
-    // Rysuje godzinę `time` (w minutach) i zwraca ją jako liczbę 0–23.
+    /** Godzina, którą zegar właśnie pokazuje (0–23) — dla wiersza nocy w spisach. */
+    let hourShown = 0;
+    const nightRows = [...scene.querySelectorAll("[data-night]")];
+    const nightTimes = [...scene.querySelectorAll("[data-night-time]")];
+    let nightLabel = "";
+    // Rysuje godzinę `time` (w minutach).
     const paint = (time) => {
       const hourly = nights.some(([from, to]) => time > from && time < to);
       let hour = 0;
@@ -1052,6 +1084,7 @@ const year = new Date().getFullYear();
       put(2, tens(minute), tens(after), tens(minute) === tens(after) ? 0 : minuteShift);
       put(3, minute % 10, after % 10, minuteShift);
       const lead = hourShift > 0.5 ? soon : now;
+      hourShown = lead;
       kern(tens(lead) === 1, !hourly && lead % 10 === 1);
     };
 
@@ -1078,6 +1111,16 @@ const year = new Date().getFullYear();
       // W nocy (na osi godzin) żaden krok nie trwa: wieczorny jest już za nami, poranny dopiero przed nami.
       // Spis kroków nie wskazuje wtedy „teraz” — inaczej 19:40 świeciłoby się, gdy zegar pokazuje 2:00.
       const now = stage ? -1 : at;
+      // Nocą „tu jesteś” to osobny wiersz między wieczornym a porannym momentem, z godziną z zegara.
+      if (stage) {
+        const label = `${String(hourShown).padStart(2, "0")}:00`;
+        if (label !== nightLabel) {
+          nightLabel = label;
+          nightTimes.forEach((el) => {
+            el.textContent = label;
+          });
+        }
+      }
       const key = `${String(at)}${stage}`;
       if (key === active) return;
       active = key;
@@ -1090,12 +1133,13 @@ const year = new Date().getFullYear();
           el.textContent = step.dataset.day ?? "";
         });
       }
+      nightRows.forEach((row) => {
+        row.toggleAttribute("data-show", now === -1 && Number(row.dataset.night) === at);
+      });
       lists.forEach((ticks) => {
         ticks.forEach((tick, index) => {
           tick.toggleAttribute("data-on", index === now);
           tick.toggleAttribute("data-done", index < at || (index === at && now === -1));
-          // Nocą znacznik „tu jesteś” stoi za ostatnim wieczornym momentem — między nim a porannym.
-          tick.toggleAttribute("data-after", now === -1 && index === at);
           // Zapowiedziana godzina (zapis na 11:00) jest oznaczona od zapisu do jazdy; w samej kulminacji
           // kolor należy już do konia z logo.
           const from = tick.dataset.bookedFrom;
@@ -1980,8 +2024,10 @@ const year = new Date().getFullYear();
   .flow > .tone--night {
     background: var(--night);
   }
+  /* Łuna zmierzchu ma wysokość jednego odstępu bloków; nad nią zostaje jeszcze pół odstępu powietrza,
+     więc horyzont nie wjeżdża pod ostatni wiersz wstępu. */
   .day__grid {
-    margin-top: var(--sp-block);
+    margin-top: calc(var(--sp-block) * 1.6);
   }
   .clock-rail {
     display: contents;
@@ -2089,8 +2135,9 @@ const year = new Date().getFullYear();
     inset: 0 auto auto 0;
     margin: 0;
     font-family: var(--font-display);
-    /* Słowa stoją ciszej niż cyfry — rozmiarem, nie szarością: ostatnia chwila dnia nie wygląda na wyłączoną. */
-    font-size: calc(var(--clock-size) * 0.4);
+    /* Słowa stoją ciszej niż cyfry i stopień pod tytułem kroku obok — jak na podstronach: prowadzi tytuł,
+       a ostatnia chwila dnia nie wygląda na wyłączoną. */
+    font-size: clamp(1.35rem, 1rem + 1vw, 2rem);
     font-weight: 800;
     line-height: 1.04;
     letter-spacing: -0.04em;
@@ -3006,21 +3053,25 @@ const year = new Date().getFullYear();
     .tick[data-on] .tick__link::before {
       transform: scaleX(1.6);
     }
-    /* W nocy żaden moment nie trwa: między ostatnim wieczornym a pierwszym porannym stoi kreska w kolorze
-       konia — „tu jesteś”. */
-    .tick {
-      position: relative;
+    /* W nocy żaden moment nie trwa: „tu jesteś” to wiersz między ostatnim wieczornym a pierwszym porannym
+       momentem — ta sama długa kreska i pogrubienie co bieżący moment w dzień, z godziną z zegara. Miejsce
+       na wiersz stoi przez cały dzień (lista nie skacze, gdy zapada noc); w dzień jest pustą przerwą między
+       wczoraj a dziś. */
+    .tick--night {
+      opacity: 0;
+      transition: opacity var(--dur-base) var(--ease);
     }
-    .tick[data-after]::after {
-      content: "";
-      position: absolute;
-      top: 100%;
-      left: 0;
-      width: 2rem;
-      height: 2px;
-      margin-top: -1px;
-      border-radius: 1px;
-      background: var(--brand);
+    .tick--night[data-show] {
+      opacity: 1;
+    }
+    .tick--night .tick__link {
+      min-height: 1.75rem;
+      padding-block: 0.15rem;
+      font-weight: 700;
+      color: inherit;
+    }
+    .tick--night .tick__link::before {
+      transform: scaleX(1.6);
     }
     /* W kulminacji lista godzin zostaje: 11:00 jest w niej bieżącą godziną dnia, a kolumna pod zegarem
        nie stoi pusta. */
@@ -3033,6 +3084,11 @@ const year = new Date().getFullYear();
     .flow__first > .step:first-child {
       border-top: 0;
       padding-top: 0;
+    }
+    /* Krok bez godziny („koniec miesiąca”): skok z listy kończy się, gdy tytuł kroku stoi w wierszu słów
+       zegara — na ekranie jedna linia pisma. */
+    :global(.js) .step:not([data-min]) {
+      scroll-margin-top: calc(var(--face-top) - var(--step-pad) - var(--words-lead, 3rem));
     }
     /* Noc na komputerze mija w ok. pół ekranu: godzina ma niższy wiersz, a jej etykieta jest stopień większa. */
     .day {
@@ -3481,9 +3537,19 @@ const year = new Date().getFullYear();
     background: color-mix(in oklab, var(--fg) 45%, transparent);
     clip-path: inset(var(--index-top, 7.5rem) 0 0 0);
   }
-  /* Nocą nazwę spisu pokazuje już rząd zegara nad listą — tytuł listy byłby jej powtórzeniem. */
+  /* Nocą nazwę spisu pokazuje już rząd zegara nad listą — tytuł listy byłby jej powtórzeniem. Lista wisi
+     wtedy wprost na linii rzędu, bez drugiej linii tuż pod nią. */
   .day[data-stage="gap"] .dindex__title {
     display: none;
+  }
+  .day[data-stage="gap"] .dindex__list {
+    padding-top: 0;
+  }
+  .day[data-stage="gap"] .dindex__item:first-child :global(.dindex__link) {
+    border-top-color: transparent;
+  }
+  .dindex:not([data-tone="day"])::backdrop {
+    background: color-mix(in oklab, var(--night, var(--fg)) 55%, transparent);
   }
   .dindex__title {
     margin: 0;
@@ -3521,26 +3587,26 @@ const year = new Date().getFullYear();
     line-height: 1.25;
     letter-spacing: -0.02em;
   }
-  /* Bieżący moment: kreska w kolorze konia przy krawędzi, jak kreska postępu w rzędzie zegara. */
-  .dindex__item[data-on] :global(.dindex__link) {
-    box-shadow: inset 3px 0 0 var(--brand);
+  /* Bieżący moment: kreska w kolorze tekstu przy krawędzi, jak bieżąca kreska postępu w rzędzie zegara.
+     Pomarańcz w spisie znaczy tylko jedno — zapis. */
+  .dindex__item[data-on] :global(.dindex__link),
+  .dindex__item--night :global(.dindex__link) {
+    box-shadow: inset 3px 0 0 currentColor;
   }
   .dindex__item[data-on] .dindex__time {
     color: inherit;
   }
-  .dindex__item {
-    position: relative;
+  /* Nocą „tu jesteś” to niski wiersz z godziną z zegara między wieczornym a porannym momentem. */
+  .dindex__item--night:not([data-show]) {
+    display: none;
   }
-  .dindex__item[data-after]::after {
-    content: "";
-    position: absolute;
-    bottom: -2px;
-    left: 1.125rem;
-    z-index: 1;
-    width: 2.5rem;
-    height: 3px;
-    border-radius: 2px;
-    background: var(--brand);
+  .dindex__item--night :global(.dindex__link) {
+    min-height: 2.5rem;
+    padding-block: 0.6rem;
+  }
+  .dindex__item--night .dindex__time {
+    font-weight: 700;
+    color: inherit;
   }
   .dindex :global(.dindex__link:focus-visible) {
     outline: 2px solid currentColor;

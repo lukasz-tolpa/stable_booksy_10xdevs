@@ -300,7 +300,7 @@ const hasVisual = Astro.slots.has("visual");
                 <span class="where__label" data-where-label>
                   {toc[0]?.label}
                 </span>
-                <ChevronDown size={18} aria-hidden="true" className="where__chev" />
+                <ChevronDown size={20} aria-hidden="true" className="where__chev" />
               </button>
             </div>
             <div id="na-tej-stronie" class="wlist" popover data-where-list>
@@ -525,7 +525,11 @@ const hasVisual = Astro.slots.has("visual");
           });
           const last = targets.filter(Boolean).at(-1);
           const past = last ? last.getBoundingClientRect().bottom < under : false;
-          const show = toc.getBoundingClientRect().bottom < nav && at >= 0 && !past;
+          // W kulminacji linii dnia rząd chowa się pod pasek, jak rząd zegara na stronie głównej: na ekranie
+          // zostaje sam tusz i koń.
+          const peak = root.hasAttribute("data-peak");
+          // Próg to linia, na której ląduje sekcja po skoku ze spisu (scroll-margin: pasek + 16 px).
+          const show = toc.getBoundingClientRect().bottom < nav + 24 && at >= 0 && !past && !peak;
           if (show !== shown) {
             shown = show;
             bar.toggleAttribute("data-show", show);
@@ -592,6 +596,10 @@ const hasVisual = Astro.slots.has("visual");
     height: 1px;
     margin-top: calc(var(--sp-block) - clamp(1.5rem, 1rem + 2vw, 2.5rem));
     background: var(--border);
+  }
+  /* Ze spisem treści linię pod nagłówkiem dają już linie pozycji spisu — trzecia linia byłaby ramką. */
+  .ph__grid:has(.toc)::after {
+    content: none;
   }
   .ph__grid {
     display: grid;
@@ -919,8 +927,13 @@ const hasVisual = Astro.slots.has("visual");
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* Strzałka w kółku, jak w rzędzie zegara na stronie głównej: rząd czyta się jako przycisk. */
   .where__open :global(.where__chev) {
+    box-sizing: content-box;
     flex: none;
+    padding: 7px;
+    border: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+    border-radius: 50%;
     color: var(--muted);
     transition: transform var(--dur-base) var(--ease);
   }
@@ -976,8 +989,9 @@ const hasVisual = Astro.slots.has("visual");
   .wlist :global(.wlist__link:hover) {
     color: var(--primary);
   }
+  /* Bieżąca sekcja: kreska w kolorze tekstu, jak bieżący moment w spisie dnia na stronie głównej. */
   .wlist :global(.wlist__link[aria-current]) {
-    box-shadow: inset 3px 0 0 var(--brand);
+    box-shadow: inset 3px 0 0 currentColor;
   }
   .wlist :global(.wlist__link:focus-visible) {
     outline: 2px solid var(--primary);

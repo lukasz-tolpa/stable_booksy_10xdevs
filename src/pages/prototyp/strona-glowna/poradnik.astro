@@ -5,6 +5,7 @@ import DShell from "./_DShell.astro";
 import DocNav from "./_DocNav.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
+import Shot from "./_Shot.astro";
 import { CTA, PLANNED, SITE_URL } from "./_content";
 import { pad, split, stops, tidy } from "./_subpages/shell";
 import { GUIDE } from "./_subpages/help";
@@ -69,7 +70,7 @@ const featureLinks = GUIDE.features.items.map((f) => ({ label: f.title, href: `#
     </div>
   </section>
 
-  <section id={GUIDE.ids.features} class="sec sec--ruled" aria-labelledby="funkcje-h">
+  <section id={GUIDE.ids.features} class="sec sec--ruled sec--bleed" aria-labelledby="funkcje-h">
     <div class="container-page">
       <div class="sec__head">
         <p class="label sec__label"><span class="sec__n">{pad(2)}</span><span>{GUIDE.features.label}</span></p>
@@ -94,6 +95,7 @@ const featureLinks = GUIDE.features.items.map((f) => ({ label: f.title, href: `#
                     <Marked text={tidy(paragraph)} />
                   </p>
                 ))}
+                {f.shot && <Shot shot={f.shot} crop={1.25} cropWide={0.72} class="doc__shot" />}
               </>
             ))
           }

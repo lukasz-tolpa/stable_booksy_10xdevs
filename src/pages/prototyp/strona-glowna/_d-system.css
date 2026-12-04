@@ -1304,7 +1304,7 @@ main.d .pshot--phone {
   font-weight: 500;
   line-height: 1.35;
   text-decoration: none;
-  box-shadow: inset 0 0 0 var(--primary);
+  box-shadow: inset 0 0 0 currentColor;
   transition:
     color var(--dur-fast),
     background var(--dur-fast),
@@ -1317,13 +1317,33 @@ main.d .pshot--phone {
 .doc__link[aria-current] {
   color: var(--fg);
   font-weight: 700;
-  box-shadow: inset 3px 0 0 var(--primary);
+  box-shadow: inset 3px 0 0 currentColor;
 }
 .doc__n {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--primary);
+}
+/* Zrzut funkcji pod jej opisem: na telefonie zrzut z telefonu w swojej skali, od 900 px w szerokości
+   tekstu, od 1280 px w skali 1:1 (880 px) — wychodzi za prawą krawędź ekranu, jak w scenie dnia. */
+.sec--bleed {
+  overflow-x: clip;
+}
+main.d .prose .doc__shot {
+  width: min(100%, 24.375rem);
+  margin: 1.75rem 0 0;
+}
+@media (width >= 900px) {
+  main.d .prose .doc__shot {
+    width: 100%;
+  }
+}
+@media (width >= 1280px) {
+  main.d .prose .doc__shot {
+    width: 55.125rem;
+    max-width: none;
+  }
 }
 @media (width >= 900px) {
   .doc {

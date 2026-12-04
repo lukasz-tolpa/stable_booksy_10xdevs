@@ -107,7 +107,8 @@ const lastNight = items.findLastIndex((item) => item.night);
     --face: clamp(3.5rem, 1.5rem + 6.5vw, 8rem);
     /* Łuna zmierzchu i świtu — jak na stronie głównej. */
     --glow: color-mix(in oklab, var(--accent-on-dark) 58%, var(--bg));
-    margin: var(--sp-block) 0 0;
+    /* Nad łuną zmierzchu (wysokość jednego odstępu) zostaje jeszcze pół odstępu powietrza pod wstępem. */
+    margin: calc(var(--sp-block) * 1.6) 0 0;
     padding: 0;
     list-style: none;
   }
@@ -264,10 +265,16 @@ const lastNight = items.findLastIndex((item) => item.night);
     margin-top: 1rem;
     aspect-ratio: 565 / 364;
   }
+  /* Od 900 px koń zaczyna się w kolumnie treści momentów (6. z 12) i biegnie do prawej krawędzi treści:
+     „11:00 Jazda.” z lewej i galop z prawej to przekątna przez siatkę, jak na stronie głównej. */
   @media (width >= 900px) {
     .dl__horse {
+      --horse-in: calc((100% - 11 * var(--gap)) / 12 * 5 + 5 * var(--gap));
+      flex: 0 1 auto;
+      width: calc(100% - var(--horse-in));
       max-width: 40rem;
       margin-top: clamp(1rem, 2vw, 2rem);
+      margin-left: var(--horse-in);
     }
   }
 
