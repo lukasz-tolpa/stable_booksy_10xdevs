@@ -2412,6 +2412,19 @@ const year = new Date().getFullYear();
       width: 100%;
       margin-top: 0;
     }
+    /* Krok z ilustracją (8:00): rysunek ma własny wiersz na obie kolumny, tekst i telefon stoją pod nim obok
+       siebie — ramka telefonu nie rozciąga się do wysokości rysunku. */
+    /* Astro nie przepisuje :global() wewnątrz :has(), więc cały selektor jest globalny. */
+    :global(.step--shot:has(> .step__art)) {
+      grid-template-rows: auto auto auto auto 1fr;
+    }
+    .step--shot > :global(.step__art) {
+      grid-row: 1;
+      grid-column: 1 / -1;
+    }
+    :global(.step--shot:has(> .step__art) .step__shot) {
+      grid-row: 2 / -1;
+    }
   }
   /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu —
      tekst w nim da się przeczytać. */
