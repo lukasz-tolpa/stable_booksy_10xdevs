@@ -773,7 +773,7 @@ const hasVisual = Astro.slots.has("visual");
     font-size: clamp(2.25rem, 0.7rem + 4.6vw, 5.75rem);
     font-weight: 800;
     line-height: 0.98;
-    letter-spacing: -0.05em;
+    letter-spacing: -0.04em;
     word-spacing: var(--ws);
   }
   .ph__kicker {
@@ -946,6 +946,10 @@ const hasVisual = Astro.slots.has("visual");
     /* Adres e-mail mieści się w czterech kolumnach od 900 px. */
     .ph__visual > :global(.tiles) :global(.tile__value:has(a)) {
       font-size: clamp(1.35rem, 0.8rem + 1.4vw, 2.125rem);
+    }
+    /* Mniejsza nazwa firmy stoi na linii bazowej e-maila i telefonu: rząd wartości czyta się jako jeden wiersz. */
+    .ph__visual > :global(.tiles) :global(.tile__value) {
+      align-self: last baseline;
     }
     /* Nagłówek zamyka jedna linia w szerokości treści, w kolorze linii kafli, zaraz pod kaflami (ujemny margines
        zjada odstęp siatki): krótka linia pod samym telefonem urywała się w ósmej kolumnie, a pierwsza sekcja stała
