@@ -1,6 +1,6 @@
 ---
 /* eslint-disable astro/no-unused-css-selector -- atrybuty `data-tone`, `data-on`, `data-done`,
-   `data-words`, `data-peak`, `data-stage`, `data-top`, `data-hero`, `aria-current`
+   `data-words`, `data-peak`, `data-landed`, `data-stage`, `data-top`, `data-hero`, `aria-current`
    i `open` dokłada skrypt albo przeglądarka, więc część reguł nie ma odpowiednika w statycznym markupie */
 // PROTOTYP — do wyrzucenia. Wariant D: „Dzień jako zegar” (poziom Awwwards).
 //
@@ -724,7 +724,7 @@ const year = new Date().getFullYear();
             { art: ART.rider, step: riderArt, mod: "who__fig--rider" },
           ].map(({ art, step, mod }) => (
             <div class:list={["who__fig", mod]}>
-              <Art art={art} sizes="(width >= 900px) 36vw, 46vw" />
+              <Art art={art} sizes="(width >= 900px) 36vw, (width >= 640px) 46vw, 92vw" />
               {step && (
                 <Link link={step.link} class="feat__when who__when">
                   {step.face && <span class="feat__day">{step.day}</span>}
@@ -1290,7 +1290,13 @@ const year = new Date().getFullYear();
         request();
       }
       lastTime = now;
-      render(stepAt(p), shown, p);
+      const atNow = stepAt(p);
+      // Koń i smugi ruszają dopiero, gdy „Jazda.” stoi w wierszu cyfr: cyfry, słowo i galop w jednej klatce.
+      // Jeden odczyt pozycji, przed zapisami tej klatki i tylko na kroku kulminacji.
+      const landed =
+        geo.peak !== null && atNow === geo.peak.index && !(geo.peak.el.getBoundingClientRect().top > geo.peak.top + 2);
+      render(atNow, shown, p);
+      flag(scene, "data-landed", landed);
 
       // Linia świtu: ile pikseli przyklejonego zegara leży jeszcze nad krawędzią nocy.
       for (const item of tonal) {
@@ -1448,8 +1454,18 @@ const year = new Date().getFullYear();
       const navH = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
       const lift = row ? row.stick + row.height / 2 - navH : 0;
 
+      // „Jazda.” ląduje, gdy przyklejony nagłówek kulminacji stanie na swojej linii (`top` z CSS); bez
+      // przyklejenia (wąski ekran) liczba to NaN, a kulminacja ląduje razem z krokiem.
+      const peakEl = scene.querySelector(".step--peak .peak");
+      const peakIndex = peakEl ? steps.findIndex((el) => el.contains(peakEl)) : -1;
+      const peak =
+        peakEl && peakIndex >= 0
+          ? { el: peakEl, index: peakIndex, top: parseFloat(getComputedStyle(peakEl).top) }
+          : null;
+
       geo = {
         height,
+        peak,
         nav: navH,
         read,
         steps: boxes,
@@ -1703,30 +1719,30 @@ const year = new Date().getFullYear();
     -webkit-backdrop-filter: none;
   }
   /* Dopóki widać wezwanie w hero, wezwanie w pasku jest obrysem: na ekranie jest jedno pełne. */
-  :global(html[data-hero] .pnav .pnav__cta) {
+  :global(html[data-hero] .pnav:not([data-open]) .pnav__cta) {
     background: transparent;
     color: var(--primary-strong);
     box-shadow: inset 0 0 0 1.5px var(--primary);
   }
-  :global(html[data-hero] .pnav .pnav__cta:hover) {
+  :global(html[data-hero] .pnav:not([data-open]) .pnav__cta:hover) {
     background: var(--primary-soft);
   }
   /* To samo niżej: gdy na ekranie stoi całe główne wezwanie z treści, w pasku jest obrys (nocą jasny) —
      na każdej szerokości; zawartość paska się nie zmienia, tylko nacisk. */
-  :global(html[data-cta-near] .pnav .pnav__cta) {
+  :global(html[data-cta-near] .pnav:not([data-open]) .pnav__cta) {
     background: transparent;
     color: var(--primary-strong);
     box-shadow: inset 0 0 0 1.5px var(--primary);
   }
-  :global(html[data-cta-near] .pnav .pnav__cta:hover) {
+  :global(html[data-cta-near] .pnav:not([data-open]) .pnav__cta:hover) {
     background: var(--primary-soft);
   }
-  :global(html[data-tone="night"][data-cta-near] .pnav .pnav__cta) {
+  :global(html[data-tone="night"][data-cta-near] .pnav:not([data-open]) .pnav__cta) {
     background: transparent;
     color: var(--on-night);
     box-shadow: inset 0 0 0 1.5px var(--on-night-muted);
   }
-  :global(html[data-tone="night"][data-cta-near] .pnav .pnav__cta:hover) {
+  :global(html[data-tone="night"][data-cta-near] .pnav:not([data-open]) .pnav__cta:hover) {
     background: var(--night-line);
   }
   :global(:where(html:has(main.d)) .pnav .pnav__link[aria-current]) {
@@ -2829,9 +2845,10 @@ const year = new Date().getFullYear();
     color: var(--muted);
   }
   /* Ilustracje: jeden poranek w dwóch obrazach pod listą — 08:00 ośrodek wyprowadza konia, 11:00 jazda.
-     Oba w kadrze 4:3, cała scena w kadrze z marginesem papieru i linia ziemi na 3/4 wysokości, więc przy tej
-     samej szerokości mają jedną ziemię. Język znaku: płaskie płaszczyzny, twarde krawędzie, bez gradientów;
-     galop to koń ze znaku z jeźdźcem i smugami znaku (tusz i terakota).
+     Oba w kadrze 8:5 przyciętym do sceny, z linią ziemi w tym samym miejscu, więc przy tej samej szerokości
+     mają jedną ziemię. Język znaku: płaskie płaszczyzny, twarde krawędzie, bez gradientów; galop to koń ze znaku
+     z jeźdźcem i smugami znaku. Cienie to jedna twarda płaszczyzna w jednym odcieniu i mówią o porze dnia:
+     o 8:00 długi i skośny, o 11:00 krótki, pod koniem.
      Tło ilustracji to dokładnie papier strony, więc stoją bez ramki; pod każdą godzina i tytuł momentu
      dnia, do którego prowadzi link — widać, dokąd zabierze. */
   .who__fig {
@@ -2849,6 +2866,12 @@ const year = new Date().getFullYear();
     /* Obrazy od jednej górnej linii: podpisy mają różną liczbę wierszy, a ziemia ma być jedna. */
     .who__fig {
       align-self: start;
+    }
+  }
+  /* Na telefonie obrazy jeden pod drugim na pełną szerokość: postacie mają skalę ilustracji, nie ikon. */
+  @media (width < 640px) {
+    .who {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   .who__when-title {
@@ -3458,7 +3481,7 @@ const year = new Date().getFullYear();
         opacity 0.35s var(--ease),
         transform 0.9s var(--ease);
     }
-    :global(.js) .day[data-peak] .peak__horse {
+    :global(.js) .day[data-landed] .peak__horse {
       opacity: 1;
       transform: none;
     }
@@ -3468,7 +3491,7 @@ const year = new Date().getFullYear();
       transform: scaleX(0);
       transition: transform 0.6s var(--ease) calc(0.15s + var(--i) * 70ms);
     }
-    :global(.js) .day[data-peak] .peak__band {
+    :global(.js) .day[data-landed] .peak__band {
       transform: none;
     }
 

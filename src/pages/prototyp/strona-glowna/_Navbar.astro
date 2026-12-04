@@ -334,6 +334,20 @@ const items =
       padding: 0;
       border-bottom: 0;
     }
+    /* Trzy grupy jak w menu telefonu — sekcje | strony | konto: krótka kreska przed podstronami i po nich,
+       a podstrony i konto o stopień mniejsze od sekcji. */
+    .pnav .pnav__more::before,
+    .pnav .pnav__more::after {
+      content: "";
+      flex: none;
+      width: 1px;
+      height: 16px;
+      background: currentColor;
+      opacity: 0.3;
+    }
+    .pnav .pnav__menu :global(.pnav__link--quiet) {
+      font-size: 13.5px;
+    }
   }
 
   /* Od 1000 px wszystko stoi w jednym rzędzie: logo, pozycje, „Zaloguj się”, wezwanie. */

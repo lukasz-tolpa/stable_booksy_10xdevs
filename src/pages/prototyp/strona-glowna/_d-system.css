@@ -171,12 +171,12 @@ html[data-top] .pnav:not([data-open]) {
   -webkit-backdrop-filter: none;
 }
 /* Dopóki widać wezwanie w hero, wezwanie w pasku jest obrysem: na ekranie jest jedno pełne. */
-html[data-hero] .pnav .pnav__cta {
+html[data-hero] .pnav:not([data-open]) .pnav__cta {
   background: transparent;
   color: var(--primary-strong);
   box-shadow: inset 0 0 0 1.5px var(--primary);
 }
-html[data-hero] .pnav .pnav__cta:hover {
+html[data-hero] .pnav:not([data-open]) .pnav__cta:hover {
   background: var(--primary-soft);
 }
 /* Nad polem nocy (zamknięcie, stopka, pas 404) pasek jest nocny — jak na stronie głównej; ton ustawia skrypt
@@ -220,20 +220,20 @@ html .pnav .pnav__cta {
     box-shadow 0.15s;
 }
 /* Gdy na ekranie stoi główne wezwanie z treści (przy sekcji, w zamknięciu), wezwanie w pasku jest obrysem (nocą jasnym) — jedno pełne na ekranie. */
-html[data-cta-near] .pnav .pnav__cta {
+html[data-cta-near] .pnav:not([data-open]) .pnav__cta {
   background: transparent;
   color: var(--primary-strong);
   box-shadow: inset 0 0 0 1.5px var(--primary);
 }
-html[data-cta-near] .pnav .pnav__cta:hover {
+html[data-cta-near] .pnav:not([data-open]) .pnav__cta:hover {
   background: var(--primary-soft);
 }
-html[data-tone="night"][data-cta-near] .pnav .pnav__cta {
+html[data-tone="night"][data-cta-near] .pnav:not([data-open]) .pnav__cta {
   background: transparent;
   color: var(--on-night);
   box-shadow: inset 0 0 0 1.5px var(--on-night-muted);
 }
-html[data-tone="night"][data-cta-near] .pnav .pnav__cta:hover {
+html[data-tone="night"][data-cta-near] .pnav:not([data-open]) .pnav__cta:hover {
   background: var(--night-line);
 }
 html[data-tone="night"] .pnav a:focus-visible,
