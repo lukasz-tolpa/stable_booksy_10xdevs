@@ -871,28 +871,7 @@ const hasVisual = Astro.slots.has("visual");
     .ph__grid:has(.toc):not(:has(.ph__visual))::after {
       content: "";
     }
-    /* Kontakt: działania stoją naprzeciw tytułu, od 9. kolumny — jak wezwanie w zamknięciu strony głównej:
-       „napisz albo zadzwoń” po lewej, e-mail i telefon po prawej, dolne krawędzie na jednej linii. */
-    .ph__grid:not(:has(.ph__visual, .toc)) .ph__copy:has(.ph__actions) {
-      display: grid;
-      grid-column: 1 / -1;
-      grid-template-columns: subgrid;
-      row-gap: 0;
-      align-items: end;
-      max-width: none;
-    }
-    .ph__grid:not(:has(.ph__visual, .toc)) .ph__copy:has(.ph__actions) > * {
-      grid-column: 1 / span 7;
-    }
-    .ph__grid:not(:has(.ph__visual, .toc)) .ph__copy:has(.ph__actions) > .ph__actions {
-      grid-column: 8 / -1;
-      grid-row: 1 / span 3;
-      flex-direction: column;
-      align-items: flex-start;
-      align-self: end;
-      gap: 1rem;
-      margin-top: 0;
-    }
+    /* Kontakt: wezwanie stoi pod leadem, jak na pozostałych podstronach — nie wisi samo w prawej połowie. */
     /* Zrzut z telefonu blisko skali 1:1 (390 px), żeby dało się go przeczytać. */
     .ph__visual {
       position: relative;
