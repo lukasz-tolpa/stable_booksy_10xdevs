@@ -16,13 +16,20 @@ interface Props {
   moments: readonly Moment[];
   /** Zrzut z telefonu dla momentu bez własnego (klucz: `time` momentu); `crop` — kadr od góry. */
   extraShots?: Readonly<Partial<Record<string, { shot: DayShot; crop: number }>>>;
+  /** Wiersze funkcji tej strony: `id` wiersza i `retells` — id wiersza „Funkcje” strony głównej, który opowiada
+      (bez `retells` wiersz jest tym samym wierszem co na stronie głównej). */
+  rows?: readonly { id: string; retells?: string }[];
 }
 
-const { moments, extraShots = {} } = Astro.props;
-/** Zrzut w kroku prowadzi do wiersza „Funkcje”, który opisuje ten ekran; podpis pod zrzutem nazywa ten wiersz. */
+const { moments, extraShots = {}, rows = [] } = Astro.props;
+/** Zrzut w kroku prowadzi do wiersza funkcji, który opisuje ten ekran, a podpis pod zrzutem nazywa ten wiersz: do
+    wiersza na tej samej stronie, gdy strona go ma (↓), a do „Funkcji” strony głównej tylko wtedy, gdy nie ma (↗).
+    Wcześniej podpis zawsze wyprowadzał na stronę główną, choć ten sam wiersz stał niżej na podstronie (runda 45). */
 const featureLink = (screen: DayShot | null) => {
   const feature = featureFor(screen);
-  return feature ? { href: `/#${feature.id}`, label: `Funkcja: ${feature.title}` } : {};
+  if (!feature) return {};
+  const local = rows.find((row) => (row.retells ?? row.id) === feature.id);
+  return { href: local ? `#${local.id}` : `/#${feature.id}`, label: `Funkcja: ${feature.title}` };
 };
 
 // Podpis dnia („wczoraj”, „dziś”) bierze się z całej osi dnia, a kotwica momentu ma ten sam numer co
@@ -172,7 +179,7 @@ const cells = (face: string) => {
                 <Art
                   art={item.art}
                   close={item.art === ART.rider}
-                  sizes={item.art === ART.rider ? "(width >= 900px) 73vw, 100vw" : "(width >= 900px) 58vw, 100vw"}
+                  sizes="(width >= 900px) 58vw, 100vw"
                   class:list={["dl__art", item.art === ART.rider && "dl__art--close"]}
                 />
               )}

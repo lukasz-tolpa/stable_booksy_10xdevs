@@ -1451,10 +1451,14 @@ main.d .dl .dl__shot.pshot--whole {
      trzeciego odbiorcy „Dla kogo” i kafla „Firma” w Kontakcie, a nie 8 px obok niej (runda 42). Kolumna kroku to
      kolumny 6–12 (7 kolumn, 6 odstępów). Do 1099 px karta bierze kolumny 8–12 (linia pola nocy w hero) — cztery
      kolumny zmniejszałyby zrzut poniżej 90% jego skali. */
+  /* Nad kartą margines aplikacji (ok. 16 z 357 px szerokości karty) odejmuje się od odstępu
+     od wstępu, jak pod kartą: widoczna karta stoi ok. 31 px pod tekstem, nie 47 px — krok 8:00 mieści się w ekranie
+     1440 × 900 od tytułu do dołu obrazu (runda 45). */
   main.d .dl .dl__shot.pshot--whole {
     --span: calc((400% - 3 * var(--gap)) / 7);
     width: calc(var(--span) * 390 / 357);
     max-width: none;
+    margin-top: calc(1.75rem - var(--span) * 16 / 357);
   }
   @media (width < 1100px) {
     main.d .dl .dl__shot.pshot--whole {
@@ -1464,31 +1468,28 @@ main.d .dl .dl__shot.pshot--whole {
   main.d .dl .dl__shot.pshot--whole .pshot__view {
     margin-inline-start: calc(16 / 390 * 100cqw);
   }
-  /* Podpis celu pod widoczną kartą, od jej lewej krawędzi, nad dachem — jak na stronie głównej. */
+  /* Podpis celu tuż pod widoczną kartą, od jej lewej krawędzi — należy do karty, nie do dachu; margines aplikacji
+     pod kartą przechodzi pod podpis, więc dach stoi bez zmian. Jak na stronie głównej (runda 45). */
   main.d .dl .dl__shot.pshot--whole + .pshot__to {
+    --span: calc((400% - 3 * var(--gap)) / 7);
     position: relative;
     z-index: 1;
-    width: calc((400% - 3 * var(--gap)) / 7);
-    margin-left: auto;
+    width: var(--span);
+    margin: calc(0.5rem - var(--span) * 16 / 357) 0 calc(0.5rem + var(--span) * 16 / 357) auto;
   }
   @media (width < 1100px) {
     main.d .dl .dl__shot.pshot--whole + .pshot__to {
-      width: calc((500% - 2 * var(--gap)) / 7);
+      --span: calc((500% - 2 * var(--gap)) / 7);
     }
   }
   main.d .dl .dl__shot.pshot--whole ~ .dl__art {
     margin-top: calc(1.5rem - 3.25vw);
   }
-  /* 10:15: kamera podjeżdża. Ten sam szeroki rysunek co o 8:00, w tym samym pudełku, ale 1,25× większy:
-       lewa krawędź na szczycie, prawą ucina krawędź ekranu. Anna i Bella stoją pod kartą „Nadchodzące”, a przed Bellą
-       zostaje trzeci boks — jest dokąd iść. Bliski kadr z pliku telefonu (1,46×) kadrował pusty szczyt, Bella patrzyła
-       poza kadr, a krok był o ok. 185 px wyższy niż ekran 1440 × 900 (runda 44). Jak na stronie głównej. Poniżej 900 px zostaje bliski kadr. */
+  /* 10:15: kamera stoi tam, gdzie o 8:00 — ten sam kadr i skala, zmienia się światło i postacie; pudełko ucina
+     pusty papier pod cieniem (36 z 576 px). Jak na stronie głównej (runda 45). Poniżej 900 px zostaje bliski kadr. */
   main.d .dl .dl__art--close {
+    aspect-ratio: 1280 / 540;
     overflow: hidden;
-  }
-  main.d .dl .dl__art--close img {
-    width: 125%;
-    max-width: none;
   }
 }
 /* Fokus na nocnym momencie linii dnia: terakota na nocnej zieleni, jak w nocnych krokach strony głównej — zieleń

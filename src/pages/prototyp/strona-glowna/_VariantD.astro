@@ -563,9 +563,7 @@ const year = new Date().getFullYear();
                         <Art
                           art={step.art}
                           close={step.art === ART.rider}
-                          sizes={
-                            step.art === ART.rider ? "(width >= 900px) 73vw, 100vw" : "(width >= 900px) 58vw, 100vw"
-                          }
+                          sizes="(width >= 900px) 58vw, 100vw"
                           class:list={["step__art", step.art === ART.rider && "step__art--close"]}
                         />
                       )}
@@ -2324,32 +2322,14 @@ const year = new Date().getFullYear();
       max-width: none;
       margin-top: auto;
     }
-    /* Pas nocy między podpisem a oknem to puste wiersze grafiku jutra, bez podpisów: linia co wiersz tabeli w oknie
-       (56,3 px zrzutu × skala okna), w tej samej fazie co linie wierszy pod nią — rozliniowanie tabeli biegnie w górę
-       ponad okno: blada linia od lewej krawędzi tabeli za prawą krawędź ekranu, jak linie wierszy w oknie. Bez jasnej
-       kreski na początku — sama kreska z bladą linią za nią czytała się jak pasek postępu albo karuzeli (runda 44).
-       Na niskim ekranie pas mieści mniej niż wiersz i linii nie ma. Wcześniej pas brał rytm osi nocy (ok. 44 px), więc
-       nad tabelą o wierszach 56 px stały dwa rytmy (runda 43). */
+    /* Pas nocy między podpisem a oknem jest pusty: to samo nocne pole co pod godziną, a rozliniowanie grafiku zaczyna
+       się dopiero w oknie. Pas mieści 26–106 px przy każdym ekranie od 900 × 800 do 2560 × 1440 (zmierzone), czyli
+       najwyżej jedną linię wiersza tabeli (56 px) — jedna linia nie niesie rytmu i czytała się jak przypadkowy
+       separator między podpisem a oknem (runda 45); wcześniej jasna kreska przed nią — jak pasek postępu (runda 44). */
     .hero__frame--window::before {
-      --w: 55.125rem;
-      --row: calc((var(--w) - 2px) * 56.33 / 880);
-      --table: calc(1px + (var(--w) - 2px) * 47 / 880);
-      --phase: calc(32px - (var(--w) - 2px) * 32.2 / 880);
       content: "";
       order: 1;
       flex: 1;
-      margin-right: -100vw;
-      padding-top: 0.5rem;
-      background-image: linear-gradient(
-        to bottom,
-        color-mix(in oklab, var(--line) 40%, transparent) 1px,
-        transparent 1px
-      );
-      background-repeat: repeat-y;
-      background-size: 100% var(--row);
-      background-position: left var(--table) bottom calc(-1 * var(--phase));
-      background-clip: content-box;
-      background-origin: content-box;
     }
     /* Na wysokim ekranie okno pokazuje więcej wierszy grafiku (do 15:00), zamiast zostawiać pusty pas nocy między
        godziną a oknem; kadr rośnie w górę od dolnej krawędzi pola, najwyżej do końca zrzutu. */
@@ -2361,9 +2341,6 @@ const year = new Date().getFullYear();
     @media (width < 1280px) {
       .hero__preview :global(.hero__window) {
         width: min(55.125rem, calc(180% + 2.7rem));
-      }
-      .hero__frame--window::before {
-        --w: min(55.125rem, 180cqw + 2.7rem);
       }
     }
     .hero__base {
@@ -2818,10 +2795,14 @@ const year = new Date().getFullYear();
        trzeciego odbiorcy „Dla kogo” i kafla „Firma” w Kontakcie, a nie 8 px obok niej (runda 42). Kolumna kroku to
        kolumny 6–12 (7 kolumn, 6 odstępów). Do 1099 px karta bierze kolumny 8–12 (linia pola nocy w hero) — cztery
        kolumny zmniejszałyby zrzut poniżej 90% jego skali. */
+    /* Nad kartą margines aplikacji (ok. 16 z 357 px szerokości karty) odejmuje się od odstępu
+       od wstępu, jak pod kartą: widoczna karta stoi ok. 31 px pod tekstem, nie 47 px — krok 8:00 mieści się w ekranie
+       1440 × 900 od tytułu do dołu obrazu (runda 45). */
     .step :global(.step__shot.pshot--whole) {
       --span: calc((400% - 3 * var(--gap)) / 7);
       width: calc(var(--span) * 390 / 357);
       max-width: none;
+      margin-top: calc(1.75rem - var(--span) * 16 / 357);
     }
     @media (width < 1100px) {
       .step :global(.step__shot.pshot--whole) {
@@ -2832,31 +2813,34 @@ const year = new Date().getFullYear();
     .step :global(.step__shot.pshot--whole .pshot__view) {
       margin-inline-start: calc(16 / 390 * 100cqw);
     }
-    /* Podpis celu stoi pod widoczną kartą, od jej lewej krawędzi (kolumny 9–12, do 1099 px 8–12), nad dachem. */
+    /* Podpis celu stoi tuż pod widoczną kartą, od jej lewej krawędzi (kolumny 9–12, do 1099 px 8–12): należy do
+       karty, nie do dachu. Margines aplikacji pod kartą (16 z 357 px szerokości karty) odejmuje się od odstępu nad
+       podpisem i dodaje pod nim, więc dach stoi tam, gdzie stał, a odstęp karta–grzbiet dzieli się na ok. 15 px nad
+       podpisem i ok. 30–45 px pod nim. Wcześniej podpis stał ok. 38 px pod kartą i 12–20 px nad dachem — czytał się jak
+       szyld na stajni (runda 45). */
     .step :global(.step__shot.pshot--whole + .pshot__to) {
+      --span: calc((400% - 3 * var(--gap)) / 7);
       position: relative;
       z-index: 1;
-      width: calc((400% - 3 * var(--gap)) / 7);
-      margin-left: auto;
+      width: var(--span);
+      margin: calc(0.5rem - var(--span) * 16 / 357) 0 calc(0.5rem + var(--span) * 16 / 357) auto;
     }
     @media (width < 1100px) {
       .step :global(.step__shot.pshot--whole + .pshot__to) {
-        width: calc((500% - 2 * var(--gap)) / 7);
+        --span: calc((500% - 2 * var(--gap)) / 7);
       }
     }
     .step :global(.step__shot.pshot--whole ~ .step__art) {
       margin-top: calc(1.5rem - 3.25vw);
     }
-    /* 10:15: kamera podjeżdża. Ten sam szeroki rysunek co o 8:00, w tym samym pudełku, ale 1,25× większy:
-       lewa krawędź na szczycie, prawą ucina krawędź ekranu. Anna i Bella stoją pod kartą „Nadchodzące”, a przed Bellą
-       zostaje trzeci boks — jest dokąd iść. Bliski kadr z pliku telefonu (1,46×) kadrował pusty szczyt, Bella patrzyła
-       poza kadr, a krok był o ok. 185 px wyższy niż ekran 1440 × 900 (runda 44). Poniżej 900 px zostaje bliski kadr. */
+    /* 10:15: kamera stoi tam, gdzie o 8:00 — ten sam kadr, to samo pudełko, ta sama skala; zmienia się tylko światło
+       i postacie (poklatkowe ujęcie jednego miejsca). Zbliżenie 1,25× czytało się jak skok montażowy, nie jak upływ
+       czasu (runda 45). Pod cieniem na ziemi rysunek 10:15 ma 54 z 576 px pustego papieru (8:00: 15): pudełko ucina
+       36 z nich, więc dół obrazu stoi jak o 8:00, a krok jest o ok. 23 px niższy niż 8:00. Poniżej 900 px zostaje
+       bliski kadr z pliku telefonu (szczyt i dwa boksy, ok. 1,5×) — tam to prawdziwa zmiana planu. */
     .step :global(.step__art--close) {
+      aspect-ratio: 1280 / 540;
       overflow: hidden;
-    }
-    .step :global(.step__art--close img) {
-      width: 125%;
-      max-width: none;
     }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */

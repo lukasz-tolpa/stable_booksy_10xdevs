@@ -153,6 +153,7 @@ export const RIDERS = {
     items: [
       {
         id: "zapis-na-jazde",
+        retells: "zapisy-online",
         title: feature("zapisy-online").title,
         summary: riderSignup,
         points: [
@@ -164,6 +165,7 @@ export const RIDERS = {
       },
       {
         id: "przydzielony-kon",
+        retells: "przydzial-koni",
         title: "Przydzielony koń przy Twoim zapisie",
         summary:
           "Do jazdy rekreacyjnej konia wskazuje ośrodek. Widzisz go przy swoim zapisie na stronie „Moje zapisy”.",
@@ -174,6 +176,7 @@ export const RIDERS = {
       },
       {
         id: "wlasny-kon",
+        retells: "pensjonat-dla-koni",
         title: "Jazdy na własnym koniu w pensjonacie",
         summary:
           "Gdy Twój koń stoi w ośrodku jako koń pensjonatowy, zapisujesz się na sloty treningowe tylko dla pensjonariuszy.",
