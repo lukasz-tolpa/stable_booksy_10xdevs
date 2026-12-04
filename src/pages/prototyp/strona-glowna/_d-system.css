@@ -1413,16 +1413,19 @@ main.d .dl .dl__shot.pshot--whole {
   background: none;
   box-shadow: none;
 }
-/* Obraz godziny na telefonie i tablecie dochodzi do prawej krawędzi ekranu, jak na stronie głównej. */
-@media (width < 900px) {
-  main.d .dl .dl__art {
-    width: calc(100% + 18px);
-    max-width: none;
+/* Od 900 px karta godziny stoi przy prawej krawędzi treści, tuż nad dachem obrazu — jak na stronie głównej
+   (spad obrazu do krawędzi ekranu ustawia `_DayLine.astro`). */
+@media (width >= 900px) {
+  main.d .dl .dl__shot.pshot--whole {
+    position: relative;
+    z-index: 1;
+    margin-left: auto;
   }
-}
-@media (640px <= width < 900px) {
-  main.d .dl .dl__art {
-    width: calc(100% + 24px);
+  main.d .dl .dl__shot.pshot--whole .pshot__view {
+    margin-inline-start: calc(16 / 390 * 100cqw);
+  }
+  main.d .dl .dl__shot.pshot--whole + .dl__art {
+    margin-top: calc(-0.03 * (100% + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad))));
   }
 }
 /* Kotwica momentu (spis, wiersze funkcji ze strony głównej) ląduje pod paskami: treść wiersza zaczyna się tam, gdzie
@@ -1587,7 +1590,7 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
 .tile__value a {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
+  text-decoration-color: currentColor;
   text-decoration-thickness: 2px;
   text-underline-offset: 0.16em;
   transition:
@@ -1597,6 +1600,10 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
 .tile__value a:hover {
   color: var(--primary-strong);
   text-decoration-color: currentColor;
+}
+/* Wartość bez linku (nazwa firmy) stoi stopień mniejsza od e-maila i telefonu: sam rozmiar nie obiecuje linku. */
+.tile__value:not(:has(a)) {
+  font-size: clamp(1.2rem, 0.95rem + 0.8vw, 1.625rem);
 }
 .tile__note {
   margin: 0;
@@ -1861,6 +1868,14 @@ main.d .prose .doc__shot {
   }
   .doc__body {
     grid-column: 5 / -1;
+  }
+  /* Linia rozdziału (regulamin, polityka) biegnie przez kolumny 5–12, do krawędzi siatki jak każda linia strony,
+     a nie do końca miary tekstu; akapity, listy i podtytuły zostają w mierze 33em. */
+  .doc__body:has(> h2 > .doc__hn) {
+    max-width: none;
+  }
+  .doc__body:has(> h2 > .doc__hn) > :not(h2) {
+    max-width: calc(33em + var(--list-indent));
   }
   /* Tekst zaczyna się nagłówkiem z linią u góry (regulamin, polityka): etykieta spisu wychodzi nad tę linię,
      a pierwsza linia spisu jest tą samą linią — początek treści leży na jednej wysokości po obu stronach. */
