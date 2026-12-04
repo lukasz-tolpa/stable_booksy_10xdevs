@@ -1518,7 +1518,7 @@ const year = new Date().getFullYear();
       overflow: auto;
       padding: 0.5rem 1.125rem 1.25rem;
       border-bottom: 1px solid var(--border);
-      background: var(--surface);
+      background: var(--bg);
       box-shadow: var(--shadow-md);
     }
     :global(html[data-tone="night"] .pnav .pnav__menu) {
@@ -1830,7 +1830,8 @@ const year = new Date().getFullYear();
 
   /* ── Nagłówek sekcji: etykieta na marginesie, tytuł od czwartej kolumny ─ */
   .sec {
-    padding-block: var(--sp-section);
+    /* Granicę sekcji znaczy już zmiana pola albo linia, więc odstęp jest krótszy niż pełny `--sp-section`. */
+    padding-block: calc(var(--sp-section) * 0.72);
     /* Sekcje pod zegarem dnia przeglądarka układa i maluje dopiero, gdy zbliżą się do ekranu —
        na telefonie to mniej pracy wątku głównego przed pierwszą klatką z obrazem LCP.
        Hero i `.day` tego nie mają: pierwsze jest na ekranie, drugie trzyma przyklejone zegary i strefy pory dnia.
@@ -1862,8 +1863,8 @@ const year = new Date().getFullYear();
     --clock-top: calc(var(--nav-h) + 2.5rem);
     /* Górna krawędź cyfr przyklejonego zegara: pod podpisem dnia. */
     --face-top: calc(var(--clock-top) + 1.475rem);
-    /* Wysokość jednej godziny na osi nocy. */
-    --hour: clamp(4.5rem, 10svh, 6.5rem);
+    /* Wysokość jednej godziny na osi nocy: noc mija szybciej niż dzień, w którym coś się dzieje. */
+    --hour: clamp(3.75rem, 7svh, 5.25rem);
     /* Małe etykiety w dzień: ciemniejsze niż zwykły tekst pomocniczy, bo trafiają na łunę świtu. */
     --label-day: color-mix(in oklab, var(--muted) 55%, var(--fg));
     /* Łuna zmierzchu i świtu. */
@@ -2017,6 +2018,8 @@ const year = new Date().getFullYear();
     font-weight: 800;
     line-height: 1.04;
     letter-spacing: -0.04em;
+    /* Słowa stoją ciszej niż tytuł kroku obok — inaczej dwa nagłówki mówią to samo. */
+    color: var(--muted);
     opacity: 0;
     transform: translateY(0.35em);
     transition:
@@ -2231,7 +2234,7 @@ const year = new Date().getFullYear();
     }
     /* Na osi nocy godzina ma niższy wiersz niż na komputerze: noc trwa ok. jednego ekranu, nie dwóch. */
     .day {
-      --hour: clamp(3.5rem, 8svh, 6.5rem);
+      --hour: clamp(3rem, 6.5svh, 5rem);
     }
 
     :global(.js) .gap {
@@ -2829,6 +2832,12 @@ const year = new Date().getFullYear();
     .tick__link:hover {
       color: inherit;
     }
+    /* Dotyk (tablet poziomo, laptop z ekranem dotykowym): wiersz listy godzin ma pełne 44 px. */
+    @media (pointer: coarse) {
+      .tick__link {
+        min-height: 2.75rem;
+      }
+    }
     .tick[data-on] .tick__link {
       font-weight: 700;
       color: inherit;
@@ -3024,7 +3033,8 @@ const year = new Date().getFullYear();
       height: 2.125rem;
     }
     /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń. */
-    :global(html:not([data-hero]) .pnav) .brand--word {
+    :global(html:not([data-hero]) .pnav) .brand--word,
+    :global(.pnav[data-open]) .brand--word {
       display: none;
     }
   }
@@ -3102,8 +3112,13 @@ const year = new Date().getFullYear();
     .hero__actions :global(.hero__more) {
       display: none;
     }
+    /* Wejście dla jeźdźca stoi tuż pod wezwaniem ośrodka, przed ekranami produktu. */
+    .hero__preview {
+      order: 1;
+    }
     /* Nad hero w pasku stoi pełny znak, a wezwanie jest w hero; niżej zostaje koń i wezwanie. */
-    :global(html[data-hero] .pnav.pnav--cta-bar .pnav__cta.pnav__cta.pnav__cta) {
+    /* Otwarte menu nad hero: wezwanie wraca do paska, bo wezwanie z hero jest pod zasłoną. */
+    :global(html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
       display: none;
     }
   }

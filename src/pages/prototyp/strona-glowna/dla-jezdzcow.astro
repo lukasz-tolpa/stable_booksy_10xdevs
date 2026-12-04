@@ -6,7 +6,7 @@ import DShell from "./_DShell.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import Shot from "./_Shot.astro";
-import { CTA, HERO, PLANNED, SITE_URL } from "./_content";
+import { CTA, HERO, HOW, PLANNED, SITE_URL } from "./_content";
 import { pad, split, stops, tidy } from "./_subpages/shell";
 import { RIDERS as PAGE } from "./_subpages/audiences";
 
@@ -39,9 +39,13 @@ const cost = split(PAGE.cost.heading);
   structuredData={[faqNode]}
   closingCopy={PAGE.closing}
   navCta={CTA.rider}
+  visualMoment={{
+    moment: HOW.moments.find((m) => m.shot?.phone.src === HERO.preview.rider.phone.src),
+    href: `#${PAGE.ids.day}`,
+  }}
 >
   <Fragment slot="visual">
-    <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.6} />
+    <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.25} />
   </Fragment>
   <Fragment slot="actions">
     <Link link={CTA.rider} primary class="btn btn--primary">
@@ -68,7 +72,7 @@ const cost = split(PAGE.cost.heading);
         </div>
       </div>
     </div>
-    <DayLine moments={PAGE.day.moments} />
+    <DayLine moments={PAGE.day.moments} extraShots={{ "19:20": { shot: HERO.preview.rider, crop: 0.55 } }} />
     <div class="container-page">
       <div class="start__cta">
         <Link link={CTA.rider} primary class="btn btn--primary">

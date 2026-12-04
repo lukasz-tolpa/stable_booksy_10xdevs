@@ -14,7 +14,18 @@ import Fonts from "./_Fonts.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import Navbar from "./_Navbar.astro";
-import { CLOSING, FOOTER, MAIN_ID, NAV, PLANNED, SITE_URL, type SectionKey, type SiteLink } from "./_content";
+import {
+  CLOSING,
+  FOOTER,
+  HOW,
+  MAIN_ID,
+  NAV,
+  PLANNED,
+  SITE_URL,
+  type Moment,
+  type SectionKey,
+  type SiteLink,
+} from "./_content";
 import { PROTO_HOME, missingSubpages } from "./_routes";
 import { BRAND, SHELL, pad, split, stops, tidy } from "./_subpages/shell";
 
@@ -43,6 +54,8 @@ interface Props {
   closingCopy?: { text: string; cta: SiteLink; aside: { lead: string; link: SiteLink } };
   /** Wezwanie w pasku — strona jeźdźca zaprasza do konta jeźdźca, nie ośrodka. */
   navCta?: SiteLink;
+  /** Moment dnia, do którego należy zrzut w nagłówku: jego godzina i tytuł stoją nad zrzutem jako link do dnia. */
+  visualMoment?: { moment?: Moment; href: string };
 }
 
 const {
@@ -58,7 +71,24 @@ const {
   related = true,
   closingCopy = { text: CLOSING.text, cta: CLOSING.cta, aside: { lead: CLOSING.rider.lead, link: CLOSING.rider.link } },
   navCta = NAV.cta,
+  visualMoment,
 } = Astro.props;
+
+// Podpis zrzutu: jak przy ekranach w hero strony głównej — dzień, godzina i tytuł momentu.
+// Dzień („wczoraj”, „dziś”) bierze się z ostatniego momentu osi dnia, który go podał.
+const stamp = (() => {
+  if (!visualMoment?.moment) return null;
+  let day: string | null = null;
+  for (const moment of HOW.moments) {
+    const comma = moment.time.indexOf(", ");
+    if (comma >= 0) day = moment.time.slice(0, comma);
+    if (moment === visualMoment.moment) {
+      const face = comma >= 0 ? moment.time.slice(comma + 2) : moment.time;
+      return { day, face, title: moment.title, href: visualMoment.href };
+    }
+  }
+  return null;
+})();
 
 const site = new URL(SITE_URL);
 const home = new URL("/", site).href;
@@ -194,6 +224,13 @@ const hasVisual = Astro.slots.has("visual");
           {
             hasVisual ? (
               <div class="ph__visual">
+                {stamp && (
+                  <a href={stamp.href} class="ph__stamp">
+                    {stamp.day && <span class="ph__stamp-day">{stamp.day}</span>}
+                    <span class="ph__stamp-face">{stamp.face}</span>
+                    <span class="ph__stamp-title">{tidy(stamp.title)}</span>
+                  </a>
+                )}
                 <slot name="visual" />
               </div>
             ) : (
@@ -387,12 +424,19 @@ const hasVisual = Astro.slots.has("visual");
   .ph {
     position: relative;
     overflow: clip;
-    border-bottom: 1px solid var(--border);
+  }
+  /* Linia pod nagłówkiem stoi w polu treści, jak każda inna linia strony — nie od krawędzi do krawędzi. */
+  .ph__grid::after {
+    content: "";
+    grid-column: 1 / -1;
+    height: 1px;
+    margin-top: calc(var(--sp-block) - clamp(1.5rem, 1rem + 2vw, 2.5rem));
+    background: var(--border);
   }
   .ph__grid {
     display: grid;
     gap: clamp(1.5rem, 1rem + 2vw, 2.5rem) var(--gap);
-    padding-block: clamp(1.25rem, 0.8rem + 1.5vw, 2rem) var(--sp-block);
+    padding-block: clamp(1.25rem, 0.8rem + 1.5vw, 2rem) 0;
   }
 
   .crumbs__list {
@@ -411,6 +455,10 @@ const hasVisual = Astro.slots.has("visual");
     color: var(--border-2);
   }
   .crumbs__link {
+    /* Pole dotyku 44 px bez zmiany wysokości wiersza: dopełnienie oddane ujemnym marginesem. */
+    display: inline-block;
+    padding-block: 0.75rem;
+    margin-block: -0.75rem;
     color: var(--muted);
     text-decoration: underline;
     text-decoration-color: color-mix(in oklab, var(--muted) 40%, transparent);
@@ -550,16 +598,54 @@ const hasVisual = Astro.slots.has("visual");
       aspect-ratio: 565 / 364;
       margin-bottom: 0.5rem;
     }
+    /* Zrzut z telefonu blisko skali 1:1 (390 px), żeby dało się go przeczytać. */
     .ph__visual {
       display: block;
       grid-column: 9 / -1;
       justify-self: end;
-      width: clamp(13rem, 18vw, 17rem);
+      width: min(24.375rem, 100%);
+    }
+    /* Nadtytuł strony powtarza okruszki i początek H1 — od 900 px wystarczą tamte dwa. */
+    .ph__copy:has(.ph__kicker) .ph__label {
+      display: none;
     }
     .ph__visual :global(.pshot) {
       width: 100%;
       margin: 0;
     }
+  }
+
+  /* Podpis zrzutu w nagłówku: godzina momentu w kroju zegara, jak przy ekranach na stronie głównej. */
+  .ph__stamp {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 0.75rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .ph__stamp-day {
+    grid-column: 1 / -1;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .ph__stamp-face {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.1rem + 2.2vw, 3.25rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--fg);
+  }
+  .ph__stamp:hover .ph__stamp-title {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
   }
 
   /* „Zobacz też”: pozostałe podstrony jako duże wiersze — wyraźny następny krok bez wracania na górę. */

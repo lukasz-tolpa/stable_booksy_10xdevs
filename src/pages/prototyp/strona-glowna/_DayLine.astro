@@ -4,6 +4,7 @@
 // kulminacja „11:00 Jazda.” ze znakiem konia. Bez skryptu i bez przyklejonego zegara — podstrona
 // opowiada tylko swoją część dnia, a sygnaturę ma rozpoznać ktoś, kto przyszedł ze strony głównej.
 import { ROLE_LABELS } from "@/lib/auth/constants";
+import type { DayShot } from "@/lib/landing/day";
 import Shot from "./_Shot.astro";
 import { HOW, type Moment } from "./_content";
 import { BRAND, stops, tidy } from "./_subpages/shell";
@@ -11,9 +12,11 @@ import { BRAND, stops, tidy } from "./_subpages/shell";
 interface Props {
   /** Momenty dnia w kolejności z `HOW.moments` (podzbiór dla roli strony). */
   moments: readonly Moment[];
+  /** Zrzut z telefonu dla momentu bez własnego (klucz: `time` momentu); `crop` — kadr od góry. */
+  extraShots?: Readonly<Partial<Record<string, { shot: DayShot; crop: number }>>>;
 }
 
-const { moments } = Astro.props;
+const { moments, extraShots = {} } = Astro.props;
 
 // Podpis dnia („wczoraj”, „dziś”) bierze się z całej osi dnia: moment bez podpisu należy do dnia
 // ostatniego momentu, który go miał — tak jak na stronie głównej.
@@ -37,6 +40,7 @@ const items = moments.map((moment) => {
     day: timed ? (dayOf.get(moment) ?? null) : null,
     night: hour !== null && hour >= 18,
     peak: moment.role === null && moment.text === null,
+    extra: extraShots[moment.time] ?? null,
   };
 });
 const firstNight = items.findIndex((item) => item.night);
@@ -83,6 +87,15 @@ const lastNight = items.findLastIndex((item) => item.night);
                 ) : (
                   <Shot shot={item.moment.shot} crop={1.25} cropWide={0.72} class="dl__shot" />
                 ))}
+              {!item.moment.shot && item.extra && (
+                <Shot
+                  shot={item.extra.shot}
+                  source="phone"
+                  frame="phone"
+                  crop={item.extra.crop}
+                  class="dl__shot dl__shot--phone"
+                />
+              )}
             </div>
             {item.peak && (
               <svg class="dl__horse" viewBox={BRAND.mark} aria-hidden="true" focusable="false">
@@ -174,10 +187,12 @@ const lastNight = items.findLastIndex((item) => item.night);
     line-height: 0.95;
     letter-spacing: -0.05em;
   }
+  /* Słowa zamiast godziny stoją ciszej niż tytuł momentu obok — inaczej dwa nagłówki mówią to samo. */
   .dl__face--words {
     font-size: calc(var(--face) * 0.5);
     line-height: 1.04;
     letter-spacing: -0.04em;
+    color: var(--muted);
   }
   .dl__face--words::first-letter {
     text-transform: uppercase;

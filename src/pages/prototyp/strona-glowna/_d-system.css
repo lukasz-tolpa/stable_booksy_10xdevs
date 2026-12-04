@@ -201,7 +201,7 @@ html:not(.js):where(:has(main.d)) .pnav {
     overflow: auto;
     padding: 0.5rem 1.125rem 1.25rem;
     border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--bg);
     box-shadow: var(--shadow-md);
   }
   /* Bez JavaScriptu menu jest stale rozwinięte, więc pasek nie może się kleić do ekranu. */
@@ -309,8 +309,9 @@ html:not(.js):where(:has(main.d)) .pnav {
 }
 
 /* ── Nagłówek sekcji: etykieta na marginesie, tytuł od czwartej kolumny ─ */
+/* Granicę sekcji znaczy już zmiana pola albo linia, więc odstęp jest krótszy niż pełny `--sp-section`. */
 .sec {
-  padding-block: var(--sp-section);
+  padding-block: calc(var(--sp-section) * 0.72);
 }
 .sec--tint {
   background: var(--primary-soft);
@@ -1043,13 +1044,14 @@ html:not(.js):where(:has(main.d)) .pnav {
   word-spacing: var(--ws);
   text-wrap: balance;
 }
+/* Podtytuł w długim tekście ma odstawać od akapitu: większy stopień i krój nagłówków. */
 .prose h3 {
-  margin: 2rem 0 0;
+  margin: 2.5rem 0 0;
   font-family: var(--font-display);
-  font-size: clamp(1.125rem, 1.05rem + 0.4vw, 1.3rem);
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.012em;
+  font-size: clamp(1.3rem, 1.1rem + 0.8vw, 1.65rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   word-spacing: var(--ws);
 }
 .prose p,
