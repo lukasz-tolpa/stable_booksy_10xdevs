@@ -550,7 +550,16 @@ const year = new Date().getFullYear();
                             class="step__shot"
                           />
                         ))}
-                      {step.art && <Art art={step.art} sizes="(width >= 900px) 58vw, 100vw" class="step__art" />}
+                      {step.art && (
+                        <Art
+                          art={step.art}
+                          close={step.art === ART.rider}
+                          sizes={
+                            step.art === ART.rider ? "(width >= 900px) 44vw, 100vw" : "(width >= 900px) 58vw, 100vw"
+                          }
+                          class:list={["step__art", step.art === ART.rider && "step__art--close"]}
+                        />
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -2295,9 +2304,35 @@ const year = new Date().getFullYear();
       max-width: none;
     }
     .hero__preview :global(.hero__window) {
+      order: 2;
       width: 55.125rem;
       max-width: none;
       margin-top: auto;
+    }
+    /* Pas nocy między podpisem a oknem to oś godzin nocy, bez podpisów: krótka kreska linijki przy lewej krawędzi i blada
+       linia godziny za prawą krawędź ekranu, co wiersz osi (`--hour` sceny dnia), liczone w górę od górnej krawędzi
+       okna. Okno ląduje na rozlinionych godzinach jutra, gdy podpis mówi „Ośrodek układa grafik na jutro.” — ten sam
+       rysunek, który zaczyna noc w scenie dnia, jest już na pierwszym ekranie. Na niskim ekranie pas mieści mniej niż
+       wiersz i linijki nie ma (runda 42). */
+    .hero__frame--window::before {
+      --hour: clamp(2.5rem, 4.9svh, 3.25rem);
+      content: "";
+      order: 1;
+      flex: 1;
+      margin-right: -100vw;
+      padding-top: 0.5rem;
+      background-image:
+        linear-gradient(to bottom, var(--line) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in oklab, var(--line) 45%, transparent) 1px, transparent 1px);
+      background-repeat: repeat-y;
+      background-size:
+        5rem var(--hour),
+        100% var(--hour);
+      background-position:
+        left bottom,
+        5rem bottom;
+      background-clip: content-box;
+      background-origin: content-box;
     }
     /* Na wysokim ekranie okno pokazuje więcej wierszy grafiku (do 15:00), zamiast zostawiać pusty pas nocy między
        godziną a oknem; kadr rośnie w górę od dolnej krawędzi pola, najwyżej do końca zrzutu. */
@@ -2340,6 +2375,13 @@ const year = new Date().getFullYear();
        krawędź. */
     .hero__preview :global(.hero__window.pshot .pshot__view) {
       max-height: clamp(100cqw * 0.3, min(100svh - var(--nav-h), 62rem) - 30rem, 100cqw * 0.56);
+    }
+    /* Węższy laptop (1024×768, 1100×800): okno o wiersz grafiku wyżej — pusty pas nocy był tu o ok. 40 px wyższy niż
+       przy 1440×900, a okno pokazywało o wiersz mniej (runda 42). */
+    @media (width < 1280px) {
+      .hero__preview :global(.hero__window.pshot .pshot__view) {
+        max-height: clamp(100cqw * 0.3, min(100svh - var(--nav-h), 62rem) - 27rem, 100cqw * 0.56);
+      }
     }
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -2772,6 +2814,31 @@ const year = new Date().getFullYear();
     }
     .step :global(.step__shot.pshot--whole + .step__art) {
       margin-top: calc(3.25rem - 3.25vw);
+    }
+    /* 10:15: kamera podjeżdża. O 8:00 obraz to szeroki plan podwórza od linii tekstu kroku; o 10:15 ta sama stajnia
+       w bliskim kadrze (szczyt, dwa pierwsze boksy, Anna i Bella ok. 1,6× większe) od linii 8. kolumny (do 1099 px —
+       od 7.), do prawej krawędzi ekranu: przy 1440 px ok. 606 × 399 px, krok mieści się w ekranie 1440 × 900. Ucięcie
+       kadru dalej leży na krawędzi ekranu, a sekwencja czyta się: podwórze → Anna i Bella → znak na cały kadr o 11:00
+       (runda 42). */
+    .step :global(.step__art--close) {
+      --lead: calc((200% + 2 * var(--gap)) / 7);
+      margin-left: var(--lead);
+      width: calc(100% - var(--lead) + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad)));
+    }
+    @media (width < 1100px) {
+      .step :global(.step__art--close) {
+        --lead: calc((100% + var(--gap)) / 7);
+      }
+    }
+    /* W bliskim kadrze grzbiet pod kartą leży wyżej (dach jest większy), więc obraz schodzi niżej: odstęp od widocznej
+       dolnej krawędzi karty do grzbietu znów ok. 50 px przy 900–1920 px (zmierzone na pikselach, karta schowana). */
+    .step :global(.step__shot.pshot--whole + .step__art.step__art--close) {
+      margin-top: calc(2.05rem - 0.65vw);
+    }
+    @media (width < 1100px) {
+      .step :global(.step__shot.pshot--whole + .step__art.step__art--close) {
+        margin-top: calc(3.625rem - 3.25vw);
+      }
     }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
