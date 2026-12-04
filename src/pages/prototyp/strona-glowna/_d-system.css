@@ -205,6 +205,13 @@ html[data-tone="night"] .pnav .pnav__cta {
 html[data-tone="night"] .pnav .pnav__cta:hover {
   background: var(--primary-soft);
 }
+/* Zmiana nacisku wezwania w pasku (pełne ↔ obrys) przechodzi płynnie, nie przeskakuje. */
+html .pnav .pnav__cta {
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
 /* Gdy na ekranie stoi główne wezwanie z treści (przy sekcji, w zamknięciu), wezwanie w pasku jest obrysem (nocą jasnym) — jedno pełne na ekranie. */
 html[data-cta-near] .pnav .pnav__cta {
   background: transparent;

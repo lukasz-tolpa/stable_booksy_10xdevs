@@ -706,7 +706,7 @@ const year = new Date().getFullYear();
             { art: ART.rider, step: riderArt, mod: "who__fig--rider" },
           ].map(({ art, step, mod }) => (
             <div class:list={["who__fig", mod]}>
-              <Art art={art} sizes="(width >= 900px) 36vw, 100vw" />
+              <Art art={art} sizes="(width >= 900px) 36vw, (width >= 640px) 46vw, 100vw" />
               {step && (
                 <Link link={step.link} class="feat__when who__when">
                   {step.face && <span class="feat__day">{step.day}</span>}
@@ -742,10 +742,7 @@ const year = new Date().getFullYear();
         <div class="price__main">
           <h3 class="sr">{plan.name}</h3>
           <p class="price__amount">{plan.price}</p>
-          <p class="price__terms">
-            <span>{plan.period}</span>
-            <span>{plan.unit}</span>
-          </p>
+          <p class="price__terms">{plan.tax}</p>
           <p class="price__trial"><BadgeCheck size={18} aria-hidden="true" /><span>{plan.trial}</span></p>
           <Link link={plan.cta} primary class="btn btn--primary price__cta">
             {plan.cta.label}
@@ -1328,7 +1325,7 @@ const year = new Date().getFullYear();
       flag(
         root,
         "data-cta-near",
-        geo.ctas.some(([top, bottom]) => top >= y + geo.nav && bottom <= y + geo.height),
+        geo.ctas.some(([top, bottom]) => top >= y + geo.nav && bottom <= y + window.innerHeight),
       );
       const mark = y + geo.height * 0.4;
       let here = null;
@@ -2130,13 +2127,18 @@ const year = new Date().getFullYear();
     contain-intrinsic-size: auto 1200px;
   }
   /* Dwie najwyższe sekcje mają własny szacunek, bliski zmierzonej wysokości (telefon i tablet: funkcje 2,5–3,1 tys. px,
-     „Dla kogo” 2,0–2,3 tys. px): pasek przewijania nie zaniża długości strony, a treść sekcji jeszcze nie
+     „Dla kogo” 2,1 tys. px na telefonie, 1,5 tys. px na tablecie, gdzie obrazy poranka stoją obok siebie): pasek przewijania nie zaniża długości strony, a treść sekcji jeszcze nie
      malowanej nie wystaje w układzie na następną. */
   .sec#funkcje {
     contain-intrinsic-size: auto 3100px;
   }
   .sec#dla-kogo {
-    contain-intrinsic-size: auto 2400px;
+    contain-intrinsic-size: auto 2100px;
+  }
+  @media (640px <= width < 900px) {
+    .sec#dla-kogo {
+      contain-intrinsic-size: auto 1500px;
+    }
   }
   @media (width >= 900px) {
     .sec#funkcje {
@@ -2812,10 +2814,25 @@ const year = new Date().getFullYear();
     color: var(--muted);
   }
   /* Ilustracje: jeden poranek w dwóch obrazach pod listą — 08:00 ośrodek wyprowadza konia, 11:00 jazda.
+     Oba w jednym kadrze 4:3 z tym samym miękkim dołem, więc przy tej samej szerokości mają jedną wysokość
+     i jedną ziemię. Smugi galopu gasną w lewo w samym pliku (maska CSS dawała przy składaniu pionowe pasy).
      Tło ilustracji to dokładnie papier strony, więc stoją bez ramki; pod każdą godzina i tytuł momentu
      dnia, do którego prowadzi link — widać, dokąd zabierze. */
   .who__fig {
     margin-top: 0.5rem;
+  }
+  /* Na tablecie poranek już stoi w jednym rzędzie: dwa obrazy obok siebie, jak od 900 px — nie dwa pełne
+     ekrany papieru jeden pod drugim. */
+  @media (640px <= width < 900px) {
+    .who {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .who > :not(.who__fig) {
+      grid-column: 1 / -1;
+    }
+    .who__fig {
+      align-self: end;
+    }
   }
   .who__when-title {
     grid-column: 1 / -1;
@@ -2825,10 +2842,6 @@ const year = new Date().getFullYear();
     font-weight: 600;
     line-height: 1.35;
     color: var(--fg);
-  }
-  /* Smugi galopu wygasają w lewo jak smugi w znaku — bez twardego cięcia na krawędzi kadru. */
-  .who__fig--rider :global(img) {
-    mask-image: linear-gradient(90deg, transparent, var(--fg) 22%);
   }
   .who__fig :global(picture),
   .who__fig :global(img) {
@@ -3693,9 +3706,12 @@ const year = new Date().getFullYear();
       display: none;
     }
   }
+  /* Zmiana nacisku wezwania w pasku (pełne ↔ obrys) przechodzi płynnie: tło, tekst i obrys razem. */
   :global(:where(html:has(main.d)) .pnav .pnav__cta) {
     transition:
-      background 0.15s,
+      background-color 0.15s,
+      color 0.15s,
+      box-shadow 0.15s,
       opacity 0.2s,
       visibility 0.2s;
   }

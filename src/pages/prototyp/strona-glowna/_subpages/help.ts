@@ -32,7 +32,7 @@ export const GUIDE = {
   ids: guideIds,
   toc: [
     { label: "Pierwsze kroki", href: `#${guideIds.start}` },
-    { label: "Funkcje krok po kroku", href: `#${guideIds.features}` },
+    { label: "Funkcje krok po kroku", href: `#${guideIds.features}` },
     ...guideGroups.map((group) => ({ label: group.title, href: `#${group.id}` })),
   ] satisfies SiteLink[],
   start: {

@@ -1,6 +1,6 @@
 ---
 // PROTOTYP — do wyrzucenia. Kontakt: dane operatora i odpowiedzi na częste pytania. Teksty: `./_subpages/help.ts`.
-import { ArrowRight, Building2, Globe, Mail, Phone, Plus } from "lucide-react";
+import { ArrowRight, AtSign, Building2, Globe, Mail, Phone, Plus } from "lucide-react";
 import DShell from "./_DShell.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
@@ -45,6 +45,9 @@ const { data } = CONTACT;
   <Fragment slot="actions">
     <a class="btn btn--primary" href={`mailto:${data.email.value}`} data-cta="primary">
       <Mail size={18} aria-hidden="true" />{CONTACT.actions.email}
+    </a>
+    <a class="ulink" href={`mailto:${data.email.value}`}>
+      <AtSign size={16} aria-hidden="true" />{data.email.value}
     </a>
     <a class="ulink" href={data.phone.href}>
       <Phone size={16} aria-hidden="true" />{CONTACT.actions.phone}

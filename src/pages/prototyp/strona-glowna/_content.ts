@@ -539,6 +539,8 @@ export const PRICING = {
     name: "Ośrodek",
     price: PRICE_LABEL,
     period: "miesięcznie, brutto",
+    /** Pod liczbą w wariancie D: okres i jednostkę mówi już nagłówek cennika („miesięcznie za ośrodek”). */
+    tax: "brutto",
     unit: "za jeden ośrodek",
     trial: TRIAL_LABEL,
     /** Co ośrodek robi w aplikacji — lista funkcji, nie obietnica limitów. */
@@ -770,12 +772,12 @@ export const ART = {
   },
   /** Ośrodek rano: wyprowadzenie konia ze stajni — w „Dla kogo” obok jeźdźca, jako 08:00 tego samego poranka. */
   stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 956, moment: "dziś, 08:00" },
-  /** Jazda o 11:00 — w wierszu „Dla jeźdźca”. */
+  /** Jazda o 11:00 — obok poranka w „Dla kogo”, w tym samym kadrze 4:3 (jedna wysokość, jedna ziemia). */
   rider: {
     name: "jezdziec-ujezdzalnia",
     widths: [640, 1280],
     width: 1280,
-    height: 853,
+    height: 956,
     moment: "11:00",
     audience: AUDIENCE_IDS.rider,
   },

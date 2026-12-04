@@ -215,10 +215,7 @@ const plan = PAGE.pricing.plan;
               <div class="price__main">
                 <h3 class="sr">{plan.name}</h3>
                 <p class="price__amount">{plan.price}</p>
-                <p class="price__terms">
-                  <span>{plan.period}</span>
-                  <span>{plan.unit}</span>
-                </p>
+                <p class="price__terms">{plan.tax}</p>
                 <p class="price__trial">
                   <>
                     <BadgeCheck size={18} aria-hidden="true" />
