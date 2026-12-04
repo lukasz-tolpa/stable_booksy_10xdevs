@@ -770,17 +770,18 @@ export const ART = {
     height: 937,
     phone: { name: "stajnia-noc-tel", widths: [640, 1280], width: 1280, height: 781 },
   },
-  /** Ośrodek rano: wyprowadzenie konia ze stajni (cała stajnia w kadrze, światło w drzwiach płaską płaszczyzną) —
-      w „Dla kogo” obok jeźdźca, jako 08:00 tego samego poranka. */
-  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 781, moment: "dziś, 08:00" },
-  /** Jazda o 11:00: koń ze znaku z jeźdźcem i smugami znaku — obok poranka w „Dla kogo”, w tym samym kadrze 8:5
-      i z ziemią na tej samej wysokości; krótki cień południa pod koniem (rano cień jest długi). */
+  /** Ośrodek rano: ta sama stajnia co nocą (drzwi boksów z krzyżem, okna o czterech szybach), w dziennym świetle —
+      stajenny wyprowadza konia z boksu. W „Dla kogo” obok jeźdźca, jako 08:00 tego samego poranka. */
+  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 679, moment: "dziś, 08:00" },
+  /** Przed jazdą, 10:15: Anna stoi przy osiodłanej Belli i sprawdza w telefonie swoje zapisy. Spokojny koń bez
+      smug — galop i smugi znaku należą tylko do kulminacji „11:00 Jazda.”. Ten sam kadr i ta sama ziemia co
+      poranek; cień krótszy niż o 8:00. */
   rider: {
-    name: "jezdziec-ujezdzalnia",
+    name: "jezdziec-przed-jazda",
     widths: [640, 1280],
     width: 1280,
-    height: 781,
-    moment: "11:00",
+    height: 679,
+    moment: "10:15",
     audience: AUDIENCE_IDS.rider,
   },
 } as const satisfies Record<string, Art>;

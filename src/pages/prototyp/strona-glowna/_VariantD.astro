@@ -1940,8 +1940,9 @@ const year = new Date().getFullYear();
   }
   .hero__grid {
     --hero-pad: clamp(1.75rem, 1rem + 3vw, 3rem);
+    --hero-gap: clamp(2rem, 1.25rem + 3vw, 3.25rem);
     display: grid;
-    gap: clamp(2rem, 1.25rem + 3vw, 3.25rem) var(--gap);
+    gap: var(--hero-gap) var(--gap);
     padding-top: var(--hero-pad);
   }
   .hero__copy {
@@ -2088,12 +2089,14 @@ const year = new Date().getFullYear();
       grid-row: 1;
       padding-bottom: 1rem;
     }
-    /* Pole nocy to rama od górnej krawędzi siatki hero do jej podstawy i za prawą krawędź ekranu — z odstępem
-       od paska, więc wezwanie w pasku nie wisi nad jego krawędzią; moment i okno stoją na jego dolnej krawędzi, a okno wychodzi spod niej. */
+    /* Pole nocy to pole, nie karta: od dolnej krawędzi paska do linii podstawy hero i za prawą krawędź ekranu
+       (ujemne marginesy zjadają górny odstęp siatki i odstęp nad podstawą). Moment i okno stoją na dolnej
+       krawędzi pola, a okno wychodzi spod niej — na linię podstawy. */
     .hero__preview {
       grid-column: 8 / -1;
       grid-row: 1;
       align-self: stretch;
+      margin-block: calc(-1 * var(--hero-pad)) calc(-1 * var(--hero-gap));
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
@@ -2844,11 +2847,11 @@ const year = new Date().getFullYear();
     font-size: var(--fs-small);
     color: var(--muted);
   }
-  /* Ilustracje: jeden poranek w dwóch obrazach pod listą — 08:00 ośrodek wyprowadza konia, 11:00 jazda.
-     Oba w kadrze 8:5 przyciętym do sceny, z linią ziemi w tym samym miejscu, więc przy tej samej szerokości
-     mają jedną ziemię. Język znaku: płaskie płaszczyzny, twarde krawędzie, bez gradientów; galop to koń ze znaku
-     z jeźdźcem i smugami znaku. Cienie to jedna twarda płaszczyzna w jednym odcieniu i mówią o porze dnia:
-     o 8:00 długi i skośny, o 11:00 krótki, pod koniem.
+  /* Ilustracje: jeden poranek w dwóch obrazach pod listą — 08:00 ośrodek wyprowadza konia z tej samej stajni,
+     którą zamknięcie pokazuje nocą, 10:15 Anna przy osiodłanej Belli sprawdza zapisy. Galop ze smugami zostaje
+     dla kulminacji „11:00 Jazda.”. Oba w jednym kadrze przyciętym do sceny, z linią ziemi w tym samym miejscu,
+     więc przy tej samej szerokości mają jedną ziemię. Język znaku: płaskie płaszczyzny, twarde krawędzie, bez
+     gradientów. Cień to jedna płaszczyzna w jednym odcieniu i mówi o porze dnia: o 8:00 długi, o 10:15 krótszy.
      Tło ilustracji to dokładnie papier strony, więc stoją bez ramki; pod każdą godzina i tytuł momentu
      dnia, do którego prowadzi link — widać, dokąd zabierze. */
   .who__fig {
@@ -3519,7 +3522,7 @@ const year = new Date().getFullYear();
       grid-column: 1 / span 5;
     }
     /* Dwa obrazy poranka w jednym rzędzie: oba na 5 kolumnach (jedna skala koni) i oba stoją na dolnej
-       linii rzędu — ziemia i godziny na jednej wysokości, 08:00 po lewej, 11:00 po prawej. */
+       linii rzędu — ziemia i godziny na jednej wysokości, 08:00 po lewej, 10:15 po prawej. */
     .who__fig {
       align-self: end;
     }

@@ -683,7 +683,7 @@ const hasVisual = Astro.slots.has("visual");
     content: "";
     grid-column: 1 / -1;
     height: 1px;
-    margin-top: calc(var(--sp-block) - clamp(1.5rem, 1rem + 2vw, 2.5rem));
+    margin-top: calc(var(--sp-block) - var(--ph-gap));
     background: var(--border);
   }
   /* Ze spisem treści linię pod nagłówkiem dają już linie pozycji spisu — trzecia linia byłaby ramką. */
@@ -691,9 +691,11 @@ const hasVisual = Astro.slots.has("visual");
     content: none;
   }
   .ph__grid {
+    --ph-pad: clamp(1.25rem, 0.8rem + 1.5vw, 2rem);
+    --ph-gap: clamp(1.5rem, 1rem + 2vw, 2.5rem);
     display: grid;
-    gap: clamp(1.5rem, 1rem + 2vw, 2.5rem) var(--gap);
-    padding-block: clamp(1.25rem, 0.8rem + 1.5vw, 2rem) 0;
+    gap: var(--ph-gap) var(--gap);
+    padding-block: var(--ph-pad) 0;
   }
 
   .crumbs__list {
@@ -905,6 +907,10 @@ const hasVisual = Astro.slots.has("visual");
     /* Moment nocny (19:00, 19:20) stoi na polu nocy jak pierwszy kadr strony głównej: od ósmej kolumny za prawą
        krawędź ekranu, godzina w skali zegara, podpis w kroju nagłówków. Tło ma sam element (narzędzia kontrastu
        widzą je pod podpisem); cień przycięty `clip-path` przedłuża je do krawędzi ekranu. */
+    .ph__grid:has(.ph__visual--night) .crumbs {
+      grid-column: 1 / span 7;
+      line-height: 1.5rem;
+    }
     .ph__grid:has(.ph__visual--night) .ph__copy {
       grid-column: 1 / span 7;
       align-self: start;
@@ -913,12 +919,16 @@ const hasVisual = Astro.slots.has("visual");
     }
     .ph__visual--night {
       grid-column: 8 / -1;
+      grid-row: 1 / span 2;
       align-self: stretch;
+      /* Od dolnej krawędzi paska (górne dopełnienie siatki) do linii pod nagłówkiem (odstęp sekcji). */
+      margin-block: calc(-1 * var(--ph-pad)) calc(-1 * var(--sp-block));
       justify-self: stretch;
       display: flex;
       flex-direction: column;
       width: auto;
-      padding: 1.75rem 0 0 clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
+      /* Górne wcięcie: dopełnienie siatki, wiersz okruszków, odstęp wierszy i wcięcie tekstu — moment na linii nadtytułu. */
+      padding: calc(var(--ph-pad) + 1.5rem + var(--ph-gap) + 1.75rem) 0 0 clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
       background: var(--night);
       box-shadow: 0 0 0 100vmax var(--night);
       clip-path: inset(0 -100vmax 0 0);
