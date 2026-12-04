@@ -31,7 +31,7 @@
 // Skrypt mierzy geometrię raz (i po zmianie rozmiaru), a w klatce tylko liczy na `scrollY`;
 // do DOM pisze `transform` cyfr, linię świtu i — przy zmianie — atrybuty stanu.
 // Wszystkie słowa pochodzą z `_content.ts`; ten plik niczego nie dopisuje.
-import { ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck, ChevronDown, Plus } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, BadgeCheck, ChevronDown, Plus } from "lucide-react";
 import { ROLE_LABELS } from "@/lib/auth/constants";
 import type { DayShot } from "@/lib/landing/day";
 import BrandSprite from "./_brand.svg";
@@ -191,7 +191,6 @@ const stableStep = stepFor(HERO.preview.stable);
 /** Krok dnia, który pokazuje ilustracja. */
 const artStep = (art: { moment?: string }): Step | undefined =>
   art.moment ? steps.find((step) => step.moment.time === art.moment) : undefined;
-const stableArt = artStep(ART.stable);
 const riderArt = artStep(ART.rider);
 
 // Scena dnia to kolumna bloków: grupy kroków i — tam, gdzie między krokami mija noc — oś godzin.
@@ -494,6 +493,9 @@ const year = new Date().getFullYear();
                       data-day={step.day}
                       data-peak={step.peak ? "" : undefined}
                     >
+                      {step.moment.time === ART.stable.moment && (
+                        <Art art={ART.stable} sizes="(width >= 900px) 40rem, 100vw" class="step__art" />
+                      )}
                       <p class="step__meta">
                         {step.moment.role && <span class="step__role">{ROLE_LABELS[step.moment.role]}</span>}
                         <span class="step__time">{step.moment.time}</span>
@@ -601,9 +603,9 @@ const year = new Date().getFullYear();
                   <span class="feat__n">{pad(index + 1)}</span>
                   {when && (
                     <Link link={when.link} class="feat__when">
-                      <span class="feat__clock">{when.face || when.moment.time}</span>
                       {when.face && <span class="feat__day">{when.day}</span>}
-                      <ArrowUpRight size={16} aria-hidden="true" />
+                      <span class="feat__clock">{when.face || when.moment.time}</span>
+                      <ArrowUp size={16} aria-hidden="true" />
                       <span class="sr">{tidy(when.moment.title)}</span>
                     </Link>
                   )}
@@ -686,17 +688,6 @@ const year = new Date().getFullYear();
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
               )}
-              <div class="who__fig">
-                <Art art={ART.stable} sizes="(width >= 900px) 40vw, 100vw" />
-                {stableArt && (
-                  <Link link={stableArt.link} class="feat__when">
-                    <span class="feat__clock">{stableArt.face || stableArt.moment.time}</span>
-                    {stableArt.face && <span class="feat__day">{stableArt.day}</span>}
-                    <ArrowUpRight size={16} aria-hidden="true" />
-                    <span class="sr">{tidy(stableArt.moment.title)}</span>
-                  </Link>
-                )}
-              </div>
             </div>
           )
         }
@@ -712,9 +703,9 @@ const year = new Date().getFullYear();
                     <Art art={ART.rider} sizes="(width >= 900px) 34vw, 100vw" />
                     {riderArt && (
                       <Link link={riderArt.link} class="feat__when">
-                        <span class="feat__clock">{riderArt.face || riderArt.moment.time}</span>
                         {riderArt.face && <span class="feat__day">{riderArt.day}</span>}
-                        <ArrowUpRight size={16} aria-hidden="true" />
+                        <span class="feat__clock">{riderArt.face || riderArt.moment.time}</span>
+                        <ArrowUp size={16} aria-hidden="true" />
                         <span class="sr">{tidy(riderArt.moment.title)}</span>
                       </Link>
                     )}
@@ -1320,23 +1311,6 @@ const year = new Date().getFullYear();
         if (tone === item.tone) continue;
         item.tone = tone;
         item.el.dataset.tone = tone;
-        const focusables = (layer) => [...layer.querySelectorAll("a[href], button")];
-        const shown = item.layers.filter((layer) => !item.split || layer.dataset.layer === tone);
-        for (const layer of item.layers) {
-          const hidden = !shown.includes(layer);
-          layer.inert = false;
-          if (hidden) {
-            const active = document.activeElement;
-            if (active && layer.contains(active) && shown[0]) {
-              focusables(shown[0])[focusables(layer).indexOf(active)]?.focus({ preventScroll: true });
-            }
-            layer.setAttribute("aria-hidden", "true");
-          } else layer.removeAttribute("aria-hidden");
-          for (const el of focusables(layer)) {
-            if (hidden) el.setAttribute("tabindex", "-1");
-            else el.removeAttribute("tabindex");
-          }
-        }
       }
 
       // Pasek jest nocny, gdy pole nocy sięga jego dolnej krawędzi — nad polem nocy nie stoi papierowy pasek.
@@ -1385,6 +1359,18 @@ const year = new Date().getFullYear();
         item.split =
           item.layers.length === 2 && item.layers.every((layer) => getComputedStyle(layer).display !== "none");
         if (!item.split) item.layers.forEach((layer) => layer.style.removeProperty("clip-path"));
+        // Fokus i czytnik ma zawsze warstwa nocna. Dzienna, gdy linia świtu przecina zegar, jest tylko obrazem: bez
+        // fokusu (tabindex −1) i poza drzewem dostępności; ramkę fokusu rysuje bliźniak tam, gdzie go widać.
+        const dayLayer = item.layers.find((layer) => layer.dataset.layer === "day");
+        if (dayLayer && item.layers.length === 2) {
+          dayLayer.inert = !item.split;
+          if (item.split) dayLayer.setAttribute("aria-hidden", "true");
+          else dayLayer.removeAttribute("aria-hidden");
+          for (const el of dayLayer.querySelectorAll("a[href], button")) {
+            if (item.split) el.setAttribute("tabindex", "-1");
+            else el.removeAttribute("tabindex");
+          }
+        }
         if (style.display === "none" || style.position !== "sticky" || !item.el.parentElement) continue;
         const rail = getComputedStyle(item.el.parentElement).display === "contents" ? grid : item.el.parentElement;
         const [top, bottom] = box(rail);
@@ -1469,7 +1455,7 @@ const year = new Date().getFullYear();
     };
 
     // Fokus na liście godzin: link po drugiej stronie linii świtu bywa przycięty, więc ramkę dostaje też
-    // jego bliźniak w drugiej warstwie zegara.
+    // jego bliźniak w drugiej warstwie zegara. Fokus, który trafi do warstwy-obrazu (klik), przechodzi na bliźniaka.
     const twins = lists.map((ticks) => ticks.map((tick) => tick.querySelector("a")));
     const mirror = (target, on) => {
       for (const links of twins) {
@@ -1479,7 +1465,17 @@ const year = new Date().getFullYear();
       }
     };
     scene.addEventListener("focusin", (event) => {
-      if (event.target instanceof Element && event.target.matches(":focus-visible")) mirror(event.target, true);
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.closest('.layer[aria-hidden="true"]')) {
+        for (const links of twins) {
+          const at = links.indexOf(target);
+          if (at < 0) continue;
+          twins.find((other) => other !== links)?.[at]?.focus({ preventScroll: true });
+          return;
+        }
+      }
+      if (target.matches(":focus-visible")) mirror(target, true);
     });
     scene.addEventListener("focusout", (event) => {
       mirror(event.target, false);
@@ -2379,6 +2375,19 @@ const year = new Date().getFullYear();
     width: 100%;
     margin: 1.75rem 0 0;
   }
+  /* Ranek w scenie dnia: ilustracja otwiera krok 8:00 zaraz pod świtem — jej łuna podejmuje łunę świtu,
+     tło to papier pola dnia, a boki przecięte kadrem gasną w papier. */
+  .step :global(.step__art) {
+    display: block;
+    width: 100%;
+    max-width: 40rem;
+    margin: 0 0 1.5rem;
+  }
+  .step :global(.step__art img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
   /* Poniżej 900 px zrzut pochodzi z telefonu (390 px) — na tablecie nie rośnie ponad swoją skalę. */
   @media (width < 900px) {
     .step :global(.step__shot) {
@@ -2779,7 +2788,7 @@ const year = new Date().getFullYear();
     height: auto;
   }
   .who__fig .feat__when {
-    margin-top: 0.5rem;
+    margin-top: 0.75rem;
   }
   .who__item-title {
     text-wrap: balance;
@@ -3015,6 +3024,11 @@ const year = new Date().getFullYear();
     width: 100%;
     height: auto;
   }
+  @media (width < 640px) {
+    .closing :global(.closing__art) {
+      margin-right: -18px;
+    }
+  }
   .closing :global(a:focus-visible),
   .foot :global(a:focus-visible) {
     outline-color: var(--accent-on-dark);
@@ -3195,13 +3209,13 @@ const year = new Date().getFullYear();
     .tick__link::before {
       content: "";
       flex: none;
-      width: 1.25rem;
+      width: 2rem;
       height: 1px;
       background: currentColor;
       /* Kreska stoi na wysokości małych liter pierwszego wiersza, nie na linii pisma. */
       position: relative;
       top: -0.3em;
-      transform: scaleX(0.5);
+      transform: scaleX(0.3125);
       transform-origin: 0 50%;
       transition: transform var(--dur-base) var(--ease);
     }
@@ -3240,7 +3254,7 @@ const year = new Date().getFullYear();
       color: inherit;
     }
     .tick[data-on] .tick__link::before {
-      transform: scaleX(1.6);
+      transform: none;
     }
     /* W nocy żaden moment nie trwa: „tu jesteś” to wiersz między ostatnim wieczornym a pierwszym porannym
        momentem — ta sama długa kreska i pogrubienie co bieżący moment w dzień, z godziną z zegara. Miejsce
@@ -3258,14 +3272,14 @@ const year = new Date().getFullYear();
       font-weight: 400;
     }
     .tick--night:not([data-show]) .tick__link::before {
-      transform: scaleX(0.5);
+      transform: scaleX(0.3125);
     }
     .tick--night .tick__link {
       font-weight: 700;
       color: inherit;
     }
     .tick--night .tick__link::before {
-      transform: scaleX(1.6);
+      transform: none;
     }
     /* Wiersz nocy nie ma nazwy, a linię pisma wiersza wyznacza nazwa (krój tekstu, większy stopień): pusty znak
        w kroju nazwy trzyma godzinę nocy na tej samej linii co godziny pozostałych wierszy (krok 36 px). */
@@ -3276,7 +3290,7 @@ const year = new Date().getFullYear();
     }
     /* Wiersz, przez który biegnie krawędź nocy, znika na obu warstwach (skrypt: `data-veiled`) od razu — bez
        przejścia, które przez chwilę pokazałoby go przeciętego; wraca już po jednej stronie krawędzi. */
-    .clock .tick[data-veiled],
+    .clock .tick[data-veiled]:not(:has(:focus-visible, [data-focus])),
     .clock .clock__day[data-veiled] {
       opacity: 0;
       transition: none;
@@ -3394,6 +3408,11 @@ const year = new Date().getFullYear();
     }
     .who__rest {
       grid-column: 8 / -1;
+    }
+    .who__lead {
+      position: sticky;
+      top: calc(var(--nav-h) + 2rem);
+      align-self: start;
     }
 
     .price {
@@ -3653,6 +3672,12 @@ const year = new Date().getFullYear();
   }
   :global(:where(html:has(main.d)) .proto-planned.proto-planned--dot.proto-planned--dot) {
     background: var(--brand);
+  }
+  /* Podpis dnia, przez który biegnie linia świtu, znika na obu warstwach na każdej szerokości (telefon też ma
+     duży zegar przecinany świtem, a zegar przerwy nocnej też) — nigdy nie stoi do połowy jasnym tuszem nocy na papierze. */
+  [data-tonal] .clock__day[data-veiled] {
+    opacity: 0;
+    transition: none;
   }
   .tick__link[data-focus] {
     outline: 2px solid var(--primary);
@@ -3931,7 +3956,8 @@ const year = new Date().getFullYear();
     }
   }
   @media (width >= 900px) and (height < 600px) {
-    /* Niskie, szerokie okno: zegar bez listy godzin, żeby cały mieścił się na ekranie. */
+    /* Niskie, szerokie okno: zegar mniejszy, a lista godzin zwarta i bez nazw momentów (zostają dla czytnika),
+       żeby całość mieściła się na ekranie. */
     .day {
       --clock-top: calc(var(--nav-h) + 1rem);
       --clock-size: min(var(--fs-face), 26svh);
@@ -3939,9 +3965,8 @@ const year = new Date().getFullYear();
     .clock__ticks {
       margin-top: 0.75rem;
     }
-    .tick__link {
-      min-height: 1.75rem;
-      padding-block: 0.25rem;
+    .tick--night .tick__link::after {
+      content: none;
     }
     .tick__name {
       position: absolute;
@@ -3952,7 +3977,17 @@ const year = new Date().getFullYear();
       white-space: nowrap;
     }
   }
+  /* Zwarte wiersze tylko pod myszą: dotyk zachowuje 44 px. */
+  @media (width >= 900px) and (height < 600px) and (pointer: fine) {
+    .tick__link {
+      min-height: 1.75rem;
+      padding-block: 0.25rem;
+    }
+  }
   @media (width >= 900px) and (width < 1200px) {
+    .tick--night .tick__link::after {
+      content: none;
+    }
     .tick__name {
       position: absolute;
       width: 1px;
@@ -4023,6 +4058,8 @@ const year = new Date().getFullYear();
   }
   .feat__when :global(svg) {
     grid-row: 2;
+    width: calc(var(--fs-h3) * 0.6);
+    height: calc(var(--fs-h3) * 0.6);
     color: var(--primary);
   }
   .feat__when:hover .feat__clock {

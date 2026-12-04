@@ -1,7 +1,7 @@
 ---
 // PROTOTYP — do wyrzucenia. Ilustracja strony (AVIF z zapasowym WebP w kilku szerokościach). Ilustracje są
 // dekoracją obok tekstu, który mówi to samo, więc `alt=""` — czytnik ekranu ich nie odczytuje.
-import type { Art } from "./_content";
+import type { Art, ArtFile } from "./_content";
 
 interface Props {
   art: Art;
@@ -11,16 +11,40 @@ interface Props {
 }
 
 const { art, sizes, class: className } = Astro.props;
-const path = (width: number, ext: string) => `/prototyp/ilustracje/${art.name}-${String(width)}.${ext}`;
-const set = (ext: string) => art.widths.map((width) => `${path(width, ext)} ${String(width)}w`).join(", ");
+const path = (file: ArtFile, width: number, ext: string) => `/prototyp/ilustracje/${file.name}-${String(width)}.${ext}`;
+const set = (file: ArtFile, ext: string) =>
+  file.widths.map((width) => `${path(file, width, ext)} ${String(width)}w`).join(", ");
+const phone = art.phone;
 const largest = art.widths[art.widths.length - 1] ?? art.width;
 ---
 
 <picture class:list={[className]}>
-  <source type="image/avif" srcset={set("avif")} sizes={sizes} />
+  {
+    phone && (
+      <>
+        <source
+          media="(width < 640px)"
+          type="image/avif"
+          srcset={set(phone, "avif")}
+          sizes={sizes}
+          width={phone.width}
+          height={phone.height}
+        />
+        <source
+          media="(width < 640px)"
+          type="image/webp"
+          srcset={set(phone, "webp")}
+          sizes={sizes}
+          width={phone.width}
+          height={phone.height}
+        />
+      </>
+    )
+  }
+  <source type="image/avif" srcset={set(art, "avif")} sizes={sizes} />
   <img
-    src={path(largest, "webp")}
-    srcset={set("webp")}
+    src={path(art, largest, "webp")}
+    srcset={set(art, "webp")}
     sizes={sizes}
     width={art.width}
     height={art.height}

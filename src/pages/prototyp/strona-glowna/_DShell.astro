@@ -516,6 +516,8 @@ const hasVisual = Astro.slots.has("visual");
         const root = document.documentElement;
         const cta = document.querySelector(".ph__actions [data-cta='primary']");
         const peak = document.querySelector(".dl__m--peak");
+        // Pola nocy (zamknięcie, stopka, pas 404): gdy któreś sięga dolnej krawędzi paska, pasek jest nocny.
+        const zones = [...document.querySelectorAll("[data-zone='night']")];
         let nav = 68;
         let queued = false;
         const measure = () => {
@@ -523,13 +525,19 @@ const hasVisual = Astro.slots.has("visual");
         };
         const frame = () => {
           queued = false;
+          // Najpierw odczyty, potem zapisy — bez wymuszonego układu w środku klatki.
+          const hero = cta !== null && cta.getBoundingClientRect().bottom > nav;
+          const box = peak?.getBoundingClientRect();
+          const night = zones.some((zone) => {
+            const rect = zone.getBoundingClientRect();
+            return rect.top <= nav && rect.bottom > nav;
+          });
           root.toggleAttribute("data-top", window.scrollY < 8);
-          root.toggleAttribute("data-hero", cta !== null && cta.getBoundingClientRect().bottom > nav);
-          if (peak) {
-            // Kulminacja linii dnia: koń w kolorze marki stoi na ekranie, więc znak w pasku gaśnie do tuszu.
-            const box = peak.getBoundingClientRect();
-            root.toggleAttribute("data-peak", box.top < window.innerHeight * 0.6 && box.bottom > nav);
-          }
+          root.toggleAttribute("data-hero", hero);
+          // Kulminacja linii dnia: koń w kolorze marki stoi na ekranie, więc znak w pasku gaśnie do tuszu.
+          if (box) root.toggleAttribute("data-peak", box.top < window.innerHeight * 0.6 && box.bottom > nav);
+          const tone = night ? "night" : "day";
+          if (root.dataset.tone !== tone) root.dataset.tone = tone;
         };
         const request = () => {
           if (queued) return;

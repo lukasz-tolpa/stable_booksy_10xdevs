@@ -402,7 +402,7 @@ export const GUARANTEES = {
     },
     {
       title: "Nikt ponad limit miejsc",
-      text: "Przyjęcie zapisu ponad limit miejsc jest odmawiane, nawet gdy kilka zapisów jest przyjmowanych w tej samej chwili.",
+      text: "Zapisu ponad limit miejsc nie da się przyjąć — nawet gdy kilka zapisów jest przyjmowanych w tej samej chwili.",
     },
     {
       title: "Grafik nie gubi przyjętych zapisów",
@@ -465,14 +465,14 @@ export const HOW = {
       time: "dziś, 8:00",
       role: "instructor",
       title: "Ośrodek przydziela konie.",
-      text: "Na liście zapisów dnia przyjęte zapisy dostają konie. Ten sam koń nie trafi do dwóch osób w jednej godzinie.",
+      text: "Na liście zapisów dnia przyjęte zapisy dostają konie — Anna dostaje Bellę. Ten sam koń nie trafi do dwóch osób w jednej godzinie.",
       shot: shot("zapisy-dnia"),
     },
     {
       time: "10:15",
       role: "rider",
       title: "Anna sprawdza swoje zapisy.",
-      text: "Widzi godzinę, instruktora i konia. Gdyby coś wypadło, odwoła zapis sama, a miejsce wróci do grafiku.",
+      text: "Widzi godzinę, instruktorkę i konia: 11:00, Joanna Wrona, Bella. Gdyby coś wypadło, odwoła zapis sama, a miejsce wróci do grafiku.",
       shot: shot("moje-zapisy"),
     },
     { time: "11:00", role: null, title: "Jazda.", text: null, shot: null },
@@ -500,7 +500,8 @@ export interface Audience {
 
 export const AUDIENCES = {
   heading: `Dla kogo jest ${PRODUCT_NAME}`,
-  intro: "Jedna aplikacja, cztery perspektywy. Każdy widzi tylko to, czego potrzebuje.",
+  intro:
+    "Każdy widzi tylko to, czego potrzebuje: jeździec zna liczbę wolnych miejsc, ale nie wie, kto jeszcze jest zapisany.",
   items: [
     {
       id: AUDIENCE_IDS.stable,
@@ -512,7 +513,7 @@ export const AUDIENCES = {
     {
       id: AUDIENCE_IDS.instructor,
       title: "Dla instruktora jazdy konnej",
-      text: "Właściciel przekazuje Ci link z zaproszeniem, a Ty zakładasz własne konto: swoje jazdy z listą jeźdźców i koni, zapisy do przyjęcia i podsumowanie miesiąca. Z uprawnieniem od właściciela układasz też grafik całego ośrodka.",
+      text: "Właściciel przekazuje Ci link z zaproszeniem, a Ty zakładasz własne konto, w którym masz swoje jazdy z listą jeźdźców i koni, zapisy do przyjęcia i podsumowanie miesiąca. Z uprawnieniem od właściciela układasz też grafik całego ośrodka.",
     },
     {
       id: AUDIENCE_IDS.rider,
@@ -736,13 +737,19 @@ export const FAQ = {
 
 // ── Ilustracje ───────────────────────────────────────────────────────────────
 
-/** Ilustracja w `public/prototyp/ilustracje/` (`<name>-<szerokość>.avif|webp`); wymiary największego pliku. */
-export interface Art {
+/** Plik ilustracji w `public/prototyp/ilustracje/` (`<name>-<szerokość>.avif|webp`); wymiary największego pliku. */
+export interface ArtFile {
   name: string;
   widths: readonly number[];
   width: number;
   height: number;
-  /** Moment dnia (`time` z `HOW.moments`), który ilustracja pokazuje — pod nią stoi jego godzina jako link. */
+}
+
+export interface Art extends ArtFile {
+  /** Kadr na telefon (poniżej 640 px): mniej budynku, większe konie. */
+  phone?: ArtFile;
+  /** Moment dnia (`time` z `HOW.moments`), który ilustracja pokazuje: stoi w jego kroku sceny dnia albo ma pod
+      sobą jego godzinę jako link. */
   moment?: string;
   /** Odbiorca (`id` z `AUDIENCES`), w którego wierszu stoi ilustracja. */
   audience?: string;
@@ -752,9 +759,16 @@ export interface Art {
     jest w samym obrazie — nocą światło w oknach boksów, rano długie cienie i łuna. Dekoracyjne: stoją obok tekstu,
     który mówi to samo. */
 export const ART = {
-  /** Stajnia nocą — zamknięcie strony głównej i stron dla odbiorców, stoi na linii stopki. */
-  night: { name: "stajnia-noc", widths: [800, 1600, 2400], width: 2400, height: 706 },
-  /** Ośrodek rano: wyprowadzenie konia ze stajni o 8:00. */
+  /** Stajnia nocą (cztery boksy, trzy konie, każdy inaczej, czwarty boks pusty) — zamknięcie strony głównej
+      i stron dla odbiorców, stoi na linii stopki. Na telefonie dwa pierwsze boksy. */
+  night: {
+    name: "stajnia-noc",
+    widths: [800, 1600, 2400],
+    width: 2400,
+    height: 937,
+    phone: { name: "stajnia-noc-tel", widths: [640, 1280], width: 1280, height: 781 },
+  },
+  /** Ośrodek rano: wyprowadzenie konia ze stajni — otwiera krok 8:00 sceny dnia, zaraz za świtem. */
   stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 956, moment: "dziś, 8:00" },
   /** Jazda o 11:00 — w wierszu „Dla jeźdźca”. */
   rider: {
@@ -772,7 +786,7 @@ export const ART = {
 export const CLOSING = {
   /** Nagłówek zamknięcia z dzisiejszej strony głównej. */
   heading: DAY_CLOSING_HEADING,
-  text: `Załóż konto ośrodka i ułóż pierwszy grafik. ${TRIAL_LABEL}.`,
+  text: `Ułóż grafik dziś wieczorem, a jeźdźcy zapiszą się na wolne miejsca sami. ${TRIAL_LABEL}.`,
   cta: CTA.primary,
   rider: HERO.rider,
 } as const;

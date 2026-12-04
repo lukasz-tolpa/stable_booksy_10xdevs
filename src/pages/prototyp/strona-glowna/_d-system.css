@@ -172,6 +172,49 @@ html[data-hero] .pnav .pnav__cta {
 html[data-hero] .pnav .pnav__cta:hover {
   background: var(--primary-soft);
 }
+/* Nad polem nocy (zamknięcie, stopka, pas 404) pasek jest nocny — jak na stronie głównej; ton ustawia skrypt
+   powłoki (`data-tone` na <html>). */
+html[data-tone="night"] .pnav {
+  --pnav-rule: var(--night-line);
+  background: var(--night);
+  border-bottom-color: var(--night-line);
+}
+html[data-tone="night"] .pnav .pnav__link,
+html[data-tone="night"] .pnav .pnav__toggle {
+  color: var(--on-night);
+}
+html[data-tone="night"] .pnav .pnav__link--quiet {
+  color: var(--on-night-muted);
+}
+/* Bieżąca podstrona w pasku: ta sama biel co reszta pozycji (reguła papieru ma wyższą swoistość). */
+html[data-tone="night"] .pnav .pnav__link.pnav__link[aria-current] {
+  color: var(--on-night);
+}
+html[data-tone="night"] .pnav .pnav__alt.pnav__alt--rider {
+  --pnav-alt: var(--on-night);
+}
+html[data-tone="night"] .pnav .pnav__link:hover {
+  background: var(--night-line);
+  color: var(--on-night);
+}
+html[data-tone="night"] .pnav .pnav__cta {
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: none;
+}
+html[data-tone="night"] .pnav .pnav__cta:hover {
+  background: var(--primary-soft);
+}
+html[data-tone="night"] .pnav a:focus-visible,
+html[data-tone="night"] .pnav button:focus-visible {
+  outline-color: var(--accent-on-dark);
+}
+html[data-tone="night"] .pnav .brand__on-dark {
+  display: inline;
+}
+html[data-tone="night"] .pnav .brand__on-light {
+  display: none;
+}
 /* Kulminacja linii dnia: na ekranie jest jeden koń w kolorze marki, więc znak w pasku gaśnie do tuszu,
    a wezwanie w pasku jest obrysem — jak w kulminacji strony głównej. */
 html[data-peak] .pnav:not([data-open]) {
@@ -246,6 +289,10 @@ html:not(.js):where(:has(main.d)) .pnav {
   .js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu {
     display: grid;
     visibility: hidden;
+  }
+  html[data-tone="night"] .pnav .pnav__menu {
+    border-bottom-color: var(--night-line);
+    background: var(--night);
   }
   /* Bez JavaScriptu menu jest stale rozwinięte, więc pasek nie może się kleić do ekranu. */
   html:not(.js):where(:has(main.d)) .pnav {
@@ -802,6 +849,11 @@ main.d .sec__label {
   display: block;
   width: 100%;
   height: auto;
+}
+@media (width < 640px) {
+  .closing__art {
+    margin-right: -18px;
+  }
 }
 .closing a:focus-visible,
 .foot a:focus-visible {
