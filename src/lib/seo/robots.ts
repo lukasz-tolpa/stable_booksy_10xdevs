@@ -7,7 +7,15 @@
  */
 
 /** Ścieżki wpuszczane do mapy strony. */
-const SITEMAP_PATHS: readonly string[] = ["/"];
+const SITEMAP_PATHS: readonly string[] = [
+  "/",
+  "/dla-osrodkow",
+  "/dla-jezdzcow",
+  "/poradnik",
+  "/kontakt",
+  "/regulamin",
+  "/polityka-prywatnosci",
+];
 
 /**
  * Przestrzenie zamknięte dla robotów: ośrodek, instruktor, jeździec (`@/lib/auth/roles`)
@@ -33,5 +41,14 @@ export function robotsTxt(site: URL): string {
 
 /** Reguła mapy strony — `filter` integracji `@astrojs/sitemap` dostaje pełny adres strony. */
 export function isInSitemap(pageUrl: string): boolean {
-  return SITEMAP_PATHS.includes(new URL(pageUrl).pathname);
+  // Mapa strony podaje podstrony z ukośnikiem na końcu (`/kontakt/`); stronę główną zostawiamy jako `/`.
+  const path = new URL(pageUrl).pathname.replace(/(.)\/$/, "$1");
+  return SITEMAP_PATHS.includes(path);
+}
+
+/** Adres w mapie strony = adres kanoniczny strony: podstrony bez ukośnika na końcu (`/kontakt`), główna jako `/`. */
+export function sitemapUrl(pageUrl: string): string {
+  const url = new URL(pageUrl);
+  url.pathname = url.pathname.replace(/(.)\/$/, "$1");
+  return url.href;
 }

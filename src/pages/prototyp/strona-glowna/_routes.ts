@@ -17,6 +17,8 @@ export const VARIANTS = [
   { key: "D", name: "Dzień jako zegar (Awwwards)" },
 ] as const;
 
+const path = (url: URL): string => url.pathname.replace(/\/$/, "");
+
 /** Adres produkcyjny → nazwa pliku trasy w tym katalogu. */
 const SUBPAGES: Readonly<Record<string, string>> = {
   [PLANNED.forStables.href]: "dla-osrodkow",
@@ -27,18 +29,17 @@ const SUBPAGES: Readonly<Record<string, string>> = {
   [PLANNED.privacy.href]: "polityka-prywatnosci",
 };
 
-/** Trasa prototypu dla planowanego adresu produkcyjnego albo `null`, gdy podstrony nie ma. */
-export const subpageFor = (href: string): string | null => {
-  const file = SUBPAGES[href];
-  return file ? `${PROTO_BASE}/${file}` : null;
-};
+/** Adres podstrony dla planowanego adresu albo `null`, gdy podstrony nie ma. Podstrony stoją pod docelowymi
+    adresami (`src/pages/dla-osrodkow.astro` itd.), trasa prototypu zostaje ich kopią z `noindex`. */
+export const subpageFor = (href: string): string | null => (SUBPAGES[href] ? href : null);
 
-const path = (url: URL): string => url.pathname.replace(/\/$/, "");
+/** Czy adres to podstrona pod docelowym adresem (`/kontakt`…), a nie jej kopia pod trasą prototypu. */
+export const onPublicSubpage = (url: URL): boolean => Boolean(SUBPAGES[path(url)]);
 
 /** Czy to podstrona prototypu (a nie strona główna z wariantami ani jej trasa wariantu D). */
 export const onSubpage = (url: URL): boolean => {
   const current = path(url);
-  return current.startsWith(`${PROTO_BASE}/`) && current !== D_HOME_ROUTE;
+  return (current.startsWith(`${PROTO_BASE}/`) && current !== D_HOME_ROUTE) || Boolean(SUBPAGES[current]);
 };
 
 /** Czy linki do planowanych stron mają prowadzić do podstron prototypu: wariant D i jego podstrony. */
