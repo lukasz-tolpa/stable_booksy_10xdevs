@@ -302,6 +302,7 @@ const hasVisual = Astro.slots.has("visual");
                 <span class="where__label" data-where-label>
                   {toc[0]?.label}
                 </span>
+                <span class="where__time" data-where-time hidden />
                 <span class="where__toc label" aria-hidden="true">
                   {SHELL.tocLabel}
                 </span>
@@ -571,6 +572,14 @@ const hasVisual = Astro.slots.has("visual");
         const heads = targets.map((target) => (target?.matches("h2") ? target : (target?.querySelector("h2") ?? null)));
         const number = bar.querySelector("[data-where-n]");
         const label = bar.querySelector("[data-where-label]");
+        // Linia dnia: rząd niesie też godzinę momentu, który właśnie czytasz — na telefonie tarcza godziny zjeżdża
+        // z ekranu nad tytułem, a na stronie głównej tę samą robotę robi rząd zegara.
+        const time = bar.querySelector("[data-where-time]");
+        const moments = [...document.querySelectorAll(".dl__m:not(.dl__m--peak)")].map((moment) => ({
+          moment,
+          face: moment.querySelector(".dl__face:not(.dl__face--words)")?.textContent?.trim() ?? "",
+        }));
+        let hour = null;
         const root = document.documentElement;
         let queued = false;
         let shown = null;
@@ -624,6 +633,18 @@ const hasVisual = Astro.slots.has("visual");
             bar.toggleAttribute("data-show", show);
             bar.inert = !show;
             if (!show && list.matches(":popover-open")) list.hidePopover();
+          }
+          // Moment, którego treść przecina linię na jednej trzeciej ekranu pod rzędem.
+          const read = under + (window.innerHeight - under) / 3;
+          const now = moments.find(({ moment }) => {
+            const box = moment.getBoundingClientRect();
+            return box.top <= read && box.bottom > read;
+          });
+          const face = now?.face ?? "";
+          if (time && face !== hour) {
+            hour = face;
+            time.textContent = face;
+            time.hidden = !face;
           }
           if (at >= 0 && at !== current) {
             current = at;
@@ -1091,6 +1112,17 @@ const hasVisual = Astro.slots.has("visual");
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* Godzina momentu linii dnia — w kroju cyfr zegara, przed strzałką. */
+  .where__time {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .where:has(.wlist:popover-open) .where__time {
+    display: none;
+  }
   /* Strzałka w kółku, jak w rzędzie zegara na stronie głównej: rząd czyta się jako przycisk. */
   /* Przy otwartym spisie rząd nad nim pokazuje nazwę spisu: bieżąca sekcja stoi już w spisie, oznaczona
      kreską, a spis nie powtarza swojej nazwy w nagłówku — wisi wprost na linii rzędu. */
@@ -1200,6 +1232,10 @@ const hasVisual = Astro.slots.has("visual");
     }
     .where__label {
       flex: 0 1 auto;
+    }
+    /* Od 900 px godzina stoi przypięta w linii dnia obok treści — w rzędzie byłaby powtórzeniem. */
+    .where__time {
+      display: none;
     }
     .wlist:popover-open {
       right: auto;

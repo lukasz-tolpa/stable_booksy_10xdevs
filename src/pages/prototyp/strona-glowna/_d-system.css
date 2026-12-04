@@ -1532,6 +1532,57 @@ main.d .dl .dl__shot--phone::before {
   }
 }
 
+/* Linia dnia od 900 px: pod przypiętą godziną spis momentów tej strony, jak lista godzin obok zegara na stronie
+   głównej — bieżący moment tuszem z długą kreską, pozostałe przygaszone; klik przenosi do momentu. Spis powtarza
+   tytuły momentów, więc jest tylko dla myszy (`aria-hidden`, poza kolejnością Tab): klawiatura i czytnik idą po
+   treści. Reguły tu, nie w `_DayLine`, którego arkusz musi zostać pod 4 KB. */
+.dl__index {
+  display: none;
+}
+@media (width >= 900px) {
+  .dl__index {
+    display: block;
+    margin: clamp(1.75rem, 1rem + 2vw, 2.75rem) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dl__index a {
+    display: grid;
+    grid-template-columns: 2rem minmax(7.5rem, 10rem) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 0.75rem;
+    padding-block: 0.4rem;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    color: var(--soft);
+    text-decoration: none;
+  }
+  .dl__index a::before {
+    content: "";
+    width: 0.75rem;
+    height: 1px;
+    align-self: center;
+    background: currentColor;
+  }
+  .dl__index-time {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .dl__index .is-now a {
+    color: inherit;
+    font-weight: 600;
+  }
+  .dl__index .is-now a::before {
+    width: 2rem;
+  }
+  .dl__index a:hover .dl__index-title {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
 /* Zamykająca linia kart (Kontakt) jest linią nad następną sekcją: pod nią krótki odstęp, jak w sekcjach z linią. */
 .sec:has(> .container-page > .tiles) {
   padding-bottom: 0;
