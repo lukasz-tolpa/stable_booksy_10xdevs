@@ -857,23 +857,24 @@ html:not(.js):where(:has(main.d)) .pnav {
   .faq__grid {
     align-items: start;
   }
+  /* Druga kolumna treści wszystkich sekcji zaczyna się na tej samej linii (8. kolumna siatki). */
   .faq__head {
-    grid-column: 1 / span 4;
+    grid-column: 1 / span 6;
     position: sticky;
     top: calc(var(--nav-h) + 2.5rem);
   }
   .faq__list {
-    grid-column: 6 / -1;
+    grid-column: 8 / -1;
   }
 
   .closing__row {
     align-items: end;
   }
   .closing__text {
-    grid-column: 1 / span 5;
+    grid-column: 1 / span 6;
   }
   .closing__actions {
-    grid-column: 7 / -1;
+    grid-column: 8 / -1;
   }
 
   .foot__about {
@@ -985,10 +986,10 @@ html:not(.js):where(:has(main.d)) .pnav {
     align-items: baseline;
   }
   .rule__title {
-    grid-column: 1 / span 5;
+    grid-column: 1 / span 6;
   }
   .rule__text {
-    grid-column: 7 / -1;
+    grid-column: 8 / -1;
   }
 }
 
@@ -1022,12 +1023,22 @@ html:not(.js):where(:has(main.d)) .pnav {
   .sec__head:has(.h2--label) .sec__label {
     padding-top: 0.3rem;
   }
+  /* Nagłówek cennika stoi tuż nad liczbą, w kolumnie ceny — nie na linii tytułów pozostałych sekcji. */
+  .sec__head:has(.h2--label) .sec__titles {
+    grid-row: 2;
+    grid-column: 1 / span 7;
+  }
 }
 
 /* ── Podstrony: tekst ciągły ───────────────────────────────────────────── */
 /* Strony prawne i poradnik: jedna wygodna kolumna, nagłówki w kroju nagłówkowym, linki podkreślone. */
+/* Około 70 znaków w wierszu długiego tekstu. */
 .prose {
-  max-width: 68ch;
+  max-width: 62ch;
+}
+/* Ramka telefonu to cienka kreska tuszem, jak obrys okna przeglądarki — nie najciemniejsza plama ekranu. */
+main.d .pshot--phone {
+  border-width: 2px;
 }
 .prose > :first-child {
   margin-top: 0;

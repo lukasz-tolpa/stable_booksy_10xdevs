@@ -34,6 +34,7 @@ const featureLinks = GUIDE.features.items.map((f) => ({ label: f.title, href: `#
   label={GUIDE.label}
   lead={GUIDE.lead}
   toc={GUIDE.toc}
+  localSections={{ start: `#${GUIDE.ids.start}`, features: `#${GUIDE.ids.features}` }}
   structuredData={[faqNode]}
 >
   <section id={GUIDE.ids.start} class="sec" aria-labelledby="pierwsze-kroki-h">

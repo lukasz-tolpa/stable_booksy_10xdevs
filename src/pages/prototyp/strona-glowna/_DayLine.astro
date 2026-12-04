@@ -81,7 +81,7 @@ const lastNight = items.findLastIndex((item) => item.night);
                     shot={item.moment.shot}
                     source="phone"
                     frame="phone"
-                    crop={1.6}
+                    crop={1.2}
                     class="dl__shot dl__shot--phone"
                   />
                 ) : (
@@ -121,6 +121,8 @@ const lastNight = items.findLastIndex((item) => item.night);
   }
   .dl__m {
     position: relative;
+    /* Zrzuty w skali 1:1 wychodzą za prawą krawędź ekranu — bez poziomego przewijania strony. */
+    overflow-x: clip;
   }
   .dl__m--day {
     --soft: var(--muted);
@@ -232,8 +234,16 @@ const lastNight = items.findLastIndex((item) => item.night);
     width: 100%;
     margin: 1.75rem 0 0;
   }
+  /* Zrzut z telefonu w pełnej szerokości (390 px) — tak jak w nagłówku strony. */
   .dl :global(.dl__shot--phone) {
-    width: min(100%, 17rem);
+    width: min(100%, 24.375rem);
+  }
+  /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu. */
+  @media (width >= 1280px) {
+    .dl :global(.dl__shot:not(.dl__shot--phone)) {
+      width: 55.125rem;
+      max-width: none;
+    }
   }
 
   /* Kulminacja: godzina, słowo i koń w jednym wierszu, w skali tarczy. */

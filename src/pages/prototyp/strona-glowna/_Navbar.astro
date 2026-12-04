@@ -9,7 +9,7 @@
 import { Menu, X } from "lucide-react";
 import Logo from "@/components/Logo.astro";
 import Link from "./_Link.astro";
-import { NAV, type SectionKey, type SiteLink } from "./_content";
+import { CTA, NAV, type SectionKey, type SiteLink } from "./_content";
 
 interface Props {
   /** Sekcje, które wariant rysuje — pozycja prowadząca do sekcji spoza tej listy wypada. */
@@ -22,9 +22,21 @@ interface Props {
   home?: string;
   /** Wezwanie w pasku; domyślnie `NAV.cta` (konto ośrodka). */
   action?: SiteLink;
+  /** Drugie wezwanie w rozwiniętym menu (poniżej 1000 px), pod kreską — np. konto jeźdźca obok konta ośrodka. */
+  alternate?: SiteLink;
+  /** Pozycje, których sekcja jest też na tej podstronie: klucz sekcji → kotwica `#…` tej podstrony. */
+  local?: Readonly<Partial<Record<SectionKey, string>>>;
 }
 
-const { sections, cta = "menu", order = "content", home = NAV.home.href, action = NAV.cta } = Astro.props;
+const {
+  sections,
+  cta = "menu",
+  order = "content",
+  home = NAV.home.href,
+  action = NAV.cta,
+  alternate,
+  local = {},
+} = Astro.props;
 const listed = NAV.items.filter((item) => sections.includes(item.section));
 const items =
   order === "page" ? [...listed].sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section)) : listed;
@@ -39,17 +51,32 @@ const items =
       <X size={22} aria-hidden="true" className="pnav__icon pnav__icon--close" />
       <span class="pnav__toggle-label">{NAV.menuLabel}</span>
     </button>
-    <nav id="pnav-menu" class="pnav__menu" aria-label={NAV.label}>
+    <nav id="pnav-menu" class:list={["pnav__menu", alternate && "pnav__menu--split"]} aria-label={NAV.label}>
       <ul class="pnav__list">
         {
-          items.map((item) => (
-            <li>
-              <Link link={item} marker="dot" class="pnav__link" />
-            </li>
-          ))
+          items.map((item) => {
+            const here = local[item.section];
+            return (
+              <li>
+                <Link
+                  link={here === undefined ? item : { ...item, href: here }}
+                  local={here !== undefined}
+                  marker="dot"
+                  class="pnav__link"
+                />
+              </li>
+            );
+          })
         }
       </ul>
       <a href={NAV.signIn.href} class="pnav__link pnav__link--quiet">{NAV.signIn.label}</a>
+      {
+        alternate && (
+          <a href={alternate.href} class:list={["pnav__alt", alternate.href === CTA.rider.href && "pnav__alt--rider"]}>
+            {alternate.label}
+          </a>
+        )
+      }
     </nav>
     <a href={action.href} class="pnav__cta" data-cta="primary">{action.label}</a>
   </div>
@@ -239,6 +266,31 @@ const items =
     }
   }
 
+  /* Drugie wezwanie w menu: obrys zamiast wypełnienia, pod kreską oddzielającą pozycje strony
+     od konta („Zaloguj się”, rejestracja). */
+  .pnav__menu--split .pnav__list {
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--pnav-rule, var(--border));
+  }
+  .pnav__alt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    margin-top: 8px;
+    padding: 8px 18px;
+    border: 1.5px solid currentColor;
+    border-radius: 999px;
+    color: var(--pnav-alt, var(--primary-strong));
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .pnav__alt--rider {
+    --pnav-alt: var(--accent-ink);
+  }
+
   .pnav a:focus-visible,
   .pnav button:focus-visible {
     outline: 2px solid var(--primary);
@@ -268,11 +320,19 @@ const items =
       gap: 4px;
       padding-block: 0;
     }
-    .pnav__list {
+    .pnav__list,
+    .pnav__menu--split .pnav__list {
       display: flex;
       align-items: center;
       gap: 2px;
       margin-right: auto;
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+    /* Na szerokim ekranie wejście dla jeźdźca jest w hero; w pasku zostaje jedno wezwanie. */
+    .pnav__alt {
+      display: none;
     }
     .pnav :global(.pnav__link) {
       min-height: 44px;

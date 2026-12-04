@@ -36,6 +36,7 @@ const cost = split(PAGE.cost.heading);
   label={PAGE.label}
   lead={PAGE.lead}
   toc={PAGE.toc}
+  localSections={{ how: `#${PAGE.ids.day}`, features: `#${PAGE.ids.features}`, faq: `#${PAGE.ids.faq}` }}
   structuredData={[faqNode]}
   closingCopy={PAGE.closing}
   navCta={CTA.rider}
@@ -72,7 +73,7 @@ const cost = split(PAGE.cost.heading);
         </div>
       </div>
     </div>
-    <DayLine moments={PAGE.day.moments} extraShots={{ "19:20": { shot: HERO.preview.rider, crop: 0.55 } }} />
+    <DayLine moments={PAGE.day.moments} extraShots={{ "19:20": { shot: HERO.preview.rider, crop: 1.1 } }} />
     <div class="container-page">
       <div class="start__cta">
         <Link link={CTA.rider} primary class="btn btn--primary">

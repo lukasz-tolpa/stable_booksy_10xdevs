@@ -16,6 +16,7 @@ import Marked from "./_Marked.astro";
 import Navbar from "./_Navbar.astro";
 import {
   CLOSING,
+  CTA,
   FOOTER,
   HOW,
   MAIN_ID,
@@ -56,6 +57,8 @@ interface Props {
   navCta?: SiteLink;
   /** Moment dnia, do którego należy zrzut w nagłówku: jego godzina i tytuł stoją nad zrzutem jako link do dnia. */
   visualMoment?: { moment?: Moment; href: string };
+  /** Sekcje strony głównej, które ta podstrona ma u siebie: pozycja paska prowadzi wtedy do kotwicy tutaj. */
+  localSections?: Readonly<Partial<Record<SectionKey, string>>>;
 }
 
 const {
@@ -72,6 +75,7 @@ const {
   closingCopy = { text: CLOSING.text, cta: CLOSING.cta, aside: { lead: CLOSING.rider.lead, link: CLOSING.rider.link } },
   navCta = NAV.cta,
   visualMoment,
+  localSections = {},
 } = Astro.props;
 
 // Podpis zrzutu: jak przy ekranach w hero strony głównej — dzień, godzina i tytuł momentu.
@@ -171,7 +175,15 @@ const hasVisual = Astro.slots.has("visual");
     <Fonts />
   </head>
   <body>
-    <Navbar sections={SECTIONS_ON_HOME} cta="bar" order="page" home={PROTO_HOME} action={navCta}>
+    <Navbar
+      sections={SECTIONS_ON_HOME}
+      cta="bar"
+      order="page"
+      home={PROTO_HOME}
+      action={navCta}
+      alternate={navCta.href === CTA.rider.href ? NAV.cta : CTA.rider}
+      local={localSections}
+    >
       <Fragment slot="brand">
         <span class="sr">{NAV.home.label}</span>
         <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true"
