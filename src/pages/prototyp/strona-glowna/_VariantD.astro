@@ -244,6 +244,10 @@ const nightRows = new Map(
 const audiences: readonly Audience[] = AUDIENCES.items;
 const leadAudience = audiences.find((item) => item.cta && isPrimary(item.cta));
 const otherAudiences = audiences.filter((item) => item !== leadAudience);
+/** Krok sceny dnia, w którym działa dana rola — jego godzina stoi nad tytułem odbiorcy. */
+const audienceStep = (audience: Audience | undefined): Step | undefined =>
+  audience?.moment ? steps.find((step) => step.moment.time === audience.moment) : undefined;
+const leadWhen = audienceStep(leadAudience);
 
 const plan = PRICING.plan;
 /** Nagłówek cennika: kwota z nagłówka staje się liczbą na tarczy, reszta zdania stoi pod nią — cena pada raz. */
@@ -704,6 +708,17 @@ const year = new Date().getFullYear();
         {
           leadAudience && (
             <div id={leadAudience.id} class="who__lead">
+              {leadWhen && (
+                <Link link={leadWhen.link} class="who__when">
+                  <span class="who__clock">
+                    {leadWhen.face && leadWhen.day
+                      ? `${leadWhen.day}, ${leadWhen.face}`
+                      : leadWhen.face || leadWhen.moment.time}
+                  </span>
+                  <ArrowUp size={14} aria-hidden="true" />
+                  <span class="sr">{tidy(leadWhen.moment.title)}</span>
+                </Link>
+              )}
               <h3 class="who__title">{tidy(leadAudience.title)}</h3>
               <p class="who__text">{tidy(leadAudience.text)}</p>
               {leadAudience.cta && (
@@ -717,13 +732,27 @@ const year = new Date().getFullYear();
         }
         <ul class="who__rest">
           {
-            otherAudiences.map((item) => (
-              <li id={item.id} class="who__item">
-                <h3 class="who__item-title">{tidy(item.title)}</h3>
-                <p class="who__item-text">{tidy(item.text)}</p>
-                {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
-              </li>
-            ))
+            otherAudiences.map((item) => {
+              const itemWhen = audienceStep(item);
+              return (
+                <li id={item.id} class="who__item">
+                  {itemWhen && (
+                    <Link link={itemWhen.link} class="who__when">
+                      <span class="who__clock">
+                        {itemWhen.face && itemWhen.day
+                          ? `${itemWhen.day}, ${itemWhen.face}`
+                          : itemWhen.face || itemWhen.moment.time}
+                      </span>
+                      <ArrowUp size={14} aria-hidden="true" />
+                      <span class="sr">{tidy(itemWhen.moment.title)}</span>
+                    </Link>
+                  )}
+                  <h3 class="who__item-title">{tidy(item.title)}</h3>
+                  <p class="who__item-text">{tidy(item.text)}</p>
+                  {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
+                </li>
+              );
+            })
           }
         </ul>
       </div>
@@ -2264,6 +2293,32 @@ const year = new Date().getFullYear();
       grid-row: 2;
     }
   }
+  /* Niski ekran laptopa (1100×800, 1280×720, 1366×768, 1440×900): pierwszy ekran kończy się linią podstawy
+     i wierszem jeźdźca nad dolną krawędzią — tytuł skaluje się też z wysokością ekranu, odstępy hero są ciaśniejsze.
+     Pole nocy liczy swoje wcięcia z tych samych zmiennych, więc godzina dalej stoi na linii nadtytułu. */
+  @media (width >= 900px) and (height < 920px) {
+    .hero__grid {
+      --hero-pad: 1.25rem;
+      --hero-gap: 1.5rem;
+    }
+    .hero__copy {
+      padding-bottom: 0;
+    }
+    .hero__title {
+      font-size: min(var(--fs-hero), 9.2svh);
+    }
+    .hero__deck {
+      margin-top: 1rem;
+    }
+    .hero__actions {
+      margin-top: 1.25rem;
+    }
+    /* Okno pokazuje na niskim ekranie mniej wierszy grafiku (od 10:00 do 12:00), zamiast wypychać podstawę pod
+       krawędź. */
+    .hero__preview :global(.hero__window.pshot .pshot__view) {
+      max-height: clamp(100cqw * 0.3, min(100svh - var(--nav-h), 62rem) - 30rem, 100cqw * 0.56);
+    }
+  }
   @media (prefers-reduced-motion: no-preference) {
     /* Okno to największy element pierwszego ekranu, więc wjeżdża samym przesunięciem — widać je od razu. */
     .hero__preview :global(.hero__window) {
@@ -3014,6 +3069,33 @@ const year = new Date().getFullYear();
   .who__item-title {
     text-wrap: balance;
   }
+  /* Godzina roli nad tytułem odbiorcy: kotwica do jej momentu w scenie dnia, jak godzina przy wierszu funkcji.
+     Pole dotyku ma 44 px, a etykieta stoi na górnej linii wiersza (ujemny margines zjada dopełnienie pola). */
+  .who :global(.who__when) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    margin: -0.85rem 0 -0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .who__clock {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+    text-decoration-color: var(--primary);
+  }
+  .who :global(.who__when svg) {
+    color: var(--primary);
+  }
+  .who :global(.who__when:hover) {
+    color: var(--primary-strong);
+  }
 
   /* ── Cennik: liczba jest obrazem ──────────────────────────────────────── */
   .price {
@@ -3645,6 +3727,20 @@ const year = new Date().getFullYear();
       grid-column: 1 / span 7;
       grid-row: 1 / span 2;
     }
+    .who__lead > :global(.who__when) {
+      grid-column: 1 / span 7;
+      grid-row: 1;
+      justify-self: start;
+    }
+    .who__lead:has(> .who__when) .who__title {
+      grid-row: 2 / span 2;
+    }
+    .who__lead:has(> .who__when) .who__text {
+      grid-row: 1 / span 2;
+    }
+    .who__lead:has(> .who__when) > :global(.who__cta) {
+      grid-row: 3;
+    }
     /* Tekst i wezwanie właściciela od 9. kolumny — nad trzecim odbiorcą, więc sekcja ma tylko krawędzie 1, 5 i 9. */
     .who__text {
       grid-column: 9 / -1;
@@ -3664,11 +3760,24 @@ const year = new Date().getFullYear();
        w dwóch wierszach zaczyna się na tej samej linii co pozostałe dwa. */
     .who__item {
       display: grid;
-      grid-row: span 3;
+      grid-row: span 4;
       grid-template-rows: subgrid;
       align-content: start;
     }
+    /* Wiersze wspólne trzem kolumnom: godzina, tytuł, tekst, wezwanie — odbiorca bez godziny (pensjonariusz)
+       zostawia pierwszy wiersz pusty, a jego tytuł stoi na linii pozostałych. */
+    .who__item > :global(.who__when) {
+      grid-row: 1;
+      justify-self: start;
+    }
+    .who__item-title {
+      grid-row: 2;
+    }
+    .who__item-text {
+      grid-row: 3;
+    }
     .who__item > :global(.ulink) {
+      grid-row: 4;
       justify-self: start;
       align-self: start;
     }

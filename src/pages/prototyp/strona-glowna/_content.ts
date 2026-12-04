@@ -496,6 +496,8 @@ export interface Audience {
   cta?: SiteLink;
   /** Planowana podstrona z rozwinięciem. */
   more?: SiteLink;
+  /** Moment dnia tej roli (`time` z `HOW.moments`): jego godzina stoi nad tytułem odbiorcy i prowadzi do sceny dnia. */
+  moment?: string;
 }
 
 export const AUDIENCES = {
@@ -509,11 +511,13 @@ export const AUDIENCES = {
       text: "Układasz grafik, przyjmujesz zapisy, przydzielasz konie i przygotowujesz rozliczenia. W panelu widzisz najbliższe 7 dni i ostatnie 30.",
       cta: CTA.primary,
       more: { ...PLANNED.forStables, label: "Więcej dla ośrodków" },
+      moment: "wczoraj, 19:00",
     },
     {
       id: AUDIENCE_IDS.instructor,
       title: "Dla instruktora jazdy konnej",
       text: "Właściciel przekazuje Ci link z zaproszeniem, a Ty zakładasz własne konto, w którym masz swoje jazdy z listą jeźdźców i koni, zapisy do przyjęcia i podsumowanie miesiąca. Z uprawnieniem od właściciela układasz też grafik całego ośrodka.",
+      moment: "11:00",
     },
     {
       id: AUDIENCE_IDS.rider,
@@ -521,6 +525,7 @@ export const AUDIENCES = {
       text: `Zakładasz jedno konto i zapisujesz się w każdym ośrodku, który korzysta z ${PRODUCT_NAME}. Widzisz wolne miejsca, stan swojego zapisu, przydzielonego konia i podsumowanie jazd w miesiącu.`,
       cta: CTA.rider,
       more: { ...PLANNED.forRiders, label: "Więcej dla jeźdźców" },
+      moment: "19:20",
     },
     {
       id: AUDIENCE_IDS.boarder,
