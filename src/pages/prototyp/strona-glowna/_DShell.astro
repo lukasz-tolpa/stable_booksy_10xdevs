@@ -459,8 +459,14 @@ const hasVisual = Astro.slots.has("visual");
         let queued = false;
         let shown = null;
         let current = -1;
+        let openedAt = 0;
+        list.addEventListener("beforetoggle", (event) => {
+          if (event.newState === "open") openedAt = window.scrollY;
+        });
         const frame = () => {
           queued = false;
+          // Jak menu: przewinięcie strony o więcej niż 48 px zamyka spis.
+          if (list.matches(":popover-open") && Math.abs(window.scrollY - openedAt) > 48) list.hidePopover();
           const nav = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
           const under = nav + bar.offsetHeight;
           const line = under + window.innerHeight * 0.2;
@@ -838,6 +844,10 @@ const hasVisual = Astro.slots.has("visual");
     background: var(--bg);
     box-shadow: var(--shadow-md);
     color: var(--fg);
+  }
+  .wlist::backdrop {
+    background: color-mix(in oklab, var(--fg) 45%, transparent);
+    clip-path: inset(calc(var(--nav-h, 4.25rem) + 2.75rem + 1px) 0 0 0);
   }
   .wlist__title {
     margin: 0;

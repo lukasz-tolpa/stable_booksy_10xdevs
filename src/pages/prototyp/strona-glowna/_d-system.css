@@ -327,6 +327,11 @@ html:not(.js):where(:has(main.d)) .pnav {
 .sec__n {
   color: var(--primary);
 }
+/* Na długich podstronach numer i nazwę sekcji pokazuje pasek „Na tej stronie” — etykieta nad tytułem
+   byłaby trzecim podpisem tej samej sekcji na jednym ekranie (obok paska i nadtytułu H2). */
+main.d:has(> .where) .sec__label {
+  display: none;
+}
 
 /* ── Funkcje: indeks redakcyjny ───────────────────────────────────────── */
 .feat {

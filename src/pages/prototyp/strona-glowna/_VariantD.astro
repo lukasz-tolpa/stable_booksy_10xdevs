@@ -1306,8 +1306,18 @@ const year = new Date().getFullYear();
     const index = scene.querySelector("[data-index]");
     const clock = scene.querySelector("[data-clock]");
     if (index && clock) {
+      let openedAt = 0;
+      // Jak menu: przewinięcie strony o więcej niż 48 px zamyka listę.
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (Math.abs(window.scrollY - openedAt) > 48 && index.matches(":popover-open")) index.hidePopover();
+        },
+        { passive: true },
+      );
       index.addEventListener("beforetoggle", (event) => {
         if (event.newState !== "open") return;
+        openedAt = window.scrollY;
         index.style.setProperty("--index-top", `${String(Math.round(clock.getBoundingClientRect().bottom))}px`);
         index.dataset.tone = clock.dataset.tone ?? "night";
       });
@@ -2170,7 +2180,8 @@ const year = new Date().getFullYear();
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 70svh;
+    /* Kulminacja ma ekran dla siebie: następny krok wchodzi dopiero, gdy „Jazda.” zjedzie. */
+    min-height: calc(100svh - var(--nav-h));
   }
   /* „Jazda.” stoi tuszem jak cyfry zegara — jedynym kolorem kulminacji jest koń z logo. */
   .step--peak .step__title {
@@ -2948,7 +2959,7 @@ const year = new Date().getFullYear();
     /* „Jazda.” zatrzymuje się w jednym wierszu z cyframi zegara: na ekranie stoi „11:00 Jazda.”. */
     :global(.js) .step--peak {
       display: block;
-      min-height: 66svh;
+      min-height: 100svh;
       /* Skok do tego kroku kończy się, gdy słowo już stoi w wierszu cyfr (2 rem w głąb przyklejenia). */
       scroll-margin-top: calc(var(--face-top) - var(--step-pad) - 4.6rem);
     }
@@ -3408,6 +3419,11 @@ const year = new Date().getFullYear();
     background: var(--bg);
     color: var(--fg);
   }
+  /* Pod listą strona przygasa jak pod otwartym menu; rząd zegara nad listą zostaje jasny i dalej ją zamyka. */
+  .dindex::backdrop {
+    background: color-mix(in oklab, var(--fg) 45%, transparent);
+    clip-path: inset(var(--index-top, 7.5rem) 0 0 0);
+  }
   .dindex__title {
     margin: 0;
     padding: 0.875rem 1.125rem 0.625rem;
@@ -3437,6 +3453,7 @@ const year = new Date().getFullYear();
     color: var(--on-night-muted);
   }
   .dindex__name {
+    word-spacing: var(--ws);
     font-family: var(--font-display);
     font-size: 1.0625rem;
     font-weight: 700;
