@@ -7,15 +7,18 @@ interface Props {
   art: Art;
   /** Atrybut `sizes`: szerokość ilustracji na ekranie. */
   sizes: string;
+  /** Bliski kadr (plik telefonu) na każdej szerokości: o 10:15 kamera podjeżdża do Anny i Belli. */
+  close?: boolean;
   class?: string;
 }
 
-const { art, sizes, class: className } = Astro.props;
+const { art, sizes, close = false, class: className } = Astro.props;
 const path = (file: ArtFile, width: number, ext: string) => `/prototyp/ilustracje/${file.name}-${String(width)}.${ext}`;
 const set = (file: ArtFile, ext: string) =>
   file.widths.map((width) => `${path(file, width, ext)} ${String(width)}w`).join(", ");
-const phone = art.phone;
-const largest = art.widths[art.widths.length - 1] ?? art.width;
+const phone = close ? undefined : art.phone;
+const main: ArtFile = close && art.phone ? art.phone : art;
+const largest = main.widths[main.widths.length - 1] ?? main.width;
 ---
 
 <picture class:list={[className]}>
@@ -41,13 +44,13 @@ const largest = art.widths[art.widths.length - 1] ?? art.width;
       </>
     )
   }
-  <source type="image/avif" srcset={set(art, "avif")} sizes={sizes} />
+  <source type="image/avif" srcset={set(main, "avif")} sizes={sizes} />
   <img
-    src={path(art, largest, "webp")}
-    srcset={set(art, "webp")}
+    src={path(main, largest, "webp")}
+    srcset={set(main, "webp")}
     sizes={sizes}
-    width={art.width}
-    height={art.height}
+    width={main.width}
+    height={main.height}
     alt=""
     loading="lazy"
     decoding="async"

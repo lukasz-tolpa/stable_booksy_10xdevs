@@ -1465,6 +1465,31 @@ main.d .dl .dl__shot.pshot--whole {
   main.d .dl .dl__shot.pshot--whole + .dl__art {
     margin-top: calc(3.25rem - 3.25vw);
   }
+  /* 10:15: kamera podjeżdża. O 8:00 obraz to szeroki plan podwórza od linii tekstu kroku; o 10:15 ta sama stajnia
+     w bliskim kadrze (szczyt, dwa pierwsze boksy, Anna i Bella ok. 1,6× większe) od linii 8. kolumny (do 1099 px —
+     od 7.), do prawej krawędzi ekranu: przy 1440 px ok. 606 × 399 px, krok mieści się w ekranie 1440 × 900. Ucięcie
+     kadru dalej leży na krawędzi ekranu, a sekwencja czyta się: podwórze → Anna i Bella → znak na cały kadr o 11:00
+     (runda 42). Jak na stronie głównej. */
+  main.d .dl .dl__art--close {
+    --lead: calc((200% + 2 * var(--gap)) / 7);
+    margin-left: var(--lead);
+    width: calc(100% - var(--lead) + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad)));
+  }
+  @media (width < 1100px) {
+    main.d .dl .dl__art--close {
+      --lead: calc((100% + var(--gap)) / 7);
+    }
+  }
+  /* W bliskim kadrze grzbiet pod kartą leży wyżej (dach jest większy), więc obraz schodzi niżej: odstęp od widocznej
+     dolnej krawędzi karty do grzbietu znów ok. 50 px przy 900–1920 px (zmierzone na pikselach, karta schowana). */
+  main.d .dl .dl__shot.pshot--whole + .dl__art.dl__art--close {
+    margin-top: calc(2.05rem - 0.65vw);
+  }
+  @media (width < 1100px) {
+    main.d .dl .dl__shot.pshot--whole + .dl__art.dl__art--close {
+      margin-top: calc(3.625rem - 3.25vw);
+    }
+  }
 }
 /* Cyfry godziny w linii dnia składają się jak przyklejony zegar strony głównej: każda cyfra w okienku 0,68 em,
    dwukropek 0,28 em, interlinia 1 — „08:00” ma tę samą szerokość i ten sam odstęp do spisu momentów na obu stronach

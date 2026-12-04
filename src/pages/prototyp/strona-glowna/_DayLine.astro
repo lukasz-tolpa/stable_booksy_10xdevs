@@ -47,6 +47,23 @@ const indexTime = (n: number) => {
   return other.day && other.day !== items[n - 1]?.day ? `${other.day}, ${other.face}` : other.face;
 };
 const lastNight = items.findLastIndex((item) => item.night);
+/** Znaki godziny jako okienka zegara (cyfry i dwukropek), dosunięte jak w przyklejonym zegarze strony głównej:
+    okienko jedynki przesuwa się w lewo o 0,118 em, a każde następne o 0,263 em na każdą jedynkę przed nim — „10:15”
+    ma tę samą szerokość na obu stronach. Godziny podstron są stałe, więc przesunięcia liczy build, nie skrypt.
+    Wyrażenie regularne stoi tu, nie w szablonie: kompilator szablonu gubił w nim ukośnik wsteczny. */
+const ONE_LEFT = 0.118;
+const ONE_TRIM = 0.263;
+const em = (value: number) => `${String(Math.round(value * 1000) / 1000)}em`;
+const cells = (face: string) => {
+  let trim = 0;
+  return (face.match(/[0-9:]/g) ?? []).map((char) => {
+    if (char === ":") return { char, transform: `translate(${em(trim - 0.078)}, -0.07em)` };
+    const one = char === "1";
+    const transform = `translateX(${em(trim - (one ? ONE_LEFT : 0))})`;
+    if (one) trim -= ONE_TRIM;
+    return { char, transform };
+  });
+};
 ---
 
 <ol class="dl">
@@ -73,9 +90,13 @@ const lastNight = items.findLastIndex((item) => item.night);
                   {item.timed
                     ? [
                         <span class="sr">{item.face}</span>,
-                        (item.face.match(/d|:/g) ?? []).map((char) => (
-                          <span class:list={[char === ":" ? "dl__colon" : "dl__digit"]} aria-hidden="true">
-                            {char}
+                        cells(item.face).map((cell) => (
+                          <span
+                            class:list={[cell.char === ":" ? "dl__colon" : "dl__digit"]}
+                            style={`transform:${cell.transform}`}
+                            aria-hidden="true"
+                          >
+                            {cell.char}
                           </span>
                         )),
                       ]
@@ -135,7 +156,14 @@ const lastNight = items.findLastIndex((item) => item.night);
                   class="dl__shot dl__shot--phone"
                 />
               )}
-              {item.art && <Art art={item.art} sizes="(width >= 900px) 58vw, 100vw" class="dl__art" />}
+              {item.art && (
+                <Art
+                  art={item.art}
+                  close={item.art === ART.rider}
+                  sizes={item.art === ART.rider ? "(width >= 900px) 44vw, 100vw" : "(width >= 900px) 58vw, 100vw"}
+                  class:list={["dl__art", item.art === ART.rider && "dl__art--close"]}
+                />
+              )}
             </div>
             {item.peak && (
               <svg class="dl__horse" viewBox={BRAND.mark} aria-hidden="true" focusable="false">
