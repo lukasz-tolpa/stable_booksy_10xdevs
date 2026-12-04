@@ -58,6 +58,7 @@ import {
   PRICING,
   SECTIONS,
   START,
+  featureFor,
   isCard,
   type Audience,
   type Moment,
@@ -143,6 +144,12 @@ interface Step {
   /** Ilustracja tej godziny (`ART.*.moment`): stoi w kroku pod jego ekranem. */
   art: (typeof ART)["stable" | "rider"] | null;
 }
+
+/** Zrzut w kroku prowadzi do wiersza „Funkcje”, który opisuje ten ekran. */
+const featureLink = (screen: DayShot | null) => {
+  const feature = featureFor(screen);
+  return feature ? { href: `#${feature.id}`, label: `Funkcja: ${feature.title}` } : {};
+};
 
 const CLOCK_TIME = /(\d{1,2}):(\d{2})/;
 const moments: readonly Moment[] = HOW.moments;
@@ -536,6 +543,7 @@ const year = new Date().getFullYear();
                       {step.moment.shot &&
                         (step.moment.role === "rider" || isCard(step.moment.shot) ? (
                           <Shot
+                            {...featureLink(step.moment.shot)}
                             shot={step.moment.shot}
                             source="phone"
                             frame="phone"
@@ -544,6 +552,7 @@ const year = new Date().getFullYear();
                           />
                         ) : (
                           <Shot
+                            {...featureLink(step.moment.shot)}
                             shot={step.moment.shot}
                             crop={step.moment.shot === HERO.preview.stable ? 0.49 : 1.25}
                             cropWide={step.moment.shot === HERO.preview.stable ? 0.212 : 0.72}
@@ -554,9 +563,7 @@ const year = new Date().getFullYear();
                         <Art
                           art={step.art}
                           close={step.art === ART.rider}
-                          sizes={
-                            step.art === ART.rider ? "(width >= 900px) 44vw, 100vw" : "(width >= 900px) 58vw, 100vw"
-                          }
+                          sizes="(width >= 900px) 58vw, 100vw"
                           class:list={["step__art", step.art === ART.rider && "step__art--close"]}
                         />
                       )}
@@ -1561,7 +1568,8 @@ const year = new Date().getFullYear();
     // Spis momentów (telefon): otwiera się tuż pod rzędem zegara, w jego porze dnia; wybór momentu go zamyka.
     const index = scene.querySelector("[data-index]");
     const clock = scene.querySelector("[data-clock]");
-    if (index && clock) {
+    // Bez Popover API (Safari 16, Firefox < 125) `:popover-open` to niepoprawny selektor — lista zostaje zwykłą listą.
+    if (index && clock && "popover" in HTMLElement.prototype) {
       let openedAt = 0;
       // Jak menu: przewinięcie strony o więcej niż 48 px zamyka listę.
       window.addEventListener(
@@ -2098,7 +2106,8 @@ const year = new Date().getFullYear();
     font-family: var(--font-display);
     font-size: var(--fs-hero);
     font-weight: 800;
-    line-height: 0.98;
+    /* 1,03: ogonek „j” w „jazdy” nie dotyka „l” w „online” linię niżej (runda 43). */
+    line-height: 1.03;
     letter-spacing: -0.04em;
     word-spacing: var(--ws);
   }
@@ -2302,6 +2311,8 @@ const year = new Date().getFullYear();
       flex-direction: column;
       width: auto;
       max-width: none;
+      /* Linijka nad oknem liczy skalę zrzutu z szerokości tego pola (`cqw`), jak samo okno poniżej 1280 px. */
+      container-type: inline-size;
     }
     .hero__preview :global(.hero__window) {
       order: 2;
@@ -2309,28 +2320,32 @@ const year = new Date().getFullYear();
       max-width: none;
       margin-top: auto;
     }
-    /* Pas nocy między podpisem a oknem to oś godzin nocy, bez podpisów: krótka kreska linijki przy lewej krawędzi i blada
-       linia godziny za prawą krawędź ekranu, co wiersz osi (`--hour` sceny dnia), liczone w górę od górnej krawędzi
-       okna. Okno ląduje na rozlinionych godzinach jutra, gdy podpis mówi „Ośrodek układa grafik na jutro.” — ten sam
-       rysunek, który zaczyna noc w scenie dnia, jest już na pierwszym ekranie. Na niskim ekranie pas mieści mniej niż
-       wiersz i linijki nie ma (runda 42). */
+    /* Pas nocy między podpisem a oknem to puste wiersze grafiku jutra, bez podpisów: linia co wiersz tabeli w oknie
+       (56,3 px zrzutu × skala okna), w tej samej fazie co linie wierszy pod nią — rozliniowanie tabeli biegnie w górę
+       ponad okno. Krótka kreska (2 px, pełna linia) stoi nad marginesem aplikacji, od lewej krawędzi okna do lewej
+       krawędzi tabeli; blada linia biegnie od krawędzi tabeli za prawą krawędź ekranu. Na niskim ekranie pas mieści
+       mniej niż wiersz i linii nie ma. Wcześniej pas brał rytm osi nocy (ok. 44 px), więc nad tabelą o wierszach
+       56 px stały dwa rytmy (runda 43). */
     .hero__frame--window::before {
-      --hour: clamp(2.5rem, 4.9svh, 3.25rem);
+      --w: 55.125rem;
+      --row: calc((var(--w) - 2px) * 56.33 / 880);
+      --table: calc(1px + (var(--w) - 2px) * 47 / 880);
+      --phase: calc(32px - (var(--w) - 2px) * 32.2 / 880);
       content: "";
       order: 1;
       flex: 1;
       margin-right: -100vw;
       padding-top: 0.5rem;
       background-image:
-        linear-gradient(to bottom, var(--line) 1px, transparent 1px),
-        linear-gradient(to bottom, color-mix(in oklab, var(--line) 45%, transparent) 1px, transparent 1px);
+        linear-gradient(to bottom, var(--line) 2px, transparent 2px),
+        linear-gradient(to bottom, color-mix(in oklab, var(--line) 40%, transparent) 1px, transparent 1px);
       background-repeat: repeat-y;
       background-size:
-        5rem var(--hour),
-        100% var(--hour);
+        var(--table) var(--row),
+        100% var(--row);
       background-position:
-        left bottom,
-        5rem bottom;
+        left 0 bottom calc(-1 * var(--phase)),
+        left var(--table) bottom calc(-1 * var(--phase));
       background-clip: content-box;
       background-origin: content-box;
     }
@@ -2344,6 +2359,9 @@ const year = new Date().getFullYear();
     @media (width < 1280px) {
       .hero__preview :global(.hero__window) {
         width: min(55.125rem, calc(180% + 2.7rem));
+      }
+      .hero__frame--window::before {
+        --w: min(55.125rem, 180cqw + 2.7rem);
       }
     }
     .hero__base {
@@ -2815,31 +2833,10 @@ const year = new Date().getFullYear();
     .step :global(.step__shot.pshot--whole + .step__art) {
       margin-top: calc(3.25rem - 3.25vw);
     }
-    /* 10:15: kamera podjeżdża. O 8:00 obraz to szeroki plan podwórza od linii tekstu kroku; o 10:15 ta sama stajnia
-       w bliskim kadrze (szczyt, dwa pierwsze boksy, Anna i Bella ok. 1,6× większe) od linii 8. kolumny (do 1099 px —
-       od 7.), do prawej krawędzi ekranu: przy 1440 px ok. 606 × 399 px, krok mieści się w ekranie 1440 × 900. Ucięcie
-       kadru dalej leży na krawędzi ekranu, a sekwencja czyta się: podwórze → Anna i Bella → znak na cały kadr o 11:00
-       (runda 42). */
-    .step :global(.step__art--close) {
-      --lead: calc((200% + 2 * var(--gap)) / 7);
-      margin-left: var(--lead);
-      width: calc(100% - var(--lead) + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad)));
-    }
-    @media (width < 1100px) {
-      .step :global(.step__art--close) {
-        --lead: calc((100% + var(--gap)) / 7);
-      }
-    }
-    /* W bliskim kadrze grzbiet pod kartą leży wyżej (dach jest większy), więc obraz schodzi niżej: odstęp od widocznej
-       dolnej krawędzi karty do grzbietu znów ok. 50 px przy 900–1920 px (zmierzone na pikselach, karta schowana). */
-    .step :global(.step__shot.pshot--whole + .step__art.step__art--close) {
-      margin-top: calc(2.05rem - 0.65vw);
-    }
-    @media (width < 1100px) {
-      .step :global(.step__shot.pshot--whole + .step__art.step__art--close) {
-        margin-top: calc(3.625rem - 3.25vw);
-      }
-    }
+    /* 10:15: kamera podjeżdża. Obraz stoi w tym samym pudełku co o 8:00 — od linii tekstu kroku do prawej krawędzi
+       ekranu — ale to bliski kadr tej samej stajni (szczyt, dwa pierwsze boksy; Anna i Bella ok. 1,46× większe na
+       ekranie): zmienia się skala, nie miejsce, więc obie godziny mają te same dwie krawędzie, tekstu i karty. Kadr
+       od 8. kolumny był mniejszy niż szeroki plan i zostawiał pustą plamę pod wstępem (runda 43). */
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
   @media (640px <= width < 900px) {
@@ -3239,10 +3236,7 @@ const year = new Date().getFullYear();
     text-decoration-line: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.3em;
-    text-decoration-color: var(--primary);
-  }
-  .who :global(.who__when svg) {
-    color: var(--primary);
+    text-decoration-color: currentColor;
   }
   .who :global(.who__when:hover) {
     color: var(--primary-strong);
@@ -4671,19 +4665,19 @@ const year = new Date().getFullYear();
     text-transform: uppercase;
     color: var(--muted);
   }
-  /* Godzina jest linkiem do momentu dnia: podkreślona od razu, jak każdy link w tekście. */
+  /* Godzina jest linkiem do momentu dnia: podkreślona od razu tuszem, ze strzałką w kolorze tekstu — jak każdy
+     link w tekście; zieleń zostaje nadtytułom, liczbom i przyciskom (runda 43). */
   .feat__clock {
     grid-row: 2;
     text-decoration-line: underline;
     text-decoration-thickness: max(1.5px, 0.05em);
     text-underline-offset: 0.14em;
-    text-decoration-color: var(--primary);
+    text-decoration-color: currentColor;
   }
   .feat__when :global(svg) {
     grid-row: 2;
     width: calc(var(--fs-h3) * 0.6);
     height: calc(var(--fs-h3) * 0.6);
-    color: var(--primary);
   }
   .feat__when:hover .feat__clock {
     color: var(--primary-strong);

@@ -7,7 +7,7 @@ import { ROLE_LABELS } from "@/lib/auth/constants";
 import type { DayShot } from "@/lib/landing/day";
 import Art from "./_Art.astro";
 import Shot from "./_Shot.astro";
-import { ART, HOW, isCard, type Moment } from "./_content";
+import { ART, HOW, featureFor, isCard, type Moment } from "./_content";
 import { GALLOP_BANDS } from "./_gallop";
 import { BRAND, momentWhen, stops, tidy } from "./_subpages/shell";
 
@@ -19,6 +19,11 @@ interface Props {
 }
 
 const { moments, extraShots = {} } = Astro.props;
+/** Zrzut w kroku prowadzi do wiersza „Funkcje”, który opisuje ten ekran. */
+const featureLink = (screen: DayShot | null) => {
+  const feature = featureFor(screen);
+  return feature ? { href: `/#${feature.id}`, label: `Funkcja: ${feature.title}` } : {};
+};
 
 // Podpis dnia („wczoraj”, „dziś”) bierze się z całej osi dnia, a kotwica momentu ma ten sam numer co
 // krok sceny dnia na stronie głównej — wiersze funkcji linkują do niej.
@@ -138,6 +143,7 @@ const cells = (face: string) => {
               {item.moment.shot &&
                 (item.moment.role === "rider" || isCard(item.moment.shot) ? (
                   <Shot
+                    {...featureLink(item.moment.shot)}
                     shot={item.moment.shot}
                     source="phone"
                     frame="phone"
@@ -145,7 +151,13 @@ const cells = (face: string) => {
                     class="dl__shot dl__shot--phone"
                   />
                 ) : (
-                  <Shot shot={item.moment.shot} crop={1.25} cropWide={0.72} class="dl__shot" />
+                  <Shot
+                    {...featureLink(item.moment.shot)}
+                    shot={item.moment.shot}
+                    crop={1.25}
+                    cropWide={0.72}
+                    class="dl__shot"
+                  />
                 ))}
               {!item.moment.shot && item.extra && (
                 <Shot
@@ -160,7 +172,7 @@ const cells = (face: string) => {
                 <Art
                   art={item.art}
                   close={item.art === ART.rider}
-                  sizes={item.art === ART.rider ? "(width >= 900px) 44vw, 100vw" : "(width >= 900px) 58vw, 100vw"}
+                  sizes="(width >= 900px) 58vw, 100vw"
                   class:list={["dl__art", item.art === ART.rider && "dl__art--close"]}
                 />
               )}
