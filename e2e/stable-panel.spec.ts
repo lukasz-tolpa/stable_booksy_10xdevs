@@ -217,10 +217,14 @@ test("na telefonie panel i sekcje ośrodka są pod ręką w dolnym pasku, a pane
     await expect(page.getByRole("heading", { level: 1, name: "Panel ośrodka" })).toBeVisible();
   });
 
-  await test.step("na stronie głównej dolnego paska nie ma, a „Mój panel” wraca do menu konta", async () => {
+  await test.step("na stronie głównej dolnego paska nie ma, a „Mój panel” stoi w menu paska zamiast „Zaloguj się”", async () => {
     await page.goto("/");
     await expect(tabBar).toHaveCount(0);
-    await page.getByLabel("Menu konta").click();
-    await expect(page.getByRole("banner").getByRole("link", { name: "Mój panel", exact: true })).toBeVisible();
+    const banner = page.getByRole("banner");
+    await banner.getByRole("button", { name: "Menu", exact: true }).click();
+    await expect(banner.getByRole("link", { name: "Mój panel", exact: true })).toBeVisible();
+    await expect(banner.getByRole("link", { name: "Zaloguj się", exact: true })).toHaveCount(0);
+    await banner.getByRole("link", { name: "Mój panel", exact: true }).click();
+    await page.waitForURL("**/osrodek");
   });
 });

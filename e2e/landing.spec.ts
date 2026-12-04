@@ -3,42 +3,35 @@ import astroConfig from "../astro.config.mjs";
 import { waitForIslands } from "./helpers";
 
 /**
- * Strona główna: dwa wejścia (#49, #51), sekcja „Jeden dzień z getona.horse” (#53, #56)
- * oraz logo w górnym pasku i w stopce (#59).
- * Gość wybiera połowę albo czyta dzień do końca, a rejestracja otwiera się z zaznaczonym
- * rodzajem konta. Bez stanu sesji — to scenariusz gościa.
+ * Strona główna (wariant D z `src/pages/prototyp/strona-glowna`): hero z H1 nazywającym kategorię
+ * i dwoma wejściami, „Jak to działa” jako jeden dzień stajni, zamknięcie z tymi samymi wejściami
+ * i stopka. Gość wybiera wejście swojej roli, a rejestracja otwiera się z zaznaczonym rodzajem
+ * konta. Bez stanu sesji — to scenariusz gościa.
  *
- * „Załóż konto jeźdźca” i „Załóż konto ośrodka” stoją na stronie dwa razy (połowa
- * i zamknięcie sekcji), a górny pasek ma własne „Zaloguj się” i „Załóż konto”. Dlatego
- * każdy przycisk szukany jest wewnątrz regionu nazwanego swoim nagłówkiem, a link
- * logowania pod połowami wewnątrz `<main>`.
- *
- * Nazwę „getona.horse” też niosą dwa elementy: logo w górnym pasku (link w `banner`)
- * i logo w stopce (`contentinfo`), więc każde szukane jest w swoim punkcie orientacyjnym.
+ * „Załóż konto ośrodka” stoi na stronie kilka razy (pasek, hero, cennik, zamknięcie…), więc każde
+ * wejście szukane jest wewnątrz regionu nazwanego swoim nagłówkiem, a „Zaloguj się” w górnym pasku.
  */
 const PRODUCT_NAME = "getona.horse";
-const DAY_HEADING = "Jeden dzień z getona.horse";
+const HERO_HEADING = "Aplikacja dla stajni: zapisy na jazdy konne online i grafik jazd";
+const DAY_HEADING = "Jak to działa: jeden dzień z getona.horse";
 const DAY_TITLES = [
   "Ośrodek układa grafik na jutro.",
   "Anna zapisuje się na 11:00.",
+  "Ośrodek przyjmuje zapis.",
   "Ośrodek przydziela konie.",
   "Anna sprawdza swoje zapisy.",
   "Jazda.",
-  "Ośrodek patrzy w statystyki.",
+  "Ośrodek podsumowuje miesiąc.",
 ];
-/** Akapit nad połowami (#67) — co do słowa, ten sam dla gościa i zalogowanego. */
-const DEFINITION =
-  "getona.horse to aplikacja do zapisów na jazdy konne: jeździec zapisuje się na wolne miejsce u instruktora, a ośrodek jeździecki układa grafik dnia i przydziela konie.";
-/** Pięć momentów ma zrzut ekranu; „Jazda.” nie. */
+/** Pięć momentów ma zrzut ekranu; „Jazda.” i 19:00 (zrzut stoi w hero) nie. */
 const DAY_SHOT_COUNT = 5;
 
 const region = (page: Page, name: string): Locator => page.getByRole("region", { name, exact: true });
-const riderHalf = (page: Page) => region(page, "Jeżdżę konno.");
-const stableHalf = (page: Page) => region(page, "Prowadzę ośrodek.");
+const hero = (page: Page) => region(page, HERO_HEADING);
 const daySection = (page: Page) => region(page, DAY_HEADING);
-const closing = (page: Page) => region(page, "Jutro może tak wyglądać Twój dzień.");
+const closing = (page: Page) => region(page, "Jutro zaczyna się dziś wieczorem.");
+const faqSection = (page: Page) => region(page, "Najczęstsze pytania o getona.horse");
 const topbarLogo = (page: Page) => page.getByRole("banner").getByRole("link", { name: PRODUCT_NAME, exact: true });
-const footerLogo = (page: Page) => page.getByRole("contentinfo").getByRole("img", { name: PRODUCT_NAME, exact: true });
 
 /**
  * Zrzuty ładują się leniwie: każdy trzeba przewinąć w pole widzenia i poczekać na plik.
@@ -77,29 +70,18 @@ async function expectSignupWithRole(page: Page, checked: "Jeździec" | "Ośrodek
 }
 
 test("gość wchodzi ze strony głównej do rejestracji swojej roli albo do logowania", async ({ page }) => {
-  await test.step("strona główna pokazuje dwie połowy", async () => {
+  await test.step("strona główna ma jedno H1, które nazywa kategorię produktu", async () => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1, name: "Jeżdżę konno.", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2, name: "Prowadzę ośrodek.", exact: true })).toBeVisible();
-  });
-
-  await test.step("nad połowami stoi zdanie, czym jest getona.horse, a pod każdym hasłem jego fraza", async () => {
-    await expect(page.getByRole("main").getByText(DEFINITION, { exact: true })).toBeVisible();
-    await expect(riderHalf(page).getByText("Zapisy na jazdy konne online", { exact: true })).toBeVisible();
-    await expect(stableHalf(page).getByText("System zapisów dla ośrodka jeździeckiego", { exact: true })).toBeVisible();
-    // Linie są dopowiedzeniem, nie nagłówkami: struktura h1/h2 połów zostaje ta sama.
+    await expect(page.getByRole("heading", { level: 1, name: HERO_HEADING, exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   });
 
-  await test.step("na ekranie 1440×900 oba przyciski połów mieszczą się w pierwszym widoku", async () => {
+  await test.step("na ekranie 1440×900 oba wejścia hero mieszczą się w pierwszym widoku", async () => {
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
-    for (const [half, name] of [
-      [riderHalf(page), "Załóż konto jeźdźca"],
-      [stableHalf(page), "Załóż konto ośrodka"],
-    ] as const) {
-      const box = await half.getByRole("link", { name, exact: true }).boundingBox();
+    for (const name of ["Załóż konto ośrodka", "Załóż konto jeźdźca"]) {
+      const box = await hero(page).getByRole("link", { name, exact: true }).boundingBox();
       expect(box, `„${name}” jest na stronie`).not.toBeNull();
       if (box) {
         expect(box.y + box.height, `dół „${name}” nad krawędzią okna`).toBeLessThanOrEqual(900);
@@ -111,16 +93,16 @@ test("gość wchodzi ze strony głównej do rejestracji swojej roli albo do logo
     await page.goto("/");
   });
 
-  await test.step("pod połowami stoi „Jeden dzień z getona.horse” z sześcioma momentami po kolei", async () => {
+  await test.step("„Jak to działa” prowadzi przez siedem momentów dnia po kolei", async () => {
     await expect(page.getByRole("heading", { level: 2, name: DAY_HEADING, exact: true })).toBeVisible();
     await expect(daySection(page).getByRole("listitem").getByRole("heading", { level: 3 })).toHaveText(DAY_TITLES);
   });
 
-  await test.step("na końcu strony, pod zamknięciem sekcji, stoi stopka z logo „getona.horse”", async () => {
-    await expect(footerLogo(page)).toBeVisible();
+  await test.step("na końcu strony, pod zamknięciem, stoi stopka", async () => {
+    await expect(page.getByRole("contentinfo")).toBeVisible();
     const closingBox = await closing(page).boundingBox();
     const footerBox = await page.getByRole("contentinfo").boundingBox();
-    expect(closingBox, "zamknięcie „Jutro może tak wyglądać Twój dzień.” jest na stronie").not.toBeNull();
+    expect(closingBox, "zamknięcie „Jutro zaczyna się dziś wieczorem.” jest na stronie").not.toBeNull();
     expect(footerBox, "stopka jest na stronie").not.toBeNull();
     if (closingBox && footerBox) {
       expect(footerBox.y, "stopka zaczyna się pod zamknięciem sekcji").toBeGreaterThanOrEqual(
@@ -143,16 +125,16 @@ test("gość wchodzi ze strony głównej do rejestracji swojej roli albo do logo
     }
   });
 
-  await test.step("„Załóż konto ośrodka” w połowie otwiera rejestrację z zaznaczonym kontem ośrodka", async () => {
+  await test.step("„Załóż konto ośrodka” w hero otwiera rejestrację z zaznaczonym kontem ośrodka", async () => {
     await page.goto("/");
-    await stableHalf(page).getByRole("link", { name: "Załóż konto ośrodka", exact: true }).click();
+    await hero(page).getByRole("link", { name: "Załóż konto ośrodka", exact: true }).click();
     await page.waitForURL("**/auth/signup?rola=osrodek");
     await expectSignupWithRole(page, "Ośrodek");
   });
 
-  await test.step("„Załóż konto jeźdźca” w połowie otwiera rejestrację z zaznaczonym kontem jeźdźca", async () => {
+  await test.step("„Załóż konto jeźdźca” w hero otwiera rejestrację z zaznaczonym kontem jeźdźca", async () => {
     await page.goto("/");
-    await riderHalf(page).getByRole("link", { name: "Załóż konto jeźdźca", exact: true }).click();
+    await hero(page).getByRole("link", { name: "Załóż konto jeźdźca", exact: true }).click();
     await page.waitForURL("**/auth/signup?rola=jezdziec");
     await expectSignupWithRole(page, "Jeździec");
   });
@@ -171,18 +153,9 @@ test("gość wchodzi ze strony głównej do rejestracji swojej roli albo do logo
     await expectSignupWithRole(page, "Ośrodek");
   });
 
-  await test.step("„Zaloguj się” pod połowami prowadzi do logowania", async () => {
+  await test.step("„Zaloguj się” w górnym pasku prowadzi do logowania", async () => {
     await page.goto("/");
-    await page.getByRole("main").getByRole("link", { name: "Zaloguj się", exact: true }).click();
-    await page.waitForURL("**/auth/signin");
-    await expect(page.getByRole("heading", { level: 1, name: "Zaloguj się", exact: true })).toBeVisible();
-  });
-
-  await test.step("„Zapisz się” na ilustracji listy slotów prowadzi gościa do logowania", async () => {
-    await page.goto("/");
-    // Ilustracja jest ukryta przed czytnikami (`aria-hidden`), więc lokator ról jej nie widzi;
-    // to skrót dla myszy, a tekst jest jedynym, co widzi użytkownik.
-    await riderHalf(page).getByText("Zapisz się", { exact: true }).click();
+    await page.getByRole("banner").getByRole("link", { name: "Zaloguj się", exact: true }).click();
     await page.waitForURL("**/auth/signin");
     await expect(page.getByRole("heading", { level: 1, name: "Zaloguj się", exact: true })).toBeVisible();
   });
@@ -190,7 +163,7 @@ test("gość wchodzi ze strony głównej do rejestracji swojej roli albo do logo
   await test.step("logo „getona.horse” w górnym pasku wraca na stronę główną", async () => {
     await topbarLogo(page).click();
     await page.waitForURL((url) => url.pathname === "/");
-    await expect(page.getByRole("heading", { level: 1, name: "Jeżdżę konno.", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: HERO_HEADING, exact: true })).toBeVisible();
   });
 });
 
@@ -251,7 +224,7 @@ test("roboty widzą tylko publiczną część strony", async ({ page, request })
 
 /**
  * Strona główna w wynikach wyszukiwania i w podglądzie linku (#66). Teksty są tu wpisane
- * co do słowa (zatwierdzone przez właściciela), a adresy porównywane z `site`
+ * co do słowa (`SEO` w `prototyp/strona-glowna/_content.ts`), a adresy porównywane z `site`
  * z astro.config.mjs — po podpięciu domeny (#60) test przełączy się razem z nimi.
  */
 test("strona główna wygląda dobrze w wynikach wyszukiwania i w podglądzie linku", async ({ page, request }) => {
@@ -265,10 +238,10 @@ test("strona główna wygląda dobrze w wynikach wyszukiwania i w podglądzie li
 
   await test.step("ma tytuł i opis dla wyników wyszukiwania", async () => {
     await page.goto("/");
-    await expect(page).toHaveTitle("getona.horse – zapisy na jazdy konne i grafik stajni");
+    await expect(page).toHaveTitle("Aplikacja dla stajni: zapisy na jazdy konne | getona.horse");
     await expect(meta("name", "description")).toHaveAttribute(
       "content",
-      "Jeździec widzi wolne miejsca u instruktorów i zapisuje się jednym kliknięciem. Ośrodek układa grafik dnia, limity miejsc i przydziela konie.",
+      "Aplikacja dla stajni i szkółek jeździeckich: zapisy na jazdy konne online, grafik jazd, przydział koni i rozliczenia. 100 zł miesięcznie, 3 miesiące bezpłatnie.",
     );
   });
 
@@ -301,16 +274,29 @@ test("strona główna wygląda dobrze w wynikach wyszukiwania i w podglądzie li
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
   });
 
-  await test.step("dane strukturalne to jeden graf z organizacją, witryną i aplikacją, bez ceny i ocen", async () => {
+  await test.step("dane strukturalne to jeden graf: organizacja, witryna, aplikacja z ceną ze strony i FAQ, bez ocen", async () => {
     await expect(jsonLd).toHaveCount(1);
     const data = JSON.parse((await jsonLd.textContent()) ?? "") as { "@graph": Record<string, unknown>[] };
-    expect(data["@graph"].map((entry) => entry["@type"])).toEqual(["Organization", "WebSite", "WebApplication"]);
+    expect(data["@graph"].map((entry) => entry["@type"])).toEqual([
+      "Organization",
+      "WebSite",
+      "WebApplication",
+      "FAQPage",
+    ]);
     for (const entry of data["@graph"]) {
-      expect(entry.url).toBe(home);
-      expect(entry).not.toHaveProperty("offers");
+      if (entry["@type"] !== "FAQPage") expect(entry.url).toBe(home);
       expect(entry).not.toHaveProperty("aggregateRating");
       expect(entry).not.toHaveProperty("review");
     }
+    // Cena w danych to cena z cennika na stronie: 100 zł brutto miesięcznie za ośrodek.
+    expect(data["@graph"][2]?.offers).toMatchObject({ price: "100.00", priceCurrency: "PLN" });
+    // Pytania w danych to pytania widoczne w sekcji FAQ, co do słowa i w tej samej kolejności.
+    const faq = data["@graph"][3] as { mainEntity: { name: string }[] };
+    // `textContent`, nie `innerText`: pytania stoją w `<summary>`, a zwinięte `<details>` zwraca pusty `innerText`.
+    const visible = await faqSection(page).getByRole("heading", { level: 3 }).allTextContents();
+    expect(faq.mainEntity.map((question) => question.name)).toEqual(
+      visible.map((text) => text.replace(/\s+/g, " ").trim()),
+    );
   });
 
   for (const path of ["/auth/signin", "/auth/signup"]) {
