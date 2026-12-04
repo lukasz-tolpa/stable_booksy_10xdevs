@@ -58,6 +58,7 @@ import {
   PRICING,
   SECTIONS,
   START,
+  isCard,
   type Audience,
   type Moment,
   type SectionKey,
@@ -533,7 +534,7 @@ const year = new Date().getFullYear();
                       </div>
                       {step.moment.text && <p class="step__text">{tidy(step.moment.text)}</p>}
                       {step.moment.shot &&
-                        (step.moment.role === "rider" ? (
+                        (step.moment.role === "rider" || isCard(step.moment.shot) ? (
                           <Shot
                             shot={step.moment.shot}
                             source="phone"
@@ -1949,10 +1950,23 @@ const year = new Date().getFullYear();
      miejsca, więc zostaje w panelu. */
   @media (1080px <= width < 1280px) {
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__account.pnav__account) {
+      position: relative;
       display: flex;
       order: 2;
       margin-left: auto;
       font-size: 13.5px;
+    }
+    /* Ta sama krótka kreska grupy co od 1280 px (sekcje | konto): konto nie wisi samo w dziurze przed wezwaniem. */
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__account.pnav__account::before) {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: -4px;
+      width: 1px;
+      height: 16px;
+      translate: 0 -50%;
+      background: var(--pnav-quiet);
+      opacity: 0.55;
     }
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta) {
       margin-left: 4px;
@@ -3785,6 +3799,7 @@ const year = new Date().getFullYear();
     }
     .who__item-title {
       grid-row: 2;
+      align-self: end;
     }
     .who__item-text {
       grid-row: 3;
@@ -4369,6 +4384,11 @@ const year = new Date().getFullYear();
     /* Gdy zegar pokazuje słowa, ten sam podpis przy kroku byłby powtórzeniem. */
     :global(.js) .day[data-words] .step:not([data-min]) .step__time,
     :global(.js) .day[data-peak] .step--peak .step__time {
+      opacity: 0;
+    }
+    /* Godzinę kroku pokazuje już zegar obok i spis godzin — podpis przy plakietce byłby trzecim powtórzeniem.
+       Zostaje dla czytnika ekranu. */
+    :global(.js) .step[data-min]:not(.step--peak) .step__time {
       opacity: 0;
     }
   }

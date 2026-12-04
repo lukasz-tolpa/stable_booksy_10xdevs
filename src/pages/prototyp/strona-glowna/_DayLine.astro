@@ -7,7 +7,7 @@ import { ROLE_LABELS } from "@/lib/auth/constants";
 import type { DayShot } from "@/lib/landing/day";
 import Art from "./_Art.astro";
 import Shot from "./_Shot.astro";
-import { ART, HOW, type Moment } from "./_content";
+import { ART, HOW, isCard, type Moment } from "./_content";
 import { GALLOP_BANDS } from "./_gallop";
 import { BRAND, momentWhen, stops, tidy } from "./_subpages/shell";
 
@@ -102,7 +102,7 @@ const lastNight = items.findLastIndex((item) => item.night);
               </h3>
               {item.moment.text && <p class="dl__text">{tidy(item.moment.text)}</p>}
               {item.moment.shot &&
-                (item.moment.role === "rider" ? (
+                (item.moment.role === "rider" || isCard(item.moment.shot) ? (
                   <Shot
                     shot={item.moment.shot}
                     source="phone"
