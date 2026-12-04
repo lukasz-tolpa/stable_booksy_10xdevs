@@ -1154,8 +1154,10 @@ main.d .sec__label {
   .brand--word {
     height: 2.125rem;
   }
-  /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń. */
-  html:not([data-hero]):not([data-cta-near]) .pnav .brand--word {
+  /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń — także w otwartym menu, które przywraca
+     wezwanie do paska. */
+  html:not([data-hero]):not([data-cta-near]) .pnav .brand--word,
+  .pnav[data-open] .brand--word {
     display: none;
   }
   /* Nad hero w pasku stoi pełny znak, a wezwanie jest w hero; otwarte menu przywraca wezwanie do paska. */

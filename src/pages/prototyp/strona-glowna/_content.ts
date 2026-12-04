@@ -772,14 +772,14 @@ export const ART = {
   },
   /** Ośrodek rano: wyprowadzenie konia ze stajni (cała stajnia w kadrze, światło w drzwiach płaską płaszczyzną) —
       w „Dla kogo” obok jeźdźca, jako 08:00 tego samego poranka. */
-  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 784, moment: "dziś, 08:00" },
+  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 781, moment: "dziś, 08:00" },
   /** Jazda o 11:00: koń ze znaku z jeźdźcem i smugami znaku — obok poranka w „Dla kogo”, w tym samym kadrze 8:5
       i z ziemią na tej samej wysokości; krótki cień południa pod koniem (rano cień jest długi). */
   rider: {
     name: "jezdziec-ujezdzalnia",
     widths: [640, 1280],
     width: 1280,
-    height: 784,
+    height: 781,
     moment: "11:00",
     audience: AUDIENCE_IDS.rider,
   },

@@ -1,6 +1,6 @@
 ---
 // PROTOTYP — do wyrzucenia. Strona docelowa „Dla ośrodków”: dzień ośrodka, funkcje, zasady, cennik, start i FAQ. Teksty: `./_subpages/audiences.ts`.
-import { ArrowRight, ArrowUpRight, BadgeCheck, Plus } from "lucide-react";
+import { ArrowRight, ArrowUp, BadgeCheck, Plus } from "lucide-react";
 import DayLine from "./_DayLine.astro";
 import DShell from "./_DShell.astro";
 import Link from "./_Link.astro";
@@ -132,7 +132,7 @@ const plan = PAGE.pricing.plan;
                       <a href={`#${when.id}`} class="feat__when">
                         <span class="feat__clock">{when.face}</span>
                         {when.day && <span class="feat__day">{when.day}</span>}
-                        <ArrowUpRight size={16} aria-hidden="true" />
+                        <ArrowUp size={16} aria-hidden="true" />
                         <span class="sr">{tidy(when.title)}</span>
                       </a>
                     )}
