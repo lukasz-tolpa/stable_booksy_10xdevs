@@ -462,7 +462,7 @@ export const HOW = {
       shot: shot("sloty"),
     },
     {
-      time: "dziś, 8:00",
+      time: "dziś, 08:00",
       role: "instructor",
       title: "Ośrodek przydziela konie.",
       text: "Na liście zapisów dnia przyjęte zapisy dostają konie — Anna dostaje Bellę. Ten sam koń nie trafi do dwóch osób w jednej godzinie.",
@@ -768,8 +768,8 @@ export const ART = {
     height: 937,
     phone: { name: "stajnia-noc-tel", widths: [640, 1280], width: 1280, height: 781 },
   },
-  /** Ośrodek rano: wyprowadzenie konia ze stajni — w „Dla kogo” pod wezwaniem właściciela, z godziną 8:00. */
-  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 956, moment: "dziś, 8:00" },
+  /** Ośrodek rano: wyprowadzenie konia ze stajni — w „Dla kogo” obok jeźdźca, jako 08:00 tego samego poranka. */
+  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 956, moment: "dziś, 08:00" },
   /** Jazda o 11:00 — w wierszu „Dla jeźdźca”. */
   rider: {
     name: "jezdziec-ujezdzalnia",

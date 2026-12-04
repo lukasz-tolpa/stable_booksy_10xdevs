@@ -267,11 +267,7 @@ const hasVisual = Astro.slots.has("visual");
                 )}
                 <slot name="visual" />
               </div>
-            ) : (
-              <svg class="ph__mark" viewBox={BRAND.mark} aria-hidden="true" focusable="false">
-                <use href="#goh-mark-light" />
-              </svg>
-            )
+            ) : null
           }
           {
             toc.length > 0 && (
@@ -531,7 +527,7 @@ const hasVisual = Astro.slots.has("visual");
           const hero = cta !== null && cta.getBoundingClientRect().bottom > nav;
           const near = pageCtas.some((el) => {
             const rect = el.getBoundingClientRect();
-            return rect.top < window.innerHeight && rect.bottom > nav;
+            return rect.top >= nav && rect.bottom <= window.innerHeight;
           });
           const box = peak?.getBoundingClientRect();
           const night = zones.some((zone) => {
@@ -781,11 +777,13 @@ const hasVisual = Astro.slots.has("visual");
     margin-top: clamp(1.5rem, 1.2rem + 1vw, 2.25rem);
   }
 
-  /* Znak konia: ozdoba, nie treść — na telefonie go nie ma, od 900 px stoi w prawych kolumnach.
-     Zrzut produktu w nagłówku tak samo: na telefonie pierwszy ekran to obietnica i wezwanie,
-     produkt pokazuje dzień niżej. */
-  .ph__mark,
+  /* Zrzut produktu w nagłówku: na telefonie pierwszy ekran to obietnica i wezwanie, produkt pokazuje dzień
+     niżej. Strony bez zrzutu nie dostają w zamian znaku konia — duży koń zostaje dla „Jazdy” i stopki. */
   .ph__visual {
+    display: none;
+  }
+  /* Nadtytuł strony powtarza okruszki i początek H1 — na każdej szerokości wystarczą tamte dwa. */
+  .ph__copy:has(.ph__kicker) .ph__label {
     display: none;
   }
 
@@ -845,26 +843,12 @@ const hasVisual = Astro.slots.has("visual");
     .ph__copy {
       grid-column: 1 / span 8;
     }
-    .ph__mark {
-      display: block;
-      grid-column: 9 / -1;
-      justify-self: end;
-      width: 100%;
-      max-width: 24rem;
-      height: auto;
-      aspect-ratio: 565 / 364;
-      margin-bottom: 0.5rem;
-    }
     /* Zrzut z telefonu blisko skali 1:1 (390 px), żeby dało się go przeczytać. */
     .ph__visual {
       display: block;
       grid-column: 9 / -1;
       justify-self: end;
       width: min(24.375rem, 100%);
-    }
-    /* Nadtytuł strony powtarza okruszki i początek H1 — od 900 px wystarczą tamte dwa. */
-    .ph__copy:has(.ph__kicker) .ph__label {
-      display: none;
     }
     .ph__visual :global(.pshot) {
       width: 100%;
@@ -1203,18 +1187,9 @@ const hasVisual = Astro.slots.has("visual");
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .ph__mark {
-      animation: ph-arrive var(--dur-slow) var(--ease) 0.08s both;
-    }
     /* Zrzut to największy element nagłówka: wjeżdża samym przesunięciem, widać go od pierwszej klatki. */
     .ph__visual {
       animation: ph-slide var(--dur-slow) var(--ease) 0.08s both;
-    }
-    @keyframes ph-arrive {
-      from {
-        opacity: 0;
-        transform: translateX(-1.5rem);
-      }
     }
     @keyframes ph-slide {
       from {

@@ -649,13 +649,11 @@ main.d .sec__label {
   gap: 2.5rem var(--gap);
   margin-top: var(--sp-block);
 }
-.price__name {
-  color: var(--primary-strong);
-}
+/* Cena w skali tarczy zegara: jedna liczba dnia więcej, nie największy tekst strony. */
 .price__amount {
   margin: 0.1em 0 0;
   font-family: var(--font-display);
-  font-size: var(--fs-giant);
+  font-size: var(--fs-face);
   font-weight: 800;
   line-height: 0.9;
   letter-spacing: -0.065em;
@@ -1031,11 +1029,8 @@ main.d .sec__label {
   .price {
     align-items: start;
   }
-  /* Cena i wezwanie stoją obok listy warunków, póki ta się przewija. */
   .price__main {
     grid-column: 1 / span 7;
-    position: sticky;
-    top: calc(var(--nav-h) + 2rem);
   }
   .price__detail {
     grid-column: 8 / -1;
@@ -1047,8 +1042,18 @@ main.d .sec__label {
   /* Druga kolumna treści wszystkich sekcji zaczyna się na tej samej linii (8. kolumna siatki). */
   .faq__head {
     grid-column: 1 / span 6;
-    position: sticky;
-    top: calc(var(--nav-h) + 2.5rem);
+  }
+  /* Cena i wezwanie stoją obok listy warunków, póki ta się przewija — tylko w dość wysokim oknie: w niskim
+     (albo przy dużym powiększeniu) wezwanie zostałoby przypięte pod dolną krawędzią ekranu. */
+  @media (height >= 720px) {
+    .price__main {
+      position: sticky;
+      top: calc(var(--nav-h) + 2rem);
+    }
+    .faq__head {
+      position: sticky;
+      top: calc(var(--nav-h) + 2.5rem);
+    }
   }
   .faq .faq__head {
     grid-column: 4 / -1;
@@ -1142,11 +1147,6 @@ main.d .sec__label {
   /* Nad hero w pasku stoi pełny znak, a wezwanie jest w hero; otwarte menu przywraca wezwanie do paska. */
   html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
     display: none;
-  }
-  /* Przy głównym wezwaniu z treści wezwanie w pasku gaśnie (zostaje jego miejsce) i wraca w otwartym menu. */
-  html[data-cta-near] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
-    opacity: 0;
-    visibility: hidden;
   }
 }
 /* 1000–1099 px: sześć pozycji, „Zaloguj się” i wezwanie w jednym rzędzie — ze znaku zostaje sam koń. */

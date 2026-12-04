@@ -686,17 +686,6 @@ const year = new Date().getFullYear();
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
               )}
-              <div class="who__fig">
-                <Art art={ART.stable} sizes="(width >= 900px) 40vw, 100vw" />
-                {stableArt && (
-                  <Link link={stableArt.link} class="feat__when">
-                    {stableArt.face && <span class="feat__day">{stableArt.day}</span>}
-                    <span class="feat__clock">{stableArt.face || stableArt.moment.time}</span>
-                    <ArrowUp size={16} aria-hidden="true" />
-                    <span class="sr">{tidy(stableArt.moment.title)}</span>
-                  </Link>
-                )}
-              </div>
             </div>
           )
         }
@@ -707,23 +696,28 @@ const year = new Date().getFullYear();
                 <h3 class="who__item-title">{tidy(item.title)}</h3>
                 <p class="who__item-text">{tidy(item.text)}</p>
                 {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
-                {item.id === ART.rider.audience && (
-                  <div class="who__fig who__fig--row">
-                    <Art art={ART.rider} sizes="(width >= 900px) 34vw, 100vw" />
-                    {riderArt && (
-                      <Link link={riderArt.link} class="feat__when">
-                        {riderArt.face && <span class="feat__day">{riderArt.day}</span>}
-                        <span class="feat__clock">{riderArt.face || riderArt.moment.time}</span>
-                        <ArrowUp size={16} aria-hidden="true" />
-                        <span class="sr">{tidy(riderArt.moment.title)}</span>
-                      </Link>
-                    )}
-                  </div>
-                )}
               </li>
             ))
           }
         </ul>
+        {
+          [
+            { art: ART.stable, step: stableArt, mod: "who__fig--morning" },
+            { art: ART.rider, step: riderArt, mod: "who__fig--rider" },
+          ].map(({ art, step, mod }) => (
+            <div class:list={["who__fig", mod]}>
+              <Art art={art} sizes="(width >= 900px) 36vw, 100vw" />
+              {step && (
+                <Link link={step.link} class="feat__when who__when">
+                  {step.face && <span class="feat__day">{step.day}</span>}
+                  <span class="feat__clock">{step.face || step.moment.time}</span>
+                  <ArrowUp size={16} aria-hidden="true" />
+                  <span class="who__when-title">{tidy(step.moment.title)}</span>
+                </Link>
+              )}
+            </div>
+          ))
+        }
       </div>
     </div>
   </section>
@@ -746,7 +740,7 @@ const year = new Date().getFullYear();
       </div>
       <div class="price">
         <div class="price__main">
-          <h3 class="label price__name">{plan.name}</h3>
+          <h3 class="sr">{plan.name}</h3>
           <p class="price__amount">{plan.price}</p>
           <p class="price__terms">
             <span>{plan.period}</span>
@@ -1334,7 +1328,7 @@ const year = new Date().getFullYear();
       flag(
         root,
         "data-cta-near",
-        geo.ctas.some(([top, bottom]) => y + geo.height > top && y + geo.nav < bottom),
+        geo.ctas.some(([top, bottom]) => top >= y + geo.nav && bottom <= y + geo.height),
       );
       const mark = y + geo.height * 0.4;
       let here = null;
@@ -1705,7 +1699,8 @@ const year = new Date().getFullYear();
   :global(html[data-hero] .pnav .pnav__cta:hover) {
     background: var(--primary-soft);
   }
-  /* To samo niżej: gdy na ekranie stoi główne wezwanie z treści, w pasku jest obrys (nocą jasny). */
+  /* To samo niżej: gdy na ekranie stoi całe główne wezwanie z treści, w pasku jest obrys (nocą jasny) —
+     na każdej szerokości; zawartość paska się nie zmienia, tylko nacisk. */
   :global(html[data-cta-near] .pnav .pnav__cta) {
     background: transparent;
     color: var(--primary-strong);
@@ -2141,14 +2136,14 @@ const year = new Date().getFullYear();
     contain-intrinsic-size: auto 3100px;
   }
   .sec#dla-kogo {
-    contain-intrinsic-size: auto 2300px;
+    contain-intrinsic-size: auto 2400px;
   }
   @media (width >= 900px) {
     .sec#funkcje {
       contain-intrinsic-size: auto 2700px;
     }
     .sec#dla-kogo {
-      contain-intrinsic-size: auto 1400px;
+      contain-intrinsic-size: auto 1450px;
     }
   }
   /* Sekcje na tym samym papierze dzieli linia nad nagłówkiem, w szerokości treści. Pole koloru znaczy w tej
@@ -2816,10 +2811,24 @@ const year = new Date().getFullYear();
     font-size: var(--fs-small);
     color: var(--muted);
   }
-  /* Ilustracje: ośrodek pod wezwaniem właściciela, jeździec w wierszu „Dla jeźdźca”. Tło ilustracji to
-     dokładnie papier strony, więc stoją bez ramki; pod każdą godzina momentu dnia, który pokazuje. */
+  /* Ilustracje: jeden poranek w dwóch obrazach pod listą — 08:00 ośrodek wyprowadza konia, 11:00 jazda.
+     Tło ilustracji to dokładnie papier strony, więc stoją bez ramki; pod każdą godzina i tytuł momentu
+     dnia, do którego prowadzi link — widać, dokąd zabierze. */
   .who__fig {
-    margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
+    margin-top: 0.5rem;
+  }
+  .who__when-title {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: 0.3rem;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--fg);
+  }
+  /* Smugi galopu wygasają w lewo jak smugi w znaku — bez twardego cięcia na krawędzi kadru. */
+  .who__fig--rider :global(img) {
+    mask-image: linear-gradient(90deg, transparent, var(--fg) 22%);
   }
   .who__fig :global(picture),
   .who__fig :global(img) {
@@ -2827,7 +2836,9 @@ const year = new Date().getFullYear();
     width: 100%;
     height: auto;
   }
+  /* Tytuł momentu pod godziną nie rozpycha kolumny godziny: strzałka stoi tuż przy cyfrach. */
   .who__fig .feat__when {
+    grid-template-columns: auto 1fr;
     margin-top: 0.75rem;
   }
   .who__item-title {
@@ -2840,13 +2851,11 @@ const year = new Date().getFullYear();
     gap: 2.5rem var(--gap);
     margin-top: var(--sp-block);
   }
-  .price__name {
-    color: var(--primary-strong);
-  }
+  /* Cena w skali tarczy zegara: jedna liczba dnia więcej, nie największy tekst strony. */
   .price__amount {
     margin: 0.1em 0 0;
     font-family: var(--font-display);
-    font-size: var(--fs-giant);
+    font-size: var(--fs-face);
     font-weight: 800;
     line-height: 0.9;
     letter-spacing: -0.065em;
@@ -3447,9 +3456,16 @@ const year = new Date().getFullYear();
     .who__lead {
       grid-column: 1 / span 6;
     }
-    /* Poranek ma szerokość kolumny jeźdźca (5 kolumn i 4 odstępy z 6 i 5) — oba konie w jednej skali. */
-    .who__lead .who__fig {
-      max-width: calc(100% * 5 / 6 - var(--gap) / 6);
+    /* Dwa obrazy poranka w jednym rzędzie: oba na 5 kolumnach (jedna skala koni) i oba stoją na dolnej
+       linii rzędu — ziemia i godziny na jednej wysokości, 08:00 po lewej, 11:00 po prawej. */
+    .who__fig {
+      align-self: end;
+    }
+    .who__fig--morning {
+      grid-column: 1 / span 5;
+    }
+    .who__fig--rider {
+      grid-column: 8 / -1;
     }
     .who__rest {
       grid-column: 8 / -1;
@@ -3460,8 +3476,6 @@ const year = new Date().getFullYear();
     }
     .price__main {
       grid-column: 1 / span 7;
-      position: sticky;
-      top: calc(var(--nav-h) + 2rem);
     }
     .price__detail {
       grid-column: 8 / -1;
@@ -3473,8 +3487,18 @@ const year = new Date().getFullYear();
     /* Druga kolumna treści wszystkich sekcji zaczyna się na tej samej linii (8. kolumna siatki). */
     .faq__head {
       grid-column: 1 / span 6;
-      position: sticky;
-      top: calc(var(--nav-h) + 2.5rem);
+    }
+    /* Cena z wezwaniem i nagłówek pytań stoją przy przewijanej kolumnie tylko w dość wysokim oknie: w niskim
+       (albo przy dużym powiększeniu) wezwanie zostałoby przypięte pod dolną krawędzią ekranu. */
+    @media (height >= 720px) {
+      .price__main {
+        position: sticky;
+        top: calc(var(--nav-h) + 2rem);
+      }
+      .faq__head {
+        position: sticky;
+        top: calc(var(--nav-h) + 2.5rem);
+      }
     }
     .faq .faq__head {
       grid-column: 4 / -1;
@@ -3484,8 +3508,13 @@ const year = new Date().getFullYear();
       grid-column: 8 / -1;
     }
 
+    /* Ostatni ekran to jeden obraz: zdanie, wezwanie i oświetlona stajnia mieszczą się razem w oknie. */
     .closing__row {
       align-items: first baseline;
+      margin-top: 2rem;
+    }
+    .closing :global(.closing__art) {
+      margin-top: 1.5rem;
     }
     .closing__text {
       grid-column: 1 / span 6;
@@ -3662,12 +3691,6 @@ const year = new Date().getFullYear();
     /* Otwarte menu nad hero: wezwanie wraca do paska, bo wezwanie z hero jest pod zasłoną. */
     :global(html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
       display: none;
-    }
-    /* Przy głównym wezwaniu z treści te same słowa w pasku byłyby powtórzeniem: wezwanie w pasku gaśnie
-       (zostaje jego miejsce, więc pasek się nie przestawia) i wraca w otwartym menu. */
-    :global(html[data-cta-near] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
-      opacity: 0;
-      visibility: hidden;
     }
   }
   :global(:where(html:has(main.d)) .pnav .pnav__cta) {
