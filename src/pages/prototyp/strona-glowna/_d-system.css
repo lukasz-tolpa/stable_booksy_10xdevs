@@ -758,6 +758,13 @@ main.d .sec__label {
   border-top: 1px solid var(--fg);
   scroll-margin-top: calc(var(--nav-h) + 1rem);
 }
+/* Poniżej 900 px odbiorcy stoją jeden pod drugim: listę otwiera linia w tuszu nad właścicielem, wiersze dzielą blade
+   linie — cztery linie w tuszu jedna pod drugą czytały się jak tabela (runda 42). */
+@media (width < 900px) {
+  .who__item {
+    border-top-color: var(--border-2);
+  }
+}
 /* Jeden stopień śródtytułu pod H3 funkcji: zasady, start, FAQ, odbiorcy i śródtytuły tekstu ciągłego. */
 .who__item-title {
   margin: 0;
@@ -887,6 +894,10 @@ main.d .sec__label {
 }
 .faq__item {
   border-top: 1px solid var(--border-2);
+}
+/* FAQ to lista pozycji: otwiera ją linia w tuszu, pytania dzielą blade linie (runda 42). */
+.faq__item:first-child {
+  border-top-color: var(--fg);
 }
 .faq__q {
   display: flex;
@@ -1414,6 +1425,17 @@ main.d .dl .dl__shot.pshot--whole {
   background: none;
   box-shadow: none;
 }
+/* Poniżej 900 px karta godziny (zrzut w całości) wypełnia kolumnę tekstu: margines aplikacji wokół karty chowa się
+   za obiema krawędziami figury, więc karta, wstęp nad nią i obraz pod nią mają te same krawędzie (prawa krawędź
+   karty stała ok. 30 px przed krawędzią kolumny — runda 42). */
+@media (width < 900px) {
+  main.d .dl .dl__shot.pshot--whole .pshot__view {
+    width: calc(100cqw * 390 / 357);
+    /* Kadr rośnie razem z widokiem — inaczej obcinałby dół karty. */
+    max-height: calc(100cqw * var(--shot-crop, 99) * 390 / 357);
+    margin-inline-start: calc(-16 / 357 * 100cqw);
+  }
+}
 /* Od 900 px karta godziny stoi przy prawej krawędzi treści, nad dachem obrazu, z wyraźnym odstępem (ok. 50–59 px
    do grzbietu) — jak na stronie głównej, tam też uzasadnienie (spad obrazu do krawędzi ekranu ustawia
    `_DayLine.astro`). */
@@ -1423,12 +1445,43 @@ main.d .dl .dl__shot.pshot--whole {
     z-index: 1;
     margin-left: auto;
   }
+  /* Widoczna karta (356 z 390 px zrzutu) wypełnia kolumny 9–12 siatki strony: lewa krawędź karty stoi na linii
+     trzeciego odbiorcy „Dla kogo” i kafla „Firma” w Kontakcie, a nie 8 px obok niej (runda 42). Kolumna kroku to
+     kolumny 6–12 (7 kolumn, 6 odstępów). Do 1099 px karta bierze kolumny 8–12 (linia pola nocy w hero) — cztery
+     kolumny zmniejszałyby zrzut poniżej 90% jego skali. */
+  main.d .dl .dl__shot.pshot--whole {
+    --span: calc((400% - 3 * var(--gap)) / 7);
+    width: calc(var(--span) * 390 / 357);
+    max-width: none;
+  }
+  @media (width < 1100px) {
+    main.d .dl .dl__shot.pshot--whole {
+      --span: calc((500% - 2 * var(--gap)) / 7);
+    }
+  }
   main.d .dl .dl__shot.pshot--whole .pshot__view {
     margin-inline-start: calc(16 / 390 * 100cqw);
   }
   main.d .dl .dl__shot.pshot--whole + .dl__art {
     margin-top: calc(3.25rem - 3.25vw);
   }
+}
+/* Cyfry godziny w linii dnia składają się jak przyklejony zegar strony głównej: każda cyfra w okienku 0,68 em,
+   dwukropek 0,28 em, interlinia 1 — „08:00” ma tę samą szerokość i ten sam odstęp do spisu momentów na obu stronach
+   (zwykły tekst z ciasnym światłem był o 3–4% węższy — runda 42). */
+main.d .dl__face:not(.dl__face--words) {
+  display: flex;
+  line-height: 1;
+  letter-spacing: 0;
+}
+main.d .dl__digit {
+  width: 0.68em;
+  text-align: center;
+}
+main.d .dl__colon {
+  width: 0.28em;
+  text-align: center;
+  transform: translate(-0.078em, -0.07em);
 }
 /* Kotwica momentu (spis, wiersze funkcji ze strony głównej) ląduje pod paskami: treść wiersza zaczyna się tam, gdzie
    przypięta godzina obok niej, a na telefonie pod rzędem „Na tej stronie”. */
@@ -1578,6 +1631,18 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
   gap: 0.6rem;
   padding-block: 1.4rem 1.75rem;
   border-top: 1px solid var(--fg);
+}
+/* Kafle jeden pod drugim (poniżej 700 px) albo w drugim wierszu (700–899 px): listę otwiera linia w tuszu, wiersze
+   dzielą blade linie — cztery linie w tuszu na wysokości ekranu telefonu czytały się jak tabela (runda 42). */
+@media (width < 700px) {
+  .tile + .tile {
+    border-top-color: var(--border-2);
+  }
+}
+@media (700px <= width < 900px) {
+  .tile:nth-child(n + 3) {
+    border-top-color: var(--border-2);
+  }
 }
 .tile__value {
   margin: 0;

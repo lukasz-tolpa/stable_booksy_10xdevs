@@ -828,11 +828,13 @@ const hasVisual = Astro.slots.has("visual");
     display: none;
   }
 
+  /* Spis to lista pozycji: otwiera go linia w tuszu, jak reguły, kroki startu, „Dla kogo” i kafle Kontaktu; wiersze
+     dzielą blade linie (runda 42). */
   .toc {
     display: grid;
     gap: 0.875rem;
     padding-top: clamp(1.25rem, 1rem + 1vw, 1.75rem);
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--fg);
   }
   .toc__title {
     margin: 0;
@@ -905,6 +907,10 @@ const hasVisual = Astro.slots.has("visual");
     .ph__grid:has(.toc):not(:has(.ph__visual)) .toc__list {
       grid-template-columns: minmax(0, 1fr);
       grid-auto-rows: 1fr;
+    }
+    /* Spis obok tytułu nie ma własnej linii nad podpisem — listę otwiera linia pierwszej pozycji, w tuszu. */
+    .ph__grid:has(.toc):not(:has(.ph__visual)) .toc__list > li:first-child :global(.toc__link:not(:hover)) {
+      border-top-color: var(--fg);
     }
     .ph__grid:has(.toc):not(:has(.ph__visual))::after {
       content: "";

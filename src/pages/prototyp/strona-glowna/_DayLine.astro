@@ -69,7 +69,18 @@ const lastNight = items.findLastIndex((item) => item.night);
             <div class="dl__side">
               <p class="dl__when">
                 {item.day && <span class="dl__day">{item.day}</span>}
-                <span class:list={["dl__face", !item.timed && "dl__face--words"]}>{item.face}</span>
+                <span class:list={["dl__face", !item.timed && "dl__face--words"]}>
+                  {item.timed
+                    ? [
+                        <span class="sr">{item.face}</span>,
+                        (item.face.match(/d|:/g) ?? []).map((char) => (
+                          <span class:list={[char === ":" ? "dl__colon" : "dl__digit"]} aria-hidden="true">
+                            {char}
+                          </span>
+                        )),
+                      ]
+                    : item.face}
+                </span>
               </p>
               {!item.peak && firstIndexed >= 0 && (
                 <nav
@@ -357,11 +368,11 @@ const lastNight = items.findLastIndex((item) => item.night);
       grid-column: 1 / span 5;
     }
     /* Godzina i spis momentów zostają przy swoim ekranie i obrazie, dopóki ich moment jest na ekranie — nieruchoma
-       wersja przyklejonego zegara strony głównej, na tej samej wysokości (rząd spisu treści chowa się nad linią
-       dnia). */
+       wersja przyklejonego zegara strony głównej, na tej samej wysokości: podpis dnia 2,5rem pod paskiem, jak
+       `--clock-top` strony głównej (rząd spisu treści chowa się nad linią dnia). */
     .dl__m:not(.dl__m--peak) .dl__side {
       position: sticky;
-      top: calc(var(--nav-h) + 3rem);
+      top: calc(var(--nav-h) + 2.5rem);
     }
     .dl__body {
       grid-column: 6 / -1;

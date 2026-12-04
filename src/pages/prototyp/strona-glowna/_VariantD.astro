@@ -2728,6 +2728,17 @@ const year = new Date().getFullYear();
       --pad: 24px;
     }
   }
+  /* Poniżej 900 px karta godziny (zrzut w całości) wypełnia kolumnę tekstu: margines aplikacji wokół karty chowa się
+     za obiema krawędziami figury, więc karta, wstęp nad nią i obraz pod nią mają te same krawędzie (prawa krawędź
+     karty stała ok. 30 px przed krawędzią kolumny — runda 42). */
+  @media (width < 900px) {
+    .step :global(.step__shot.pshot--whole .pshot__view) {
+      width: calc(100cqw * 390 / 357);
+      /* Kadr rośnie razem z widokiem — inaczej obcinałby dół karty. */
+      max-height: calc(100cqw * var(--shot-crop, 99) * 390 / 357);
+      margin-inline-start: calc(-16 / 357 * 100cqw);
+    }
+  }
   /* Od 900 px karta godziny (zrzut w całości) stoi przy prawej krawędzi treści, nad dachem obrazu: ekran nad
      podwórzem — o 10:15 karta „Nadchodzące” stoi nad telefonem Anny, o 8:00 nad stajennym z Bellą — a szczyt, który
      niesie światło godziny, zostaje wolny. Między kartą a dachem jest wyraźny odstęp: grzbiet dachu pod lewą
@@ -2740,6 +2751,20 @@ const year = new Date().getFullYear();
       position: relative;
       z-index: 1;
       margin-left: auto;
+    }
+    /* Widoczna karta (356 z 390 px zrzutu) wypełnia kolumny 9–12 siatki strony: lewa krawędź karty stoi na linii
+       trzeciego odbiorcy „Dla kogo” i kafla „Firma” w Kontakcie, a nie 8 px obok niej (runda 42). Kolumna kroku to
+       kolumny 6–12 (7 kolumn, 6 odstępów). Do 1099 px karta bierze kolumny 8–12 (linia pola nocy w hero) — cztery
+       kolumny zmniejszałyby zrzut poniżej 90% jego skali. */
+    .step :global(.step__shot.pshot--whole) {
+      --span: calc((400% - 3 * var(--gap)) / 7);
+      width: calc(var(--span) * 390 / 357);
+      max-width: none;
+    }
+    @media (width < 1100px) {
+      .step :global(.step__shot.pshot--whole) {
+        --span: calc((500% - 2 * var(--gap)) / 7);
+      }
     }
     /* Margines aplikacji wokół karty chowa się tu za prawą krawędzią figury, więc krawędź karty stoi na krawędzi treści. */
     .step :global(.step__shot.pshot--whole .pshot__view) {
@@ -3097,6 +3122,13 @@ const year = new Date().getFullYear();
     border-top: 1px solid var(--fg);
     scroll-margin-top: calc(var(--nav-h) + 1rem);
   }
+  /* Poniżej 900 px odbiorcy stoją jeden pod drugim: listę otwiera linia w tuszu nad właścicielem, wiersze dzielą blade
+     linie — cztery linie w tuszu jedna pod drugą czytały się jak tabela (runda 42). */
+  @media (width < 900px) {
+    .who__item {
+      border-top-color: var(--border-2);
+    }
+  }
   /* Godzina i tytuł odbiorcy w siatce, jak w wierszu właściciela: pole dotyku godziny chowa dopełnienie ujemnym
      marginesem, więc godzina wisi w tym samym odstępie pod linią (w wierszu tekstu stała 9 px niżej). */
   .who__head {
@@ -3263,6 +3295,10 @@ const year = new Date().getFullYear();
   }
   .faq__item {
     border-top: 1px solid var(--border-2);
+  }
+  /* FAQ to lista pozycji: otwiera ją linia w tuszu, pytania dzielą blade linie (runda 42). */
+  .faq__item:first-child {
+    border-top-color: var(--fg);
   }
   .faq__q {
     display: flex;
@@ -3617,15 +3653,14 @@ const year = new Date().getFullYear();
     .tick--night .tick__time {
       transition: opacity var(--dur-base) var(--ease);
     }
-    /* W dzień to przygaszony wiersz z krótką kreską i godzinami nocy z osi („20:00–07:00”): lista pokazuje,
-       gdzie w dniu wypada noc. */
-    .tick--night:not([data-show]) {
-      opacity: 0.6;
-    }
+    /* W dzień to wiersz z krótką, przygaszoną kreską i godzinami nocy z osi („20:00–07:00”): lista pokazuje,
+       gdzie w dniu wypada noc. Tekst zostaje w kolorze pomocniczym (kontrast ponad 4,5:1) — przygasa tylko kreska;
+       cały wiersz przy 60% krycia schodził do ok. 2,5:1 (runda 42). */
     .tick--night:not([data-show]) .tick__link {
       font-weight: 400;
     }
     .tick--night:not([data-show]) .tick__link::before {
+      opacity: 0.6;
       transform: scaleX(0.3125);
     }
     .tick--night .tick__link {
