@@ -913,26 +913,31 @@ const hasVisual = Astro.slots.has("visual");
       width: 100%;
       margin: 0;
     }
-    /* Kontakt: tytuł w kolumnach 1–7, kafle e-maila, telefonu i firmy od 8. kolumny jeden nad drugim — prawa połowa
-       nagłówka nie stoi pusta, a dolna linia kafli kończy się na linii wstępu. */
+    /* Kontakt: tytuł w kolumnach 1–8, pod nim e-mail, telefon i firma w jednym rzędzie na krawędziach 1, 5 i 9
+       (jak „Dla kogo”) — bez słupka kafli obok pustego pola pod tytułem. Ikona, etykieta i wartość trzech kafli
+       stoją w wierszach wspólnych. */
     .ph__grid:has(.ph__visual > .tiles) .ph__copy {
-      grid-column: 1 / span 7;
+      grid-column: 1 / span 8;
     }
-    /* Nadtytuł i górna linia kafli stoją na jednej linii na każdej szerokości (wyrównanie do dołu zostawiało przy
-       1100 px dziurę nad tytułem). */
     .ph__grid:has(.ph__visual > .tiles) {
       align-items: start;
     }
     .ph__visual.ph__visual:has(> .tiles) {
-      grid-column: 8 / -1;
+      grid-column: 1 / -1;
       justify-self: stretch;
       width: auto;
     }
     .ph__visual > :global(.tiles) {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .ph__visual > :global(.tiles) > :global(.tile) {
       grid-column: auto;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+    }
+    /* Adres e-mail mieści się w czterech kolumnach od 900 px. */
+    .ph__visual > :global(.tiles) :global(.tile__value) {
+      font-size: clamp(1.35rem, 0.8rem + 1.4vw, 2.125rem);
     }
     /* Nagłówek zamyka jedna linia w szerokości treści, w kolorze linii kafli, zaraz pod kaflami (ujemny margines
        zjada odstęp siatki): krótka linia pod samym telefonem urywała się w ósmej kolumnie, a pierwsza sekcja stała
