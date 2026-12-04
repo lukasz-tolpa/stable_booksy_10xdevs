@@ -1951,6 +1951,23 @@ const year = new Date().getFullYear();
       white-space: normal;
     }
   }
+  /* 1080–1279 px: konto („Zaloguj się” / „Mój panel”) stoi w pasku tuż przed wezwaniem, jak od 1280 px — logowanie
+     bez otwierania menu; w panelu „Menu” go wtedy nie ma. Poniżej 1080 px między sekcjami a wezwaniem nie ma na nie
+     miejsca, więc zostaje w panelu. */
+  @media (1080px <= width < 1280px) {
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__account.pnav__account) {
+      display: flex;
+      order: 2;
+      margin-left: auto;
+      font-size: 13.5px;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta) {
+      margin-left: 4px;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__extra > .pnav__link.pnav__link) {
+      display: none;
+    }
+  }
   @media (width < 430px) {
     /* W wąskim pasku obok wezwania mieści się sama ikona menu; słowo zostaje dla czytnika ekranu. */
     :global(:where(html:has(main.d)) .pnav .pnav__toggle-label) {
@@ -2681,7 +2698,7 @@ const year = new Date().getFullYear();
       max-width: none;
     }
   }
-  /* Obraz godziny pod ekranem kroku: o 8:00 stajenny wyprowadza z boksu konia, którego ośrodek właśnie przydzielił —
+  /* Obraz godziny pod ekranem kroku: o 8:00 stajenny prowadzi wzdłuż boksów konia, którego ośrodek właśnie przydzielił —
      ta sama stajnia, którą zamknięcie pokazuje nocą; o 10:15 Anna stoi przy osiodłanej Belli, tuż przed galopem
      „11:00 Jazda.”. W szerokości kolumny kroków, bez ramki: tło obrazu to papier strony. */
   .step :global(.step__art),

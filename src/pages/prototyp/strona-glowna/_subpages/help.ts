@@ -82,10 +82,9 @@ export const CONTACT = {
       href: OPERATOR.phone.href,
     },
     site: {
-      label: "Strona operatora",
+      label: "Strona",
       value: "devtosky.com",
       href: OPERATOR.url,
-      note: `Strona firmy ${OPERATOR.name}.`,
     },
     company: {
       label: "Firma",

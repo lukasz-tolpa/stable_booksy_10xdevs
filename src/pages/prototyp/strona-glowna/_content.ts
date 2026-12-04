@@ -778,7 +778,7 @@ export const ART = {
   },
   /** Ośrodek rano: ta sama stajnia co nocą, z tego samego miejsca (widok z ukosa, dwuspadowy dach, cztery boksy
       w tej samej kolejności), w niskim porannym słońcu: łuna na szczycie, długie cienie w prawo — stajenny
-      wyprowadza Bellę z pierwszego boksu. W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. Ten sam
+      prowadzi Bellę wzdłuż boksów (w pierwszym otwarta górna połówka drzwi). W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. Ten sam
       kadr co 10:15, więc dzień czyta się jak poklatkowe ujęcie jednego miejsca, a godzinę niesie światło. Budynek
       w leśnej zieleni pola nocy (nie w morskim modelu), Bella w jednej maści o każdej godzinie: kasztan, kremowa
       łata na zadzie, kremowa strzałka, ciemna grzywa i ogon. Na telefonie szczyt i dwa pierwsze boksy — postacie

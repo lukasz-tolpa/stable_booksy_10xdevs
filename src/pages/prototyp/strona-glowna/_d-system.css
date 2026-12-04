@@ -403,6 +403,23 @@ html:not(.js):where(:has(main.d)) .pnav {
     white-space: normal;
   }
 }
+/* 1080–1279 px: konto („Zaloguj się” / „Mój panel”) stoi w pasku tuż przed wezwaniem, jak od 1280 px — logowanie
+   bez otwierania menu; w panelu „Menu” go wtedy nie ma. Poniżej 1080 px między sekcjami a wezwaniem nie ma na nie
+   miejsca, więc zostaje w panelu. */
+@media (1080px <= width < 1280px) {
+  .js:where(:has(main.d)) .pnav.pnav .pnav__account.pnav__account {
+    display: flex;
+    order: 2;
+    margin-left: auto;
+    font-size: 13.5px;
+  }
+  .js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta {
+    margin-left: 4px;
+  }
+  .js:where(:has(main.d)) .pnav.pnav .pnav__extra > .pnav__link.pnav__link {
+    display: none;
+  }
+}
 /* Poniżej 900 px zrzut jest z telefonu: bez paska okna przeglądarki, zostaje karta z zaokrągleniem. */
 @media (width < 900px) {
   main.d .pshot--responsive .pshot__bar {
@@ -1529,6 +1546,19 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
   font-size: var(--fs-small);
   color: var(--muted);
 }
+.tile__note a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  text-underline-offset: 0.2em;
+  transition:
+    color var(--dur-fast),
+    text-decoration-color var(--dur-fast);
+}
+.tile__note a:hover {
+  color: var(--primary-strong);
+  text-decoration-color: currentColor;
+}
 @media (width >= 700px) {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1544,6 +1574,22 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
   }
   .tile:nth-child(even) {
     grid-column: 8 / -1;
+  }
+}
+/* Kafel sam w rzędzie (dane firmy) bierze całą szerokość: jego linia u góry kończy się tam, gdzie linia pod nim. */
+@media (width >= 700px) {
+  .tile.tile--wide {
+    grid-column: 1 / -1;
+  }
+}
+/* Od 900 px treść kafla stoi od czwartej kolumny, pod tytułem sekcji; linie zostają na całej szerokości. */
+@media (width >= 900px) {
+  .tile.tile--wide {
+    grid-template-columns: subgrid;
+    column-gap: var(--gap);
+  }
+  .tile--wide > * {
+    grid-column: 4 / -1;
   }
 }
 /* Linia pod nagłówkiem podstrony należy do sekcji pod nią, jak linia sekcji: pod nią krótki odstęp. */
