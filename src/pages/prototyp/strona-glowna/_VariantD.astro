@@ -1795,8 +1795,10 @@ const year = new Date().getFullYear();
       grid-row: 1;
       padding: 0 0 4.5rem 16%;
     }
+    /* Szerokość okna rośnie z ekranem tak, by przy telefonie mieściły się kolumna godzin i limity miejsc;
+       na szerokim ekranie dochodzi do skali 1:1 (zrzut ma 880 px). */
     .hero__frame--window {
-      width: clamp(30rem, 50vw, 60rem);
+      width: clamp(30rem, 50vw - 5rem, 55.125rem);
       margin-left: 0;
     }
     .hero__frame--phone {
@@ -3142,9 +3144,10 @@ const year = new Date().getFullYear();
     }
   }
   @media (width >= 900px) {
-    /* Telefon jeźdźca stoi na pierwszym planie i jest na tyle duży, że da się go czytać. */
+    /* Telefon jeźdźca stoi na pierwszym planie i jest na tyle duży, że da się go czytać.
+       Okno ośrodka zaczyna się tuż przy telefonie, więc kolumna godzin grafiku jest odsłonięta. */
     .hero__preview {
-      padding: 0 0 5rem 24%;
+      padding: 0 0 5rem calc(clamp(12.5rem, 19vw, 18rem) - 1.5rem);
     }
     .hero__frame--phone {
       width: clamp(12.5rem, 19vw, 18rem);
@@ -3152,6 +3155,17 @@ const year = new Date().getFullYear();
     .hero__frame--phone .stamp {
       width: max-content;
       max-width: min(26rem, 42vw);
+    }
+  }
+  @media (width >= 900px) {
+    /* Podpis okna łamie się w widocznej części okna — okno wychodzi za prawą krawędź ekranu. */
+    .hero__frame--window .stamp__title {
+      max-width: 14ch;
+    }
+  }
+  @media (900px <= width < 1100px) {
+    .hero__frame--window .stamp {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
