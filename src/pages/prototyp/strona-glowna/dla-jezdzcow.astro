@@ -1,0 +1,261 @@
+---
+// PROTOTYP — do wyrzucenia. Strona docelowa „Dla jeźdźców”: dzień jeźdźca, funkcje, jeździec i pensjonariusz, koszt i FAQ. Teksty: `./_subpages/audiences.ts`.
+import { ArrowRight, ArrowUp, Plus } from "lucide-react";
+import DayLine from "./_DayLine.astro";
+import DShell from "./_DShell.astro";
+import Link from "./_Link.astro";
+import Marked from "./_Marked.astro";
+import Shot from "./_Shot.astro";
+import { CTA, HERO, HOW, PLANNED, SITE_URL } from "./_content";
+import { momentWhen, pad, split, stops, tidy } from "./_subpages/shell";
+import { RIDERS as PAGE } from "./_subpages/audiences";
+
+const canonical = new URL(PLANNED.forRiders.href, SITE_URL).href;
+// Wiersz funkcji linkuje do momentu dnia Anny, w którym tę funkcję widać — jak na stronie głównej.
+const FEATURE_MOMENTS: Readonly<Record<string, string>> = { "zapis-na-jazde": "19:20", "przydzielony-kon": "10:15" };
+const featureRows = PAGE.features.items.map((f) => {
+  const moment = PAGE.day.moments.find((m) => m.time === FEATURE_MOMENTS[f.id]);
+  return { f, when: moment ? { ...momentWhen(moment), title: moment.title } : null };
+});
+const faqNode = {
+  "@type": "FAQPage",
+  "@id": `${canonical}#faq`,
+  inLanguage: "pl-PL",
+  mainEntity: PAGE.faq.items.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer },
+  })),
+};
+
+const day = split(PAGE.day.heading);
+const features = split(PAGE.features.heading);
+const roles = split(PAGE.roles.heading);
+const cost = split(PAGE.cost.heading);
+---
+
+<DShell
+  closingArt
+  page={PLANNED.forRiders}
+  title={PAGE.title}
+  description={PAGE.description}
+  heading={PAGE.heading}
+  label={PAGE.label}
+  lead={PAGE.lead}
+  toc={PAGE.toc}
+  localSections={{ how: `#${PAGE.ids.day}`, features: `#${PAGE.ids.features}`, faq: `#${PAGE.ids.faq}` }}
+  structuredData={[faqNode]}
+  closingCopy={PAGE.closing}
+  navCta={CTA.rider}
+  visualMoment={{
+    // Ekran Anny z „Twoim zapisem” na 11:00 pokazuje chwilę po przyjęciu zapisu: 19:40, jak na stronie głównej.
+    moment: HOW.moments.find((m) => m.time === "19:40"),
+    href: `#${PAGE.ids.day}`,
+  }}
+>
+  <Fragment slot="visual">
+    <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.6} shiftWide={0.17} cropWide={0.85} />
+  </Fragment>
+  <Fragment slot="actions">
+    <Link link={CTA.rider} primary class="btn btn--primary">
+      {CTA.rider.label}<ArrowRight size={18} aria-hidden="true" />
+    </Link>
+    <Link link={CTA.signIn} class="ulink" />
+  </Fragment>
+
+  <section id={PAGE.ids.day} class="sec" aria-labelledby="dzien-h">
+    <div class="container-page">
+      <div class="sec__head">
+        <p class="label sec__label">
+          <span class="sec__n">{pad(1)}</span>
+          <span>{PAGE.day.label}</span>
+        </p>
+        <div class="sec__titles">
+          <h2 id="dzien-h" class="h2">
+            {day.head && <span class="h2__kicker">{day.head}</span>}{" "}
+            <span class="h2__main">
+              {stops(day.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+            </span>
+          </h2>
+          <p class="lead">{tidy(PAGE.day.intro)}</p>
+        </div>
+      </div>
+    </div>
+    <DayLine moments={PAGE.day.moments} />
+  </section>
+
+  <section id={PAGE.ids.features} class="sec sec--ruled" aria-labelledby="funkcje-h">
+    <div class="container-page">
+      <div class="sec__head">
+        <p class="label sec__label">
+          <span class="sec__n">{pad(2)}</span>
+          <span>{PAGE.features.label}</span>
+        </p>
+        <div class="sec__titles">
+          <h2 id="funkcje-h" class="h2">
+            {features.head && <span class="h2__kicker">{features.head}</span>}{" "}
+            <span class="h2__main">
+              {stops(features.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+            </span>
+          </h2>
+          <p class="lead">{tidy(PAGE.features.intro)}</p>
+        </div>
+      </div>
+      <ol class="feat">
+        {
+          featureRows.map(({ f, when }, i) => (
+            <li id={f.id} class="feat__row">
+              <div class="feat__index">
+                <span class="feat__n">{`${pad(2)}.${String(i + 1)}`}</span>
+                {when && (
+                  <a href={`#${when.id}`} class="feat__when">
+                    <span class="feat__clock">{when.face}</span>
+                    {when.day && <span class="feat__day">{when.day}</span>}
+                    <ArrowUp size={16} aria-hidden="true" />
+                    <span class="sr">{tidy(when.title)}</span>
+                  </a>
+                )}
+              </div>
+              <h3 class="feat__title">{tidy(f.title)}</h3>
+              <div class="feat__body">
+                <p class="feat__summary">{tidy(f.summary)}</p>
+                <ul class="feat__points">
+                  {f.points.map((point) => (
+                    <li class="feat__point">{tidy(point)}</li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section id={PAGE.ids.roles} class="sec" aria-labelledby="role-h">
+    <div class="container-page">
+      <div class="sec__head">
+        <p class="label sec__label">
+          <span class="sec__n">{pad(3)}</span>
+          <span>{PAGE.roles.label}</span>
+        </p>
+        <div class="sec__titles">
+          <h2 id="role-h" class="h2">
+            {roles.head && <span class="h2__kicker">{roles.head}</span>}{" "}
+            <span class="h2__main">
+              {stops(roles.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+            </span>
+          </h2>
+          <p class="lead">{tidy(PAGE.roles.intro)}</p>
+        </div>
+      </div>
+      <div class="who who--pair">
+        <div class="who__lead">
+          <h3 class="who__title">{tidy(PAGE.roles.lead.title)}</h3>
+          <p class="who__text">{tidy(PAGE.roles.lead.text)}</p>
+          <Link link={PAGE.roles.lead.cta} primary class="btn btn--primary who__cta">
+            {PAGE.roles.lead.cta.label}<ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </div>
+        <ul class="who__rest">
+          {
+            PAGE.roles.rest.map((item) => (
+              <li class="who__item">
+                <h3 class="who__item-title">{tidy(item.title)}</h3>
+                <p class="who__item-text">{tidy(item.text)}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id={PAGE.ids.cost} class="sec sec--ruled" aria-labelledby="koszt-h">
+    <div class="container-page">
+      <div class="sec__head">
+        <p class="label sec__label">
+          <span class="sec__n">{pad(4)}</span>
+          <span>{PAGE.cost.label}</span>
+        </p>
+        <div class="sec__titles">
+          <h2 id="koszt-h" class="h2">
+            {cost.head && <span class="h2__kicker">{cost.head}</span>}{" "}
+            <span class="h2__main">
+              {stops(cost.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}
+            </span>
+          </h2>
+          <p class="lead">{tidy(PAGE.cost.intro)}</p>
+          <p class="lead lead--sm">
+            <Marked text={tidy(PAGE.cost.open)} />
+          </p>
+          <p class="lead lead--sm">
+            {PAGE.stablesNote.text}{" "}
+            <Link link={PLANNED.forStables} class="ulink">
+              {PAGE.stablesNote.link}<ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id={PAGE.ids.faq} class="sec faq" aria-labelledby="faq-h">
+    <div class="container-page faq__grid">
+      <div class="faq__head">
+        <p class="label sec__label">{PAGE.faq.label}</p>
+        <h2 id="faq-h" class="h2 h2--sm">{tidy(PAGE.faq.heading)}</h2>
+        <p class="lead lead--sm">{tidy(PAGE.faq.intro)}</p>
+      </div>
+      <div class="faq__list">
+        {
+          PAGE.faq.items.map((item, i) => (
+            <details class="faq__item" open={i === 0}>
+              <summary class="faq__q">
+                <h3 class="faq__title">{tidy(item.question)}</h3>
+                <span class="faq__icon">
+                  <Plus size={20} aria-hidden="true" />
+                </span>
+              </summary>
+              <p class="faq__a">
+                <Marked text={tidy(item.answer)} />
+              </p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+</DShell>
+
+<style>
+  /* Dwie perspektywy obok siebie, w równych wierszach na linii: jeździec (z wezwaniem) i pensjonariusz. */
+  .who--pair .who__rest {
+    display: grid;
+    border-bottom: 0;
+  }
+  .who--pair .who__item {
+    padding-block: 1.4rem 2rem;
+  }
+  .who--pair .who__item-title {
+    font-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.5rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .who--pair .who__item-text {
+    max-width: 44ch;
+    margin-top: 1rem;
+    font-size: inherit;
+    color: inherit;
+  }
+  @media (width >= 900px) {
+    .who--pair {
+      align-items: stretch;
+    }
+    .who--pair .who__rest {
+      grid-column: 7 / -1;
+    }
+  }
+</style>

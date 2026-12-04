@@ -1,0 +1,98 @@
+---
+// PROTOTYP — do wyrzucenia. Jeden link z `_content.ts` jako zwykłe `<a href>`.
+// Link do podstrony, której jeszcze nie ma (`planned`), dostaje `data-planned="<docelowy adres>"`
+// i widoczne oznaczenie; dopóki podstrony nie ma, prowadzi do kotwicy `fallback`, jeśli ją ma.
+// `class` i reszta atrybutów trafiają na `<a>`, więc style wariantu (scoped) działają na linku.
+// W wariancie D i na jego podstronach planowany adres prowadzi do podstrony prototypu (`_routes.ts`),
+// a na podstronie kotwica `#…` wraca na stronę główną D — chyba że link ma `local`.
+import { FOOTER, type SiteLink } from "./_content";
+import { PROTO_HOME, isCurrent, onSubpage, routesActive, subpageFor } from "./_routes";
+
+interface Props {
+  link: SiteLink;
+  /** Tekst linku inny niż `link.label` podaje się slotem. */
+  class?: string;
+  /**
+   * Oznaczenie linku planowanego: `badge` — dopisek „w przygotowaniu”, `dot` — kropka
+   * (ciasne miejsca, np. pasek nawigacji); opis dla czytnika ekranu jest zawsze.
+   */
+  marker?: "badge" | "dot";
+  /** `false` — wariant nie ma sekcji z kotwicą `fallback`, link prowadzi od razu do planowanego adresu. */
+  useFallback?: boolean;
+  /** Główne wezwanie strony („Załóż konto ośrodka”) — do policzenia w panelu SEO. */
+  primary?: boolean;
+  /** Kotwica `#…` wskazuje sekcję tej samej podstrony, a nie strony głównej. */
+  local?: boolean;
+}
+
+const {
+  link,
+  class: className,
+  marker = "badge",
+  useFallback = true,
+  primary = false,
+  local = false,
+  ...rest
+} = Astro.props;
+const subpage = routesActive(Astro.url) ? subpageFor(link.href) : null;
+const planned = Boolean(link.planned) && !subpage;
+const target = subpage ?? (planned && useFallback && link.fallback ? link.fallback : link.href);
+const href = target.startsWith("#") && !local && onSubpage(Astro.url) ? `${PROTO_HOME}${target}` : target;
+const current = subpage !== null && isCurrent(subpage, Astro.url);
+---
+
+<a
+  href={href}
+  class:list={[className]}
+  data-planned={planned ? link.href : undefined}
+  data-cta={primary ? "primary" : undefined}
+  aria-current={current ? "page" : undefined}
+  rel={link.external ? "noopener" : undefined}
+  {...rest}
+  ><slot>{link.label}</slot>{
+    planned && (
+      <span class:list={["proto-planned", `proto-planned--${marker}`]} title={`Podstrony ${link.href} jeszcze nie ma`}>
+        <span class="proto-planned__text">{FOOTER.plannedNote}</span>
+      </span>
+    )
+  }</a
+>
+
+<style>
+  /* Oznaczenie prototypu, nie element projektu: podstrona, do której prowadzi link, jeszcze nie istnieje. */
+  .proto-planned {
+    display: inline-block;
+    margin-left: 6px;
+    vertical-align: middle;
+    text-decoration: none;
+  }
+  .proto-planned--badge {
+    padding: 1px 7px;
+    border: 1px dashed var(--warn);
+    border-radius: 999px;
+    background: var(--warn-soft);
+    color: var(--warn-ink);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+  }
+  .proto-planned--dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--warn);
+  }
+  /* Przy kropce opis zostaje dla czytnika ekranu. */
+  .proto-planned--dot .proto-planned__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

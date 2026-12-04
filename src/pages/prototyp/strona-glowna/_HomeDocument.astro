@@ -1,0 +1,109 @@
+---
+/* eslint-disable astro/no-set-html-directive -- JSON-LD z naszych stałych; `jsonLd` zabezpiecza `</script>`. */
+// PROTOTYP — do wyrzucenia. Dokument strony głównej (`<head>` z SEO, przełącznik wariantów) wspólny
+// dla `index.astro` (warianty A–C) i `wariant-d.astro` (wariant D na własnej trasie).
+//
+// Strona nie używa `Layout.astro`: tamten buduje adres kanoniczny z `site` (dziś workers.dev)
+// i ze ścieżki trasy. Tu `<head>` wygląda tak, jak ma wyglądać pod https://getona.horse/ —
+// z jedną różnicą: trasa prototypu ma `noindex`.
+import "@/styles/global.css";
+import { PRODUCT_NAME } from "@/lib/brand";
+import { OG_IMAGE, jsonLd } from "@/lib/seo/home";
+import Fonts from "./_Fonts.astro";
+import PrototypeSwitcher from "./_PrototypeSwitcher.astro";
+import { HERO, SEO, SITE_URL, homeStructuredData } from "./_content";
+import { VARIANTS } from "./_routes";
+
+interface Props {
+  /** Klucz bieżącego wariantu: preloady obrazów hero D i stan przełącznika. */
+  variant: string;
+}
+
+const { variant } = Astro.props;
+const site = new URL(SITE_URL);
+const canonical = new URL("/", site).href;
+const imageUrl = new URL(OG_IMAGE.path, site).href;
+const structuredData = homeStructuredData(site);
+---
+
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{SEO.title}</title>
+    <meta name="description" content={SEO.description} />
+    <!-- Tylko trasa prototypu: produkcyjna strona główna tego znacznika nie ma. -->
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:site_name" content={PRODUCT_NAME} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={SEO.title} />
+    <meta property="og:description" content={SEO.description} />
+    <meta property="og:image" content={imageUrl} />
+    <meta property="og:image:width" content={String(OG_IMAGE.width)} />
+    <meta property="og:image:height" content={String(OG_IMAGE.height)} />
+    <meta property="og:image:alt" content={OG_IMAGE.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" is:inline set:html={jsonLd(structuredData)} />
+    <meta name="color-scheme" content="light" />
+    <!-- Menu mobilne zwija się dopiero, gdy działa JavaScript; bez niego jest rozwinięte (`_Navbar.astro`). -->
+    <script is:inline>
+      document.documentElement.classList.add("js");
+    </script>
+    <link rel="icon" type="image/png" href="/favicon.png" sizes="32x32" />
+    <link rel="icon" type="image/png" href="/icon-512.png" sizes="512x512" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {
+      /* Wariant D: zrzut grafiku w hero to LCP na telefonie, a w HTML-u stoi za arkuszem znaku (ok. 65 KB SVG),
+         więc skaner wstępny znajdował go dopiero po ~1,2 s. Wskazówka w <head> zaczyna pobieranie od razu. */
+      variant === "D" && (
+        <>
+          <link
+            rel="preload"
+            as="image"
+            href={HERO.preview.stable.phone.src}
+            media="(width < 900px)"
+            fetchpriority="high"
+          />
+          <link
+            rel="preload"
+            as="image"
+            href={HERO.preview.stable.desktop.src}
+            media="(width >= 900px)"
+            fetchpriority="high"
+          />
+        </>
+      )
+    }
+    <Fonts />
+  </head>
+  <body>
+    <slot />
+    {import.meta.env.DEV && <PrototypeSwitcher variants={VARIANTS} current={variant} />}
+  </body>
+</html>
+
+<style is:global>
+  /* To samo, co `Layout.astro` ustawia na dokumencie. */
+  html,
+  body {
+    margin: 0;
+    width: 100%;
+    min-height: 100%;
+  }
+  html {
+    background: var(--bg);
+  }
+  body {
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Kotwice nawigacji nie chowają nagłówka sekcji pod przyklejonym paskiem. */
+  main [id] {
+    scroll-margin-top: calc(var(--nav-h) + 16px);
+  }
+</style>

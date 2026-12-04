@@ -1,0 +1,1281 @@
+---
+/* eslint-disable astro/no-set-html-directive -- JSON-LD z naszych stałych; `jsonLd` zabezpiecza `</script>`. */
+/* eslint-disable astro/no-unused-css-selector -- `data-show` paska „Na tej stronie” dokłada skrypt. */
+// PROTOTYP — do wyrzucenia. Rama podstrony wariantu D: <head> z SEO (noindex, jak cała trasa
+// prototypu), wspólny pasek, nagłówek strony z okruszkami i spisem treści, slot na treść,
+// „Zobacz też”, zamknięcie i stopka. Klasy treści są wspólne ze stroną główną D (`_d-system.css`),
+// więc strona podana w slocie składa się z tych samych klocków: `.sec`, `.feat`, `.rules`, `.faq__*`…
+import "@/styles/global.css";
+import "./_d-system.css";
+import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
+import { PRODUCT_NAME } from "@/lib/brand";
+import { OG_IMAGE, jsonLd } from "@/lib/seo/home";
+import BrandSprite from "./_brand.svg";
+import Art from "./_Art.astro";
+import Fonts from "./_Fonts.astro";
+import Link from "./_Link.astro";
+import Marked from "./_Marked.astro";
+import Navbar from "./_Navbar.astro";
+import {
+  ART,
+  CLOSING,
+  CTA,
+  FOOTER,
+  HOW,
+  MAIN_ID,
+  NAV,
+  PLANNED,
+  SITE_URL,
+  type Moment,
+  type SectionKey,
+  type SiteLink,
+} from "./_content";
+import { PROTO_HOME, missingSubpages } from "./_routes";
+import { BRAND, SHELL, pad, split, stops, tidy } from "./_subpages/shell";
+
+interface Props {
+  /** Ta podstrona jako link z `_content.ts` (`PLANNED.*`): z niego adres kanoniczny i okruszki. */
+  page: SiteLink;
+  /** `<title>` — do ~60 znaków, fraza i marka. */
+  title: string;
+  /** Meta description — 140–160 znaków. */
+  description: string;
+  /** Jedyne H1 strony. „Kategoria: obietnica” dzieli się na nadtytuł i duży tytuł. */
+  heading: string;
+  /** Krótki napis nad H1 (mono, wersaliki). */
+  label?: string;
+  /** Akapit pod H1. */
+  lead?: string;
+  /** Spis treści: kotwice sekcji tej podstrony (`#…`). */
+  toc?: readonly SiteLink[];
+  /** Węzły JSON-LD tej strony (np. FAQPage) — dokładane do WebPage i BreadcrumbList. */
+  structuredData?: readonly Record<string, unknown>[];
+  /** Ciemne zamknięcie z wezwaniem — strony prawne go nie potrzebują. */
+  closing?: boolean;
+  /** Stajnia nocą na linii stopki — tylko strony, które opowiadają dzień (dla ośrodków, dla jeźdźców). */
+  closingArt?: boolean;
+  /** Pasek „Zobacz też” z pozostałymi podstronami. */
+  related?: boolean;
+  /** Zamknięcie innej strony niż ośrodkowa (np. jeźdźca): zdanie, główne wezwanie i odsyłacz pod nim. */
+  closingCopy?: { text: string; cta: SiteLink; aside: { lead: string; link: SiteLink } };
+  /** Wezwanie w pasku — strona jeźdźca zaprasza do konta jeźdźca, nie ośrodka. */
+  navCta?: SiteLink;
+  /** Moment dnia, do którego należy zrzut w nagłówku: jego godzina i tytuł stoją nad zrzutem jako link do dnia. */
+  visualMoment?: { moment?: Moment; href: string };
+  /** Sekcje strony głównej, które ta podstrona ma u siebie: pozycja paska prowadzi wtedy do kotwicy tutaj. */
+  localSections?: Readonly<Partial<Record<SectionKey, string>>>;
+  /** Strona błędu 404: bez adresu kanonicznego, `og:url` i JSON-LD — tego adresu nie ma. */
+  notFound?: boolean;
+}
+
+const {
+  page,
+  title,
+  description,
+  heading,
+  label,
+  lead,
+  toc = [],
+  structuredData = [],
+  closing = true,
+  closingArt = false,
+  related = true,
+  closingCopy = { text: CLOSING.text, cta: CLOSING.cta, aside: { lead: CLOSING.rider.lead, link: CLOSING.rider.link } },
+  navCta = NAV.cta,
+  visualMoment,
+  localSections = {},
+  notFound = false,
+} = Astro.props;
+
+// Podpis zrzutu: jak przy ekranach w hero strony głównej — dzień, godzina i tytuł momentu.
+// Dzień („wczoraj”, „dziś”) bierze się z ostatniego momentu osi dnia, który go podał.
+const stamp = (() => {
+  if (!visualMoment?.moment) return null;
+  let day: string | null = null;
+  for (const moment of HOW.moments) {
+    const comma = moment.time.indexOf(", ");
+    if (comma >= 0) day = moment.time.slice(0, comma);
+    if (moment === visualMoment.moment) {
+      const face = comma >= 0 ? moment.time.slice(comma + 2) : moment.time;
+      // Jak w scenie dnia: od 18:00 do 6:00 moment stoi na polu nocy.
+      const hour = Number.parseInt(face, 10);
+      const night = hour >= 18 || hour < 6;
+      return { day, face, title: moment.title, href: visualMoment.href, night };
+    }
+  }
+  return null;
+})();
+
+const site = new URL(SITE_URL);
+const home = new URL("/", site).href;
+const canonical = new URL(page.href, site).href;
+const imageUrl = new URL(OG_IMAGE.path, site).href;
+const graph = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${canonical}#webpage`,
+      url: canonical,
+      name: title,
+      description,
+      inLanguage: "pl-PL",
+      isPartOf: { "@id": `${home}#website` },
+      breadcrumb: { "@id": `${canonical}#breadcrumb` },
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${canonical}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: SHELL.homeCrumb, item: home },
+        { "@type": "ListItem", position: 2, name: page.label, item: canonical },
+      ],
+    },
+    ...structuredData,
+  ],
+};
+
+// Pasek jak na stronie głównej D: te same pozycje w tej samej kolejności, kotwice wracają na główną.
+const SECTIONS_ON_HOME: readonly SectionKey[] = [
+  "how",
+  "features",
+  "guarantees",
+  "audiences",
+  "pricing",
+  "start",
+  "faq",
+];
+const title_ = split(heading);
+const siblings = [PLANNED.forStables, PLANNED.forRiders, PLANNED.guide, PLANNED.contact].filter(
+  (link) => link.href !== page.href,
+);
+const year = new Date().getFullYear();
+const hasActions = Astro.slots.has("actions");
+/** Zrzut produktu w nagłówku zamiast znaku konia — na stronach o produkcie. */
+const hasVisual = Astro.slots.has("visual");
+---
+
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <!-- Tylko trasa prototypu: produkcyjna podstrona tego znacznika nie ma. -->
+    <meta name="robots" content="noindex, follow" />
+    {!notFound && <link rel="canonical" href={canonical} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:site_name" content={PRODUCT_NAME} />
+    {!notFound && <meta property="og:url" content={canonical} />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={imageUrl} />
+    <meta property="og:image:width" content={String(OG_IMAGE.width)} />
+    <meta property="og:image:height" content={String(OG_IMAGE.height)} />
+    <meta property="og:image:alt" content={OG_IMAGE.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {!notFound && <script type="application/ld+json" is:inline set:html={jsonLd(graph)} />}
+    <meta name="color-scheme" content="light" />
+    <script is:inline>
+      document.documentElement.classList.add("js");
+      // Strona otwiera się u góry: pasek bez tła od pierwszej klatki (skrypt na końcu strony to potwierdza).
+      document.documentElement.setAttribute("data-top", "");
+    </script>
+    {
+      hasActions && (
+        <script is:inline>
+          // Wezwanie z nagłówka strony jest na ekranie, więc w pasku jest obrysem (na telefonie znika).
+          document.documentElement.setAttribute("data-hero", "");
+        </script>
+      )
+    }
+    <link rel="icon" type="image/png" href="/favicon.png" sizes="32x32" />
+    <link rel="icon" type="image/png" href="/icon-512.png" sizes="512x512" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <Fonts />
+  </head>
+  <body>
+    <Navbar
+      sections={SECTIONS_ON_HOME}
+      cta="bar"
+      order="page"
+      home={PROTO_HOME}
+      action={navCta}
+      alternate={navCta.href === CTA.rider.href ? NAV.cta : CTA.rider}
+      local={localSections}
+      more={[PLANNED.guide, PLANNED.contact]}
+    >
+      <Fragment slot="brand">
+        <span class="sr">{NAV.home.label}</span>
+        <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true"
+          ><use class="brand__on-light" href="#goh-mark-light"></use><use class="brand__on-dark" href="#goh-mark"
+          ></use></svg
+        >
+        <svg class="brand brand--word" viewBox={BRAND.word} aria-hidden="true"
+          ><use class="brand__on-light" href="#goh-word-light"></use><use class="brand__on-dark" href="#goh-word"
+          ></use></svg
+        >
+      </Fragment>
+    </Navbar>
+    <BrandSprite class="brand-sprite" width="0" height="0" aria-hidden="true" />
+
+    <main id={MAIN_ID} class="d d--sub" tabindex="-1">
+      <header class="ph" aria-labelledby="ph-h">
+        <div class="container-page ph__grid">
+          <nav class="crumbs" aria-label={SHELL.crumbsLabel}>
+            <ol class="crumbs__list">
+              <li><a href={PROTO_HOME} class="crumbs__link">{SHELL.homeCrumb}</a></li>
+              <li><span aria-current="page">{page.label}</span></li>
+            </ol>
+          </nav>
+          <div class="ph__copy">
+            {label && <p class="label ph__label">{label}</p>}
+            <h1 id="ph-h" class="ph__title">
+              {title_.head && <span class="ph__kicker">{tidy(title_.head)}</span>}
+              {title_.head && " "}
+              <span class="ph__main"
+                >{
+                  stops(title_.tail).map((part) => [part.text, part.stop && <span class:list={[part.stop]}>.</span>])
+                }</span
+              >
+            </h1>
+            {
+              lead && (
+                <p class="ph__lead">
+                  <Marked text={tidy(lead)} />
+                </p>
+              )
+            }
+            {
+              hasActions && (
+                <div class="ph__actions">
+                  <slot name="actions" />
+                </div>
+              )
+            }
+          </div>
+          {
+            hasVisual ? (
+              <div class:list={["ph__visual", stamp?.night && "ph__visual--night"]}>
+                {stamp && (
+                  <a href={stamp.href} class="ph__stamp">
+                    {stamp.day && <span class="ph__stamp-day">{stamp.day}</span>}
+                    <span class="ph__stamp-face">{stamp.face}</span>
+                    <span class="ph__stamp-title">{tidy(stamp.title)}</span>
+                  </a>
+                )}
+                <slot name="visual" />
+              </div>
+            ) : null
+          }
+          {
+            toc.length > 0 && (
+              <nav class="toc" aria-label={SHELL.tocLabel}>
+                <p class="label toc__title">{SHELL.tocLabel}</p>
+                <ol class="toc__list">
+                  {toc.map((link, index) => (
+                    <li>
+                      <Link link={link} local class="toc__link">
+                        <span class="toc__n">{pad(index + 1)}</span>
+                        <span>{tidy(link.label)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )
+          }
+        </div>
+      </header>
+
+      {
+        toc.length > 0 && (
+          <div class="where" data-where inert>
+            <div class="container-page">
+              <button type="button" class="where__open" popovertarget="na-tej-stronie">
+                <span class="sr">{SHELL.tocLabel}: </span>
+                <span class="where__n" data-where-n>
+                  {pad(1)}
+                </span>
+                <span class="where__label" data-where-label>
+                  {toc[0]?.label}
+                </span>
+                <span class="where__toc label" aria-hidden="true">
+                  {SHELL.tocLabel}
+                </span>
+                <ChevronDown size={20} aria-hidden="true" className="where__chev" />
+              </button>
+            </div>
+            <div id="na-tej-stronie" class="wlist" popover data-where-list>
+              <p class="label wlist__title">{SHELL.tocLabel}</p>
+              <ol class="wlist__list">
+                {toc.map((link, index) => (
+                  <li>
+                    <Link link={link} local class="wlist__link">
+                      <span class="wlist__n">{pad(index + 1)}</span>
+                      <span class="wlist__label">{tidy(link.label)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )
+      }
+
+      <slot />
+
+      {
+        related && siblings.length > 0 && (
+          <nav class="next" aria-label={SHELL.relatedLabel}>
+            <div class="container-page">
+              <p class="label next__title">{SHELL.relatedLabel}</p>
+              <ul class="next__list">
+                {siblings.map((link) => (
+                  <li>
+                    <Link link={link} class="next__link">
+                      <span class="next__label">{tidy(link.label)}</span>
+                      <ArrowUpRight size={26} aria-hidden="true" className="next__arrow" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </nav>
+        )
+      }
+
+      {
+        closing && (
+          <section class="closing" data-zone="night" aria-labelledby="closing-h">
+            <div class="container-page">
+              <h2 id="closing-h" class="closing__title">
+                {stops(CLOSING.heading).map((part) => [
+                  part.text,
+                  part.stop && <span class:list={[part.stop]}>.</span>,
+                ])}
+              </h2>
+              <div class="closing__row">
+                <p class="closing__text">{tidy(closingCopy.text)}</p>
+                <div class="closing__actions">
+                  <Link link={closingCopy.cta} primary class="btn btn--light">
+                    {closingCopy.cta.label}
+                    <ArrowRight size={18} aria-hidden="true" />
+                  </Link>
+                  <p class="closing__rider">
+                    <span>{closingCopy.aside.lead}</span>
+                    <Link link={closingCopy.aside.link} class="ulink" />
+                  </p>
+                </div>
+              </div>
+              {closingArt && <Art art={ART.night} sizes="(width >= 75rem) 72rem, 100vw" class="closing__art" />}
+            </div>
+          </section>
+        )
+      }
+    </main>
+
+    <footer class="d foot" data-zone="night">
+      <div class="container-page">
+        <div class="foot__top">
+          <div class="foot__about">
+            <div class="foot__logo">
+              <span class="sr">{NAV.home.label}</span>
+              <svg class="brand brand--foot" viewBox={BRAND.lockup} aria-hidden="true"
+                ><use href="#goh-word"></use><use href="#goh-mark"></use></svg
+              >
+            </div>
+            <p class="foot__brand">{tidy(FOOTER.brand)}</p>
+          </div>
+          <nav class="foot__nav" aria-label={FOOTER.navLabel}>
+            {
+              FOOTER.columns.map((column) => (
+                <div class="foot__col">
+                  <p class="label foot__title">{column.title}</p>
+                  <ul class="foot__links">
+                    {column.links.map((link) => (
+                      <li>
+                        <Link link={link} marker="dot" class="foot__link" />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            }
+          </nav>
+        </div>
+        <div class="foot__legal">
+          <div class="foot__facts">
+            <p class="foot__line">{FOOTER.operator.line}</p>
+            {
+              FOOTER.operator.details.map((line) => (
+                <p class="foot__line">
+                  <Marked text={tidy(line)} />
+                </p>
+              ))
+            }
+            <Link link={FOOTER.operator.link} class="foot__link foot__link--inline" />
+            {
+              missingSubpages().length > 0 && (
+                <p class="foot__line foot__legend">
+                  <span class="foot__dot" aria-hidden="true" />
+                  <span>{FOOTER.plannedNote}</span>
+                </p>
+              )
+            }
+          </div>
+          <p class="foot__line foot__copy">{FOOTER.copyright(year)}</p>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      // Menu mobilne otwiera i zamyka skrypt paska; tu tylko domykanie, którego tam nie ma:
+      // dotknięcie poza paskiem, wyjście fokusem i przewinięcie strony.
+      (() => {
+        const toggle = document.querySelector("[data-nav-toggle]");
+        const header = toggle?.closest("[data-nav]");
+        if (!toggle || !header) return;
+        const isOpen = () => toggle.getAttribute("aria-expanded") === "true";
+        let openedAt = 0;
+        toggle.addEventListener("click", () => {
+          openedAt = window.scrollY;
+        });
+        document.addEventListener("pointerdown", (event) => {
+          if (isOpen() && event.target instanceof Node && !header.contains(event.target)) toggle.click();
+        });
+        header.addEventListener("focusout", (event) => {
+          if (isOpen() && event.relatedTarget instanceof Node && !header.contains(event.relatedTarget)) toggle.click();
+        });
+        // Dotknięcie przygaszonej strony tylko zamyka menu albo spis — nie klika tego, co leży pod zasłoną
+        // (zamykanie idzie na `pointerdown`, a `click` z tego samego dotknięcia trafiłby w stronę pod spodem).
+        // Kliknięcia ze skryptu (`toggle.click()` przy zamykaniu) przechodzą bez zmian.
+        let veiledTap = 0;
+        const openList = () => {
+          try {
+            return document.querySelector(":popover-open");
+          } catch {
+            return null;
+          }
+        };
+        document.addEventListener(
+          "pointerdown",
+          (event) => {
+            const target = event.target instanceof Element ? event.target : null;
+            const list = openList();
+            const menu = isOpen() && target !== null && !header.contains(target);
+            const page =
+              list !== null &&
+              target !== null &&
+              !list.contains(target) &&
+              !target.closest("[data-nav], [popovertarget]");
+            veiledTap = menu || page ? event.timeStamp : 0;
+          },
+          true,
+        );
+        document.addEventListener(
+          "pointercancel",
+          () => {
+            veiledTap = 0;
+          },
+          true,
+        );
+        document.addEventListener(
+          "click",
+          (event) => {
+            if (!event.isTrusted || veiledTap === 0 || event.timeStamp - veiledTap > 1000) return;
+            veiledTap = 0;
+            event.preventDefault();
+            event.stopPropagation();
+          },
+          true,
+        );
+
+        window.addEventListener(
+          "scroll",
+          () => {
+            if (!isOpen() || Math.abs(window.scrollY - openedAt) <= 48) return;
+            // Fokus nie może zostać w panelu, który znika.
+            const inside = header.contains(document.activeElement);
+            toggle.click();
+            if (inside) toggle.focus({ preventScroll: true });
+          },
+          { passive: true },
+        );
+      })();
+    </script>
+    <script is:inline>
+      // Pasek jak na stronie głównej: bez tła nad samą górą strony, a wezwanie w pasku jest obrysem,
+      // dopóki wezwanie z nagłówka strony nie zjedzie pod pasek.
+      (() => {
+        const root = document.documentElement;
+        const cta = document.querySelector(".ph__actions [data-cta='primary']");
+        const peak = document.querySelector(".dl__m--peak");
+        // Pola nocy (zamknięcie, stopka, pas 404): gdy któreś sięga dolnej krawędzi paska, pasek jest nocny.
+        const zones = [...document.querySelectorAll("[data-zone='night']")];
+        // Pozostałe główne wezwania w treści (przy sekcjach, w zamknięciu) — wezwanie z nagłówka ma `data-hero`.
+        const pageCtas = [...document.querySelectorAll("main [data-cta='primary']")].filter((el) => el !== cta);
+        let nav = 68;
+        let queued = false;
+        const measure = () => {
+          nav = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
+        };
+        const frame = () => {
+          queued = false;
+          // Najpierw odczyty, potem zapisy — bez wymuszonego układu w środku klatki.
+          const hero = cta !== null && cta.getBoundingClientRect().bottom > nav;
+          const near = pageCtas.some((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.top >= nav && rect.bottom <= window.innerHeight;
+          });
+          const box = peak?.getBoundingClientRect();
+          const night = zones.some((zone) => {
+            const rect = zone.getBoundingClientRect();
+            return rect.top <= nav && rect.bottom > nav;
+          });
+          root.toggleAttribute("data-top", window.scrollY < 8);
+          root.toggleAttribute("data-hero", hero);
+          // Główne wezwanie z treści na ekranie (pod „Dla kogo”, w cenniku, w zamknięciu): w pasku zostaje obrys, żeby nie stały dwa jednakowe pełne przyciski.
+          root.toggleAttribute("data-cta-near", near);
+          // Kulminacja linii dnia: koń w kolorze marki stoi na ekranie, więc znak w pasku gaśnie do tuszu.
+          if (box) root.toggleAttribute("data-peak", box.top < window.innerHeight * 0.6 && box.bottom > nav);
+          const tone = night ? "night" : "day";
+          if (root.dataset.tone !== tone) root.dataset.tone = tone;
+        };
+        const request = () => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(frame);
+        };
+        window.addEventListener("scroll", request, { passive: true });
+        window.addEventListener("resize", () => {
+          measure();
+          request();
+        });
+        measure();
+        frame();
+      })();
+    </script>
+    <script is:inline>
+      // Pasek „Na tej stronie”: gdy spis treści z nagłówka zjedzie z ekranu, spod paska nawigacji wyjeżdża
+      // drugi rząd z sekcją, którą właśnie czytasz; dotknięcie otwiera cały spis. Za ostatnią sekcją chowa się.
+      (() => {
+        const bar = document.querySelector("[data-where]");
+        const list = document.querySelector("[data-where-list]");
+        const toc = document.querySelector(".toc");
+        if (!bar || !list || !toc) return;
+        const links = [...list.querySelectorAll("a")];
+        const targets = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+        const heads = targets.map((target) => (target?.matches("h2") ? target : (target?.querySelector("h2") ?? null)));
+        const number = bar.querySelector("[data-where-n]");
+        const label = bar.querySelector("[data-where-label]");
+        const root = document.documentElement;
+        let queued = false;
+        let shown = null;
+        let current = -1;
+        let openedAt = 0;
+        list.addEventListener("beforetoggle", (event) => {
+          if (event.newState === "open") openedAt = window.scrollY;
+        });
+        // Skok do sekcji tej strony (ze spisu w nagłówku, z rzędu albo z paska).
+        let jumped = -1;
+        let jumpedAt = 0;
+        document.addEventListener("click", (event) => {
+          const link = event.target instanceof Element ? event.target.closest("a[href*='#']") : null;
+          if (!link || event.defaultPrevented || link.pathname !== window.location.pathname) return;
+          const id = decodeURIComponent(link.hash.slice(1));
+          const index = targets.findIndex((target) => target?.id === id);
+          if (index < 0) return;
+          jumped = index;
+          jumpedAt = performance.now();
+          request();
+        });
+        const frame = () => {
+          queued = false;
+          // Jak menu: przewinięcie strony o więcej niż 48 px zamyka spis.
+          if (list.matches(":popover-open") && Math.abs(window.scrollY - openedAt) > 48) list.hidePopover();
+          const nav = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
+          const under = nav + bar.offsetHeight;
+          // Sekcja wchodzi do rzędu, gdy jej nagłówek wejdzie pod rząd: rząd zmienia wtedy numer i nazwę, nie znika.
+          let at = -1;
+          targets.forEach((target, index) => {
+            const head = heads[index] ?? target;
+            if (head && head.getBoundingClientRect().top < under) at = index;
+          });
+          const last = targets.filter(Boolean).at(-1);
+          const past = last ? last.getBoundingClientRect().bottom < under : false;
+          // W kulminacji linii dnia rząd chowa się pod pasek, jak rząd zegara na stronie głównej: na ekranie
+          // zostaje sam tusz i koń.
+          const peak = root.hasAttribute("data-peak");
+          // Zaraz po skoku nagłówek celu stoi pod paskiem i sam nazywa sekcję: rząd czeka schowany, aż nagłówek wejdzie
+          // pod rząd (albo czytelnik wróci wyżej), więc nie powtarza nagłówka tuż nad nim.
+          if (jumped >= 0) {
+            const head = (heads[jumped] ?? targets[jumped])?.getBoundingClientRect();
+            const settled = performance.now() - jumpedAt > 1200;
+            if (!head || head.top < under || (settled && head.top > window.innerHeight)) jumped = -1;
+          }
+          const landing = jumped >= 0;
+          if (landing) at = jumped;
+          const show = toc.getBoundingClientRect().bottom < nav + 24 && at >= 0 && !past && !peak && !landing;
+          if (show !== shown) {
+            shown = show;
+            bar.toggleAttribute("data-show", show);
+            bar.inert = !show;
+            if (!show && list.matches(":popover-open")) list.hidePopover();
+          }
+          if (at >= 0 && at !== current) {
+            current = at;
+            number.textContent = links[at].querySelector(".wlist__n")?.textContent ?? "";
+            label.textContent = links[at].querySelector(".wlist__label")?.textContent ?? "";
+            links.forEach((link, index) => {
+              if (index === at) link.setAttribute("aria-current", "location");
+              else link.removeAttribute("aria-current");
+            });
+          }
+        };
+        const request = () => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(frame);
+        };
+        list.addEventListener("click", (event) => {
+          if (event.target instanceof Element && event.target.closest("a")) list.hidePopover();
+        });
+        window.addEventListener("scroll", request, { passive: true });
+        window.addEventListener("resize", request);
+        request();
+      })();
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  html,
+  body {
+    margin: 0;
+    width: 100%;
+    min-height: 100%;
+  }
+  html {
+    background: var(--bg);
+  }
+  body {
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  main [id] {
+    scroll-margin-top: calc(var(--nav-h) + 16px);
+  }
+</style>
+
+<style>
+  /* Nagłówek podstrony: ta sama typografia co hero strony głównej D, o stopień ciszej,
+     bo podstrona ma dłuższe H1. Duży znak konia stoi po prawej jak ilustracja. */
+  .ph {
+    position: relative;
+    overflow: clip;
+  }
+  /* Linia pod nagłówkiem stoi w polu treści, jak każda inna linia strony — nie od krawędzi do krawędzi. */
+  .ph__grid::after {
+    content: "";
+    grid-column: 1 / -1;
+    height: 1px;
+    margin-top: calc(var(--sp-block) - var(--ph-gap));
+    background: var(--border);
+  }
+  /* Ze spisem treści linię pod nagłówkiem dają już linie pozycji spisu — trzecia linia byłaby ramką. */
+  .ph__grid:has(.toc)::after {
+    content: none;
+  }
+  .ph__grid {
+    --ph-pad: clamp(1.25rem, 0.8rem + 1.5vw, 2rem);
+    --ph-gap: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    display: grid;
+    gap: var(--ph-gap) var(--gap);
+    padding-block: var(--ph-pad) 0;
+  }
+
+  .crumbs__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .crumbs__list li + li::before {
+    content: "/";
+    margin-right: 0.5rem;
+    color: var(--border-2);
+  }
+  .crumbs__link {
+    /* Pole dotyku 44 px bez zmiany wysokości wiersza: dopełnienie oddane ujemnym marginesem. */
+    display: inline-block;
+    padding-block: 0.75rem;
+    margin-block: -0.75rem;
+    color: var(--muted);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--muted) 40%, transparent);
+    text-underline-offset: 0.22em;
+    transition:
+      color var(--dur-fast),
+      text-decoration-color var(--dur-fast);
+  }
+  .crumbs__link:hover {
+    color: var(--fg);
+    text-decoration-color: currentColor;
+  }
+  .crumbs [aria-current] {
+    color: var(--fg);
+    font-weight: 500;
+  }
+
+  .ph__copy {
+    max-width: 62rem;
+  }
+  .ph__label {
+    margin-bottom: 1.25rem;
+    color: var(--primary);
+  }
+  .ph__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 0.7rem + 4.6vw, 5.75rem);
+    font-weight: 800;
+    line-height: 0.98;
+    letter-spacing: -0.05em;
+    word-spacing: var(--ws);
+  }
+  .ph__kicker {
+    display: block;
+    margin-bottom: 0.55em;
+    font-size: max(0.34em, 1.15rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    /* Odstęp słów liczony od rozmiaru nadtytułu — odziedziczony z tytułu byłby trzy razy za duży. */
+    word-spacing: var(--ws);
+    color: var(--primary);
+  }
+  .ph__main {
+    display: block;
+    text-wrap: balance;
+  }
+  .ph__lead {
+    max-width: 54ch;
+    margin: clamp(1.25rem, 0.9rem + 1.2vw, 2rem) 0 0;
+    font-size: clamp(1.075rem, 1rem + 0.4vw, 1.3rem);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .ph__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.75rem;
+    margin-top: clamp(1.5rem, 1.2rem + 1vw, 2.25rem);
+  }
+
+  /* Zrzut produktu w nagłówku: na telefonie pierwszy ekran to obietnica i wezwanie, produkt pokazuje dzień
+     niżej. Strony bez zrzutu nie dostają w zamian znaku konia — duży koń zostaje dla „Jazdy” i stopki. */
+  .ph__visual {
+    display: none;
+  }
+  /* Nadtytuł strony powtarza okruszki i początek H1 — na każdej szerokości wystarczą tamte dwa. */
+  .ph__copy:has(.ph__kicker) .ph__label {
+    display: none;
+  }
+
+  .toc {
+    display: grid;
+    gap: 0.875rem;
+    padding-top: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+    border-top: 1px solid var(--border);
+  }
+  .toc__title {
+    margin: 0;
+  }
+  /* Spis treści stoi na liniach jak lista godzin przy zegarze: numer w kroju zegara i nazwa sekcji. */
+  .toc__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 0 var(--gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: none;
+  }
+  .toc :global(.toc__link) {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.7rem 0;
+    border-top: 1px solid var(--border-2);
+    color: var(--fg);
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+    transition:
+      border-color var(--dur-fast),
+      color var(--dur-fast);
+  }
+  .toc :global(.toc__link:hover) {
+    border-top-color: var(--primary);
+    color: var(--primary-strong);
+  }
+  .toc__n {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--primary);
+  }
+
+  @media (width >= 900px) {
+    .ph__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      align-items: end;
+    }
+    .crumbs,
+    .toc {
+      grid-column: 1 / -1;
+    }
+    .ph__copy {
+      grid-column: 1 / span 8;
+    }
+    /* Nagłówek bez zrzutu nie zostawia pustej prawej połowy. Poradnik: spis treści stoi obok tytułu, od 8.
+       kolumny, jak spis w książce; linia pod nagłówkiem wraca, bo pozycje spisu nie leżą już pod tytułem. */
+    .ph__grid:has(.toc):not(:has(.ph__visual)) .ph__copy {
+      grid-column: 1 / span 7;
+    }
+    /* Spis i tytuł zaczynają się na jednej linii także wtedy, gdy spis jest wyższy od tytułu (1024 px). */
+    .ph__grid:has(.toc):not(:has(.ph__visual)) {
+      align-items: start;
+    }
+    .ph__grid:has(.toc):not(:has(.ph__visual)) .toc {
+      grid-column: 8 / -1;
+      align-self: stretch;
+      grid-template-rows: auto 1fr;
+      padding-top: 0.6rem;
+      border-top: 0;
+    }
+    /* Spis zaczyna się na linii nadtytułu i kończy na ostatnim wierszu wstępu: wiersze dzielą wysokość
+       nagłówka po równo, jak spis w książce. */
+    .ph__grid:has(.toc):not(:has(.ph__visual)) .toc__list {
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: 1fr;
+    }
+    .ph__grid:has(.toc):not(:has(.ph__visual))::after {
+      content: "";
+    }
+    /* Kontakt: działania stoją naprzeciw tytułu, od 9. kolumny — jak wezwanie w zamknięciu strony głównej:
+       „napisz albo zadzwoń” po lewej, e-mail i telefon po prawej, dolne krawędzie na jednej linii. */
+    .ph__grid:not(:has(.ph__visual, .toc)) .ph__copy:has(.ph__actions) {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      row-gap: 0;
+      align-items: end;
+      max-width: none;
+    }
+    .ph__grid:not(:has(.ph__visual, .toc)) .ph__copy:has(.ph__actions) > * {
+      grid-column: 1 / span 7;
+    }
+    .ph__grid:not(:has(.ph__visual, .toc)) .ph__copy:has(.ph__actions) > .ph__actions {
+      grid-column: 8 / -1;
+      grid-row: 1 / span 3;
+      flex-direction: column;
+      align-items: flex-start;
+      align-self: end;
+      gap: 1rem;
+      margin-top: 0;
+    }
+    /* Zrzut z telefonu blisko skali 1:1 (390 px), żeby dało się go przeczytać. */
+    .ph__visual {
+      position: relative;
+      display: block;
+      grid-column: 9 / -1;
+      justify-self: end;
+      width: min(24.375rem, 100%);
+    }
+    .ph__visual :global(.pshot) {
+      width: 100%;
+      margin: 0;
+    }
+    /* Moment nocny (19:00, 19:20) stoi na polu nocy jak pierwszy kadr strony głównej: od ósmej kolumny za prawą
+       krawędź ekranu, godzina w skali zegara, podpis w kroju nagłówków. Tło ma sam element (narzędzia kontrastu
+       widzą je pod podpisem); cień przycięty `clip-path` przedłuża je do krawędzi ekranu. */
+    .ph__grid:has(.ph__visual--night) .crumbs {
+      grid-column: 1 / span 7;
+      line-height: 1.5rem;
+    }
+    .ph__grid:has(.ph__visual--night) .ph__copy {
+      grid-column: 1 / span 7;
+      align-self: start;
+      /* Nadtytuł stoi na jednej linii z „WCZORAJ” — jak na stronie głównej. */
+      padding-top: 1.75rem;
+    }
+    .ph__visual--night {
+      grid-column: 8 / -1;
+      grid-row: 1 / span 2;
+      align-self: stretch;
+      /* Od dolnej krawędzi paska (górne dopełnienie siatki) do linii pod nagłówkiem (odstęp sekcji). */
+      margin-block: calc(-1 * var(--ph-pad)) calc(-1 * var(--sp-block));
+      justify-self: stretch;
+      display: flex;
+      flex-direction: column;
+      width: auto;
+      /* Górne wcięcie: dopełnienie siatki, wiersz okruszków, odstęp wierszy i wcięcie tekstu — moment na linii nadtytułu. */
+      padding: calc(var(--ph-pad) + 1.5rem + var(--ph-gap) + 1.75rem) 0 0 clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
+      background: var(--night);
+      box-shadow: 0 0 0 100vmax var(--night);
+      clip-path: inset(0 -100vmax 0 0);
+    }
+    /* Ze spisem treści pole kończy się na kresce spisu — ona jest dolną krawędzią nagłówka. */
+    .ph__grid:has(.toc) .ph__visual--night {
+      margin-bottom: calc(-1 * var(--ph-gap));
+    }
+    /* Cały kadr — godzina i zrzut — prowadzi do momentu w linii dnia: obraz, który wygląda na klikalny, jest klikalny. */
+    .ph__stamp::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+    /* Na dotyku linkiem jest tylko godzina z podpisem — stuknięcie w zrzut nie przewija strony. */
+    @media (hover: none) {
+      .ph__stamp::after {
+        content: none;
+      }
+    }
+    /* Telefon wychodzi spod dolnej krawędzi pola — jak okno na stronie głównej wychodzi za prawą krawędź
+       ekranu. Ramka ma wysokość kadru (`cropWide` w `_Shot` kończy go na linii wiersza zrzutu) i stoi na
+       dolnej krawędzi pola, więc pole ucina telefon na linii, nie w połowie karty. */
+    .ph__visual--night :global(.pshot) {
+      flex: none;
+      width: min(24.375rem, 100%);
+      margin-top: auto;
+      border-bottom-width: 0;
+      border-radius: 30px 30px 0 0;
+    }
+    .ph__visual--night .ph__stamp {
+      grid-template-columns: minmax(0, 1fr);
+      margin-bottom: 1.25rem;
+    }
+    .ph__visual--night .ph__stamp-face {
+      font-size: var(--fs-face);
+      letter-spacing: -0.05em;
+    }
+    .ph__visual--night .ph__stamp-title {
+      margin-top: 0.5rem;
+      font-family: var(--font-display);
+      font-size: clamp(1.05rem, 0.55rem + 0.8vw, 1.375rem);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      word-spacing: var(--ws);
+    }
+    .ph__visual--night .ph__stamp {
+      color: var(--on-night-muted);
+    }
+    .ph__visual--night .ph__stamp-face,
+    .ph__visual--night .ph__stamp-title,
+    .ph__visual--night .ph__stamp:hover .ph__stamp-title {
+      color: var(--on-night);
+    }
+    .ph__visual--night .ph__stamp:focus-visible {
+      outline-color: var(--accent-on-dark);
+    }
+  }
+
+  /* Podpis zrzutu w nagłówku: godzina momentu w kroju zegara, jak przy ekranach na stronie głównej. */
+  .ph__stamp {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 0.75rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .ph__stamp-day {
+    grid-column: 1 / -1;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .ph__stamp-face {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.1rem + 2.2vw, 3.25rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--fg);
+  }
+  .ph__stamp:hover .ph__stamp-title {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  /* Pasek „Na tej stronie”: drugi rząd paska nawigacji, jak rząd zegara na stronie głównej. Stoi poza
+     układem (bez przesunięć treści) i wyjeżdża spod paska samym przesunięciem. */
+  .where {
+    position: fixed;
+    top: var(--nav-h);
+    inset-inline: 0;
+    z-index: 40;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    transform: translateY(-100%);
+    visibility: hidden;
+    transition:
+      transform var(--dur-base) var(--ease),
+      visibility 0s linear var(--dur-base);
+  }
+  .where[data-show] {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform var(--dur-base) var(--ease),
+      visibility 0s;
+  }
+  .where__open {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .where__open:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -3px;
+  }
+  .where__n,
+  .wlist__n {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--primary);
+  }
+  .where__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Strzałka w kółku, jak w rzędzie zegara na stronie głównej: rząd czyta się jako przycisk. */
+  /* Przy otwartym spisie rząd nad nim pokazuje nazwę spisu: bieżąca sekcja stoi już w spisie, oznaczona
+     kreską, a spis nie powtarza swojej nazwy w nagłówku — wisi wprost na linii rzędu. */
+  .where__toc {
+    display: none;
+    flex: 1;
+    min-width: 0;
+  }
+  .where:has(.wlist:popover-open) .where__toc {
+    display: block;
+  }
+  .where:has(.wlist:popover-open) .wlist__title {
+    display: none;
+  }
+  /* Numer i nazwa bieżącej sekcji znikają z widoku, ale zostają w nazwie przycisku dla czytnika ekranu. */
+  .where:has(.wlist:popover-open) .where__n,
+  .where:has(.wlist:popover-open) .where__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .where:has(.wlist:popover-open) .wlist__list > li:first-child :global(.wlist__link) {
+    border-top-color: transparent;
+  }
+  .where__open :global(.where__chev) {
+    box-sizing: content-box;
+    flex: none;
+    padding: 7px;
+    border: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+    border-radius: 50%;
+    color: var(--muted);
+    transition: transform var(--dur-base) var(--ease);
+  }
+  .where:has(.wlist:popover-open) :global(.where__chev) {
+    transform: rotate(180deg);
+  }
+  /* Spis pod paskiem: na telefonie od krawędzi do krawędzi, od 900 px pod samym napisem, wyrównany do treści. */
+  .wlist {
+    --pad: 18px;
+  }
+  .wlist:popover-open {
+    position: fixed;
+    inset: calc(var(--nav-h) + 2.75rem + 1px) 0 auto;
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - var(--nav-h) - 2.75rem - 1px);
+    margin: 0;
+    padding: 0 0 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-bottom: 1px solid var(--border-2);
+    background: var(--bg);
+    box-shadow: var(--shadow-md);
+    color: var(--fg);
+  }
+  .wlist::backdrop {
+    background: color-mix(in oklab, var(--fg) 45%, transparent);
+    clip-path: inset(calc(var(--nav-h, 4.25rem) + 2.75rem + 1px) 0 0 0);
+  }
+  .wlist__title {
+    margin: 0;
+    padding: 0.875rem var(--pad) 0.625rem;
+  }
+  .wlist__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .wlist :global(.wlist__link) {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0.75rem var(--pad);
+    border-top: 1px solid var(--border);
+    color: var(--fg);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .wlist :global(.wlist__link:hover) {
+    color: var(--primary);
+  }
+  /* Bieżąca sekcja: kreska w kolorze tekstu, jak bieżący moment w spisie dnia na stronie głównej. */
+  .wlist :global(.wlist__link[aria-current]) {
+    box-shadow: inset 3px 0 0 currentColor;
+  }
+  .wlist :global(.wlist__link:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: -4px;
+  }
+  @media (width >= 640px) {
+    .wlist {
+      --pad: 24px;
+    }
+  }
+  @media (width >= 900px) {
+    /* Na szerokim pasku strzałka stoi tuż za nazwą sekcji, nie na drugim końcu ekranu. */
+    .where__open {
+      width: auto;
+      max-width: 100%;
+    }
+    .where__label {
+      flex: 0 1 auto;
+    }
+    .wlist:popover-open {
+      right: auto;
+      left: max(0px, calc((100% - var(--maxw)) / 2));
+      width: 30rem;
+      border: 1px solid var(--border-2);
+      border-top: 0;
+      border-radius: 0 0 var(--r-lg) var(--r-lg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .where,
+    .where[data-show] {
+      transition: none;
+    }
+  }
+
+  /* „Zobacz też”: pozostałe podstrony jako duże wiersze — wyraźny następny krok bez wracania na górę. */
+  .next {
+    padding-block: var(--sp-block);
+    border-top: 1px solid var(--border);
+  }
+  .next__title {
+    margin: 0 0 1.25rem;
+  }
+  .next__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--fg);
+  }
+  .next__list li {
+    border-top: 1px solid var(--fg);
+  }
+  .next :global(.next__link) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 4.5rem;
+    padding-block: 1rem;
+    color: var(--fg);
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    text-decoration: none;
+    transition: color var(--dur-fast);
+  }
+  .next :global(.next__link:hover) {
+    color: var(--primary);
+  }
+  .next :global(.next__arrow) {
+    flex: none;
+    color: currentColor;
+    transition: transform var(--dur-base) var(--ease);
+  }
+  .next :global(.next__link:hover .next__arrow),
+  .next :global(.next__link:focus-visible .next__arrow) {
+    transform: translate(0.25rem, -0.25rem);
+  }
+  @media (width >= 900px) {
+    .next__list {
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+      column-gap: var(--gap);
+    }
+    .next :global(.next__link) {
+      min-height: 7rem;
+      align-items: flex-end;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Zrzut to największy element nagłówka: wjeżdża samym przesunięciem, widać go od pierwszej klatki. */
+    .ph__visual {
+      animation: ph-slide var(--dur-slow) var(--ease) 0.08s both;
+    }
+    @keyframes ph-slide {
+      from {
+        transform: translateX(1.5rem);
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .next :global(.next__arrow) {
+      transition: none;
+    }
+  }
+</style>

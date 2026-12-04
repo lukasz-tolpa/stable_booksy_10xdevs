@@ -1,0 +1,1456 @@
+---
+// PROTOTYP — do wyrzucenia. Wariant A: produkt na pierwszym planie.
+// Hipoteza: właściciela ośrodka najszybciej przekonuje prawdziwy ekran produktu od razu
+// i produkt opisany jako zestaw funkcji. Kolejność: hero z podglądem → funkcje (siatka kart) →
+// jeden dzień (oś czasu ze zrzutami) → reguły (ciemny pas) → dla kogo → jak zacząć + cennik →
+// FAQ → zamknięcie → stopka. Wariant pomija sekcje ABOUT i PROBLEM.
+// Wszystkie słowa pochodzą z `_content.ts`; ten plik niczego nie dopisuje.
+import {
+  ArrowDown,
+  ArrowLeftRight,
+  BadgeCheck,
+  BarChart3,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  MousePointerClick,
+  Receipt,
+  ShieldCheck,
+  Warehouse,
+  type LucideIcon,
+} from "lucide-react";
+import Logo from "@/components/Logo.astro";
+import { ROLE_LABELS } from "@/lib/auth/constants";
+import Link from "./_Link.astro";
+import Marked from "./_Marked.astro";
+import Navbar from "./_Navbar.astro";
+import Shot from "./_Shot.astro";
+import {
+  AUDIENCES,
+  CLOSING,
+  CTA,
+  FAQ,
+  FEATURES,
+  FOOTER,
+  GUARANTEES,
+  HERO,
+  HOW,
+  MAIN_ID,
+  NAV,
+  PRICING,
+  SECTIONS,
+  START,
+  type Audience,
+  type Moment,
+  type SectionKey,
+  type SiteLink,
+} from "./_content";
+
+/** Sekcje, które ten wariant rysuje — w kolejności na stronie. */
+const RENDERED: readonly SectionKey[] = ["features", "how", "guarantees", "audiences", "start", "pricing", "faq"];
+
+/** Ikona funkcji po jej identyfikatorze z `FEATURES`. */
+const FEATURE_ICONS: Partial<Record<string, LucideIcon>> = {
+  "grafik-jazd": CalendarDays,
+  "zapisy-online": MousePointerClick,
+  "przydzial-koni": ArrowLeftRight,
+  rozliczenia: Receipt,
+  "pensjonat-dla-koni": Warehouse,
+  statystyki: BarChart3,
+};
+
+const moments: readonly Moment[] = HOW.moments;
+const audiences: readonly Audience[] = AUDIENCES.items;
+const plan = PRICING.plan;
+const year = new Date().getFullYear();
+
+/** Główne wezwanie strony — każde jego wystąpienie dostaje znacznik `primary`. */
+const isPrimary = (link: SiteLink): boolean => link.href === CTA.primary.href;
+---
+
+<Navbar sections={RENDERED} cta="menu" />
+
+<main id={MAIN_ID} class="page">
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="container-page hero__grid">
+      <div class="hero__copy">
+        <p class="eyebrow hero__eyebrow">{HERO.eyebrow}</p>
+        <h1 id="hero-h" class="hero__title">{HERO.h1}</h1>
+        <p class="hero__slogan">{HERO.slogan}</p>
+        <p class="hero__lead">{HERO.lead}</p>
+        <div class="hero__actions">
+          <Link link={HERO.cta} primary class="btn btn--primary hero__cta" />
+          <Link link={HERO.secondary} class="textlink hero__more">
+            {HERO.secondary.label}
+            <ArrowDown size={18} aria-hidden="true" />
+          </Link>
+        </div>
+        <p class="hero__price">
+          <span class="hero__price-ico"><BadgeCheck size={18} aria-hidden="true" /></span>
+          <span>{HERO.priceNote}</span>
+        </p>
+        <p class="hero__rider">
+          <span>{HERO.rider.lead}</span>
+          <Link link={HERO.rider.link} class="textlink textlink--rider" />
+        </p>
+      </div>
+      <div class="hero__preview">
+        <Shot shot={HERO.preview.stable} source="responsive" crop={1.1} cropWide={0.78} eager />
+        <div class="hero__phone">
+          <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.75} />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id={SECTIONS.features} class="section" aria-labelledby={`${SECTIONS.features}-h`}>
+    <div class="container-page">
+      <div class="head">
+        <h2 id={`${SECTIONS.features}-h`} class="head__title">{FEATURES.heading}</h2>
+        <p class="head__intro">{FEATURES.intro}</p>
+      </div>
+      <ul class="features">
+        {
+          FEATURES.items.map((feature) => {
+            const Icon = FEATURE_ICONS[feature.id] ?? Check;
+            return (
+              <li id={feature.id} class="card feature">
+                <span class="feature__icon">
+                  <Icon size={22} aria-hidden="true" />
+                </span>
+                <h3 class="feature__title">{feature.title}</h3>
+                <p class="feature__summary">{feature.summary}</p>
+                <ul class="checks feature__points">
+                  {feature.points.map((point) => (
+                    <li class="checks__item">
+                      <span class="checks__ico">
+                        <Check size={16} aria-hidden="true" />
+                      </span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section id={SECTIONS.how} class="section" aria-labelledby={`${SECTIONS.how}-h`}>
+    <div class="container-page">
+      <div class="head head--center">
+        <h2 id={`${SECTIONS.how}-h`} class="head__title">{HOW.heading}</h2>
+        <p class="head__intro">{HOW.intro}</p>
+      </div>
+      <ol class="timeline">
+        {
+          moments.map((moment) => (
+            <li class:list={["moment", `moment--${moment.role ?? "both"}`]}>
+              <div class="moment__copy">
+                <p class="moment__meta">
+                  <span class="moment__time mono-nums">{moment.time}</span>
+                  {moment.role && <span class="moment__role">{ROLE_LABELS[moment.role]}</span>}
+                </p>
+                <h3 class="moment__title">{moment.title}</h3>
+                {moment.text && <p class="moment__text">{moment.text}</p>}
+              </div>
+              {moment.shot && (
+                <div class="moment__media">
+                  <Shot shot={moment.shot} crop={1.3} cropWide={0.75} />
+                </div>
+              )}
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section id={SECTIONS.guarantees} class="band" aria-labelledby={`${SECTIONS.guarantees}-h`}>
+    <div class="container-page">
+      <div class="head">
+        <h2 id={`${SECTIONS.guarantees}-h`} class="head__title">{GUARANTEES.heading}</h2>
+        <p class="head__intro">{GUARANTEES.intro}</p>
+      </div>
+      <ul class="rules">
+        {
+          GUARANTEES.items.map((item) => (
+            <li class="rule">
+              <span class="rule__ico">
+                <ShieldCheck size={22} aria-hidden="true" />
+              </span>
+              <h3 class="rule__title">{item.title}</h3>
+              <p class="rule__text">{item.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section id={SECTIONS.audiences} class="section" aria-labelledby={`${SECTIONS.audiences}-h`}>
+    <div class="container-page">
+      <div class="head">
+        <h2 id={`${SECTIONS.audiences}-h`} class="head__title">{AUDIENCES.heading}</h2>
+        <p class="head__intro">{AUDIENCES.intro}</p>
+      </div>
+      <ul class="audiences">
+        {
+          audiences.map((item) => (
+            <li id={item.id} class:list={["card", "audience", item.cta && isPrimary(item.cta) && "audience--lead"]}>
+              <h3 class="audience__title">{item.title}</h3>
+              <p class="audience__text">{item.text}</p>
+              {(item.cta ?? item.more) && (
+                <div class="audience__links">
+                  {item.cta &&
+                    (isPrimary(item.cta) ? (
+                      <Link link={item.cta} primary class="btn btn--primary" />
+                    ) : (
+                      <Link link={item.cta} class="btn btn--rider" />
+                    ))}
+                  {item.more && <Link link={item.more} class="textlink" />}
+                </div>
+              )}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <div class="section">
+    <div class="container-page duo">
+      <section id={SECTIONS.start} class="start" aria-labelledby={`${SECTIONS.start}-h`}>
+        <h2 id={`${SECTIONS.start}-h`} class="head__title head__title--sm">{START.heading}</h2>
+        <ol class="steps">
+          {
+            START.steps.map((step, index) => (
+              <li class="step">
+                <span class="step__num mono-nums" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <div class="step__body">
+                  <h3 class="step__title">{step.title}</h3>
+                  <p class="step__text">{step.text}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+      </section>
+
+      <section id={SECTIONS.pricing} class="pricing" aria-labelledby={`${SECTIONS.pricing}-h`}>
+        <h2 id={`${SECTIONS.pricing}-h`} class="head__title head__title--sm">{PRICING.heading}</h2>
+        <p class="head__intro">{PRICING.intro}</p>
+        <div class="card plan">
+          <div class="plan__top">
+            <h3 class="plan__name">{plan.name}</h3>
+            <p class="plan__trial">{plan.trial}</p>
+          </div>
+          <div class="plan__price">
+            <p class="plan__amount mono-nums">{plan.price}</p>
+            <p class="plan__terms">
+              <span>{plan.period}</span>
+              <span>{plan.unit}</span>
+            </p>
+          </div>
+          <Link link={plan.cta} primary class="btn btn--primary plan__cta" />
+          <h4 class="plan__label">{plan.includesHeading}</h4>
+          <ul class="checks">
+            {
+              plan.includes.map((line) => (
+                <li class="checks__item">
+                  <span class="checks__ico">
+                    <Check size={16} aria-hidden="true" />
+                  </span>
+                  <span>{line}</span>
+                </li>
+              ))
+            }
+          </ul>
+          <h4 class="plan__label">{plan.openHeading}</h4>
+          <ul class="plan__open">
+            {
+              plan.open.map((line) => (
+                <li class="plan__open-item">
+                  <Marked text={line} />
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section id={SECTIONS.faq} class="section" aria-labelledby={`${SECTIONS.faq}-h`}>
+    <div class="container-narrow">
+      <div class="head">
+        <h2 id={`${SECTIONS.faq}-h`} class="head__title">{FAQ.heading}</h2>
+        <p class="head__intro">{FAQ.intro}</p>
+      </div>
+      <div class="faq">
+        {
+          FAQ.items.map((item, index) => (
+            <details class="faq__item" data-faq-item open={index === 0}>
+              <summary class="faq__summary">
+                <h3 class="faq__question" data-faq-question>
+                  {item.question}
+                </h3>
+                <span class="faq__ico">
+                  <ChevronDown size={18} aria-hidden="true" />
+                </span>
+              </summary>
+              <p class="faq__answer" data-faq-answer>
+                <Marked text={item.answer} />
+              </p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="closing" aria-labelledby="closing-h">
+    <div class="container-page">
+      <div class="closing__box">
+        <h2 id="closing-h" class="head__title closing__title">{CLOSING.heading}</h2>
+        <p class="closing__text">{CLOSING.text}</p>
+        <Link link={CLOSING.cta} primary class="btn btn--primary closing__cta" />
+        <p class="closing__rider">
+          <span>{CLOSING.rider.lead}</span>
+          <Link link={CLOSING.rider.link} class="textlink textlink--rider" />
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container-page">
+    <div class="footer__top">
+      <div class="footer__brand">
+        <Link link={NAV.home} class="footer__logo"><Logo surface="dark" /></Link>
+        <p class="footer__about">{FOOTER.brand}</p>
+      </div>
+      <nav class="footer__nav" aria-label={FOOTER.navLabel}>
+        {
+          FOOTER.columns.map((column) => (
+            <div class="footer__col">
+              <p class="footer__heading">{column.title}</p>
+              <ul class="footer__list">
+                {column.links.map((link) => (
+                  <li>
+                    <Link link={link} class="footer__link" />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </nav>
+    </div>
+    <div class="footer__bottom">
+      <div class="footer__operator">
+        <p class="footer__line">
+          <span>{FOOTER.operator.line}</span>
+          <Link link={FOOTER.operator.link} class="footer__link footer__link--inline" />
+        </p>
+        <ul class="footer__details">
+          {
+            FOOTER.operator.details.map((line) => (
+              <li>
+                <Marked text={line} />
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+      <p class="footer__copy mono-nums">{FOOTER.copyright(year)}</p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  /* ── Rytm strony: odstęp między sekcjami rośnie z szerokością okna ───── */
+  .page {
+    --gap: 64px;
+  }
+  .section {
+    padding-top: var(--gap);
+  }
+
+  /* ── Nagłówek sekcji ──────────────────────────────────────────────────── */
+  .head {
+    max-width: 860px;
+  }
+  .head__title {
+    margin: 0;
+    font-size: clamp(28px, 3.6vw, 46px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .head__title--sm {
+    font-size: clamp(27px, 3vw, 38px);
+  }
+  .head__intro {
+    margin: 16px 0 0;
+    max-width: 54ch;
+    font-size: 18px;
+    line-height: 1.5;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  /* ── Przyciski i linki ────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    padding: 12px 26px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s;
+  }
+  .btn--primary {
+    background: var(--primary);
+    color: var(--color-primary-foreground);
+    box-shadow: var(--shadow-sm);
+  }
+  .btn--primary:hover {
+    background: var(--primary-strong);
+  }
+  /* Kasztan to kolor jeźdźca: tylko jego wejście do aplikacji. */
+  .btn--rider {
+    background: var(--surface);
+    border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+    color: var(--accent-ink);
+  }
+  .btn--rider:hover {
+    background: var(--accent-soft);
+  }
+  .textlink {
+    display: inline-block;
+    padding-block: 11px;
+    font-weight: 600;
+    line-height: 22px;
+    color: var(--primary-strong);
+    text-decoration: underline;
+    text-decoration-color: var(--primary-tint);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+    transition: text-decoration-color 0.15s;
+  }
+  .textlink:hover {
+    text-decoration-color: currentColor;
+  }
+  .textlink--rider {
+    color: var(--accent-ink);
+    text-decoration-color: color-mix(in oklab, var(--accent) 35%, transparent);
+  }
+  .btn:focus-visible,
+  .textlink:focus-visible,
+  .faq__summary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* ── Karta i lista z haczykami ────────────────────────────────────────── */
+  .card {
+    min-width: 0;
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+  }
+  .checks {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .checks__item {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+  .checks__ico {
+    display: inline-flex;
+    margin-top: 3px;
+    color: var(--primary);
+  }
+
+  /* ── Hero: tekst, pod nim (od 1000 px obok) podgląd produktu ──────────── */
+  .hero {
+    padding-top: 40px;
+  }
+  .hero__grid {
+    display: grid;
+    gap: 44px;
+  }
+  .hero__copy {
+    min-width: 0;
+  }
+  .hero__eyebrow {
+    margin: 0;
+  }
+  .hero__title {
+    margin: 16px 0 0;
+    font-size: clamp(34px, 6.4vw, 54px);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .hero__slogan {
+    margin: 16px 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(20px, 2vw, 24px);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--primary);
+    text-wrap: balance;
+  }
+  .hero__lead {
+    margin: 14px 0 0;
+    max-width: 52ch;
+    font-size: 18px;
+    line-height: 1.55;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 24px;
+    margin-top: 28px;
+  }
+  .hero__cta {
+    width: 100%;
+  }
+  .hero__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .hero__price {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0 0;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--fg);
+  }
+  .hero__price-ico {
+    display: inline-flex;
+    flex: none;
+    margin-top: 2px;
+    color: var(--primary);
+  }
+  .hero__rider {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+    margin: 18px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    font-size: 15.5px;
+    color: var(--muted);
+  }
+
+  /* Poniżej 900 px ramka okna niesie zrzut „telefon”, więc nie rośnie ponad jego ostrość. */
+  .hero__preview {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    min-width: 0;
+    margin-inline: auto;
+  }
+  .hero__phone {
+    display: none;
+  }
+
+  /* ── Funkcje: siatka kart ─────────────────────────────────────────────── */
+  .features {
+    display: grid;
+    gap: 16px;
+    margin: 36px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .feature {
+    display: flex;
+    flex-direction: column;
+  }
+  .feature__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    justify-self: start;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--r);
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .feature__title {
+    margin: 18px 0 0;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .feature__summary {
+    margin: 10px 0 0;
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .feature__points {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Jeden dzień: oś czasu. Na telefonie szyna po lewej, od 900 px oś pośrodku ── */
+  .timeline {
+    position: relative;
+    display: grid;
+    gap: 48px;
+    margin: 40px 0 0;
+    padding: 0 0 0 24px;
+    border-left: 1px solid var(--border-2);
+    list-style: none;
+  }
+  .moment {
+    position: relative;
+    display: grid;
+    gap: 20px;
+    /* Element siatki nie zwęża się poniżej treści — bez tego zrzut rozpychałby stronę. */
+    min-width: 0;
+  }
+  /* Punkt na osi: kolor roli, obwódka w kolorze tła przerywa linię. */
+  .moment::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: -34px;
+    width: 19px;
+    height: 19px;
+    border: 4px solid var(--bg);
+    border-radius: 999px;
+    background: var(--primary);
+  }
+  .moment--rider::before {
+    background: var(--accent);
+  }
+  .moment__copy {
+    min-width: 0;
+  }
+  .moment__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0;
+  }
+  .moment__time {
+    font-size: 14.5px;
+    color: var(--muted);
+  }
+  /* Rola jest podpisana słowem; kolor tylko ją powtarza. */
+  .moment__role {
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .moment--rider .moment__role {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+  .moment__title {
+    margin: 12px 0 0;
+    font-size: clamp(22px, 2.1vw, 28px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .moment__text {
+    margin: 10px 0 0;
+    max-width: 44ch;
+    font-size: 17px;
+    line-height: 1.5;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  /* Moment wspólny — cel całego dnia: bez zrzutu, dużym krojem w kolorze głównym. */
+  .moment--both .moment__title {
+    margin-top: 4px;
+    font-size: clamp(64px, 10vw, 128px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    color: var(--primary);
+  }
+  .moment__media {
+    min-width: 0;
+    max-width: 420px;
+  }
+
+  /* ── Reguły: ciemny pas ───────────────────────────────────────────────── */
+  .band,
+  .footer {
+    --on-dark: var(--color-primary-foreground);
+    --on-dark-soft: color-mix(in oklab, var(--color-primary-foreground) 84%, transparent);
+    --on-dark-faint: color-mix(in oklab, var(--color-primary-foreground) 72%, transparent);
+    --on-dark-line: color-mix(in oklab, var(--color-primary-foreground) 20%, transparent);
+    background: var(--primary-strong);
+    color: var(--on-dark);
+  }
+  .band {
+    margin-top: var(--gap);
+    padding-block: 64px;
+  }
+  .band .head__intro {
+    color: var(--on-dark-soft);
+  }
+  .rules {
+    display: grid;
+    gap: 28px;
+    margin: 40px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rule {
+    min-width: 0;
+    padding-top: 20px;
+    border-top: 1px solid var(--on-dark-line);
+  }
+  .rule__ico {
+    display: inline-flex;
+    color: var(--on-dark-faint);
+  }
+  .rule__title {
+    margin: 12px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .rule__text {
+    margin: 8px 0 0;
+    max-width: 46ch;
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--on-dark-soft);
+    text-wrap: pretty;
+  }
+
+  /* ── Dla kogo: cztery karty ───────────────────────────────────────────── */
+  .audiences {
+    display: grid;
+    gap: 16px;
+    margin: 36px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .audience {
+    display: flex;
+    flex-direction: column;
+  }
+  /* Karta z głównym wezwaniem strony — pierwszy odbiorca. */
+  .audience--lead {
+    background: var(--primary-soft);
+    border-color: var(--primary-tint);
+  }
+  .audience__title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .audience__text {
+    margin: 10px 0 0;
+    max-width: 56ch;
+    font-size: 16.5px;
+    line-height: 1.55;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .audience--lead .audience__text {
+    color: var(--fg);
+  }
+  .audience__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 24px;
+    margin-top: auto;
+    padding-top: 22px;
+  }
+
+  /* ── Jak zacząć + cennik: dwie sekcje w jednej siatce ─────────────────── */
+  .duo {
+    display: grid;
+    gap: var(--gap);
+  }
+  .start,
+  .pricing {
+    min-width: 0;
+  }
+  .steps {
+    display: grid;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .step {
+    position: relative;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 16px;
+    padding-bottom: 28px;
+  }
+  .step:last-child {
+    padding-bottom: 0;
+  }
+  /* Linia łączy numer kroku z następnym. */
+  .step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    top: 52px;
+    bottom: 8px;
+    left: 21.5px;
+    width: 1px;
+    background: var(--border-2);
+  }
+  .step__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--primary-tint);
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .step__body {
+    min-width: 0;
+  }
+  .step__title {
+    margin: 9px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  .step__text {
+    margin: 6px 0 0;
+    max-width: 50ch;
+    font-size: 16.5px;
+    line-height: 1.55;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  .plan {
+    max-width: 560px;
+    margin-top: 28px;
+    border-color: var(--border-2);
+    box-shadow: var(--shadow-md);
+  }
+  .plan__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+  }
+  .plan__name {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .plan__trial {
+    margin: 0;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--success-soft);
+    color: var(--success-ink);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .plan__price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin-top: 20px;
+  }
+  .plan__amount {
+    margin: 0;
+    font-size: clamp(44px, 6vw, 60px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+    color: var(--fg);
+  }
+  .plan__terms {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .plan__cta {
+    width: 100%;
+    margin-top: 22px;
+  }
+  .plan__label {
+    margin: 26px 0 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  /* Warunki, których właściciel jeszcze nie potwierdził — znaczniki podświetla `Marked`. */
+  .plan__open {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: var(--r);
+    background: var(--surface-2);
+    list-style: none;
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .plan__open-item {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* ── FAQ: harmonijka na `<details>` ───────────────────────────────────── */
+  .faq {
+    margin-top: 32px;
+    border-top: 1px solid var(--border-2);
+  }
+  .faq__item {
+    border-bottom: 1px solid var(--border-2);
+  }
+  .faq__summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 18px;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    list-style: none;
+  }
+  .faq__summary::-webkit-details-marker {
+    display: none;
+  }
+  .faq__question {
+    min-width: 0;
+    margin: 0;
+    padding-top: 4px;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+    transition: color 0.15s;
+  }
+  .faq__summary:hover .faq__question {
+    color: var(--primary-strong);
+  }
+  .faq__ico {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border-2);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--primary-strong);
+  }
+  .faq__item[open] .faq__ico {
+    background: var(--primary-soft);
+    border-color: var(--primary-tint);
+    transform: rotate(180deg);
+  }
+  .faq__answer {
+    max-width: 58ch;
+    margin: 0;
+    padding-bottom: 22px;
+    font-size: 16.5px;
+    line-height: 1.6;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+
+  /* ── Zamknięcie: wyśrodkowane wezwanie ────────────────────────────────── */
+  .closing {
+    padding-block: var(--gap);
+  }
+  .closing__box {
+    display: grid;
+    justify-items: center;
+    padding: 48px 22px 36px;
+    border: 1px solid var(--primary-tint);
+    border-radius: var(--r-xl);
+    background: var(--primary-soft);
+    text-align: center;
+  }
+  .closing__title {
+    max-width: 20em;
+  }
+  .closing__text {
+    max-width: 46ch;
+    margin: 16px 0 0;
+    font-size: 18px;
+    line-height: 1.5;
+    color: var(--fg);
+    text-wrap: pretty;
+  }
+  .closing__cta {
+    width: 100%;
+    max-width: 340px;
+    margin-top: 28px;
+  }
+  .closing__rider {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 8px;
+    margin: 12px 0 0;
+    font-size: 15.5px;
+    color: var(--muted);
+  }
+
+  /* ── Stopka: ciemna; dolny zapas zostawia miejsce na pływający przełącznik prototypu ── */
+  .footer {
+    padding-block: 56px 96px;
+  }
+  .footer__top {
+    display: grid;
+    gap: 40px;
+  }
+  .footer__brand {
+    min-width: 0;
+  }
+  .footer__logo {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    border-radius: var(--r-sm);
+    font-size: 27px;
+  }
+  .footer__about {
+    max-width: 44ch;
+    margin: 12px 0 0;
+    font-size: 15.5px;
+    line-height: 1.55;
+    color: var(--on-dark-soft);
+    text-wrap: pretty;
+  }
+  .footer__nav {
+    display: grid;
+    gap: 28px 20px;
+  }
+  .footer__col {
+    min-width: 0;
+  }
+  .footer__heading {
+    margin: 0 0 4px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--on-dark-faint);
+  }
+  .footer__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .footer__link {
+    display: inline-block;
+    padding-block: 11px;
+    border-radius: var(--r-sm);
+    font-size: 15px;
+    line-height: 22px;
+    color: var(--on-dark);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    transition: color 0.15s;
+  }
+  .footer__link:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .footer__link--inline {
+    text-decoration: underline;
+    text-decoration-color: var(--on-dark-line);
+    text-underline-offset: 4px;
+  }
+  .footer__link--inline:hover {
+    text-decoration-color: currentColor;
+  }
+  .footer__logo:focus-visible,
+  .footer__link:focus-visible {
+    outline: 2px solid var(--on-dark);
+    outline-offset: 2px;
+  }
+  .footer__bottom {
+    display: grid;
+    gap: 16px;
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--on-dark-line);
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--on-dark-soft);
+  }
+  .footer__operator {
+    min-width: 0;
+  }
+  .footer__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    margin: 0;
+  }
+  .footer__details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .footer__copy {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--on-dark-faint);
+  }
+
+  /* ── Od 360 px: kolumny stopki parami ─────────────────────────────────── */
+  @media (width >= 360px) {
+    .footer__nav {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 32px 20px;
+    }
+  }
+
+  /* ── Od 480 px: przyciski nie muszą już zajmować całej szerokości ─────── */
+  @media (width >= 480px) {
+    .hero__cta {
+      width: auto;
+    }
+  }
+
+  /* ── Od 640 px ────────────────────────────────────────────────────────── */
+  @media (width >= 640px) {
+    .card {
+      padding: 26px;
+    }
+    /* Telefon jeźdźca zachodzi na dolny róg okna ośrodka. */
+    .hero__preview {
+      max-width: 548px;
+      padding: 0 128px 40px 0;
+    }
+    .hero__phone {
+      display: block;
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 196px;
+    }
+    .features {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    /* Ikona, tytuł, opis i lista stoją w kartach jednego rzędu na tych samych wysokościach. */
+    @supports (grid-template-rows: subgrid) {
+      .feature {
+        display: grid;
+        grid-template-rows: subgrid;
+        grid-row: span 4;
+        row-gap: 0;
+        align-content: start;
+      }
+    }
+    .rules {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 36px 28px;
+    }
+    .closing__box {
+      padding: 64px 40px 48px;
+    }
+    .faq__question {
+      font-size: 20px;
+    }
+    .faq__answer {
+      padding-right: 48px;
+    }
+  }
+
+  /* ── Od 800 px ────────────────────────────────────────────────────────── */
+  @media (width >= 800px) {
+    .audiences {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+    .footer__nav {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 32px 24px;
+    }
+    .footer__bottom {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+    }
+  }
+
+  /* ── Od 900 px: oś czasu pośrodku, tekst i zrzut po przeciwnych stronach ── */
+  @media (width >= 900px) {
+    .page {
+      --gap: 96px;
+    }
+    .head__intro {
+      font-size: 19px;
+    }
+    .head--center {
+      margin-inline: auto;
+      text-align: center;
+    }
+    .head--center .head__intro {
+      margin-inline: auto;
+    }
+    /* Od 900 px okno niesie zrzut „komputer”, więc może być szersze. */
+    .hero__preview {
+      max-width: 780px;
+      padding: 0 7% 44px 0;
+    }
+    .hero__phone {
+      width: 28%;
+    }
+    .timeline {
+      gap: 88px;
+      margin-top: 64px;
+      padding-left: 0;
+      border-left: 0;
+    }
+    .timeline::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      left: 50%;
+      width: 1px;
+      background: var(--border-2);
+    }
+    .moment {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0 clamp(56px, 7vw, 104px);
+      align-items: center;
+    }
+    .moment::before {
+      top: calc(50% - 9.5px);
+      left: calc(50% - 9px);
+    }
+    .moment__copy,
+    .moment__media {
+      grid-row: 1;
+    }
+    /* Ośrodek: zrzut po lewej, tekst po prawej. Jeździec odwrotnie, tekst dosunięty do osi. */
+    .moment--instructor .moment__copy {
+      grid-column: 2;
+    }
+    .moment--instructor .moment__media {
+      grid-column: 1;
+    }
+    .moment--rider .moment__copy {
+      grid-column: 1;
+      justify-self: end;
+      text-align: right;
+    }
+    .moment--rider .moment__meta {
+      justify-content: flex-end;
+    }
+    .moment--rider .moment__text {
+      margin-left: auto;
+    }
+    .moment--rider .moment__media {
+      grid-column: 2;
+    }
+    .moment__media {
+      max-width: none;
+    }
+    /* Moment wspólny stoi na osi; własne tło przerywa pod nim linię. */
+    .moment--both {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      padding-block: 28px;
+      background: var(--bg);
+      text-align: center;
+    }
+    .moment--both::before {
+      display: none;
+    }
+    .moment--both .moment__meta {
+      justify-content: center;
+    }
+    .band {
+      padding-block: 88px;
+    }
+    .rules {
+      margin-top: 56px;
+    }
+    .features,
+    .audiences {
+      margin-top: 52px;
+    }
+    .faq {
+      margin-top: 44px;
+    }
+    .closing__box {
+      padding: 88px 48px 68px;
+    }
+    .footer {
+      padding-block: 72px 96px;
+    }
+    .footer__link {
+      padding-block: 7px;
+    }
+  }
+
+  /* ── Od 1000 px: hero w dwóch kolumnach, funkcje i reguły w trzech ───── */
+  @media (width >= 1000px) {
+    .hero {
+      padding-top: 64px;
+    }
+    .hero__grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+      gap: 48px;
+      align-items: center;
+    }
+    .hero__title {
+      font-size: clamp(42px, 4.2vw, 54px);
+    }
+    .hero__lead {
+      font-size: 19px;
+    }
+    .hero__preview {
+      max-width: none;
+      margin-inline: 0;
+    }
+    .hero__phone {
+      width: 32%;
+    }
+    .features {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+    }
+    .rules {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 44px 32px;
+    }
+    .duo {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 64px;
+      align-items: start;
+    }
+    .plan {
+      padding: 32px;
+    }
+  }
+
+  /* Kroki są niższe od karty cennika — na wysokim oknie zostają w polu widzenia obok niej. */
+  @media (width >= 1000px) and (height >= 760px) {
+    .start {
+      position: sticky;
+      top: calc(var(--nav-h) + 32px);
+    }
+  }
+
+  /* ── Od 1200 px ───────────────────────────────────────────────────────── */
+  @media (width >= 1200px) {
+    .page {
+      --gap: 112px;
+    }
+    .hero {
+      padding-top: 80px;
+    }
+    .hero__grid {
+      gap: 64px;
+    }
+    .duo {
+      gap: 88px;
+    }
+    .footer__top {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr);
+      gap: 72px;
+    }
+  }
+</style>

@@ -1,0 +1,143 @@
+---
+// PROTOTYP — do wyrzucenia. Centrum pomocy: pierwsze kroki, funkcje i FAQ w grupach. Teksty: `./_subpages/help.ts`.
+import { ArrowRight, Plus } from "lucide-react";
+import DShell from "./_DShell.astro";
+import DocNav from "./_DocNav.astro";
+import Link from "./_Link.astro";
+import Marked from "./_Marked.astro";
+import Shot from "./_Shot.astro";
+import { CTA, PLANNED, SITE_URL } from "./_content";
+import { pad, split, stops, tidy } from "./_subpages/shell";
+import { GUIDE } from "./_subpages/help";
+
+const canonical = new URL(PLANNED.guide.href, SITE_URL).href;
+const faqNode = {
+  "@type": "FAQPage",
+  "@id": `${canonical}#faq`,
+  inLanguage: "pl-PL",
+  mainEntity: GUIDE.faqItems.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer },
+  })),
+};
+
+const startTitle = split(GUIDE.start.heading);
+const featuresTitle = split(GUIDE.features.heading);
+const featureLinks = GUIDE.features.items.map((f) => ({ label: f.title, href: `#${GUIDE.features.anchor(f.id)}` }));
+---
+
+<DShell
+  page={PLANNED.guide}
+  title={GUIDE.title}
+  description={GUIDE.description}
+  heading={GUIDE.heading}
+  label={GUIDE.label}
+  lead={GUIDE.lead}
+  toc={GUIDE.toc}
+  localSections={{ start: `#${GUIDE.ids.start}`, features: `#${GUIDE.ids.features}` }}
+  structuredData={[faqNode]}
+>
+  <section id={GUIDE.ids.start} class="sec" aria-labelledby="pierwsze-kroki-h">
+    <div class="container-page">
+      <div class="sec__head">
+        <p class="label sec__label"><span class="sec__n">{pad(1)}</span><span>{GUIDE.start.label}</span></p>
+        <div class="sec__titles">
+          <h2 id="pierwsze-kroki-h" class="h2">
+            {startTitle.head && <span class="h2__kicker">{startTitle.head}</span>}{" "}<span class="h2__main"
+              >{stops(startTitle.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}</span
+            >
+          </h2>
+          <p class="lead">{tidy(GUIDE.start.intro)}</p>
+        </div>
+      </div>
+      <ol class="start">
+        {
+          GUIDE.start.steps.map((step, i) => (
+            <li class="start__step">
+              <span class="start__n">{`${pad(1)}.${String(i + 1)}`}</span>
+              <h3 class="start__title">{tidy(step.title)}</h3>
+              <p class="start__text">{tidy(step.text)}</p>
+            </li>
+          ))
+        }
+      </ol>
+      <div class="start__cta">
+        <Link link={CTA.primary} primary class="btn btn--primary">
+          {CTA.primary.label}<ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      </div>
+    </div>
+  </section>
+
+  <section id={GUIDE.ids.features} class="sec sec--ruled sec--bleed" aria-labelledby="funkcje-h">
+    <div class="container-page">
+      <div class="sec__head">
+        <p class="label sec__label"><span class="sec__n">{pad(2)}</span><span>{GUIDE.features.label}</span></p>
+        <div class="sec__titles">
+          <h2 id="funkcje-h" class="h2">
+            {featuresTitle.head && <span class="h2__kicker">{featuresTitle.head}</span>}{" "}<span class="h2__main"
+              >{stops(featuresTitle.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}</span
+            >
+          </h2>
+          <p class="lead">{tidy(GUIDE.features.intro)}</p>
+        </div>
+      </div>
+      <div class="doc">
+        <DocNav id="spis-funkcji" label={GUIDE.features.navLabel} links={featureLinks} prefix={pad(2)} />
+        <div class="prose doc__body">
+          {
+            GUIDE.features.items.map((f) => (
+              <>
+                <h3 id={GUIDE.features.anchor(f.id)}>{tidy(f.title)}</h3>
+                {f.body.map((paragraph) => (
+                  <p>
+                    <Marked text={tidy(paragraph)} />
+                  </p>
+                ))}
+                {f.shot && <Shot shot={f.shot} crop={1.25} cropWide={0.72} class="doc__shot" />}
+              </>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="sec">
+    <div class="container-page">
+      {
+        GUIDE.groups.map((group, g) => (
+          <section id={group.id} class="qa-group faq__grid" aria-labelledby={`${group.id}-h`}>
+            <div class="faq__head">
+              <p class="label sec__label">
+                <span class="sec__n">{pad(g + 3)}</span>
+                <span>{GUIDE.groupLabel}</span>
+              </p>
+              <h2 id={`${group.id}-h`} class="h2 h2--sm">
+                {tidy(group.title)}
+              </h2>
+            </div>
+            <div class="faq__list">
+              {group.items.map((item, i) => (
+                <details class="faq__item" open={i === 0}>
+                  <summary class="faq__q">
+                    <h3 class="faq__title" id={GUIDE.questionAnchor(item.id)}>
+                      {tidy(item.question)}
+                    </h3>
+                    <span class="faq__icon">
+                      <Plus size={20} aria-hidden="true" />
+                    </span>
+                  </summary>
+                  <p class="faq__a">
+                    <Marked text={tidy(item.answer)} />
+                  </p>
+                </details>
+              ))}
+            </div>
+          </section>
+        ))
+      }
+    </div>
+  </div>
+</DShell>

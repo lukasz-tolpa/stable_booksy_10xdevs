@@ -1,0 +1,53 @@
+---
+// PROTOTYP — do wyrzucenia. Szkielet polityki prywatności: fakty o usłudze i widoczne luki do uzupełnienia przez prawnika. Teksty: `./_subpages/legal.ts`.
+import DShell from "./_DShell.astro";
+import DocNav from "./_DocNav.astro";
+import Marked from "./_Marked.astro";
+import { PLANNED } from "./_content";
+import { tidy } from "./_subpages/shell";
+import { PRIVACY } from "./_subpages/legal";
+---
+
+<DShell
+  page={PLANNED.privacy}
+  title={PRIVACY.title}
+  description={PRIVACY.description}
+  heading={PRIVACY.heading}
+  label={PRIVACY.label}
+  lead={PRIVACY.lead}
+  closing={false}
+>
+  <section class="sec" aria-label={PRIVACY.heading}>
+    <div class="container-page">
+      <div class="doc">
+        <DocNav id="spis-polityki" label={PRIVACY.tocLabel} links={PRIVACY.toc} />
+        <div class="prose doc__body">
+          {
+            PRIVACY.sections.map((section) => (
+              <>
+                <h2 id={section.id}>{tidy(section.title)}</h2>
+                {section.blocks.map((block) =>
+                  "h3" in block ? (
+                    <h3>{tidy(block.h3)}</h3>
+                  ) : "ul" in block ? (
+                    <ul>
+                      {block.ul.map((line) => (
+                        <li>
+                          <Marked text={tidy(line)} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>
+                      <Marked text={tidy(block.p)} />
+                    </p>
+                  ),
+                )}
+              </>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+</DShell>

@@ -1,0 +1,289 @@
+---
+// PROTOTYP — do wyrzucenia. Pływający przełącznik wariantów (`?variant=`) i panel „stan SEO”.
+// Montowany tylko w trybie dev (warunek stoi w `_HomeDocument.astro`), więc nie trafia do zbudowanej strony.
+// Panel czyta gotowy dokument: to, co pokazuje, jest tym, co dostał robot — niczego nie liczy z plików.
+import { PROTO_BASE } from "./_routes";
+
+interface Props {
+  variants: readonly { key: string; name: string }[];
+  current: string;
+}
+
+const { variants, current } = Astro.props;
+const index = Math.max(
+  0,
+  variants.findIndex((variant) => variant.key === current),
+);
+const at = (step: number): string => variants[(index + step + variants.length) % variants.length]?.key ?? current;
+const active = variants[index];
+---
+
+<div class="proto" data-proto-root>
+  <div class="proto__panel" id="proto-seo" data-proto-panel hidden></div>
+  <div class="proto__bar" role="group" aria-label="Prototyp: warianty strony głównej">
+    <a href={`${PROTO_BASE}?variant=${at(-1)}`} data-proto="prev" aria-label="Poprzedni wariant (strzałka w lewo)">‹</a>
+    <span class="proto__label">
+      <b>{active.key}</b>
+      <span class="proto__name">{active.name}</span>
+      <span class="proto__count">{index + 1}/{variants.length}</span>
+    </span>
+    <a href={`${PROTO_BASE}?variant=${at(1)}`} data-proto="next" aria-label="Następny wariant (strzałka w prawo)">›</a>
+    <button type="button" data-proto="seo" aria-expanded="false" aria-controls="proto-seo">SEO</button>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-proto-root]");
+    if (!root) return;
+
+    // ← i → przełączają wariant; nie przechwytujemy ich w polach formularzy.
+    document.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      )
+        return;
+      const key = event.key === "ArrowLeft" ? "prev" : event.key === "ArrowRight" ? "next" : null;
+      const link = key && root.querySelector(`[data-proto="${key}"]`);
+      if (link) link.click();
+    });
+
+    const panel = root.querySelector("[data-proto-panel]");
+    const toggle = root.querySelector('[data-proto="seo"]');
+    const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+    const outside = (element) => !root.contains(element);
+    const meta = (selector, attribute) => document.querySelector(selector)?.getAttribute(attribute) ?? "";
+
+    function state() {
+      const title = document.title;
+      const description = meta('meta[name="description"]', "content");
+      const headings = [...document.querySelectorAll("h1, h2, h3, h4")].filter(outside);
+      const main = document.querySelector("main");
+      const words = clean(main?.textContent).split(" ").filter(Boolean).length;
+
+      const graph = [...document.querySelectorAll('script[type="application/ld+json"]')].flatMap((script) => {
+        try {
+          const data = JSON.parse(script.textContent ?? "");
+          return Array.isArray(data["@graph"]) ? data["@graph"] : [data];
+        } catch {
+          return [{ "@type": "BŁĄD: niepoprawny JSON-LD" }];
+        }
+      });
+      const faqLd = graph
+        .filter((node) => node["@type"] === "FAQPage")
+        .flatMap((node) => node.mainEntity ?? [])
+        .map((item) => [clean(item.name), clean(item.acceptedAnswer?.text)]);
+      const faqDom = [...document.querySelectorAll("[data-faq-question]")].map((question) => {
+        const item = question.closest("[data-faq-item]");
+        return [clean(question.textContent), clean(item?.querySelector("[data-faq-answer]")?.textContent)];
+      });
+      const faqMatch = faqLd.length > 0 && JSON.stringify(faqLd) === JSON.stringify(faqDom);
+
+      const planned = new Map();
+      for (const link of document.querySelectorAll("a[data-planned]")) {
+        if (outside(link)) planned.set(link.getAttribute("data-planned"), clean(link.textContent));
+      }
+      const images = [...document.querySelectorAll("img")].filter(outside);
+      const badImages = images.filter(
+        (img) => !img.hasAttribute("alt") || !img.getAttribute("width") || !img.getAttribute("height"),
+      );
+      const todo = (clean(document.body.textContent).match(/\[DO POTWIERDZENIA[^\]]*\]/g) ?? []).length;
+
+      return {
+        title,
+        description,
+        headings,
+        words,
+        graph,
+        faqLd,
+        faqDom,
+        faqMatch,
+        planned,
+        images,
+        badImages,
+        todo,
+      };
+    }
+
+    function row(label, value, ok) {
+      const mark = ok === undefined ? "" : ok ? "✓ " : "✗ ";
+      return `<div class="proto__row"><dt>${label}</dt><dd>${mark}${value}</dd></div>`;
+    }
+    const escape = (text) =>
+      String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+
+    function render() {
+      const s = state();
+      const h1 = s.headings.filter((heading) => heading.tagName === "H1");
+      const count = (tag) => document.querySelectorAll(tag).length;
+      const outline = s.headings
+        .map((heading) => {
+          const level = Number(heading.tagName.slice(1));
+          return `<li style="padding-left:${(level - 1) * 14}px"><i>h${level}</i> ${escape(clean(heading.textContent))}</li>`;
+        })
+        .join("");
+      const planned = [...s.planned].map(([href, label]) => `${escape(label)} → ${escape(href)}`).join("<br>");
+
+      panel.innerHTML = `
+        <dl>
+          ${row("title", `${escape(s.title)} <i>(${s.title.length} zn.)</i>`, s.title.length <= 60)}
+          ${row("description", `${escape(s.description)} <i>(${s.description.length} zn.)</i>`, s.description.length >= 140 && s.description.length <= 160)}
+          ${row("canonical", escape(meta('link[rel="canonical"]', "href")))}
+          ${row("robots", escape(meta('meta[name="robots"]', "content")) || "—")}
+          ${row("lang", escape(document.documentElement.lang), document.documentElement.lang === "pl")}
+          ${row("og:title / og:image", `${escape(meta('meta[property="og:title"]', "content"))} · ${escape(meta('meta[property="og:image"]', "content"))}`)}
+          ${row("h1", `${h1.length} × ${h1.map((heading) => escape(clean(heading.textContent))).join(" | ")}`, h1.length === 1)}
+          ${row("nagłówki", `h2: ${s.headings.filter((h) => h.tagName === "H2").length}, h3: ${s.headings.filter((h) => h.tagName === "H3").length}, h4: ${s.headings.filter((h) => h.tagName === "H4").length}`)}
+          ${row("słów w &lt;main&gt;", String(s.words))}
+          ${row("punkty orientacyjne", `header ${count("body > header")}, nav ${count("nav")}, main ${count("body > main")}, footer ${count("body > footer")}`, count("body > header") === 1 && count("body > main") === 1 && count("body > footer") === 1)}
+          ${row("JSON-LD", escape(s.graph.map((node) => node["@type"]).join(", ")))}
+          ${row("FAQ: JSON-LD = widoczna treść", `${s.faqLd.length} w JSON-LD, ${s.faqDom.length} na stronie`, s.faqMatch)}
+          ${row("obrazy", `${s.images.length}, bez alt/wymiarów: ${s.badImages.length}`, s.badImages.length === 0)}
+          ${row("[DO POTWIERDZENIA]", String(s.todo))}
+          ${row("linki do stron planowanych", planned || "—")}
+        </dl>
+        <p class="proto__outline-title">Konspekt nagłówków</p>
+        <ol class="proto__outline">${outline}</ol>`;
+    }
+
+    toggle?.addEventListener("click", () => {
+      const open = panel.hasAttribute("hidden");
+      if (open) render();
+      panel.toggleAttribute("hidden", !open);
+      toggle.setAttribute("aria-expanded", String(open));
+    });
+  })();
+</script>
+
+<style is:global>
+  /* Chrom prototypu: ciemna pigułka, żeby nie udawała części ocenianego projektu. */
+  .proto {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 1000;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .proto__bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 5px 6px;
+    border-radius: 999px;
+    background: var(--fg);
+    color: var(--surface);
+    box-shadow: var(--shadow-md);
+    white-space: nowrap;
+  }
+  .proto__bar a,
+  .proto__bar button {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .proto__bar button {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    border: 1px solid var(--muted);
+  }
+  .proto__bar a:hover,
+  .proto__bar button:hover,
+  .proto__bar button[aria-expanded="true"] {
+    background: var(--muted);
+  }
+  .proto__bar a:focus-visible,
+  .proto__bar button:focus-visible {
+    outline: 2px solid var(--accent-on-dark);
+    outline-offset: 2px;
+  }
+  .proto__label {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+  .proto__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .proto__count {
+    color: var(--border-2);
+  }
+  @media (width < 560px) {
+    .proto__name {
+      display: none;
+    }
+  }
+  .proto__panel {
+    width: min(720px, calc(100vw - 16px));
+    max-height: min(70vh, 640px);
+    overflow: auto;
+    padding: 14px 16px;
+    border-radius: var(--r-lg);
+    background: var(--fg);
+    color: var(--surface);
+    box-shadow: var(--shadow-md);
+    font-size: 12.5px;
+  }
+  .proto__panel dl {
+    margin: 0;
+    display: grid;
+    gap: 6px;
+  }
+  .proto__row {
+    display: grid;
+    grid-template-columns: 190px 1fr;
+    gap: 10px;
+  }
+  .proto__row dt {
+    color: var(--border-2);
+  }
+  .proto__row dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .proto__panel i {
+    font-style: normal;
+    color: var(--border-2);
+  }
+  .proto__outline-title {
+    margin: 14px 0 6px;
+    color: var(--border-2);
+  }
+  .proto__outline {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 3px;
+  }
+  @media (width < 560px) {
+    .proto__row {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+  }
+</style>

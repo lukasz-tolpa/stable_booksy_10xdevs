@@ -1,0 +1,12 @@
+---
+// PROTOTYP — do wyrzucenia. Strona główna wariantu D na własnej trasie: `index.astro` przepisuje na nią
+// `?variant=D` (`Astro.rewrite`, adres w przeglądarce się nie zmienia). Osobny plik, bo Astro dołącza
+// do trasy CSS wszystkich komponentów, które ta może zaimportować: z `index.astro` wariant D ciągnął
+// ok. 54 KB stylów A–C, a ich parsowanie i styl opóźniały pierwszą klatkę na telefonie.
+import HomeDocument from "./_HomeDocument.astro";
+import VariantD from "./_VariantD.astro";
+---
+
+<HomeDocument variant="D">
+  <VariantD />
+</HomeDocument>

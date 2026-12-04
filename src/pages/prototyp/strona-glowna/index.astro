@@ -1,0 +1,40 @@
+---
+/* eslint @typescript-eslint/no-misused-promises: "off" -- reguła wywraca się (bez raportu) na `return` we frontmatterze, patrz `src/middleware.ts`. */
+// PROTOTYP — do wyrzucenia (gałąź `prototype/strona-glowna-seo`).
+// Pytanie: „Jak ułożyć i jak ma wyglądać strona główna, żeby rankowała i konwertowała?”
+// Cztery warianty na jednej trasie, `?variant=A|B|C|D`, przełączane pływającym paskiem (tylko dev).
+//
+// Treść i dane SEO wszystkich wariantów trzyma `./_content.ts` — ten plik po werdykcie idzie
+// do produkcji; warianty (`_Variant*.astro`), przełącznik i ta strona idą do kosza.
+import type { AstroComponentFactory } from "astro/runtime/server/index.js";
+import HomeDocument from "./_HomeDocument.astro";
+import { D_HOME_ROUTE, VARIANTS } from "./_routes";
+
+const requested = Astro.url.searchParams.get("variant")?.toUpperCase();
+const variant = VARIANTS.find((entry) => entry.key === requested)?.key ?? "A";
+
+// Wariant D renderuje własna trasa (`wariant-d.astro`), żeby nie dostawał CSS-u wariantów A–C — patrz tam.
+if (variant === "D") return Astro.rewrite(`${D_HOME_ROUTE}${Astro.url.search}`);
+
+// A–C: każdy w osobnym pliku, ładowany na żądanie, więc błąd w jednym nie psuje pozostałych.
+// Style dostają wszystkie trzy naraz: Astro dołącza do trasy CSS każdego komponentu, który może zaimportować.
+const variantFiles: Partial<Record<string, () => Promise<{ default: AstroComponentFactory }>>> = {
+  A: () => import("./_VariantA.astro"),
+  B: () => import("./_VariantB.astro"),
+  C: () => import("./_VariantC.astro"),
+};
+const loadVariant = variantFiles[variant];
+const Variant = loadVariant ? (await loadVariant()).default : null;
+---
+
+<HomeDocument variant={variant}>
+  {
+    Variant ? (
+      <Variant />
+    ) : (
+      <main>
+        <p>Wariant {variant} jeszcze nie istnieje.</p>
+      </main>
+    )
+  }
+</HomeDocument>

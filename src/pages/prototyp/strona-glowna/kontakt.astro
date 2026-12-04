@@ -1,0 +1,130 @@
+---
+// PROTOTYP — do wyrzucenia. Kontakt: dane operatora i odpowiedzi na częste pytania. Teksty: `./_subpages/help.ts`.
+import { ArrowRight, Building2, Globe, Mail, Phone, Plus } from "lucide-react";
+import DShell from "./_DShell.astro";
+import Link from "./_Link.astro";
+import Marked from "./_Marked.astro";
+import { PLANNED, SITE_URL } from "./_content";
+import { pad, split, stops, tidy } from "./_subpages/shell";
+import { CONTACT } from "./_subpages/help";
+
+const canonical = new URL(PLANNED.contact.href, SITE_URL).href;
+const contactNode = {
+  "@type": "ContactPage",
+  "@id": `${canonical}#contactpage`,
+  url: canonical,
+  name: CONTACT.title,
+  inLanguage: "pl-PL",
+  about: { "@id": `${new URL("/", SITE_URL).href}#organization` },
+};
+const faqNode = {
+  "@type": "FAQPage",
+  "@id": `${canonical}#faq`,
+  inLanguage: "pl-PL",
+  mainEntity: CONTACT.before.items.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer },
+  })),
+};
+
+const dataTitle = split(CONTACT.data.heading);
+const beforeTitle = split(CONTACT.before.heading);
+const { data } = CONTACT;
+---
+
+<DShell
+  page={PLANNED.contact}
+  title={CONTACT.title}
+  description={CONTACT.description}
+  heading={CONTACT.heading}
+  label={CONTACT.label}
+  lead={CONTACT.lead}
+  structuredData={[contactNode, faqNode]}
+>
+  <Fragment slot="actions">
+    <a class="btn btn--primary" href={`mailto:${data.email.value}`} data-cta="primary">
+      <Mail size={18} aria-hidden="true" />{CONTACT.actions.email}
+    </a>
+  </Fragment>
+
+  <section id={CONTACT.ids.data} class="sec" aria-labelledby="dane-h">
+    <div class="container-page">
+      <div class="sec__head">
+        <p class="label sec__label"><span class="sec__n">{pad(1)}</span><span>{data.label}</span></p>
+        <div class="sec__titles">
+          <h2 id="dane-h" class="h2">
+            {dataTitle.head && <span class="h2__kicker">{dataTitle.head}</span>}{" "}<span class="h2__main"
+              >{stops(dataTitle.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}</span
+            >
+          </h2>
+        </div>
+      </div>
+      <ul class="tiles">
+        <li class="tile">
+          <p class="label">
+            <Mail size={16} aria-hidden="true" />{" "}{data.email.label}
+          </p>
+          <p class="tile__value"><a href={`mailto:${data.email.value}`}>{tidy(data.email.value)}</a></p>
+        </li>
+        <li class="tile">
+          <p class="label">
+            <Phone size={16} aria-hidden="true" />{" "}{data.phone.label}
+          </p>
+          <p class="tile__value"><a href={data.phone.href}>{data.phone.value}</a></p>
+        </li>
+        <li class="tile">
+          <p class="label">
+            <Globe size={16} aria-hidden="true" />{" "}{data.site.label}
+          </p>
+          <p class="tile__value"><a href={data.site.href} rel="noopener">{data.site.value}</a></p>
+          <p class="tile__note">{tidy(data.site.note)}</p>
+        </li>
+        <li class="tile">
+          <p class="label">
+            <Building2 size={16} aria-hidden="true" />{" "}{data.company.label}
+          </p>
+          <p class="tile__value">{data.company.value}</p>
+          <p class="tile__note"><Marked text={tidy(data.company.taxId)} /></p>
+          <p class="tile__note"><Marked text={tidy(data.company.address)} /></p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id={CONTACT.ids.before} class="sec faq" aria-labelledby="zanim-napiszesz-h">
+    <div class="container-page faq__grid">
+      <div class="faq__head">
+        <p class="label sec__label"><span class="sec__n">{pad(2)}</span><span>{CONTACT.before.label}</span></p>
+        <h2 id="zanim-napiszesz-h" class="h2">
+          {beforeTitle.head && <span class="h2__kicker">{beforeTitle.head}</span>}{" "}<span class="h2__main"
+            >{stops(beforeTitle.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}</span
+          >
+        </h2>
+        <p class="lead lead--sm">{tidy(CONTACT.before.intro)}</p>
+        <p class="faq__more">
+          <Link link={CONTACT.before.guide} class="ulink">
+            {CONTACT.before.guide.label}<ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </p>
+      </div>
+      <div class="faq__list">
+        {
+          CONTACT.before.items.map((item, i) => (
+            <details class="faq__item" open={i === 0}>
+              <summary class="faq__q">
+                <h3 class="faq__title">{tidy(item.question)}</h3>
+                <span class="faq__icon">
+                  <Plus size={20} aria-hidden="true" />
+                </span>
+              </summary>
+              <p class="faq__a">
+                <Marked text={tidy(item.answer)} />
+              </p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+</DShell>

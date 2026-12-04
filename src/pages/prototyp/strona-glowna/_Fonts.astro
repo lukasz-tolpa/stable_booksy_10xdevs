@@ -1,0 +1,14 @@
+---
+// PROTOTYP — do wyrzucenia. Fonty Google bez blokowania pierwszej klatki: arkusz przychodzi jako
+// `media="print"` i po pobraniu przełącza się na `all`, więc obraz LCP nie czeka na drugą domenę.
+// Do tego czasu tekst stoi w zapasowych krojach z dopasowanymi metrykami (`--font-*-fit` w global.css),
+// więc podmiana kroju prawie nie przesuwa układu. Bez JavaScriptu działa zwykły arkusz z <noscript>.
+// W produkcji lepiej podać fonty z własnej domeny — odpada połączenie z fonts.googleapis.com.
+const FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap";
+---
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href={FONTS_URL} media="print" onload="this.media='all'" />
+<noscript><link rel="stylesheet" href={FONTS_URL} /></noscript>

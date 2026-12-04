@@ -1,0 +1,1635 @@
+/* PROTOTYP — do wyrzucenia. System wizualny wariantu D dla podstron prototypu.
+   KOPIA reguł z _VariantD.astro (bez sceny dnia, zegara i hero), wygenerowana skryptem:
+   zmiana na stronie głównej D nie przeniesie się tu sama. Arkusz importuje tylko _DShell.astro,
+   więc nie trafia na trasę strony głównej i nie zmienia wariantów A–C. */
+/* Dwie powierzchnie: papier (`--bg`) i noc. Zieleń należy do ośrodka; terakota do konia ze znaku, do zapisu
+   i do nieba o zmierzchu i świcie. Na `:root`, bo noc przejmuje też wspólny pasek nawigacji. */
+:root:has(main.d) {
+  --night: color-mix(in oklab, var(--primary-strong) 82%, var(--fg));
+  --on-night: var(--color-primary-foreground);
+  --on-night-muted: color-mix(in oklab, var(--color-primary-foreground) 76%, var(--primary));
+  /* Znak marki: cynober to token --brand (kolor z logo), a neutralne role biorą barwy strony — cień konia
+     to atrament, jasne partie to papier (nocą biel), napis „get on a” to kolor tekstu. Kremu i beżu z pliku
+     nie używamy: ciepłe biele gryzły się z chłodnym papierem i z bielą paska. */
+  --goh-body: var(--brand);
+  --goh-body-night: var(--brand);
+  --goh-ink: var(--fg);
+  --goh-hi: var(--bg);
+  --goh-word: var(--fg);
+  --goh-ink-night: var(--fg);
+  --goh-hi-night: var(--on-night);
+  --goh-word-night: var(--on-night);
+  --night-line: color-mix(in oklab, var(--color-primary-foreground) 22%, transparent);
+  /* Kroje z dopasowanym zapasowym Arialem (global.css): podmiana na Google Fonts nie łamie tekstu inaczej,
+     więc nie przesuwa układu. */
+  --font-display: var(--font-display-fit);
+  --font-body: var(--font-body-fit);
+  --font-sans: var(--font-body-fit);
+}
+/* Na szerokich ekranach strona rośnie, zamiast stać wąską kolumną pośrodku. */
+@media (width >= 1680px) {
+  :root:has(main.d) {
+    --maxw: 1400px;
+  }
+}
+/* Na podstronach H1 strony stoi o stopień wyżej niż nagłówki sekcji, jak na stronie głównej. */
+.d.d--sub {
+  --fs-h2: clamp(2.1rem, 1.3rem + 2.6vw, 3.75rem);
+}
+/* <main> przyjmuje fokus z linku „Przejdź do treści” (tabindex="-1"), ale nie obrysowuje całej strony. */
+main.d:focus {
+  outline: none;
+}
+
+.d {
+  --fs-small: 0.9375rem;
+  --fs-body: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
+  --fs-lead: clamp(1.15rem, 1.04rem + 0.5vw, 1.5rem);
+  --fs-h3: clamp(1.35rem, 1.2rem + 0.7vw, 1.875rem);
+  --fs-h2: clamp(2.1rem, 1.3rem + 3.4vw, 4.75rem);
+  --fs-hero: clamp(2.5rem, 0.6rem + 5.4vw, 6.5rem);
+  --fs-display: clamp(2.75rem, 0.9rem + 7.6vw, 8rem);
+  --fs-giant: clamp(4.75rem, 1.5rem + 13.5vw, 14rem);
+  /* Tarcza zegara: jedna skala dla każdej godziny w kroju zegara — scena, hero, linia dnia na podstronach;
+     „25:00” na stronie 404 to półtorej tej skali. */
+  --fs-face: clamp(5.5rem, 0.5rem + 9vw, 11rem);
+  --sp-section: clamp(5rem, 3rem + 8vw, 10.5rem);
+  --sp-block: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
+  --gap: clamp(1rem, 0.5rem + 1.6vw, 2rem);
+  /* Spacja kroju nagłówkowego ma 0,18 em — w ciasnym składzie słowa się zlewają, więc każdy element
+     w tym kroju dostaje ten sam dodatek do odstępu słów. */
+  --ws: 0.1em;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 0.18s;
+  --dur-base: 0.4s;
+  --dur-slow: 0.9s;
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--fg);
+  overflow-wrap: break-word;
+}
+.d p {
+  text-wrap: pretty;
+}
+.d ::selection {
+  background: var(--primary);
+  color: var(--color-primary-foreground);
+}
+.d a:focus-visible,
+.d summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+/* Tekst tylko dla czytnika ekranu: pełna nazwa kroku przy linku, który pokazuje samą godzinę. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* Od 900 px etykiety (dzień, jednostka ceny, nazwy kolumn) są o krok większe i ciaśniej rozstawione. */
+@media (width >= 900px) {
+  .label {
+    font-size: 0.8125rem;
+    letter-spacing: 0.08em;
+  }
+}
+/* Ciasny krój zwęża też odstęp między słowami — `word-spacing` go oddaje, żeby słowa się nie zlewały. */
+.h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  word-spacing: var(--ws);
+}
+.h2--sm {
+  font-size: clamp(1.9rem, 1.3rem + 2.2vw, 3.25rem);
+  letter-spacing: -0.035em;
+  word-spacing: var(--ws);
+}
+/* „Kategoria:” nad obietnicą — ten sam podział, co w H1. */
+.h2__kicker {
+  display: block;
+  margin-bottom: 0.5em;
+  font-size: max(0.38em, 1.05rem);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  word-spacing: var(--ws);
+  color: var(--primary);
+}
+.h2__main {
+  display: block;
+  text-wrap: balance;
+}
+.lead {
+  max-width: 52ch;
+  margin: 1.25rem 0 0;
+  font-size: var(--fs-lead);
+  line-height: 1.42;
+  color: var(--muted);
+}
+.lead--sm {
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+
+/* ── Wspólny pasek nawigacji w wariancie D ────────────────────────────────
+   Atrybuty na <html> ustawia skrypt zegara; bez JavaScriptu pasek zostaje zwykły. Astro dołącza CSS
+   wszystkich wariantów do każdej strony trasy, więc reguły globalne bez atrybutu D mają zaczep
+   `:where(html:has(main.d))` (zerowa specyficzność) — inaczej zmieniałyby warianty A–C. */
+:where(html:has(main.d)) .pnav {
+  /* Pasek jest kryjący: spod półprzezroczystej bieli z rozmyciem prześwitywały napisy, cyfry zegara
+     i znak konia. Tło to papier strony, więc pasek i strona są jedną powierzchnią. */
+  --glass: var(--bg);
+  transition:
+    background-color 0.4s,
+    border-color 0.4s;
+}
+/* Nad hero pasek nie ma tła ani linii — stoi na tej samej powierzchni co pierwszy ekran. Atrybuty
+   `data-top` i `data-hero` ustawia na podstronach skrypt powłoki, na stronie głównej — skrypt zegara. */
+html[data-top] .pnav:not([data-open]) {
+  background: transparent;
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* Dopóki widać wezwanie w hero, wezwanie w pasku jest obrysem: na ekranie jest jedno pełne. */
+html[data-hero] .pnav:not([data-open]) .pnav__cta {
+  background: transparent;
+  color: var(--primary-strong);
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+html[data-hero] .pnav:not([data-open]) .pnav__cta:hover {
+  background: var(--primary-soft);
+}
+/* Nad polem nocy (zamknięcie, stopka, pas 404) pasek jest nocny — jak na stronie głównej; ton ustawia skrypt
+   powłoki (`data-tone` na <html>). */
+html[data-tone="night"] .pnav {
+  --pnav-rule: var(--night-line);
+  background: var(--night);
+  border-bottom-color: var(--night-line);
+}
+html[data-tone="night"] .pnav .pnav__link,
+html[data-tone="night"] .pnav .pnav__toggle {
+  color: var(--on-night);
+}
+html[data-tone="night"] .pnav .pnav__link--quiet {
+  color: var(--on-night-muted);
+}
+/* Bieżąca podstrona w pasku: ta sama biel co reszta pozycji (reguła papieru ma wyższą swoistość). */
+html[data-tone="night"] .pnav .pnav__link.pnav__link[aria-current] {
+  color: var(--on-night);
+}
+html[data-tone="night"] .pnav .pnav__alt.pnav__alt--rider {
+  --pnav-alt: var(--on-night);
+}
+html[data-tone="night"] .pnav .pnav__link:hover {
+  background: var(--night-line);
+  color: var(--on-night);
+}
+html[data-tone="night"] .pnav .pnav__cta {
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: none;
+}
+html[data-tone="night"] .pnav .pnav__cta:hover {
+  background: var(--primary-soft);
+}
+/* Zmiana nacisku wezwania w pasku (pełne ↔ obrys) przechodzi płynnie, nie przeskakuje. */
+html .pnav .pnav__cta {
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+/* Gdy na ekranie stoi główne wezwanie z treści (przy sekcji, w zamknięciu), wezwanie w pasku jest obrysem (nocą jasnym) — jedno pełne na ekranie. */
+html[data-cta-near] .pnav:not([data-open]) .pnav__cta {
+  background: transparent;
+  color: var(--primary-strong);
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+html[data-cta-near] .pnav:not([data-open]) .pnav__cta:hover {
+  background: var(--primary-soft);
+}
+html[data-tone="night"][data-cta-near] .pnav:not([data-open]) .pnav__cta {
+  background: transparent;
+  color: var(--on-night);
+  box-shadow: inset 0 0 0 1.5px var(--on-night-muted);
+}
+html[data-tone="night"][data-cta-near] .pnav:not([data-open]) .pnav__cta:hover {
+  background: var(--night-line);
+}
+html[data-tone="night"] .pnav a:focus-visible,
+html[data-tone="night"] .pnav button:focus-visible {
+  outline-color: var(--accent-on-dark);
+}
+html[data-tone="night"] .pnav .brand__on-dark {
+  display: inline;
+}
+html[data-tone="night"] .pnav .brand__on-light {
+  display: none;
+}
+/* Kulminacja linii dnia: na ekranie jest jeden koń w kolorze marki, więc znak w pasku gaśnie do tuszu,
+   a wezwanie w pasku jest obrysem — jak w kulminacji strony głównej. */
+html[data-peak] .pnav:not([data-open]) {
+  --goh-body: var(--fg);
+  --goh-body-night: var(--fg);
+}
+html[data-peak] .pnav:not([data-open]) .pnav__cta {
+  background: transparent;
+  color: var(--primary-strong);
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+html[data-peak] .pnav:not([data-open]) .pnav__cta:hover {
+  background: var(--primary-soft);
+}
+/* Podwójna klasa: reguła paska (scoped, `text-decoration: none`) ma tę samą wagę, a kolejność
+   arkuszy różni się między trasami — na podstronach bieżąca strona traciła podkreślenie. */
+:where(html:has(main.d)) .pnav .pnav__link.pnav__link[aria-current] {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.5em;
+}
+/* Nad nocą pasek jest nocny. */
+html:not(.js):where(:has(main.d)) .pnav {
+  background: var(--bg);
+}
+@media (width < 1280px) {
+  :where(html:has(main.d)) .pnav .pnav__brand {
+    min-height: 2.75rem;
+  }
+  /* Przycisk menu to ikona ze słowem, bez obwódki (podwójna klasa — jak wyżej, wygrywa ze scoped). */
+  :where(html:has(main.d)) .pnav .pnav__toggle.pnav__toggle {
+    border-color: transparent;
+    background: transparent;
+  }
+  /* Otwarte menu przyciemnia stronę pod sobą — nad nocą panel inaczej zlewa się z polem nocy.
+     Zasłona nie łapie dotyku, więc stuknięcie w stronę dalej zamyka menu. */
+  .js:where(:has(main.d)) .pnav[data-open]::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: -1;
+    height: 100dvh;
+    background: color-mix(in oklab, var(--fg) 45%, transparent);
+    pointer-events: none;
+  }
+
+  :where(html:has(main.d)) .pnav--cta-bar .pnav__cta {
+    min-height: 2.75rem;
+    padding-inline: 0.85rem;
+    font-size: 0.8125rem;
+    box-shadow: none;
+  }
+  /* Menu jest panelem pod paskiem: otwarcie nie przesuwa strony i nie rozpycha paska. */
+  .js:where(:has(main.d)) .pnav .pnav__menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    max-height: calc(100dvh - var(--nav-h));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem 1.125rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    box-shadow: var(--shadow-md);
+  }
+  /* Zamknięty panel jest ułożony, tylko niewidoczny (bez fokusu i bez czytnika ekranu): pierwsze
+     otwarcie nie układa go od zera — przy 4× wolniejszym CPU mediana spadła ze 104 do 72 ms.
+     Potrójna klasa wygrywa ze scoped `display: none` paska. */
+  .js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu {
+    display: grid;
+    visibility: hidden;
+  }
+  html[data-tone="night"] .pnav .pnav__menu {
+    border-bottom-color: var(--night-line);
+    background: var(--night);
+  }
+}
+@media (width < 1000px) {
+  /* Bez JavaScriptu menu jest stale rozwinięte, więc pasek nie może się kleić do ekranu. */
+  html:not(.js):where(:has(main.d)) .pnav {
+    position: static;
+  }
+}
+/* 1000–1279 px: zamknięty pasek ma znak, przycisk menu, sześć sekcji z kreską bieżącej i wezwanie — w kolejności
+   z DOM, więc tabulator idzie tak jak oko. „Menu” otwiera panel pod sobą, od lewej krawędzi treści (pod znakiem
+   i przyciskiem), z sekcjami, poradnikiem, kontaktem i kontem. Reguły odwracają rząd paska od 1000 px (scoped
+   w `_Navbar.astro`), stąd powtórzone klasy. */
+@media (1000px <= width < 1280px) {
+  .js:where(:has(main.d)) .pnav .pnav__inner.pnav__inner {
+    position: relative;
+  }
+  .js:where(:has(main.d)) .pnav .pnav__brand.pnav__brand {
+    margin-right: 0;
+  }
+  .js:where(:has(main.d)) .pnav.pnav .pnav__toggle.pnav__toggle {
+    order: 1;
+    display: inline-flex;
+  }
+  .js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta {
+    margin-left: auto;
+  }
+  .js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu {
+    position: static;
+    display: flex;
+    visibility: visible;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu > :not(.pnav__list) {
+    display: none;
+  }
+  .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu {
+    right: auto;
+    left: 24px;
+    width: 22rem;
+    display: grid;
+    align-items: stretch;
+    gap: 2px;
+    padding: 0.5rem 1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-top: 0;
+    border-radius: 0 0 var(--r-lg) var(--r-lg);
+  }
+  html[data-tone="night"] .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu {
+    border-color: var(--night-line);
+  }
+  .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__list.pnav__list.pnav__list {
+    display: grid;
+    margin: 0 0 6px;
+    padding: 0 0 6px;
+    border-bottom: 1px solid var(--pnav-rule, var(--border));
+  }
+  .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__more.pnav__more {
+    display: grid;
+  }
+  .js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__alt.pnav__alt {
+    display: flex;
+  }
+  .js:where(:has(main.d)) .pnav.pnav.pnav[data-open] .pnav__menu .pnav__link {
+    min-height: 46px;
+    padding: 8px 12px;
+    border-radius: var(--r);
+    font-size: 16px;
+    white-space: normal;
+  }
+  html:not([data-tone="night"]).js:where(:has(main.d))
+    .pnav[data-open]
+    .pnav__menu
+    .pnav__link:not(.pnav__link--quiet, :hover) {
+    color: var(--fg);
+  }
+}
+/* Poniżej 900 px zrzut jest z telefonu: bez paska okna przeglądarki, zostaje karta z zaokrągleniem. */
+@media (width < 900px) {
+  main.d .pshot--responsive .pshot__bar {
+    display: none;
+  }
+}
+@media (width < 430px) {
+  /* W wąskim pasku obok wezwania mieści się sama ikona menu; słowo zostaje dla czytnika ekranu. */
+  :where(html:has(main.d)) .pnav .pnav__toggle-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  :where(html:has(main.d)) .pnav .pnav__toggle {
+    padding: 0;
+  }
+}
+@media (width < 372px) {
+  /* Wąski telefon: wezwanie zostaje w pasku, tylko ciaśniejsze. */
+  :where(html:has(main.d)) .pnav.pnav--cta-bar .pnav__cta.pnav__cta.pnav__cta {
+    display: inline-flex;
+    padding-inline: 0.6rem;
+    font-size: 0.75rem;
+  }
+  :where(html:has(main.d)) .pnav .pnav__inner.pnav__inner.pnav__inner {
+    gap: 0 8px;
+  }
+}
+
+/* ── Przyciski i linki ────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.375rem;
+  padding: 0 1.6rem;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-fast),
+    transform var(--dur-fast);
+}
+.btn svg {
+  flex: none;
+  transition: transform var(--dur-base) var(--ease);
+}
+.btn:hover svg {
+  transform: translateX(4px);
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn--primary {
+  background: var(--primary);
+  color: var(--color-primary-foreground);
+}
+.btn--primary:hover {
+  background: var(--primary-strong);
+}
+.btn--light {
+  background: var(--bg);
+  color: var(--fg);
+}
+.btn--light:hover {
+  background: var(--primary-soft);
+}
+.ulink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+.ulink::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0.6rem;
+  height: 1px;
+  background: currentColor;
+  transform-origin: 50% 100%;
+  transition: transform var(--dur-fast);
+}
+.ulink:hover::after {
+  transform: scaleY(2.5);
+}
+
+/* ── Nagłówek sekcji: etykieta na marginesie, tytuł od czwartej kolumny ─ */
+/* Granicę sekcji znaczy już zmiana pola albo linia, więc odstęp jest krótszy niż pełny `--sp-section`. */
+.sec {
+  padding-block: calc(var(--sp-section) * 0.72);
+}
+/* Sekcje na tym samym papierze dzieli linia nad nagłówkiem, w szerokości treści. Pole koloru znaczy porę
+   dnia (papier, łuna, noc), więc sekcja nie dostaje własnego tła. Linia to tło kontenera liczone od jego
+   treści (bez marginesów), przesunięte w górę o odstęp nad nagłówkiem. */
+/* Linia należy do nagłówka pod nią: odstęp sekcji idzie nad linię, pod nią zostaje krótki odstęp. */
+.sec--ruled {
+  --rule-gap: clamp(1.75rem, 1rem + 2vw, 2.75rem);
+  padding-top: calc(var(--sp-section) * 0.72 - var(--rule-gap));
+}
+.sec--ruled > .container-page {
+  padding-top: var(--rule-gap);
+  background-image: linear-gradient(var(--border-2), var(--border-2));
+  background-repeat: no-repeat;
+  background-origin: content-box;
+  background-position: left 0 top calc(var(--rule-gap) * -1);
+  background-size: 100% 1px;
+}
+.sec__head {
+  display: grid;
+  gap: 1rem var(--gap);
+}
+.sec__label {
+  display: flex;
+  gap: 0.75rem;
+}
+.sec__n {
+  color: var(--primary);
+}
+/* Sekcje otwiera nadtytuł H2 jak na stronie głównej; numer i nazwę sekcji pokazuje spis „Na tej stronie”
+   (na długich podstronach także pasek pod nawigacją), więc etykieta nad tytułem byłaby kolejnym podpisem. */
+main.d .sec__label {
+  display: none;
+}
+
+/* ── Funkcje: indeks redakcyjny ───────────────────────────────────────── */
+.feat {
+  margin: var(--sp-block) 0 0;
+  padding: 0;
+  border-bottom: 1px solid var(--border-2);
+  list-style: none;
+}
+.feat__row {
+  display: grid;
+  gap: 0.6rem var(--gap);
+  padding-block: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+  border-top: 1px solid var(--border-2);
+  scroll-margin-top: calc(var(--nav-h) + 1rem);
+}
+.feat__index {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.25rem;
+}
+.feat__n,
+.start__n {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  color: var(--primary);
+}
+/* Godzina momentu dnia, w którym tę funkcję widać — link do tego momentu w linii dnia: podpis dnia
+   nad tarczą, jak na stronie głównej. */
+.feat__when {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: start;
+  gap: 0 0.4rem;
+  min-height: 2.75rem;
+  color: var(--fg);
+  text-decoration: none;
+}
+.feat__day {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* Godzina jest linkiem do momentu dnia: podkreślona od razu, jak każdy link w tekście. */
+.feat__clock {
+  grid-row: 2;
+  text-decoration-line: underline;
+  text-decoration-thickness: max(1.5px, 0.05em);
+  text-underline-offset: 0.14em;
+  text-decoration-color: var(--primary);
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  word-spacing: var(--ws);
+  transition: color var(--dur-fast);
+}
+.feat__clock::first-letter {
+  text-transform: uppercase;
+}
+.feat__when svg {
+  grid-row: 2;
+  color: var(--primary);
+}
+.feat__when:hover .feat__clock {
+  color: var(--primary-strong);
+}
+.feat__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  word-spacing: var(--ws);
+  text-wrap: balance;
+}
+.feat__summary {
+  margin: 0;
+}
+.feat__points {
+  display: grid;
+  gap: 0.45rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+.feat__point {
+  position: relative;
+  padding-left: 1.6rem;
+}
+/* Kreska to znak pisma, nie pasek 1 px: linia pisma leży zawsze na pełnym pikselu, więc każda kreska
+   na liście ma ten sam ton (pasek na ułamku piksela rozmywał się na dwa wiersze). */
+.feat__point::before {
+  content: "\2014" / "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--primary);
+}
+
+/* ── Reguły ───────────────────────────────────────────────────────────── */
+.rules {
+  display: grid;
+  gap: 0 var(--gap);
+  margin: var(--sp-block) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rule {
+  padding-block: 1.4rem 2rem;
+  border-top: 1px solid var(--fg);
+}
+.rule__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  word-spacing: var(--ws);
+  text-wrap: balance;
+}
+.rule__text {
+  max-width: 40ch;
+  margin: 0.6rem 0 0;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+/* ── Dla kogo ─────────────────────────────────────────────────────────── */
+.who {
+  display: grid;
+  gap: 2rem var(--gap);
+  margin-top: var(--sp-block);
+}
+/* Pierwszy odbiorca to pierwszy wiersz listy, na linii jak pozostałe — bez karty i tła, jak na stronie głównej. */
+.who__lead {
+  padding-block: 1.4rem 2rem;
+  border-top: 1px solid var(--border-2);
+  scroll-margin-top: calc(var(--nav-h) + 1rem);
+}
+.who__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  word-spacing: var(--ws);
+  text-wrap: balance;
+}
+.who__text {
+  max-width: 44ch;
+  margin: 1rem 0 0;
+}
+.who .who__cta {
+  margin-top: 1.75rem;
+}
+.who__rest {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--border-2);
+  list-style: none;
+}
+.who__item {
+  padding-block: 1.4rem;
+  border-top: 1px solid var(--border-2);
+  scroll-margin-top: calc(var(--nav-h) + 1rem);
+}
+/* Jeden stopień śródtytułu pod H3 funkcji: zasady, start, FAQ, odbiorcy i śródtytuły tekstu ciągłego. */
+.who__item-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.who__item-text {
+  margin: 0.5rem 0 0;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+/* ── Cennik: liczba jest obrazem ──────────────────────────────────────── */
+.price {
+  display: grid;
+  gap: 2.5rem var(--gap);
+  margin-top: var(--sp-block);
+}
+/* Cena w skali tarczy zegara: jedna liczba dnia więcej, nie największy tekst strony. */
+.price__amount {
+  margin: 0.1em 0 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-face);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.065em;
+  word-spacing: var(--ws);
+}
+.price__terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 1.25rem 0 0;
+  font-size: var(--fs-lead);
+  line-height: 1.3;
+}
+/* Okres próbny czyta się jak notka przy cenie w hero: znak i zdanie, bez plakietki. */
+.price__trial {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--primary-strong);
+}
+.price__trial svg {
+  flex: none;
+  margin-top: 0.12rem;
+  color: var(--primary);
+}
+.price .price__cta {
+  display: flex;
+  width: fit-content;
+  margin-top: 1.75rem;
+}
+.price__list,
+.price__open {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.price__line {
+  padding-block: 0.7rem;
+  border-top: 1px solid var(--border-2);
+}
+.price__open-label {
+  margin-top: 2rem;
+}
+.price__open-line {
+  padding-block: 0.35rem;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+/* ── Jak zacząć: cztery kroki w jednym wierszu ────────────────────────── */
+.start {
+  display: grid;
+  gap: 0 var(--gap);
+  margin: var(--sp-block) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.start__step {
+  padding-block: 1.25rem 1.75rem;
+  border-top: 1px solid var(--fg);
+}
+.start__title {
+  margin: 0.75rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  word-spacing: var(--ws);
+  text-wrap: balance;
+}
+.start__text {
+  margin: 0.6rem 0 0;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+.start__cta {
+  margin-top: 1.5rem;
+}
+
+/* ── FAQ ──────────────────────────────────────────────────────────────── */
+.faq__grid {
+  display: grid;
+  gap: 2.5rem var(--gap);
+}
+.faq__head .h2 {
+  margin-top: 1rem;
+}
+/* Sekcja pytań otwiera się jak każda inna: tytuł w skali H2 (od 900 px od 4. kolumny, lista od 8. pod nim).
+   Grupy poradnika zostają przy mniejszym, przyklejonym tytule z boku — to spis do czytania, nie sekcja strony. */
+.faq .faq__head .h2 {
+  font-size: var(--fs-h2);
+  letter-spacing: -0.04em;
+}
+.faq__list {
+  border-bottom: 1px solid var(--border-2);
+}
+.faq__item {
+  border-top: 1px solid var(--border-2);
+}
+.faq__q {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding-block: 1.25rem;
+  cursor: pointer;
+  list-style: none;
+}
+.faq__q::-webkit-details-marker {
+  display: none;
+}
+.faq__title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  word-spacing: var(--ws);
+}
+.faq__icon {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  color: var(--primary);
+  transition: transform var(--dur-base) var(--ease);
+}
+.faq__q:hover .faq__title {
+  color: var(--primary-strong);
+}
+.faq__item[open] .faq__icon {
+  transform: rotate(45deg);
+}
+.faq__a {
+  max-width: 62ch;
+  margin: 0;
+  padding: 0 2.25rem 1.5rem 0;
+}
+
+/* Odpowiedź rozwija się płynnie tam, gdzie przeglądarka umie animować wysokość `auto` (bez JS). */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .faq__item {
+      interpolate-size: allow-keywords;
+    }
+    .faq__item::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition:
+        block-size var(--dur-base) var(--ease),
+        content-visibility var(--dur-base) allow-discrete;
+    }
+    .faq__item[open]::details-content {
+      block-size: auto;
+    }
+  }
+}
+
+/* ── Zamknięcie i stopka: wraca wieczór ───────────────────────────────── */
+.closing {
+  padding-block: var(--sp-section) clamp(3rem, 2rem + 4vw, 5rem);
+  background: var(--night);
+  color: var(--on-night);
+}
+/* Na podstronie nagłówek zamknięcia stoi o stopień niżej niż jej H1 (`.ph__title`). */
+.closing__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 0.7rem + 4vw, 5rem);
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: -0.05em;
+  word-spacing: var(--ws);
+  text-wrap: balance;
+}
+.closing__row {
+  display: grid;
+  gap: 1.75rem var(--gap);
+  margin-top: clamp(2rem, 1rem + 3vw, 3.5rem);
+}
+.closing__text {
+  max-width: 40ch;
+  margin: 0;
+  font-size: var(--fs-lead);
+  line-height: 1.42;
+  color: var(--on-night-muted);
+}
+.closing__rider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  margin: 0.75rem 0 0;
+  font-size: var(--fs-small);
+  color: var(--on-night-muted);
+}
+.closing .ulink {
+  color: var(--on-night);
+}
+/* Stajnia nocą zamyka stronę: stoi na linii stopki, tło ilustracji to pole nocy, boki gasną w pole. */
+.closing:has(.closing__art) {
+  padding-bottom: 0;
+}
+.closing__art {
+  display: block;
+  margin-top: clamp(2.5rem, 1.5rem + 4vw, 5rem);
+}
+.closing__art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (width < 640px) {
+  .closing__art {
+    margin-right: -18px;
+  }
+}
+.closing a:focus-visible,
+.foot a:focus-visible {
+  outline-color: var(--accent-on-dark);
+}
+
+.foot {
+  padding-block: 0 6rem;
+  background: var(--night);
+  color: var(--on-night);
+}
+.foot__top {
+  display: grid;
+  gap: 2.5rem var(--gap);
+  padding-top: clamp(2.5rem, 1.5rem + 3vw, 4rem);
+  border-top: 1px solid var(--night-line);
+}
+.foot__logo {
+  font-size: 2rem;
+}
+.foot__brand {
+  max-width: 36ch;
+  margin: 1.25rem 0 0;
+  font-size: var(--fs-small);
+  color: var(--on-night-muted);
+}
+.foot__nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem var(--gap);
+}
+.foot__title {
+  color: var(--on-night-muted);
+}
+.foot__links {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.foot .foot__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--fs-small);
+  color: var(--on-night);
+  text-decoration: none;
+  transition: color var(--dur-fast);
+}
+.foot .foot__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.foot__legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 2.5rem;
+  margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--night-line);
+  font-size: 0.8125rem;
+  color: var(--on-night-muted);
+}
+.foot__line {
+  margin: 0;
+}
+.foot__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.foot__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.foot__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.75rem;
+}
+.foot__copy {
+  white-space: nowrap;
+}
+.foot .foot__link--inline {
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+/* ── Od 700 px: siatki pośrednie ──────────────────────────────────────── */
+@media (width >= 700px) {
+  .rules,
+  .start {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .foot__nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ── Od 900 px: siatka 12 kolumn ──────────────────────────────────────── */
+@media (width >= 900px) {
+  .sec__head,
+  .feat__row,
+  .who,
+  .price,
+  .faq__grid,
+  .closing__row,
+  .foot__top {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .sec__label {
+    grid-column: 1 / span 3;
+    padding-top: 0.9rem;
+  }
+  .sec__titles {
+    grid-column: 4 / -1;
+  }
+
+  .feat__row {
+    align-items: start;
+  }
+  .feat__index {
+    grid-column: 1 / span 3;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding-top: 0.55rem;
+  }
+  .feat__title {
+    grid-column: 4 / span 4;
+  }
+  .feat__body {
+    grid-column: 8 / -1;
+  }
+
+  .who {
+    align-items: start;
+  }
+  .who__lead {
+    grid-column: 1 / span 6;
+  }
+  .who__rest {
+    grid-column: 8 / -1;
+  }
+
+  .price {
+    align-items: start;
+  }
+  .price__main {
+    grid-column: 1 / span 7;
+  }
+  .price__detail {
+    grid-column: 8 / -1;
+  }
+
+  .faq__grid {
+    align-items: start;
+  }
+  /* Druga kolumna treści wszystkich sekcji zaczyna się na tej samej linii (8. kolumna siatki). */
+  .faq__head {
+    grid-column: 1 / span 6;
+  }
+  /* Cena i wezwanie stoją obok listy warunków, póki ta się przewija — tylko w dość wysokim oknie: w niskim
+     (albo przy dużym powiększeniu) wezwanie zostałoby przypięte pod dolną krawędzią ekranu. */
+  @media (height >= 720px) {
+    .price__main {
+      position: sticky;
+      top: calc(var(--nav-h) + 2rem);
+    }
+    .faq__head {
+      position: sticky;
+      top: calc(var(--nav-h) + 2.5rem);
+    }
+  }
+  .faq .faq__head {
+    grid-column: 4 / -1;
+    position: static;
+  }
+  .faq__list {
+    grid-column: 8 / -1;
+  }
+
+  .closing__row {
+    align-items: first baseline;
+  }
+  .closing__text {
+    grid-column: 1 / span 6;
+  }
+  .closing__actions {
+    grid-column: 8 / -1;
+  }
+
+  /* Stopka trzyma linie zamknięcia nad nią: opis marki jak tekst zamknięcia, grupy linków od kolumny 8. */
+  .foot__about {
+    grid-column: 1 / span 6;
+  }
+  .foot__nav {
+    grid-column: 8 / -1;
+    grid-template-columns: subgrid;
+    row-gap: 2.5rem;
+  }
+  .foot__col:nth-child(odd) {
+    grid-column: 1 / span 2;
+  }
+  .foot__col:nth-child(even) {
+    grid-column: 3 / -1;
+  }
+}
+
+@media (width >= 1000px) {
+  .rules {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .start {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ── Znak marki ────────────────────────────────────────────────────────── */
+/* Kształty logo są w dokumencie raz (ukryty arkusz), a pasek, stopka i kulminacja tylko je przywołują. */
+.brand-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.brand {
+  display: block;
+  flex: none;
+  width: auto;
+}
+/* W pasku koń i napis stoją osobno: w małej skali ściśnięty znak zlewał ogon z literami. */
+:where(html:has(main.d)) .pnav .pnav__brand {
+  gap: 0.625rem;
+}
+.brand--mark {
+  height: 3.125rem;
+  aspect-ratio: 565 / 364;
+}
+.brand--word {
+  height: 2.375rem;
+  aspect-ratio: 617 / 255;
+}
+/* Arkusz znaku ma dwie wersje — na papier i na pole nocy; kolory obu ustawiają tokeny --goh-* na :root. */
+.brand__on-dark {
+  display: none;
+}
+.brand--foot {
+  height: clamp(4.5rem, 3rem + 5vw, 7rem);
+  aspect-ratio: 1178 / 360;
+  max-width: 100%;
+}
+@media (width < 640px) {
+  .brand--mark {
+    height: 2.75rem;
+  }
+  .brand--word {
+    height: 2.125rem;
+  }
+  /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń — także w otwartym menu, które przywraca
+     wezwanie do paska. */
+  html:not([data-hero]):not([data-cta-near]) .pnav .brand--word,
+  .pnav[data-open] .brand--word {
+    display: none;
+  }
+  /* Nad hero w pasku stoi pełny znak, a wezwanie jest w hero; otwarte menu przywraca wezwanie do paska. */
+  html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
+    display: none;
+  }
+  /* Wezwanie w pasku ma na telefonie jeden wygląd — obrys; pełne są tylko wezwania w treści. Gdy całe
+     wezwanie z treści stoi na ekranie, to w pasku ustępuje znakowi, jak nad nagłówkiem strony. W otwartym
+     menu jest jedynym wezwaniem, więc jest pełne. */
+  .pnav:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
+    background: transparent;
+    color: var(--primary-strong);
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+  html[data-tone="night"] .pnav:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
+    background: transparent;
+    color: var(--on-night);
+    box-shadow: inset 0 0 0 1.5px var(--on-night-muted);
+  }
+  html[data-cta-near] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
+    display: none;
+  }
+}
+/* 1000–1179 px: w rzędzie paska stoją sześć sekcji, przycisk menu (bez JavaScriptu „Zaloguj się”) i wezwanie —
+   ze znaku zostaje sam koń. */
+@media (1000px <= width < 1180px) {
+  .pnav .brand--word {
+    display: none;
+  }
+}
+
+/* ── Skład ─────────────────────────────────────────────────────────────── */
+.btn,
+.who__item-title {
+  word-spacing: var(--ws);
+}
+.closing__title {
+  --ws: 0.11em;
+}
+.price__amount {
+  --ws: 0.14em;
+}
+/* Kropka w ciasnym składzie odstaje od litery; w środku nazwy („getona.horse”) dosuwa się z obu stron. */
+.d .stop {
+  margin-left: -0.07em;
+}
+.d .stop--in {
+  margin-right: -0.07em;
+}
+
+/* ── Reguły: jeden wiersz, jedna reguła ────────────────────────────────── */
+.rules {
+  display: block;
+  border-bottom: 1px solid var(--fg);
+}
+.rule {
+  display: grid;
+  gap: 0.4rem var(--gap);
+  padding-block: 1.25rem 1.5rem;
+}
+.rule__text {
+  max-width: 60ch;
+  margin: 0;
+}
+@media (width >= 900px) {
+  .rule {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: baseline;
+  }
+  .rule__title {
+    grid-column: 1 / span 6;
+  }
+  .rule__text {
+    grid-column: 8 / -1;
+  }
+}
+
+/* ── Cennik: nagłówek w skali etykiety, liczba jest jedynym dużym elementem ─ */
+.h2--label {
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.h2--label .h2__kicker,
+.h2--label .h2__main {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  letter-spacing: inherit;
+}
+.sec__head:has(.h2--label) + .price {
+  margin-top: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+}
+.price__terms {
+  display: grid;
+  gap: 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+@media (width >= 900px) {
+  .sec__head:has(.h2--label) .sec__label {
+    padding-top: 0.3rem;
+  }
+  /* Nagłówek cennika stoi tuż nad liczbą, w kolumnie ceny — nie na linii tytułów pozostałych sekcji. */
+  .sec__head:has(.h2--label) .sec__titles {
+    grid-column: 1 / span 7;
+  }
+}
+
+/* ── Podstrony: tekst ciągły ───────────────────────────────────────────── */
+/* Strony prawne i poradnik: jedna wygodna kolumna, nagłówki w kroju nagłówkowym, linki podkreślone. */
+/* Około 70 znaków w wierszu długiego tekstu (`ch` to szerokość cyfry „0” Intera — szersza od średniej litery,
+   więc miara jest w `em`). */
+.prose {
+  max-width: 33em;
+}
+/* Ramka telefonu to cienka kreska tuszem, jak obrys okna przeglądarki — nie najciemniejsza plama ekranu. */
+main.d .pshot--phone {
+  border-width: 2px;
+}
+/* Poniżej 900 px każdy zrzut jest zrzutem z telefonu i stoi w tej samej ramce telefonu co na stronie głównej. */
+@media (width < 900px) {
+  main.d .pshot--responsive {
+    border: 2px solid var(--fg);
+    border-radius: 30px;
+    box-shadow: none;
+  }
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose h2 {
+  margin: clamp(2.5rem, 2rem + 2vw, 3.5rem) 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--fg);
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  word-spacing: var(--ws);
+  text-wrap: balance;
+}
+/* Podtytuł w długim tekście ma odstawać od akapitu: większy stopień i krój nagłówków. */
+.prose h3 {
+  margin: 2.5rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  word-spacing: var(--ws);
+}
+.prose p,
+.prose ul,
+.prose ol {
+  margin: 1rem 0 0;
+}
+.prose ul,
+.prose ol {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.4rem;
+}
+.prose li::marker {
+  color: var(--primary);
+}
+.prose a {
+  color: var(--primary-strong);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.prose a:hover {
+  text-decoration-thickness: 2px;
+}
+.prose strong {
+  font-weight: 700;
+}
+
+/* ── Podstrony: kafle faktów (kontakt, dane firmy) ─────────────────────── */
+/* Etykieta mono, duża wartość w kroju nagłówkowym, notka pod spodem; włosowe linie zamiast kart. */
+.tiles {
+  display: grid;
+  gap: 0 var(--gap);
+  margin: var(--sp-block) 0 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--fg);
+}
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  padding-block: 1.4rem 1.75rem;
+  border-top: 1px solid var(--fg);
+}
+.tile__value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 1.1rem + 1.1vw, 2.125rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  word-spacing: var(--ws);
+  overflow-wrap: anywhere;
+}
+.tile__value a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+  transition:
+    color var(--dur-fast),
+    text-decoration-color var(--dur-fast);
+}
+.tile__value a:hover {
+  color: var(--primary-strong);
+  text-decoration-color: currentColor;
+}
+.tile__note {
+  margin: 0;
+  max-width: 40ch;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+@media (width >= 700px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Od 900 px kafle stoją na siatce strony: prawy od ósmej kolumny, jak lista pytań i treść sekcji. */
+@media (width >= 900px) {
+  .tiles {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .tile:nth-child(odd) {
+    grid-column: 1 / span 7;
+  }
+  .tile:nth-child(even) {
+    grid-column: 8 / -1;
+  }
+}
+/* Linia pod nagłówkiem podstrony należy do sekcji pod nią, jak linia sekcji: pod nią krótki odstęp. */
+.ph:not(:has(.toc)) + .sec {
+  padding-top: clamp(1.75rem, 1rem + 2vw, 2.75rem);
+}
+
+/* Linia dnia podstron (`_DayLine`, którego arkusz musi zostać pod 4 KB): „Koniec” stoi na linii pisma pierwszego
+   wiersza tytułu — plakietka z odstępem plus linia pisma tytułu minus linia pisma słów (zmierzone przy 1024, 1440
+   i 1920 px). */
+@media (width >= 900px) {
+  .dl__face--words {
+    margin-top: max(0px, 2.64rem + 0.93 * clamp(1.65rem, 1.2rem + 1.8vw, 2.75rem) - 0.449 * var(--face));
+  }
+}
+
+/* Zamykająca linia kart (Kontakt) jest linią nad następną sekcją: pod nią krótki odstęp, jak w sekcjach z linią. */
+.sec:has(> .container-page > .tiles) {
+  padding-bottom: 0;
+}
+.sec:has(> .container-page > .tiles) + .sec {
+  padding-top: clamp(1.75rem, 1rem + 2vw, 2.75rem);
+}
+
+/* ── Podstrony: dokument ze spisem treści przy lewej krawędzi ─────────── */
+/* Na telefonie spis stoi nad tekstem; od 900 px trzyma się ekranu w lewych kolumnach
+   i podświetla rozdział, który właśnie czytasz. Bez JavaScriptu to zwykła lista linków. */
+.doc {
+  display: grid;
+  gap: var(--sp-block) var(--gap);
+}
+.sec__head + .doc {
+  margin-top: var(--sp-block);
+}
+.doc__nav {
+  display: grid;
+  align-content: start;
+  gap: 0.875rem;
+}
+.doc__title {
+  margin: 0;
+}
+.doc__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-2);
+}
+.doc__link {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: baseline;
+  min-height: 2.75rem;
+  padding: 0.7rem 0.5rem 0.7rem 0.75rem;
+  border-bottom: 1px solid var(--border-2);
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 currentColor;
+  transition:
+    color var(--dur-fast),
+    background var(--dur-fast),
+    box-shadow var(--dur-fast);
+}
+.doc__link:hover {
+  color: var(--fg);
+  background: color-mix(in oklab, var(--primary-soft) 60%, transparent);
+}
+.doc__link[aria-current] {
+  color: var(--fg);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 currentColor;
+}
+/* Spis wewnątrz sekcji numeruje pozycje numerem sekcji („02.1”): dwa poziomy czyta się od razu. */
+.doc__nav--sub .doc__link {
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+}
+.doc__n {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--primary);
+}
+/* Zrzut funkcji pod jej opisem: na telefonie zrzut z telefonu w swojej skali, od 900 px w szerokości
+   tekstu, od 1280 px w skali 1:1 (880 px) — wychodzi za prawą krawędź ekranu, jak w scenie dnia. */
+.sec--bleed {
+  overflow-x: clip;
+}
+main.d .prose .doc__shot {
+  width: min(100%, 24.375rem);
+  margin: 1.75rem 0 0;
+}
+@media (width >= 900px) {
+  main.d .prose .doc__shot {
+    width: 100%;
+  }
+}
+/* Od 1280 px ramka okna jest o 8 rem szersza niż zrzut i wychodzi za prawą krawędź ekranu. Zrzut stoi
+   w skali 1:1 przy lewej krawędzi ramki; jego tło to tło ramki, więc szwu nie widać. Kadr liczy się od zrzutu. */
+@media (width >= 1280px) {
+  main.d .prose .doc__shot {
+    width: 63.125rem;
+    max-width: none;
+  }
+  main.d .prose .doc__shot .pshot__view {
+    max-height: calc(55rem * var(--shot-crop-wide, 99));
+  }
+  main.d .prose .doc__shot img {
+    width: 55rem;
+  }
+}
+@media (width >= 900px) {
+  .doc {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+  }
+  .doc__nav {
+    grid-column: 1 / span 3;
+    position: sticky;
+    top: calc(var(--nav-h) + 2rem);
+    max-height: calc(100svh - var(--nav-h) - 4rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .doc__body {
+    grid-column: 5 / -1;
+  }
+}
+
+/* ── Poradnik: grupy pytań jedna pod drugą, rozdzielone linią ─────────── */
+.qa-group + .qa-group {
+  margin-top: var(--sp-block);
+  padding-top: var(--sp-block);
+  border-top: 1px solid var(--fg);
+}
+.faq__more {
+  margin: 1.5rem 0 0;
+}
+
+/* ── Ograniczony ruch: te same stany, bez podróży ─────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  /* Cała strona, nie tylko <main>: pasek i stopka też mają przejścia. */
+  body:has(main.d) *,
+  body:has(main.d) *::before,
+  body:has(main.d) *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation: none !important;
+  }
+}

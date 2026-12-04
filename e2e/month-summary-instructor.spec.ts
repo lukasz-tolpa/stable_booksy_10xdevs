@@ -15,7 +15,8 @@ const OTHER_INSTRUCTOR = "Karol Jasny";
 const SUMMARY_ROUTE = "/instruktor/podsumowanie";
 const OWNER_SUMMARY_ROUTE = "/osrodek/podsumowanie";
 const DEMO_HINT = "Brak minionej historii demo — uruchom: npm run db:demo";
-const TOTAL = /^(\d+) jazd\S* · \d+ jeźdźc\S*$/;
+// Jeden jeździec to „1 jeździec” — jak w month-summary-owner.spec.ts (na początku miesiąca bywa jeden).
+const TOTAL = /^(\d+) jazd\S* · \d+ (?:jeździec|jeźdźc\S*)$/;
 
 function monthNav(page: Page) {
   return page.getByRole("navigation", { name: "Wybór miesiąca" });

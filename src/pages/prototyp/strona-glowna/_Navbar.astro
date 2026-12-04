@@ -1,0 +1,418 @@
+---
+/* eslint-disable astro/no-unused-css-selector -- reguły na `[data-open]` są używane;
+   atrybut dokłada skrypt po otwarciu menu, więc nie ma go w statycznym markupie */
+// PROTOTYP — do wyrzucenia. Górny pasek wspólny dla wariantów: logo → „/”, pozycje z `NAV`,
+// „Zaloguj się” i jedno wezwanie. Wariant podaje, które sekcje rysuje i gdzie na telefonie
+// ma stać wezwanie. Poniżej 1000 px pozycje chowają się pod przyciskiem „Menu”:
+// Enter albo spacja otwiera, Tab wchodzi w pozycje, Escape zamyka i oddaje fokus przyciskowi.
+// Bez JavaScriptu menu jest po prostu rozwinięte (klasę `js` dokłada `index.astro`).
+import { Menu, X } from "lucide-react";
+import Logo from "@/components/Logo.astro";
+import Link from "./_Link.astro";
+import { CTA, NAV, type SectionKey, type SiteLink } from "./_content";
+
+interface Props {
+  /** Sekcje, które wariant rysuje — pozycja prowadząca do sekcji spoza tej listy wypada. */
+  sections: readonly SectionKey[];
+  /** Gdzie poniżej 1000 px stoi wezwanie: `menu` — w rozwijanym menu, `bar` — zawsze w pasku. */
+  cta?: "menu" | "bar";
+  /** Kolejność pozycji: `content` — jak w `NAV`, `page` — jak sekcje na stronie wariantu. */
+  order?: "content" | "page";
+  /** Dokąd prowadzi logo — podstrony prototypu wracają nim na stronę główną wariantu. */
+  home?: string;
+  /** Wezwanie w pasku; domyślnie `NAV.cta` (konto ośrodka). */
+  action?: SiteLink;
+  /** Drugie wezwanie w rozwiniętym menu (poniżej 1000 px), pod kreską — np. konto jeźdźca obok konta ośrodka. */
+  alternate?: SiteLink;
+  /** Pozycje, których sekcja jest też na tej podstronie: klucz sekcji → kotwica `#…` tej podstrony. */
+  local?: Readonly<Partial<Record<SectionKey, string>>>;
+  /** Podstrony w rozwiniętym menu (poniżej 1000 px), pod kreską obok „Zaloguj się” — np. poradnik i kontakt. */
+  more?: readonly SiteLink[];
+}
+
+const {
+  sections,
+  cta = "menu",
+  order = "content",
+  home = NAV.home.href,
+  action = NAV.cta,
+  alternate,
+  local = {},
+  more = [],
+} = Astro.props;
+const listed = NAV.items.filter((item) => sections.includes(item.section));
+const items =
+  order === "page" ? [...listed].sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section)) : listed;
+---
+
+<header class:list={["pnav", `pnav--cta-${cta}`]} data-nav>
+  <a href={NAV.skip.href} class="pnav__skip">{NAV.skip.label}</a>
+  <div class="container-page pnav__inner">
+    <a href={home} class="pnav__brand"><slot name="brand"><Logo surface="light" /></slot></a>
+    <button type="button" class="pnav__toggle" data-nav-toggle aria-expanded="false" aria-controls="pnav-menu">
+      <Menu size={22} aria-hidden="true" className="pnav__icon pnav__icon--open" />
+      <X size={22} aria-hidden="true" className="pnav__icon pnav__icon--close" />
+      <span class="pnav__toggle-label">{NAV.menuLabel}</span>
+    </button>
+    <nav id="pnav-menu" class:list={["pnav__menu", alternate && "pnav__menu--split"]} aria-label={NAV.label}>
+      <ul class="pnav__list">
+        {
+          items.map((item) => {
+            const here = local[item.section];
+            return (
+              <li>
+                <Link
+                  link={here === undefined ? item : { ...item, href: here }}
+                  local={here !== undefined}
+                  marker="dot"
+                  class="pnav__link"
+                />
+              </li>
+            );
+          })
+        }
+      </ul>
+      {
+        more.length > 0 && (
+          <ul class="pnav__more">
+            {more.map((link) => (
+              <li>
+                <Link link={link} marker="dot" class="pnav__link pnav__link--quiet" />
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      <a href={NAV.signIn.href} class="pnav__link pnav__link--quiet">{NAV.signIn.label}</a>
+      {
+        alternate && (
+          <a href={alternate.href} class:list={["pnav__alt", alternate.href === CTA.rider.href && "pnav__alt--rider"]}>
+            {alternate.label}
+          </a>
+        )
+      }
+    </nav>
+    <a href={action.href} class="pnav__cta" data-cta="primary">{action.label}</a>
+  </div>
+</header>
+
+<script is:inline>
+  (() => {
+    const toggle = document.querySelector("[data-nav-toggle]");
+    const header = toggle?.closest("[data-nav]");
+    const menu = toggle && document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    if (!toggle || !header || !menu) return;
+
+    const isOpen = () => toggle.getAttribute("aria-expanded") === "true";
+    const set = (open) => {
+      toggle.setAttribute("aria-expanded", String(open));
+      header.toggleAttribute("data-open", open);
+    };
+
+    toggle.addEventListener("click", () => {
+      set(!isOpen());
+    });
+    // Escape zamyka menu z dowolnego miejsca paska i oddaje fokus przyciskowi.
+    header.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !isOpen()) return;
+      set(false);
+      toggle.focus();
+    });
+    // Kotwica przewija stronę — menu nie może zostać nad treścią.
+    header.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("a")) set(false);
+    });
+  })();
+</script>
+
+<style>
+  /* DESIGN.md §4: przyklejony pasek 68 px, białe tło z rozmyciem, hairline na dole. */
+  .pnav {
+    /* Tekst pomocniczy paska: ciemniejszy niż --muted, bo pod półprzezroczystą bielą przewija się
+       przyciemniona sekcja — samo --muted spadało tam do 4,3:1. */
+    --pnav-quiet: color-mix(in oklab, var(--muted) 62%, var(--fg));
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--glass);
+    backdrop-filter: saturate(140%) blur(14px);
+    -webkit-backdrop-filter: saturate(140%) blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .pnav__skip {
+    position: absolute;
+    left: 12px;
+    top: -100px;
+    z-index: 60;
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: var(--primary-strong);
+    color: var(--color-primary-foreground);
+    font-weight: 600;
+  }
+  .pnav__skip:focus {
+    top: 12px;
+  }
+  .pnav__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+    min-height: var(--nav-h);
+  }
+  .pnav__brand {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    margin-right: auto;
+    font-size: 25px;
+  }
+
+  .pnav__toggle {
+    order: 3;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--border-2);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  /* Przycisk ma sens tylko z JavaScriptem; bez niego menu jest stale rozwinięte. */
+  :global(.js) .pnav__toggle {
+    display: inline-flex;
+  }
+  .pnav__toggle :global(.pnav__icon--close),
+  .pnav[data-open] .pnav__toggle :global(.pnav__icon--open) {
+    display: none;
+  }
+  .pnav[data-open] .pnav__toggle :global(.pnav__icon--close) {
+    display: block;
+  }
+
+  /* Poniżej 1000 px menu rozwija się w pasku, pod pierwszym rzędem. */
+  .pnav__menu {
+    order: 5;
+    flex-basis: 100%;
+    display: grid;
+    gap: 2px;
+    padding-block: 4px 14px;
+  }
+  :global(.js) .pnav:not([data-open]) .pnav__menu {
+    display: none;
+  }
+  .pnav__list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pnav :global(.pnav__link) {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 8px 12px;
+    border-radius: var(--r);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--fg);
+    text-decoration: none;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .pnav :global(.pnav__link:hover) {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .pnav :global(.pnav__link--quiet) {
+    color: var(--pnav-quiet);
+  }
+  /* Podstrony pod kreską, a pod nimi konto: panel czyta się „sekcje / strony / konto”. */
+  .pnav__more {
+    display: grid;
+    gap: 2px;
+    margin: 0 0 6px;
+    padding: 0 0 6px;
+    list-style: none;
+    border-bottom: 1px solid var(--pnav-rule, var(--border));
+  }
+
+  /* Jedyne wypełnione wezwanie paska. */
+  .pnav__cta {
+    order: 6;
+    flex-basis: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    margin-bottom: 14px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--color-primary-foreground);
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+    box-shadow: var(--shadow-sm);
+    transition: background 0.15s;
+  }
+  .pnav__cta:hover {
+    background: var(--primary-strong);
+  }
+  /* Wezwanie w menu chowa się razem z menu… */
+  :global(.js) .pnav--cta-menu:not([data-open]) .pnav__cta {
+    display: none;
+  }
+  /* …a wezwanie w pasku stoi zawsze, między logo a przyciskiem menu. */
+  .pnav--cta-bar .pnav__cta {
+    order: 2;
+    flex-basis: auto;
+    min-height: 44px;
+    margin-bottom: 0;
+    padding-inline: 14px;
+    font-size: 13.5px;
+  }
+  @media (width < 350px) {
+    .pnav--cta-bar .pnav__cta {
+      display: none;
+    }
+  }
+
+  /* Drugie wezwanie w menu: obrys zamiast wypełnienia, pod kreską oddzielającą pozycje strony
+     od konta („Zaloguj się”, rejestracja). */
+  .pnav__menu--split .pnav__list {
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--pnav-rule, var(--border));
+  }
+  /* Na tablecie przycisk nie rozciąga się na całą szerokość panelu. */
+  .pnav__alt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: start;
+    width: min(100%, 24rem);
+    min-height: 46px;
+    margin-top: 8px;
+    padding: 8px 18px;
+    border: 1.5px solid currentColor;
+    border-radius: 999px;
+    color: var(--pnav-alt, var(--primary-strong));
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .pnav__alt--rider {
+    --pnav-alt: var(--fg);
+  }
+
+  .pnav a:focus-visible,
+  .pnav button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* Od 1280 px podstrony stoją w pasku przed „Zaloguj się”, ciche jak ono: z każdej strony da się wejść
+     do poradnika i kontaktu, a na nich pasek ma zaznaczoną bieżącą pozycję. */
+  @media (width >= 1280px) {
+    .pnav .pnav__more {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin: 0;
+      padding: 0;
+      border-bottom: 0;
+    }
+    /* Trzy grupy jak w menu telefonu — sekcje | strony | konto: krótka kreska przed podstronami i po nich,
+       a podstrony i konto o stopień mniejsze od sekcji. */
+    .pnav .pnav__more::before,
+    .pnav .pnav__more::after {
+      content: "";
+      flex: none;
+      width: 1px;
+      height: 16px;
+      background: var(--pnav-quiet);
+      opacity: 0.55;
+    }
+    .pnav .pnav__menu :global(.pnav__link--quiet) {
+      font-size: 13.5px;
+    }
+  }
+
+  /* Od 1000 px wszystko stoi w jednym rzędzie: logo, pozycje, „Zaloguj się”, wezwanie. */
+  @media (width >= 1000px) {
+    /* 1000–1279 px: pasek ma tylko sekcje; podstrony są w stopce. */
+    .pnav__more {
+      display: none;
+    }
+    .pnav__inner {
+      flex-wrap: nowrap;
+      gap: 0 20px;
+    }
+    .pnav__brand {
+      margin-right: 0;
+      font-size: 28px;
+    }
+    .pnav__toggle,
+    :global(.js) .pnav__toggle {
+      display: none;
+    }
+    .pnav__menu,
+    :global(.js) .pnav:not([data-open]) .pnav__menu {
+      order: 2;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding-block: 0;
+    }
+    .pnav__list,
+    .pnav__menu--split .pnav__list {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin-right: auto;
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+    /* Na szerokim ekranie wejście dla jeźdźca jest w hero; w pasku zostaje jedno wezwanie. */
+    .pnav__alt {
+      display: none;
+    }
+    .pnav :global(.pnav__link) {
+      min-height: 44px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      color: var(--pnav-quiet);
+      white-space: nowrap;
+    }
+    /* Pasek z podstronami (wariant D) ma ciaśniejsze pozycje: sześć sekcji, „Zaloguj się” i wezwanie mieszczą się
+       w rzędzie od 1000 px, a od 1280 px jeszcze poradnik i kontakt. */
+    .pnav:has(.pnav__more) :global(.pnav__link) {
+      padding-inline: 8px;
+    }
+    .pnav__cta,
+    .pnav--cta-bar .pnav__cta,
+    :global(.js) .pnav--cta-menu:not([data-open]) .pnav__cta {
+      order: 3;
+      flex: none;
+      display: inline-flex;
+      min-height: 44px;
+      margin-bottom: 0;
+      padding-inline: 18px;
+      font-size: 14.5px;
+    }
+  }
+</style>

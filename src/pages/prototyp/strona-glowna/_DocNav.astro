@@ -1,0 +1,76 @@
+---
+// PROTOTYP — do wyrzucenia. Spis treści dokumentu: lista kotwic z numerami; skrypt podświetla czytany rozdział.
+import type { SiteLink } from "./_content";
+import { pad, tidy } from "./_subpages/shell";
+
+interface Props {
+  id: string;
+  label: string;
+  links: readonly SiteLink[];
+  /** Numer sekcji, w której stoi spis: pozycje dostają numery „02.1”, „02.2”… */
+  prefix?: string;
+}
+
+const { id, label, links, prefix } = Astro.props;
+---
+
+<nav class:list={["doc__nav", prefix && "doc__nav--sub"]} aria-labelledby={id} data-doc-nav>
+  <p id={id} class="label doc__title">{label}</p>
+  <ol class="doc__list">
+    {
+      links.map((link, index) => (
+        <li>
+          <a class="doc__link" href={link.href}>
+            <span class="doc__n" aria-hidden="true">
+              {prefix ? `${prefix}.${String(index + 1)}` : pad(index + 1)}
+            </span>
+            <span>{tidy(link.label)}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+</nav>
+
+<script>
+  // Podświetla w spisie rozdział, którego nagłówek minął linię 30% wysokości ekranu;
+  // na samym dole strony — ostatni rozdział. Bez JavaScriptu spis zostaje zwykłą listą linków.
+  for (const nav of document.querySelectorAll<HTMLElement>("[data-doc-nav]")) {
+    const links = [...nav.querySelectorAll<HTMLAnchorElement>("a[href^='#']")];
+    const targets = links
+      .map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))))
+      .filter((el): el is HTMLElement => el !== null);
+    if (targets.length === 0) continue;
+
+    const mark = (id: string) => {
+      for (const link of links) {
+        if (decodeURIComponent(link.hash.slice(1)) === id) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+      }
+    };
+
+    let queued = false;
+    const update = () => {
+      queued = false;
+      const line = window.innerHeight * 0.3;
+      const last = targets[targets.length - 1];
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      let current: HTMLElement | undefined;
+      if (atEnd && last.getBoundingClientRect().top < window.innerHeight) current = last;
+      else
+        for (const target of targets) {
+          if (target.getBoundingClientRect().top > line) break;
+          current = target;
+        }
+      mark(current?.id ?? "");
+    };
+    const schedule = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    update();
+  }
+</script>

@@ -1,0 +1,4436 @@
+---
+/* eslint-disable astro/no-unused-css-selector -- atrybuty `data-tone`, `data-on`, `data-done`,
+   `data-words`, `data-peak`, `data-landed`, `data-stage`, `data-top`, `data-hero`, `aria-current`
+   i `open` dokłada skrypt albo przeglądarka, więc część reguł nie ma odpowiednika w statycznym markupie */
+// PROTOTYP — do wyrzucenia. Wariant D: „Dzień jako zegar” (poziom Awwwards).
+//
+// KONCEPCJA: strona jest jednym dniem w stajni, a przewijanie to upływ czasu. Zaczyna się wieczorem,
+// gdy ośrodek układa grafik, i kończy rozliczeniem miesiąca — a każda godzina ma na stronie
+// dokładnie jedno miejsce, tak jak w produkcie. Rejestr: redakcyjny rozkład jazdy
+// (siatka 12 kolumn, włosowe linie, wielki krój, mono tylko w etykietach i godzinach).
+//
+// HERO: układ wariantu A — obietnica po lewej, produkt po prawej — ale jako pierwszy kadr dnia:
+// okno ośrodka i telefon jeźdźca noszą godziny swoich momentów i prowadzą do nich.
+// Nawigacja to wspólny pasek; wariant D dokłada mu porę dnia (nad nocą jest nocny), bieżącą sekcję
+// i ciszę nad hero (bez tła, wezwanie obrysem, dopóki widać wezwanie w hero).
+//
+// MOMENT-SYGNATURA: „zegar dnia”.
+//   Noc i dzień to dwa pola strony, nie motyw: wieczorne kroki leżą na nocy, poranne na papierze,
+//   a między nimi jest oś godzin — każda pełna godzina nocy ma własny wiersz. Zegar czyta godzinę
+//   z wiersza, który akurat mija jego cyfry. O 6:00 mija je krawędź nocy: świt przecina cyfry,
+//   nad linią są nocne, pod linią dzienne.
+//   Wyzwalacz: przewijanie sceny „Jak to działa” (natywny scroll, bez przejmowania kółka).
+//   Fazy: przy kroku zegar stoi na jego godzinie; między krokami cyfry przetaczają się jak licznik;
+//         noc przewija pełne godziny; „Jazda.” staje w jednym wierszu z 11:00; na końcu godzinę
+//         zastępuje „koniec miesiąca”. Zegar dogania przewijanie z bezwładnością.
+//   Wejście: scroll, klawiatura, dotyk — wszystko, co przewija stronę; godziny obok zegara to linki.
+//   Bez JS: zegar znika, noc, oś godzin i świt zostają, każdy krok ma swoją godzinę w treści.
+//   Telefon: zegar jest drugim rzędem paska nawigacji, a na czas nocy wyrasta na cały ekran.
+//   Ograniczony ruch: zegar przeskakuje z godziny na godzinę bez przetaczania.
+//
+// Skrypt mierzy geometrię raz (i po zmianie rozmiaru), a w klatce tylko liczy na `scrollY`;
+// do DOM pisze `transform` cyfr, linię świtu i — przy zmianie — atrybuty stanu.
+// Wszystkie słowa pochodzą z `_content.ts`; ten plik niczego nie dopisuje.
+import { ArrowDown, ArrowRight, ArrowUp, BadgeCheck, ChevronDown, Plus } from "lucide-react";
+import { ROLE_LABELS } from "@/lib/auth/constants";
+import type { DayShot } from "@/lib/landing/day";
+import BrandSprite from "./_brand.svg";
+import Link from "./_Link.astro";
+import Marked from "./_Marked.astro";
+import Navbar from "./_Navbar.astro";
+import Shot from "./_Shot.astro";
+import Art from "./_Art.astro";
+import { GALLOP_BANDS } from "./_gallop";
+import {
+  ART,
+  AUDIENCES,
+  CLOSING,
+  CTA,
+  FAQ,
+  FEATURES,
+  FOOTER,
+  GUARANTEES,
+  HERO,
+  HOW,
+  MAIN_ID,
+  NAV,
+  PLANNED,
+  PRICING,
+  SECTIONS,
+  START,
+  type Audience,
+  type Moment,
+  type SectionKey,
+  type SiteLink,
+} from "./_content";
+import { missingSubpages } from "./_routes";
+
+/** Sekcje, które ten wariant rysuje — w kolejności na stronie; z nich bierze się numeracja. */
+const RENDERED: readonly SectionKey[] = ["how", "features", "guarantees", "audiences", "pricing", "start", "faq"];
+/** Wycinki znaku marki (współrzędne z pliku logo): cały znak, sam napis i sam koń. */
+const BRAND = { lockup: "101 222 1178 360", word: "101 259 617 255", mark: "717 220 565 364" } as const;
+/** Dwie pory dnia: pola sceny i dwie warstwy zegara, które rozdziela linia świtu. */
+const TONES = ["night", "day"] as const;
+type Phase = (typeof TONES)[number];
+
+const hid = (key: SectionKey): string => `${SECTIONS[key]}-h`;
+const pad = (value: number): string => String(value).padStart(2, "0");
+/** Skład, nie treść: jedno- i dwuliterowe przyimki („w”, „za”) ani liczba („3 miesiące”) nie zostają na końcu
+ *  wiersza, a „e-mail” nie łamie się na łączniku. */
+const tidy = (text: string): string =>
+  text
+    .replace(/(?<=^|[\s(\u201e])(\d+)\s+(?=\p{L})/gu, "$1\u00a0")
+    .replace(/(?<=^|[\s(\u201e])([aiouwz]|za|na|do|od|po|ze|we|bez)\s+/gi, "$1\u00a0")
+    .replace(/\b([eE])-mail/g, "$1\u2011mail");
+/** Nagłówek pocięty na kropkach: w ciasnym składzie kropka odstaje od litery („getona . horse”), więc dostaje własny element. */
+const stops = (text: string): { text: string; stop: string | null }[] => {
+  const parts = tidy(text).split(".");
+  return parts.map((part, index) => {
+    if (index === parts.length - 1) return { text: part, stop: null };
+    // Kropka w środku nazwy („getona.horse”) dosuwa się z obu stron, kropka kończąca zdanie — tylko z lewej.
+    const inside = parts[index + 1].charAt(0).trim() !== "";
+    return { text: part, stop: inside ? "stop stop--in" : "stop" };
+  });
+};
+const isPrimary = (link: SiteLink): boolean => link.href === CTA.primary.href;
+const isNight = (hour: number): boolean => hour >= 18 || hour < 6;
+
+/** Nagłówek „kategoria: obietnica” z `_content.ts`, tu tylko dzielony na dwie części. */
+interface Title {
+  head: string;
+  tail: string;
+}
+const split = (text: string): Title => {
+  const colon = text.indexOf(": ");
+  return colon > 0 ? { head: text.slice(0, colon + 1), tail: text.slice(colon + 2) } : { head: "", tail: text };
+};
+const h1 = split(HERO.h1);
+/** Na telefonie opis kończy się na pierwszym zdaniu, żeby pierwszy ekran sięgał zrzutu produktu. */
+const leadBreak = HERO.lead.indexOf(". ") + 1;
+const leadFirst = leadBreak > 0 ? HERO.lead.slice(0, leadBreak) : HERO.lead;
+const leadRest = leadBreak > 0 ? HERO.lead.slice(leadBreak + 1) : "";
+// Na telefonie lid skraca się do pierwszego członu drugiego zdania — korzyści dla ośrodka, nie jego pracy.
+const restBreak = leadRest.indexOf(", ");
+const restHead = restBreak > 0 ? leadRest.slice(0, restBreak) : leadRest;
+const restTail = restBreak > 0 ? leadRest.slice(restBreak) : "";
+const titles = {
+  how: split(HOW.heading),
+  features: split(FEATURES.heading),
+  guarantees: split(GUARANTEES.heading),
+  audiences: split(AUDIENCES.heading),
+  pricing: split(PRICING.heading),
+  start: split(START.heading),
+  faq: split(FAQ.heading),
+};
+
+interface Step {
+  moment: Moment;
+  id: string;
+  /** Link do kroku: godzina jako tekst, kotwica jako adres. */
+  link: SiteLink;
+  /** Cztery cyfry zegara („1900”) albo pusty ciąg, gdy moment nie ma godziny. */
+  digits: string;
+  /** Sama godzina tak, jak stoi w treści („19:00”, „8:00”), albo pusty ciąg. */
+  face: string;
+  /** Podpis nad zegarem: dzień, do którego należy godzina, albo cała nazwa momentu bez godziny. */
+  day: string;
+  phase: Phase;
+  /** Minuty od północy pierwszego dnia opowieści; po północy liczą się dalej (8:00 → 1920). */
+  abs: number | null;
+  /** Kulminacja dnia: sam tytuł, bez opisu i zrzutu. */
+  peak: boolean;
+}
+
+const CLOCK_TIME = /(\d{1,2}):(\d{2})/;
+const moments: readonly Moment[] = HOW.moments;
+const steps: Step[] = [];
+let dayLabel = "";
+let lastAbs: number | null = null;
+for (const [index, moment] of moments.entries()) {
+  const comma = moment.time.indexOf(",");
+  if (comma > 0) dayLabel = moment.time.slice(0, comma);
+  const match = CLOCK_TIME.exec(moment.time);
+  const hour = match ? Number(match[1]) : null;
+  let abs: number | null = null;
+  if (match && hour !== null) {
+    abs = hour * 60 + Number(match[2]);
+    // Godzina nie późniejsza niż poprzednia znaczy, że minęła północ.
+    while (lastAbs !== null && abs <= lastAbs) abs += 24 * 60;
+    lastAbs = abs;
+  }
+  const id = `moment-${String(index + 1)}`;
+  steps.push({
+    moment,
+    id,
+    link: { label: moment.time, href: `#${id}` },
+    digits: match ? `${match[1].padStart(2, "0")}${match[2]}` : "",
+    face: match ? match[0] : "",
+    day: match ? dayLabel : moment.time,
+    phase: hour !== null && isNight(hour) ? "night" : "day",
+    abs,
+    peak: moment.text === null && moment.shot === null,
+  });
+}
+
+/** Wątek dnia: krok, w którego tytule pada godzina późniejszego kroku („…zapisuje się na 11:00”), zapowiada go. */
+const booked = steps
+  .map((step, index) => {
+    const named = CLOCK_TIME.exec(step.moment.title)?.[0];
+    return { from: index, target: named ? steps.findIndex((other, at) => at > index && other.face === named) : -1 };
+  })
+  .find((entry) => entry.target > 0);
+
+const first = steps.at(0);
+/** Cyfry zegara w HTML-u z serwera: godzina pierwszego kroku. */
+const firstDigits = (first && first.digits !== "" ? first.digits : "0000").split("");
+/** Słowa, które na końcu sceny zastępują godzinę (moment bez godziny). */
+const closingWords = [...steps].reverse().find((step) => step.abs === null)?.day ?? "";
+
+/** Krok, do którego należy dany ekran produktu — z niego hero i funkcje biorą godzinę. */
+const stepFor = (shot: DayShot | null): Step | undefined =>
+  shot ? steps.find((step) => step.moment.shot?.desktop.src === shot.desktop.src) : undefined;
+const stableStep = stepFor(HERO.preview.stable);
+/** Krok dnia, który pokazuje ilustracja. */
+const artStep = (art: { moment?: string }): Step | undefined =>
+  art.moment ? steps.find((step) => step.moment.time === art.moment) : undefined;
+const riderArt = artStep(ART.rider);
+const stableArt = artStep(ART.stable);
+
+// Scena dnia to kolumna bloków: grupy kroków i — tam, gdzie między krokami mija noc — oś godzin.
+// Każdy blok leży na polu swojej pory dnia; granica pól nocy i dnia jest linią świtu.
+/** Przerwa dłuższa niż tyle minut dostaje oś godzin zamiast przetaczania minut. */
+const LONG_GAP = 180;
+type Block =
+  | { kind: "steps"; phase: Phase; start: number; steps: Step[] }
+  | { kind: "hours"; phase: Phase; rows: string[]; axis: { after: number; from: number } | null };
+const blocks: Block[] = [];
+/** Wiersze siatki, które zajmuje oś godzin jednej nocy — po niej jedzie zegar nocy na telefonie. */
+const gaps: { from: number; to: number }[] = [];
+for (const [index, step] of steps.entries()) {
+  const last = blocks.at(-1);
+  if (last?.kind === "steps" && last.phase === step.phase) last.steps.push(step);
+  else blocks.push({ kind: "steps", phase: step.phase, start: index + 1, steps: [step] });
+  const next = steps.at(index + 1);
+  if (step.abs === null || next?.abs == null || next.abs - step.abs <= LONG_GAP) continue;
+  const from = Math.ceil(step.abs / 60) * 60;
+  const firstRow = blocks.length + 1;
+  for (let at = from; at < next.abs; at += 60) {
+    const hour = (at / 60) % 24;
+    const phase: Phase = isNight(hour) ? "night" : "day";
+    const label = `${pad(hour)}:00`;
+    const tail = blocks.at(-1);
+    if (tail?.kind === "hours" && tail.phase === phase) tail.rows.push(label);
+    else blocks.push({ kind: "hours", phase, rows: [label], axis: at === from ? { after: index, from } : null });
+  }
+  gaps.push({ from: firstRow, to: blocks.length });
+}
+/** Pola nocy: ciągi sąsiednich nocnych bloków (wiersze siatki od–do). */
+const skies: { from: number; to: number }[] = [];
+for (const [index, block] of blocks.entries()) {
+  if (block.phase !== "night") continue;
+  const sky = skies.at(-1);
+  if (sky?.to === index) sky.to = index + 1;
+  else skies.push({ from: index + 1, to: index + 1 });
+}
+
+/** Noc między krokami: za którym krokiem stoi wiersz „teraz” i jakie godziny obejmuje oś (w dzień wiersz je pokazuje). */
+const nightRows = new Map(
+  blocks.flatMap((block) => {
+    if (block.kind !== "hours" || !block.axis) return [];
+    // Ostatni wiersz osi to godzina przed świtem — noc kończy się godzinę po nim.
+    const end = (Number((block.rows.at(-1) ?? "0").slice(0, 2)) + 1) % 24;
+    return [[block.axis.after, `${block.rows[0] ?? ""}–${pad(end)}:00`] as const];
+  }),
+);
+
+const audiences: readonly Audience[] = AUDIENCES.items;
+const leadAudience = audiences.find((item) => item.cta && isPrimary(item.cta));
+const otherAudiences = audiences.filter((item) => item !== leadAudience);
+
+const plan = PRICING.plan;
+/** Nagłówek cennika: kwota z nagłówka staje się liczbą na tarczy, reszta zdania stoi pod nią — cena pada raz. */
+const priceTitle = titles.pricing.tail.startsWith(plan.price)
+  ? { amount: plan.price, per: titles.pricing.tail.slice(plan.price.length).trim() }
+  : { amount: "", per: titles.pricing.tail };
+const year = new Date().getFullYear();
+---
+
+<script is:inline>
+  // Strona otwiera się nad hero: pasek od pierwszej klatki ma stan, który główny skrypt potem tylko potwierdza.
+  document.documentElement.setAttribute("data-hero", "");
+</script>
+<Navbar sections={RENDERED} cta="bar" order="page" alternate={CTA.rider} more={[PLANNED.guide, PLANNED.contact]}>
+  <Fragment slot="brand">
+    <span class="sr">{NAV.home.label}</span>
+    <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true"
+      ><use class="brand__on-light" href="#goh-mark-light"></use><use class="brand__on-dark" href="#goh-mark"
+      ></use></svg
+    >
+    <svg class="brand brand--word" viewBox={BRAND.word} aria-hidden="true"
+      ><use class="brand__on-light" href="#goh-word-light"></use><use class="brand__on-dark" href="#goh-word"
+      ></use></svg
+    >
+  </Fragment>
+</Navbar>
+<BrandSprite class="brand-sprite" width="0" height="0" aria-hidden="true" />
+
+<main id={MAIN_ID} class="d" tabindex="-1">
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="container-page hero__grid">
+      <div class="hero__copy">
+        <h1 id="hero-h" class="hero__title">
+          {h1.head && <span class="hero__kicker">{h1.head}</span>}{" "}<span class="hero__main">{tidy(h1.tail)}</span>
+        </h1>
+        <p class="hero__deck">
+          <strong class="hero__slogan">{tidy(HERO.slogan)}</strong>{" "}<span class="hero__lead-first"
+            >{tidy(leadFirst)}{leadRest && " "}</span
+          >{
+            leadRest && [
+              <span class="hero__lead-head">{tidy(restHead)}</span>,
+              restTail && <span class="hero__lead-tail">{tidy(restTail)}</span>,
+            ]
+          }
+        </p>
+        <div class="hero__actions">
+          <Link link={HERO.cta} primary class="btn btn--primary">
+            {HERO.cta.label}
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <Link link={HERO.secondary} class="ulink hero__more">
+            {HERO.secondary.label}
+            <ArrowDown size={16} aria-hidden="true" />
+          </Link>
+        </div>
+        <p class="hero__price">
+          <BadgeCheck size={18} aria-hidden="true" />
+          <span>{tidy(HERO.priceNote)}</span>
+        </p>
+      </div>
+      <div class="hero__preview tone--night">
+        <div class="hero__frame hero__frame--window">
+          {
+            stableStep && (
+              <Link link={stableStep.link} class="stamp">
+                <span class="stamp__day">{stableStep.day}</span>
+                <span class="stamp__face">{stableStep.face}</span>
+                <span class="stamp__title">{tidy(stableStep.moment.title)}</span>
+              </Link>
+            )
+          }
+          <Shot
+            shot={HERO.preview.stable}
+            crop={1.1}
+            shift={0.475}
+            cropWide={0.415}
+            shiftWide={0.21}
+            eager
+            class="hero__window"
+          />
+        </div>
+      </div>
+      <div class="hero__base">
+        <p class="label">{HERO.eyebrow}</p>
+        <p class="hero__rider">
+          <span>{HERO.rider.lead}</span>
+          <Link link={HERO.rider.link} class="ulink ulink--rider" />
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section id={SECTIONS.how} class="day" data-day aria-labelledby={hid("how")}>
+    <div class="container-page">
+      <div class="sec__head">
+        <div class="sec__titles">
+          <h2 id={hid("how")} class="h2">
+            {titles.how.head && <span class="h2__kicker">{titles.how.head}</span>}{" "}<span class="h2__main"
+              >{
+                stops(titles.how.tail).map((part) => [part.text, part.stop && <span class:list={[part.stop]}>.</span>])
+              }</span
+            >
+          </h2>
+          <p class="lead">{tidy(HOW.intro)}</p>
+        </div>
+      </div>
+      <div class="day__grid" data-day-grid>
+        <div class="clock-rail">
+          <div class="clock" data-clock data-tonal data-tone="night">
+            {
+              TONES.map((tone) => (
+                <div
+                  class:list={["layer", `tone--${tone}`]}
+                  data-layer={tone}
+                  inert={tone === "day" ? true : undefined}
+                >
+                  <p class="clock__day" data-clock-day aria-hidden="true">
+                    {first?.day ?? ""}
+                  </p>
+                  <div class="clock__stage" aria-hidden="true">
+                    <p class="clock__face" data-face>
+                      {firstDigits.map((digit, cell) => (
+                        <>
+                          {cell === 2 && <span class="clock__colon">:</span>}
+                          <span class="clock__digit">
+                            <span class="clock__roll" data-roll>
+                              <span class="clock__glyph">{digit}</span>
+                              <span class="clock__glyph" />
+                            </span>
+                          </span>
+                        </>
+                      ))}
+                    </p>
+                    <p class="clock__words" data-clock-words>
+                      {closingWords}
+                    </p>
+                  </div>
+                  <nav class="clock__ticks" aria-labelledby={hid("how")}>
+                    <ol class="clock__list" data-ticks>
+                      {steps.map((step, index) => (
+                        <>
+                          <li
+                            class="tick"
+                            data-tick
+                            data-on={index === 0 ? "" : undefined}
+                            data-booked-from={booked?.target === index ? booked.from : undefined}
+                          >
+                            <Link link={step.link} class="tick__link" aria-current={index === 0 ? "step" : undefined}>
+                              <span class="tick__time">{step.moment.time}</span>
+                              <span class="tick__name">{tidy(step.moment.title)}</span>
+                            </Link>
+                          </li>
+                          {nightRows.has(index) && (
+                            <li class="tick tick--night" aria-hidden="true" data-night={index}>
+                              <span class="tick__link">
+                                <span class="tick__time" data-night-time={nightRows.get(index)}>
+                                  {nightRows.get(index)}
+                                </span>
+                              </span>
+                            </li>
+                          )}
+                        </>
+                      ))}
+                    </ol>
+                  </nav>
+                  <p class="clock__dots" data-ticks aria-hidden="true">
+                    {steps.map((_, index) => (
+                      <span
+                        class="dot"
+                        data-tick
+                        data-on={index === 0 ? "" : undefined}
+                        data-booked-from={booked?.target === index ? booked.from : undefined}
+                      />
+                    ))}
+                  </p>
+                </div>
+              ))
+            }
+            <button type="button" class="clock__open" popovertarget="momenty-dnia">
+              <span class="sr">{HOW.index.open}</span>
+              <span class="clock__hint" aria-hidden="true">{HOW.index.label}</span>
+              <ChevronDown size={20} aria-hidden="true" className="clock__chev" />
+            </button>
+          </div>
+          <nav id="momenty-dnia" class="dindex" popover aria-label={HOW.index.label} data-index>
+            <p class="label dindex__title">{HOW.index.label}</p>
+            <ol class="dindex__list" data-ticks>
+              {
+                steps.map((step, index) => (
+                  <>
+                    <li class="dindex__item" data-tick data-on={index === 0 ? "" : undefined}>
+                      <Link link={step.link} class="dindex__link" aria-current={index === 0 ? "step" : undefined}>
+                        <span class="dindex__time">{step.moment.time}</span>
+                        <span class="dindex__name">{tidy(step.moment.title)}</span>
+                      </Link>
+                    </li>
+                    {nightRows.has(index) && (
+                      <li class="dindex__item dindex__item--night" data-night={index}>
+                        <button
+                          type="button"
+                          class="dindex__link"
+                          popovertarget="momenty-dnia"
+                          popovertargetaction="hide"
+                        >
+                          <span class="dindex__time" data-night-time={nightRows.get(index)}>
+                            {nightRows.get(index)}
+                          </span>
+                          <span class="sr">{HOW.index.night}</span>
+                        </button>
+                      </li>
+                    )}
+                  </>
+                ))
+              }
+            </ol>
+          </nav>
+        </div>
+        <div class="flow">
+          {
+            skies.map((sky, index) => (
+              <div
+                class="sky"
+                data-sky={index === 0 ? "" : undefined}
+                data-zone="night"
+                aria-hidden="true"
+                style={`grid-row:${String(sky.from)} / ${String(sky.to + 1)}`}
+              >
+                <span class="sky__dusk" />
+                <span class="sky__dawn" />
+              </div>
+            ))
+          }
+          {
+            blocks.map((block, index) =>
+              block.kind === "steps" ? (
+                <ol
+                  class:list={["steps", `tone--${block.phase}`, index === 0 && "flow__first"]}
+                  start={block.start}
+                  style={`grid-row:${String(index + 1)}`}
+                >
+                  {block.steps.map((step) => (
+                    <li
+                      id={step.id}
+                      class:list={[
+                        "step",
+                        `step--${step.moment.role ?? "both"}`,
+                        step.peak && "step--peak",
+                        step.moment.shot && "step--shot",
+                      ]}
+                      data-step
+                      data-min={step.abs ?? undefined}
+                      data-day={step.day}
+                      data-peak={step.peak ? "" : undefined}
+                    >
+                      <p class="step__meta">
+                        {step.moment.role && <span class="step__role">{ROLE_LABELS[step.moment.role]}</span>}
+                        <span class="step__time">{step.moment.time}</span>
+                      </p>
+                      <div class:list={["step__head", step.peak && "peak"]}>
+                        <h3 class="step__title">
+                          {stops(step.moment.title).map((part) => [
+                            part.text,
+                            part.stop && <span class:list={[part.stop]}>.</span>,
+                          ])}
+                        </h3>
+                        {step.peak && (
+                          <svg class="peak__horse" viewBox={BRAND.mark} aria-hidden="true">
+                            {GALLOP_BANDS.map((band) => (
+                              <rect
+                                class="peak__band"
+                                x={band.x}
+                                y={band.y}
+                                width={band.width}
+                                height={band.height}
+                                fill={`url(#goh-fade-${band.fade}-light)`}
+                                style={`--i: ${String(band.order)}`}
+                              />
+                            ))}
+                            <use href="#goh-body" />
+                            <use href="#goh-hi" />
+                          </svg>
+                        )}
+                      </div>
+                      {step.moment.text && <p class="step__text">{tidy(step.moment.text)}</p>}
+                      {step.moment.shot && (
+                        <Shot
+                          shot={step.moment.shot}
+                          crop={step.moment.shot === HERO.preview.stable ? 0.49 : 1.25}
+                          cropWide={step.moment.shot === HERO.preview.stable ? 0.212 : 0.72}
+                          class="step__shot"
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <div
+                  class:list={["hours", `tone--${block.phase}`]}
+                  aria-hidden="true"
+                  style={`grid-row:${String(index + 1)}`}
+                  data-axis={block.axis ? "" : undefined}
+                  data-after={block.axis?.after}
+                  data-from={block.axis?.from}
+                >
+                  {block.rows.map((label) => (
+                    <p class="hours__row">
+                      <span class="hours__label">{label}</span>
+                    </p>
+                  ))}
+                </div>
+              ),
+            )
+          }
+          {
+            gaps.map((gap) => (
+              <div class="gap" aria-hidden="true" style={`grid-row:${String(gap.from)} / ${String(gap.to + 1)}`}>
+                <div class="gap__clock" data-tonal>
+                  {TONES.map((tone) => (
+                    <div class:list={["layer", `tone--${tone}`]} data-layer={tone}>
+                      <p class="clock__day" data-clock-day>
+                        {first?.day ?? ""}
+                      </p>
+                      <p class="clock__face" data-face>
+                        {firstDigits.map((digit, cell) => (
+                          <>
+                            {cell === 2 && <span class="clock__colon">:</span>}
+                            <span class="clock__digit">
+                              <span class="clock__roll" data-roll>
+                                <span class="clock__glyph">{digit}</span>
+                                <span class="clock__glyph" />
+                              </span>
+                            </span>
+                          </>
+                        ))}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id={SECTIONS.features} class="sec" aria-labelledby={hid("features")}>
+    <div class="container-page">
+      <div class="sec__head">
+        <div class="sec__titles">
+          <h2 id={hid("features")} class="h2">
+            {titles.features.head && <span class="h2__kicker">{titles.features.head}</span>}{" "}<span class="h2__main"
+              >{
+                stops(titles.features.tail).map((part) => [
+                  part.text,
+                  part.stop && <span class:list={[part.stop]}>.</span>,
+                ])
+              }</span
+            >
+          </h2>
+          <p class="lead">{tidy(FEATURES.intro)}</p>
+        </div>
+      </div>
+      <ol class="feat">
+        {
+          FEATURES.items.map((feature, index) => {
+            const when = stepFor(feature.shot);
+            return (
+              <li id={feature.id} class="feat__row">
+                <div class="feat__index">
+                  <span class="feat__n">{pad(index + 1)}</span>
+                  {when && (
+                    <Link link={when.link} class="feat__when">
+                      {when.face && <span class="feat__day">{when.day}</span>}
+                      <span class="feat__clock">{when.face || when.moment.time}</span>
+                      <ArrowUp size={16} aria-hidden="true" />
+                      <span class="sr">{tidy(when.moment.title)}</span>
+                    </Link>
+                  )}
+                </div>
+                <h3 class="feat__title">{tidy(feature.title)}</h3>
+                <div class="feat__body">
+                  <p class="feat__summary">{tidy(feature.summary)}</p>
+                  <ul class="feat__points">
+                    {feature.points.map((point) => (
+                      <li class="feat__point">{tidy(point)}</li>
+                    ))}
+                  </ul>
+                </div>
+              </li>
+            );
+          })
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section id={SECTIONS.guarantees} class="sec sec--ruled" aria-labelledby={hid("guarantees")}>
+    <div class="container-page">
+      <div class="sec__head">
+        <div class="sec__titles">
+          <h2 id={hid("guarantees")} class="h2">
+            {titles.guarantees.head && <span class="h2__kicker">{titles.guarantees.head}</span>}{" "}<span
+              class="h2__main"
+              >{
+                stops(titles.guarantees.tail).map((part) => [
+                  part.text,
+                  part.stop && <span class:list={[part.stop]}>.</span>,
+                ])
+              }</span
+            >
+          </h2>
+          <p class="lead">{tidy(GUARANTEES.intro)}</p>
+        </div>
+      </div>
+      <ul class="rules">
+        {
+          GUARANTEES.items.map((item) => (
+            <li class="rule">
+              <h3 class="rule__title">{tidy(item.title)}</h3>
+              <p class="rule__text">{tidy(item.text)}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section id={SECTIONS.audiences} class="sec" aria-labelledby={hid("audiences")}>
+    <div class="container-page">
+      <div class="sec__head">
+        <div class="sec__titles">
+          <h2 id={hid("audiences")} class="h2">
+            {titles.audiences.head && <span class="h2__kicker">{titles.audiences.head}</span>}{" "}<span
+              class="h2__main"
+              >{
+                stops(titles.audiences.tail).map((part) => [
+                  part.text,
+                  part.stop && <span class:list={[part.stop]}>.</span>,
+                ])
+              }</span
+            >
+          </h2>
+          <p class="lead lead--sm">{tidy(AUDIENCES.intro)}</p>
+        </div>
+      </div>
+      <div class="who">
+        {
+          leadAudience && (
+            <div id={leadAudience.id} class="who__lead">
+              <h3 class="who__title">{tidy(leadAudience.title)}</h3>
+              <p class="who__text">{tidy(leadAudience.text)}</p>
+              {leadAudience.cta && (
+                <Link link={leadAudience.cta} primary class="btn btn--primary who__cta">
+                  {leadAudience.cta.label}
+                  <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+          )
+        }
+        <ul class="who__rest">
+          {
+            otherAudiences.map((item) => (
+              <li id={item.id} class="who__item">
+                <h3 class="who__item-title">{tidy(item.title)}</h3>
+                <p class="who__item-text">{tidy(item.text)}</p>
+                {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
+              </li>
+            ))
+          }
+        </ul>
+        {
+          [
+            { art: ART.stable, step: stableArt, mod: "who__fig--morning" },
+            { art: ART.rider, step: riderArt, mod: "who__fig--rider" },
+          ].map(({ art, step, mod }) => (
+            <div class:list={["who__fig", mod]}>
+              <Art art={art} sizes="(width >= 640px) 48vw, 92vw" />
+              {step && (
+                <Link link={step.link} class="feat__when who__when">
+                  {step.face && <span class="feat__day">{step.day}</span>}
+                  <span class="feat__clock">{step.face || step.moment.time}</span>
+                  <ArrowUp size={16} aria-hidden="true" />
+                  <span class="who__when-title">{tidy(step.moment.title)}</span>
+                </Link>
+              )}
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section id={SECTIONS.pricing} class="sec sec--ruled" aria-labelledby={hid("pricing")}>
+    <div class="container-page">
+      <div class="price">
+        <div class="price__main">
+          <h2 id={hid("pricing")} class="h2 price__title">
+            {titles.pricing.head && <span class="h2__kicker">{titles.pricing.head}</span>}{" "}
+            {priceTitle.amount && <span class="price__amount">{priceTitle.amount}</span>}{" "}
+            <span class="price__per">{tidy(priceTitle.per)}</span>
+          </h2>
+          <h3 class="sr">{plan.name}</h3>
+          <p class="price__terms">{plan.tax}</p>
+          <p class="price__trial"><BadgeCheck size={18} aria-hidden="true" /><span>{plan.trial}</span></p>
+          <Link link={plan.cta} primary class="btn btn--primary price__cta">
+            {plan.cta.label}
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </div>
+        <div class="price__detail">
+          <p class="label">{plan.includesHeading}</p>
+          <ul class="price__list">
+            {plan.includes.map((line) => <li class="price__line">{tidy(line)}</li>)}
+          </ul>
+          <p class="label price__open-label">{plan.openHeading}</p>
+          <ul class="price__open">
+            {
+              plan.open.map((line) => (
+                <li class="price__open-line">
+                  <Marked text={tidy(line)} />
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id={SECTIONS.start} class="sec" aria-labelledby={hid("start")}>
+    <div class="container-page">
+      <div class="sec__head">
+        <div class="sec__titles">
+          <h2 id={hid("start")} class="h2">
+            {titles.start.head && <span class="h2__kicker">{titles.start.head}</span>}{" "}<span class="h2__main"
+              >{
+                stops(titles.start.tail).map((part) => [
+                  part.text,
+                  part.stop && <span class:list={[part.stop]}>.</span>,
+                ])
+              }</span
+            >
+          </h2>
+        </div>
+      </div>
+      <ol class="start">
+        {
+          START.steps.map((step, index) => (
+            <li class="start__step">
+              <span class="start__n">{pad(index + 1)}</span>
+              <h3 class="start__title">{tidy(step.title)}</h3>
+              <p class="start__text">{tidy(step.text)}</p>
+            </li>
+          ))
+        }
+      </ol>
+      <div class="start__cta">
+        <Link link={START.cta} primary={isPrimary(START.cta)} class="btn btn--primary">
+          {START.cta.label}
+          <ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      </div>
+    </div>
+  </section>
+
+  <section id={SECTIONS.faq} class="sec faq" aria-labelledby={hid("faq")}>
+    <div class="container-page faq__grid">
+      <div class="faq__head">
+        <h2 id={hid("faq")} class="h2 h2--sm">
+          {titles.faq.head && <span class="h2__kicker">{titles.faq.head}</span>}{" "}<span class="h2__main"
+            >{
+              stops(titles.faq.tail).map((part) => [part.text, part.stop && <span class:list={[part.stop]}>.</span>])
+            }</span
+          >
+        </h2>
+        <p class="lead lead--sm">{tidy(FAQ.intro)}</p>
+      </div>
+      <div class="faq__list">
+        {
+          FAQ.items.map((item, index) => (
+            <details class="faq__item" data-faq-item open={index === 0}>
+              <summary class="faq__q">
+                <h3 class="faq__title" data-faq-question>
+                  {tidy(item.question)}
+                </h3>
+                <span class="faq__icon">
+                  <Plus size={20} aria-hidden="true" />
+                </span>
+              </summary>
+              <p class="faq__a" data-faq-answer>
+                <Marked text={item.answer} />
+              </p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="closing" data-zone="night" aria-labelledby="closing-h">
+    <div class="container-page">
+      <h2 id="closing-h" class="closing__title">
+        {stops(CLOSING.heading).map((part) => [part.text, part.stop && <span class:list={[part.stop]}>.</span>])}
+      </h2>
+      <div class="closing__row">
+        <p class="closing__text">{tidy(CLOSING.text)}</p>
+        <div class="closing__actions">
+          <Link link={CLOSING.cta} primary class="btn btn--light">
+            {CLOSING.cta.label}
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <p class="closing__rider">
+            <span>{CLOSING.rider.lead}</span>
+            <Link link={CLOSING.rider.link} class="ulink" />
+          </p>
+        </div>
+      </div>
+      <Art art={ART.night} sizes="(width >= 75rem) 72rem, 100vw" class="closing__art" />
+    </div>
+  </section>
+</main>
+
+<footer class="d foot" data-zone="night">
+  <div class="container-page">
+    <div class="foot__top">
+      <div class="foot__about">
+        <div class="foot__logo">
+          <span class="sr">{NAV.home.label}</span>
+          <svg class="brand brand--foot" viewBox={BRAND.lockup} aria-hidden="true"
+            ><use href="#goh-word"></use><use href="#goh-mark"></use></svg
+          >
+        </div>
+        <p class="foot__brand">{tidy(FOOTER.brand)}</p>
+      </div>
+      <nav class="foot__nav" aria-label={FOOTER.navLabel}>
+        {
+          FOOTER.columns.map((column) => (
+            <div class="foot__col">
+              <p class="label foot__title">{column.title}</p>
+              <ul class="foot__links">
+                {column.links.map((link) => (
+                  <li>
+                    <Link link={link} marker="dot" class="foot__link" />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </nav>
+    </div>
+    <div class="foot__legal">
+      <div class="foot__facts">
+        <p class="foot__line">{FOOTER.operator.line}</p>
+        {
+          FOOTER.operator.details.map((line) => (
+            <p class="foot__line">
+              <Marked text={tidy(line)} />
+            </p>
+          ))
+        }
+        <Link link={FOOTER.operator.link} class="foot__link foot__link--inline" />
+        {
+          missingSubpages().length > 0 && (
+            <p class="foot__line foot__legend">
+              <span class="foot__dot" aria-hidden="true" />
+              <span>{FOOTER.plannedNote}</span>
+            </p>
+          )
+        }
+      </div>
+      <p class="foot__line foot__copy">{FOOTER.copyright(year)}</p>
+    </div>
+  </div>
+</footer>
+
+<script is:inline>
+  // Zegar dnia: przewijanie sceny to upływ czasu. Linia odczytu stoi na wysokości cyfr zegara:
+  // krok albo wiersz godziny, który ją mija, wyznacza godzinę. Między krokami cyfry przetaczają się
+  // jak licznik, przez noc zegar idzie po osi godzin, a krawędź nocy (świt) przecina zegar na dwie
+  // warstwy — nocną nad linią i dzienną pod nią. Ten sam pomiar ustawia wspólny pasek nawigacji:
+  // porę dnia, bieżącą sekcję i ciszę nad hero.
+  (() => {
+    const root = document.documentElement;
+
+    // Menu mobilne otwiera i zamyka skrypt paska; tu tylko domykanie, którego tam nie ma:
+    // dotknięcie poza paskiem, wyjście fokusem i przewinięcie strony.
+    const toggle = document.querySelector("[data-nav-toggle]");
+    const header = toggle?.closest("[data-nav]");
+    if (toggle && header) {
+      const isOpen = () => toggle.getAttribute("aria-expanded") === "true";
+      let openedAt = 0;
+      toggle.addEventListener("click", () => {
+        openedAt = window.scrollY;
+      });
+      document.addEventListener("pointerdown", (event) => {
+        if (isOpen() && event.target instanceof Node && !header.contains(event.target)) toggle.click();
+      });
+      header.addEventListener("focusout", (event) => {
+        if (isOpen() && event.relatedTarget instanceof Node && !header.contains(event.relatedTarget)) toggle.click();
+      });
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (!isOpen() || Math.abs(window.scrollY - openedAt) <= 48) return;
+          // Fokus nie może zostać w panelu, który znika.
+          const inside = header.contains(document.activeElement);
+          toggle.click();
+          if (inside) toggle.focus({ preventScroll: true });
+        },
+        { passive: true },
+      );
+    }
+
+    // Dotknięcie przygaszonej strony tylko zamyka menu albo spis — nie klika tego, co leży pod zasłoną
+    // (zamykanie idzie na `pointerdown`, a `click` z tego samego dotknięcia trafiłby w stronę pod spodem).
+    // Kliknięcia ze skryptu (`toggle.click()` przy zamykaniu) przechodzą bez zmian.
+    let veiledTap = 0;
+    const openList = () => {
+      try {
+        return document.querySelector(":popover-open");
+      } catch {
+        return null;
+      }
+    };
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const list = openList();
+        const menu =
+          toggle?.getAttribute("aria-expanded") === "true" &&
+          header != null &&
+          target !== null &&
+          !header.contains(target);
+        const page =
+          list !== null && target !== null && !list.contains(target) && !target.closest("[data-nav], [popovertarget]");
+        veiledTap = menu || page ? event.timeStamp : 0;
+      },
+      true,
+    );
+    document.addEventListener(
+      "pointercancel",
+      () => {
+        veiledTap = 0;
+      },
+      true,
+    );
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (!event.isTrusted || veiledTap === 0 || event.timeStamp - veiledTap > 1000) return;
+        veiledTap = 0;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      true,
+    );
+
+    const scene = document.querySelector("[data-day]");
+    const grid = scene?.querySelector("[data-day-grid]");
+    const main = document.querySelector("main");
+    if (!scene || !grid || !main) return;
+
+    const steps = [...scene.querySelectorAll("[data-step]")];
+    // Godziny kroków w minutach od północy pierwszego dnia; krok bez godziny ma `null`.
+    const times = steps.map((step) => (step.dataset.min ? Number(step.dataset.min) : null));
+    const faces = [...scene.querySelectorAll("[data-face]")]
+      .map((face) => ({
+        el: face,
+        // Cyfra, cyfra, dwukropek, cyfra, cyfra — do optycznego dosuwania.
+        parts: [...face.children],
+        live: true,
+        cells: [...face.querySelectorAll("[data-roll]")].map((roll) => ({
+          roll,
+          glyphs: [roll.firstElementChild, roll.lastElementChild],
+          shown: [null, null],
+          shift: null,
+        })),
+      }))
+      .filter((face) => face.cells.length === 4);
+    const labels = [...scene.querySelectorAll("[data-clock-day]")];
+    const words = [...scene.querySelectorAll("[data-clock-words]")];
+    const lists = [...scene.querySelectorAll("[data-ticks]")].map((list) => [...list.querySelectorAll("[data-tick]")]);
+    // Przyklejone zegary, przez które przechodzi linia świtu: duży zegar sceny i zegar nocy na telefonie.
+    const tonal = [...scene.querySelectorAll("[data-tonal]")].map((el) => ({
+      el,
+      layers: [...el.querySelectorAll("[data-layer]")],
+      face: el.querySelector("[data-face]"),
+      split: false,
+      height: 0,
+      stick: 0,
+      min: 0,
+      max: 0,
+      cut: null,
+      tone: null,
+      bands: [],
+    }));
+    // Oś godzin: pierwszy wiersz to pierwsza pełna godzina po kroku `after`.
+    const axes = [...scene.querySelectorAll("[data-axis]")].map((el) => ({
+      el,
+      after: Number(el.dataset.after),
+      from: Number(el.dataset.from),
+    }));
+    const sky = scene.querySelector("[data-sky]");
+    const zones = [...document.querySelectorAll("[data-zone]")];
+    const cta = main.querySelector("[data-cta='primary']");
+    // Pozostałe główne wezwania w treści — wezwanie z hero ma własną flagę (`data-hero`).
+    const pageCtas = [...main.querySelectorAll("[data-cta='primary']")].filter((el) => el !== cta);
+    const sections = [...document.querySelectorAll("[data-nav] nav a")]
+      .map((link) => {
+        const href = link.getAttribute("href") ?? "";
+        return {
+          link,
+          target: href.length > 1 && href.startsWith("#") ? document.getElementById(href.slice(1)) : null,
+        };
+      })
+      .filter((entry) => entry.target);
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    if (faces.length === 0 || steps.length === 0) return;
+
+    const DAY = 1440;
+    // Na osi godzin zegar pokazuje pełne godziny: minuty stoją na „00”, przetacza się godzina.
+    const nights = axes.map((axis) => [axis.from, times[axis.after + 1] ?? axis.from]);
+
+    const smooth = (value) => {
+      const x = Math.min(1, Math.max(0, value));
+      return x * x * (3 - 2 * x);
+    };
+    // Cyfra stoi przez pierwsze 40% swojej jednostki i przetacza się w pozostałych 60%.
+    const roll = (fraction) => smooth((fraction - 0.4) / 0.6);
+    const flag = (el, name, on) => {
+      if (el.hasAttribute(name) !== on) el.toggleAttribute(name, on);
+    };
+
+    let geo = null;
+    let sized = [0, 0];
+    let queued = false;
+    let shown = null;
+    let lastY = null;
+    let lastTime = 0;
+    let active = "";
+    let day = null;
+    let current = null;
+
+    // Godzina dla linii odczytu `p`: tor to punkty (pozycja, godzina); między sąsiednimi czas idzie
+    // liniowo (oś godzin) albo łagodnie (przejście między krokami), a między równymi godzinami stoi.
+    const timeAt = (p) => {
+      const track = geo.track;
+      if (track.length === 0) return times.find((time) => time !== null) ?? 0;
+      if (p <= track[0].p) return track[0].t;
+      for (let index = 1; index < track.length; index += 1) {
+        const to = track[index];
+        if (p > to.p) continue;
+        const from = track[index - 1];
+        if (from.t === to.t) return from.t;
+        const x = (p - from.p) / (to.p - from.p);
+        if (still.matches)
+          return to.axis ? Math.round((from.t + (to.t - from.t) * x) / 60) * 60 : x < 0.5 ? from.t : to.t;
+        return from.t + (to.t - from.t) * (to.ease ? smooth(x) : x);
+      }
+      return track[track.length - 1].t;
+    };
+
+    const stepAt = (p) => {
+      let at = 0;
+      geo.steps.forEach(([top], index) => {
+        if (p >= top) at = index;
+      });
+      return at;
+    };
+
+    // Jedynka jest wąska, a kolumny cyfr równe: przy „19” i „11” cyfry godziny dosuwają się do siebie
+    // (samym `transform`), żeby w zegarze nie było dziur i lewa krawędź trzymała siatkę.
+    const ONE_LEFT = 0.118;
+    const ONE_TRIM = 0.263;
+    let kerned = null;
+    const kern = (tensOne, unitOne) => {
+      const key = (tensOne ? 1 : 0) + (unitOne ? 2 : 0);
+      if (key === kerned) return;
+      kerned = key;
+      const second = tensOne ? -ONE_TRIM : 0;
+      const rest = second - (unitOne ? ONE_TRIM : 0);
+      const shifts = [tensOne ? -ONE_LEFT : 0, second - (unitOne ? ONE_LEFT : 0), rest, rest, rest];
+      for (const face of faces) {
+        face.parts.forEach((part, index) => {
+          const x = `${String(Math.round(shifts[index] * 1000) / 1000)}em`;
+          part.style.transform = index === 2 ? `translate(calc(${x} - 0.078em), -0.07em)` : `translateX(${x})`;
+        });
+      }
+    };
+
+    const put = (index, now, next, shift) => {
+      const rounded = Math.round(shift * 500) / 500;
+      for (const face of faces) {
+        if (!face.live) continue;
+        const cell = face.cells[index];
+        [now, next].forEach((digit, slot) => {
+          if (cell.shown[slot] === digit) return;
+          cell.shown[slot] = digit;
+          cell.glyphs[slot].textContent = String(digit);
+        });
+        if (cell.shift === rounded) continue;
+        cell.shift = rounded;
+        cell.roll.style.setProperty("--f", String(rounded));
+      }
+    };
+
+    /** Godzina, którą zegar właśnie pokazuje (0–23) — dla wiersza nocy w spisach. */
+    let hourShown = 0;
+    const nightRows = [...scene.querySelectorAll("[data-night]")];
+    const nightTimes = [...scene.querySelectorAll("[data-night-time]")];
+    let nightLabel = "";
+    // Rysuje godzinę `time` (w minutach).
+    const paint = (time) => {
+      const hourly = nights.some(([from, to]) => time > from && time < to);
+      let hour = 0;
+      let minute = 0;
+      let hourShift = 0;
+      let minuteShift = 0;
+      if (hourly) {
+        hour = Math.floor(time / 60);
+        hourShift = roll(time / 60 - hour);
+      } else {
+        const whole = Math.floor(time + 0.0005);
+        minuteShift = roll(time - whole);
+        minute = whole % 60;
+        hour = Math.floor(whole / 60);
+        if (minute === 59) hourShift = minuteShift;
+      }
+      const now = hour % 24;
+      const soon = (now + 1) % 24;
+      const after = (minute + 1) % 60;
+      const tens = (value) => Math.floor(value / 10);
+      put(0, tens(now), tens(soon), tens(now) === tens(soon) ? 0 : hourShift);
+      put(1, now % 10, soon % 10, hourShift);
+      put(2, tens(minute), tens(after), tens(minute) === tens(after) ? 0 : minuteShift);
+      put(3, minute % 10, after % 10, minuteShift);
+      const lead = hourShift > 0.5 ? soon : now;
+      hourShown = lead;
+      kern(tens(lead) === 1, !hourly && lead % 10 === 1);
+    };
+
+    const render = (at, time, p) => {
+      const step = steps[at];
+      const timed = times[at] !== null;
+      paint(time);
+      // Podpis dnia idzie za pokazywaną godziną: po północy to już dzień następnego kroku.
+      let owner = at;
+      if (timed && Math.floor(time / DAY) !== Math.floor(times[at] / DAY)) owner = time > times[at] ? at + 1 : at - 1;
+      const name = (steps[owner] ?? step).dataset.day ?? "";
+      if (name !== day) {
+        day = name;
+        labels.forEach((label) => {
+          label.textContent = name;
+        });
+      }
+      // Na osi godzin zegar nocy (telefon) zastępuje rząd zegara pod paskiem.
+      const stage = geo.axes.some((axis) => p >= axis.start && p < axis.end) ? "gap" : "";
+      if ((scene.dataset.stage ?? "") !== stage) {
+        if (stage) scene.dataset.stage = stage;
+        else delete scene.dataset.stage;
+      }
+      // W nocy (na osi godzin) żaden krok nie trwa: wieczorny jest już za nami, poranny dopiero przed nami.
+      // Spis kroków nie wskazuje wtedy „teraz” — inaczej 19:40 świeciłoby się, gdy zegar pokazuje 2:00.
+      const now = stage ? -1 : at;
+      // Nocą „tu jesteś” to osobny wiersz między wieczornym a porannym momentem, z godziną z zegara.
+      if (stage) {
+        const label = `${String(hourShown).padStart(2, "0")}:00`;
+        if (label !== nightLabel) {
+          nightLabel = label;
+          nightTimes.forEach((el) => {
+            el.textContent = label;
+          });
+        }
+      } else if (nightLabel !== "") {
+        // Za dniem wiersz nocy wraca do rozpiętości nocy z osi godzin.
+        nightLabel = "";
+        nightTimes.forEach((el) => {
+          el.textContent = el.dataset.nightTime ?? "";
+        });
+      }
+      const key = `${String(at)}${stage}`;
+      if (key === active) return;
+      active = key;
+      steps.forEach((el, index) => flag(el, "data-now", index === at));
+      flag(scene, "data-words", !timed);
+      flag(scene, "data-peak", step.hasAttribute("data-peak"));
+      flag(root, "data-peak", step.hasAttribute("data-peak"));
+      if (!timed) {
+        words.forEach((el) => {
+          el.textContent = step.dataset.day ?? "";
+        });
+      }
+      nightRows.forEach((row) => {
+        const show = now === -1 && Number(row.dataset.night) === at;
+        row.toggleAttribute("data-show", show);
+        // Nocą wiersz nocy w spisie na telefonie jest bieżącym miejscem — jak bieżący krok za dnia.
+        const button = row.querySelector("button");
+        if (button && show) button.setAttribute("aria-current", "time");
+        else button?.removeAttribute("aria-current");
+      });
+      lists.forEach((ticks) => {
+        ticks.forEach((tick, index) => {
+          tick.toggleAttribute("data-on", index === now);
+          tick.toggleAttribute("data-done", index < at || (index === at && now === -1));
+          // Zapowiedziana godzina (zapis na 11:00) jest oznaczona od zapisu do jazdy; w samej kulminacji
+          // kolor należy już do konia z logo.
+          const from = tick.dataset.bookedFrom;
+          if (from !== undefined) tick.toggleAttribute("data-booked", at >= Number(from) && at < index);
+          const link = tick.querySelector("a");
+          if (!link) return;
+          if (index === now) link.setAttribute("aria-current", "step");
+          else link.removeAttribute("aria-current");
+        });
+      });
+    };
+
+    const request = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(frame);
+    };
+
+    // Jedna klatka: odczyt `scrollY` i arytmetyka na zmierzonej geometrii, zapisy tylko przy zmianie.
+    function frame(now) {
+      queued = false;
+      if (!geo) return;
+      const y = window.scrollY;
+      const p = y + geo.read;
+      const target = timeAt(p);
+      // Skok (kotwica, End, powrót przeglądarki) ustawia zegar od razu — bez kręcenia przez pół dnia.
+      const jumped = lastY === null || Math.abs(y - lastY) > geo.height;
+      lastY = y;
+      if (shown === null || jumped || still.matches || Math.abs(target - shown) < 0.02) {
+        shown = target;
+      } else {
+        // Zegar ma masę: dogania godzinę z przewijania tak samo szybko przy 60 i przy 120 klatkach.
+        shown += (target - shown) * (1 - Math.exp(-Math.min(64, now - lastTime) / 70));
+        request();
+      }
+      lastTime = now;
+      const atNow = stepAt(p);
+      // Koń i smugi ruszają dopiero, gdy „Jazda.” stoi w wierszu cyfr: cyfry, słowo i galop w jednej klatce.
+      // Jeden odczyt pozycji, przed zapisami tej klatki i tylko na kroku kulminacji.
+      const landed =
+        geo.peak !== null && atNow === geo.peak.index && !(geo.peak.el.getBoundingClientRect().top > geo.peak.top + 2);
+      render(atNow, shown, p);
+      flag(scene, "data-landed", landed);
+
+      // Linia świtu: ile pikseli przyklejonego zegara leży jeszcze nad krawędzią nocy.
+      for (const item of tonal) {
+        if (item.height === 0) continue;
+        const top = Math.min(Math.max(y + item.stick, item.min), item.max);
+        let cut = Math.round(Math.min(Math.max(geo.horizon - top, -32), item.height + 32) * 2) / 2;
+        // Cyfry linia świtu tnie co do piksela. Wiersz listy godzin (albo podpis dnia), przez który akurat biegnie
+        // krawędź nocy, znika na obu warstwach: nigdy nie stoi do połowy tuszem na zieleni nocy.
+        let veil = null;
+        for (const band of item.bands) if (cut > band.from && cut < band.to) veil = band;
+        if (veil !== item.veil) {
+          item.veil?.els.forEach((el) => el.removeAttribute("data-veiled"));
+          veil?.els.forEach((el) => el.setAttribute("data-veiled", ""));
+          item.veil = veil;
+        }
+        if (cut === item.cut) continue;
+        item.cut = cut;
+        if (item.split) {
+          // Nad linią świtu widać warstwę nocną, pod nią dzienną; przycięcie nie rusza układu.
+          for (const layer of item.layers) {
+            layer.style.clipPath =
+              layer.dataset.layer === "night"
+                ? `inset(-16px -32px ${String(item.height - cut)}px -32px)`
+                : `inset(${String(cut)}px -32px -16px -32px)`;
+          }
+        }
+        const tone = cut > item.height / 2 ? "night" : "day";
+        if (tone === item.tone) continue;
+        item.tone = tone;
+        item.el.dataset.tone = tone;
+      }
+
+      // Pasek jest nocny, gdy pole nocy sięga jego dolnej krawędzi — nad polem nocy nie stoi papierowy pasek.
+      const line = y + geo.nav;
+      const tone = geo.zones.some(([top, bottom]) => line >= top && line < bottom) ? "night" : "day";
+      if (root.dataset.tone !== tone) root.dataset.tone = tone;
+      flag(root, "data-top", y < 8);
+      flag(root, "data-hero", geo.cta !== null && y + geo.nav < geo.cta);
+      // Główne wezwanie z treści na ekranie (pod „Dla kogo”, w cenniku, w zamknięciu): w pasku zostaje obrys, żeby nie stały dwa jednakowe pełne przyciski.
+      flag(
+        root,
+        "data-cta-near",
+        geo.ctas.some(([top, bottom]) => top >= y + geo.nav && bottom <= y + window.innerHeight),
+      );
+      const mark = y + geo.height * 0.4;
+      let here = null;
+      for (const entry of geo.sections) if (mark >= entry.top && mark < entry.bottom) here = entry.link;
+      if (here !== current) {
+        current?.removeAttribute("aria-current");
+        here?.setAttribute("aria-current", "location");
+        current = here;
+      }
+    }
+
+    const measure = () => {
+      const y = window.scrollY;
+      const height = window.innerHeight;
+      sized = [window.innerWidth, height];
+      const box = (element) => {
+        const rect = element.getBoundingClientRect();
+        return [rect.top + y, rect.bottom + y];
+      };
+      const boxes = steps.map(box);
+
+      for (const face of faces) {
+        face.live = face.el.getClientRects().length > 0;
+        face.cells.forEach((cell) => {
+          cell.shown = [null, null];
+          cell.shift = null;
+        });
+      }
+
+      // Linia odczytu to środek cyfr największego przyklejonego zegara.
+      let read = height * 0.4;
+      let tallest = 0;
+      for (const item of tonal) {
+        const style = getComputedStyle(item.el);
+        item.height = 0;
+        item.cut = null;
+        item.tone = null;
+        // Dwie widoczne warstwy = zegar, który linia świtu przecina; jedna = rząd pod paskiem (zmienia ton w całości).
+        item.split =
+          item.layers.length === 2 && item.layers.every((layer) => getComputedStyle(layer).display !== "none");
+        if (!item.split) item.layers.forEach((layer) => layer.style.removeProperty("clip-path"));
+        // Fokus i czytnik ma zawsze warstwa nocna. Dzienna, gdy linia świtu przecina zegar, jest tylko obrazem: bez
+        // fokusu (tabindex −1) i poza drzewem dostępności; ramkę fokusu rysuje bliźniak tam, gdzie go widać.
+        const dayLayer = item.layers.find((layer) => layer.dataset.layer === "day");
+        if (dayLayer && item.layers.length === 2) {
+          dayLayer.inert = !item.split;
+          if (item.split) dayLayer.setAttribute("aria-hidden", "true");
+          else dayLayer.removeAttribute("aria-hidden");
+          for (const el of dayLayer.querySelectorAll("a[href], button")) {
+            if (item.split) el.setAttribute("tabindex", "-1");
+            else el.removeAttribute("tabindex");
+          }
+        }
+        if (style.display === "none" || style.position !== "sticky" || !item.el.parentElement) continue;
+        const rail = getComputedStyle(item.el.parentElement).display === "contents" ? grid : item.el.parentElement;
+        const [top, bottom] = box(rail);
+        const rect = item.el.getBoundingClientRect();
+        item.stick = parseFloat(style.top) || 0;
+        item.height = rect.height;
+        const twins = item.split ? [...item.layers[1].querySelectorAll(".clock__day, .tick")] : [];
+        item.bands = item.split
+          ? [...item.layers[0].querySelectorAll(".clock__day, .tick")]
+              .map((el, index) => ({ els: [el, twins[index]].filter(Boolean), box: el.getBoundingClientRect() }))
+              .filter((band) => band.box.height > 0)
+              .map((band) => ({ els: band.els, from: band.box.top - rect.top, to: band.box.bottom - rect.top }))
+          : [];
+        item.veil?.els.forEach((el) => el.removeAttribute("data-veiled"));
+        item.veil = null;
+        item.min = top + (parseFloat(getComputedStyle(rail).paddingTop) || 0);
+        item.max = Math.max(item.min, bottom - rect.height);
+        const digits = item.face?.getBoundingClientRect();
+        if (digits && digits.height > tallest) {
+          // Cyfry bywają przesunięte przejściem (słowa zamiast godziny): linia odczytu liczy się z układu.
+          const lift = new DOMMatrixReadOnly(getComputedStyle(item.face).transform).m42;
+          tallest = digits.height;
+          read = item.stick + (digits.top - lift - rect.top) + digits.height / 2;
+        }
+      }
+
+      // Telefon: godzinę pokazuje rząd pod paskiem (jedna warstwa, bez cięcia), a linia odczytu stoi niżej, przy
+      // zegarze nocy. Cyfry rzędu trzymają godzinę kroku, dopóki jego plakietka stoi pod rzędem, i przetaczają się,
+      // gdy linia następnego kroku dochodzi do dolnej krawędzi rzędu — na ekranie nie ma dwóch różnych godzin.
+      const row = tonal.find((item) => item.height > 0 && !item.split);
+      const edge = row && row.stick + row.height < read ? row.stick + row.height : null;
+      const track = [];
+      const stages = [];
+      times.forEach((time, index) => {
+        const next = times[index + 1];
+        if (time === null || next == null) return;
+        const [top, bottom] = boxes[index];
+        const [nextTop] = boxes[index + 1];
+        const axis = axes.find((entry) => entry.after === index);
+        if (axis) {
+          // Do pierwszego wiersza osi dobiegają minuty, dalej każda godzina ma swój wiersz.
+          const first = box(axis.el.firstElementChild ?? axis.el)[0];
+          track.push(
+            { p: Math.min(bottom - height * 0.12, first - 60), t: time },
+            { p: first, t: axis.from, ease: true },
+            { p: nextTop, t: next, axis: true },
+          );
+          stages.push({ start: first, end: nextTop });
+        } else if (edge !== null) {
+          const under = nextTop + read - edge;
+          track.push({ p: under - height * 0.06, t: time }, { p: under, t: next, ease: true });
+        } else {
+          const before = Math.min(height * 0.3, (bottom - top) * 0.6);
+          track.push({ p: nextTop - before, t: time }, { p: nextTop + height * 0.035, t: next, ease: true });
+        }
+      });
+
+      // Rząd zegara pod paskiem zmienia ton, gdy linia świtu mija jego środek — pasek zmienia go razem z nim.
+      const navH = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
+      const lift = row ? row.stick + row.height / 2 - navH : 0;
+
+      // „Jazda.” ląduje, gdy przyklejony nagłówek kulminacji stanie na swojej linii (`top` z CSS); bez
+      // przyklejenia (wąski ekran) liczba to NaN, a kulminacja ląduje razem z krokiem.
+      const peakEl = scene.querySelector(".step--peak .peak");
+      const peakIndex = peakEl ? steps.findIndex((el) => el.contains(peakEl)) : -1;
+      const peak =
+        peakEl && peakIndex >= 0
+          ? { el: peakEl, index: peakIndex, top: parseFloat(getComputedStyle(peakEl).top) }
+          : null;
+
+      geo = {
+        height,
+        peak,
+        nav: navH,
+        read,
+        steps: boxes,
+        track,
+        axes: stages,
+        horizon: sky ? box(sky)[1] : Number.NEGATIVE_INFINITY,
+        zones: zones.map((zone) => {
+          const [top, bottom] = box(zone);
+          return zone === sky ? [top, bottom - lift] : [top, bottom];
+        }),
+        cta: cta ? box(cta)[1] : null,
+        ctas: pageCtas.map(box),
+        sections: sections.map((entry) => {
+          const [top, bottom] = box(entry.target);
+          return { link: entry.link, top, bottom };
+        }),
+      };
+      lastY = null;
+      request();
+    };
+
+    // Fokus na liście godzin: link po drugiej stronie linii świtu bywa przycięty, więc ramkę dostaje też
+    // jego bliźniak w drugiej warstwie zegara. Fokus, który trafi do warstwy-obrazu (klik), przechodzi na bliźniaka.
+    const twins = lists.map((ticks) => ticks.map((tick) => tick.querySelector("a")));
+    const mirror = (target, on) => {
+      for (const links of twins) {
+        const index = links.indexOf(target);
+        if (index < 0) continue;
+        for (const other of twins) if (other !== links) other[index]?.toggleAttribute("data-focus", on);
+      }
+    };
+    scene.addEventListener("focusin", (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.closest('.layer[aria-hidden="true"]')) {
+        for (const links of twins) {
+          const at = links.indexOf(target);
+          if (at < 0) continue;
+          twins.find((other) => other !== links)?.[at]?.focus({ preventScroll: true });
+          return;
+        }
+      }
+      if (target.matches(":focus-visible")) mirror(target, true);
+    });
+    scene.addEventListener("focusout", (event) => {
+      mirror(event.target, false);
+    });
+
+    // Spis momentów (telefon): otwiera się tuż pod rzędem zegara, w jego porze dnia; wybór momentu go zamyka.
+    const index = scene.querySelector("[data-index]");
+    const clock = scene.querySelector("[data-clock]");
+    if (index && clock) {
+      let openedAt = 0;
+      // Jak menu: przewinięcie strony o więcej niż 48 px zamyka listę.
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (Math.abs(window.scrollY - openedAt) > 48 && index.matches(":popover-open")) index.hidePopover();
+        },
+        { passive: true },
+      );
+      index.addEventListener("beforetoggle", (event) => {
+        if (event.newState !== "open") return;
+        openedAt = window.scrollY;
+        index.style.setProperty("--index-top", `${String(Math.round(clock.getBoundingClientRect().bottom))}px`);
+        index.dataset.tone = clock.dataset.tone ?? "night";
+      });
+      index.addEventListener("click", (event) => {
+        if (event.target instanceof Element && event.target.closest("a")) index.hidePopover();
+      });
+    }
+
+    window.addEventListener("scroll", request, { passive: true });
+    // Chowający się pasek adresu na telefonie zmienia samą wysokość okna — geometria strony zostaje ta sama,
+    // więc zegar nie jest wtedy mierzony od nowa (i nie przeskakuje w trakcie przewijania).
+    window.addEventListener("resize", () => {
+      if (window.innerWidth === sized[0] && Math.abs(window.innerHeight - sized[1]) < 120) return;
+      measure();
+    });
+    window.addEventListener("pageshow", measure);
+    still.addEventListener("change", measure);
+    if ("ResizeObserver" in window) new ResizeObserver(measure).observe(main);
+    if (document.fonts) void document.fonts.ready.then(measure);
+    measure();
+  })();
+</script>
+
+<style>
+  /* ── System: role kroju, rytm, ruch, kolory z tokenów ─────────────────── */
+  /* Dwie powierzchnie: papier (`--bg`) i noc. Zieleń należy do ośrodka; terakota do konia ze znaku, do zapisu
+     i do nieba o zmierzchu i świcie. Na `:root`, bo noc przejmuje też wspólny pasek nawigacji. */
+  :global(:root:has(main.d)) {
+    --night: color-mix(in oklab, var(--primary-strong) 82%, var(--fg));
+    --on-night: var(--color-primary-foreground);
+    --on-night-muted: color-mix(in oklab, var(--color-primary-foreground) 76%, var(--primary));
+    /* Znak marki: cynober to token --brand (kolor z logo), a neutralne role biorą barwy strony — cień konia
+       to atrament, jasne partie to papier (nocą biel), napis „get on a” to kolor tekstu. Kremu i beżu z pliku
+       nie używamy: ciepłe biele gryzły się z chłodnym papierem i z bielą paska. */
+    --goh-body: var(--brand);
+    --goh-body-night: var(--brand);
+    --goh-ink: var(--fg);
+    --goh-hi: var(--bg);
+    --goh-word: var(--fg);
+    --goh-ink-night: var(--fg);
+    --goh-hi-night: var(--on-night);
+    --goh-word-night: var(--on-night);
+    --night-line: color-mix(in oklab, var(--color-primary-foreground) 22%, transparent);
+    /* Kroje z dopasowanym zapasowym Arialem (global.css): podmiana na Google Fonts nie łamie tekstu inaczej,
+       więc nie przesuwa układu. */
+    --font-display: var(--font-display-fit);
+    --font-body: var(--font-body-fit);
+    --font-sans: var(--font-body-fit);
+  }
+  /* Na szerokich ekranach strona rośnie, zamiast stać wąską kolumną pośrodku. */
+  @media (width >= 1680px) {
+    :global(:root:has(main.d)) {
+      --maxw: 1400px;
+    }
+  }
+  /* <main> przyjmuje fokus z linku „Przejdź do treści” (tabindex="-1"), ale nie obrysowuje całej strony. */
+  .d:focus {
+    outline: none;
+  }
+
+  .d {
+    --fs-small: 0.9375rem;
+    --fs-body: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
+    --fs-lead: clamp(1.15rem, 1.04rem + 0.5vw, 1.5rem);
+    --fs-h3: clamp(1.35rem, 1.2rem + 0.7vw, 1.875rem);
+    --fs-h2: clamp(2.1rem, 1.3rem + 3.4vw, 4.75rem);
+    --fs-hero: clamp(2.5rem, 0.6rem + 5.4vw, 6.5rem);
+    --fs-display: clamp(2.75rem, 0.9rem + 7.6vw, 8rem);
+    --fs-giant: clamp(4.75rem, 1.5rem + 13.5vw, 14rem);
+    /* Tarcza zegara: jedna skala dla każdej godziny w kroju zegara — scena, hero, linia dnia na podstronach;
+       „25:00” na stronie 404 to półtorej tej skali. */
+    --fs-face: clamp(5.5rem, 0.5rem + 9vw, 11rem);
+    --sp-section: clamp(5rem, 3rem + 8vw, 10.5rem);
+    --sp-block: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
+    --gap: clamp(1rem, 0.5rem + 1.6vw, 2rem);
+    /* Spacja kroju nagłówkowego ma 0,18 em — w ciasnym składzie słowa się zlewają, więc każdy element
+       w tym kroju dostaje ten sam dodatek do odstępu słów. */
+    --ws: 0.1em;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur-fast: 0.18s;
+    --dur-base: 0.4s;
+    --dur-slow: 0.9s;
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    line-height: 1.6;
+    color: var(--fg);
+    overflow-wrap: break-word;
+  }
+  .d p {
+    text-wrap: pretty;
+  }
+  .d :global(::selection) {
+    background: var(--primary);
+    color: var(--color-primary-foreground);
+  }
+  .d :global(a:focus-visible),
+  .d summary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  /* Tekst tylko dla czytnika ekranu: pełna nazwa kroku przy linku, który pokazuje samą godzinę. */
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .label {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  /* Od 900 px etykiety (dzień, jednostka ceny, nazwy kolumn) są o krok większe i ciaśniej rozstawione. */
+  @media (width >= 900px) {
+    .label {
+      font-size: 0.8125rem;
+      letter-spacing: 0.08em;
+    }
+  }
+  /* Ciasny krój zwęża też odstęp między słowami — `word-spacing` go oddaje, żeby słowa się nie zlewały. */
+  .h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-h2);
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+    word-spacing: var(--ws);
+  }
+  .h2--sm {
+    font-size: clamp(1.9rem, 1.3rem + 2.2vw, 3.25rem);
+    letter-spacing: -0.035em;
+    word-spacing: var(--ws);
+  }
+  /* „Kategoria:” nad obietnicą — ten sam podział, co w H1. */
+  .h2__kicker {
+    display: block;
+    margin-bottom: 0.5em;
+    font-size: max(0.38em, 1.05rem);
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    word-spacing: var(--ws);
+    color: var(--primary);
+  }
+  .h2__main {
+    display: block;
+    text-wrap: balance;
+  }
+  .lead {
+    max-width: 52ch;
+    margin: 1.25rem 0 0;
+    font-size: var(--fs-lead);
+    line-height: 1.42;
+    color: var(--muted);
+  }
+  .lead--sm {
+    font-size: var(--fs-body);
+    line-height: 1.6;
+  }
+
+  /* ── Wspólny pasek nawigacji w wariancie D ────────────────────────────────
+     Atrybuty na <html> ustawia skrypt zegara; bez JavaScriptu pasek zostaje zwykły. Astro dołącza CSS
+     wszystkich wariantów do każdej strony trasy, więc reguły globalne bez atrybutu D mają zaczep
+     `:where(html:has(main.d))` (zerowa specyficzność) — inaczej zmieniałyby warianty A–C. */
+  :global(:where(html:has(main.d)) .pnav) {
+    /* Pasek jest kryjący: spod półprzezroczystej bieli z rozmyciem prześwitywały napisy, cyfry zegara
+       i znak konia. Tło to papier strony, więc pasek i strona są jedną powierzchnią. */
+    --glass: var(--bg);
+    transition:
+      background-color 0.4s,
+      border-color 0.4s;
+  }
+  /* Nad hero pasek nie ma tła ani linii — stoi na tej samej powierzchni co pierwszy ekran. */
+  :global(html[data-top] .pnav:not([data-open])) {
+    background: transparent;
+    border-bottom-color: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  /* Dopóki widać wezwanie w hero, wezwanie w pasku jest obrysem: na ekranie jest jedno pełne. */
+  :global(html[data-hero] .pnav:not([data-open]) .pnav__cta) {
+    background: transparent;
+    color: var(--primary-strong);
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+  :global(html[data-hero] .pnav:not([data-open]) .pnav__cta:hover) {
+    background: var(--primary-soft);
+  }
+  /* To samo niżej: gdy na ekranie stoi całe główne wezwanie z treści, w pasku jest obrys (nocą jasny) —
+     na każdej szerokości; zawartość paska się nie zmienia, tylko nacisk. */
+  :global(html[data-cta-near] .pnav:not([data-open]) .pnav__cta) {
+    background: transparent;
+    color: var(--primary-strong);
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+  :global(html[data-cta-near] .pnav:not([data-open]) .pnav__cta:hover) {
+    background: var(--primary-soft);
+  }
+  :global(html[data-tone="night"][data-cta-near] .pnav:not([data-open]) .pnav__cta) {
+    background: transparent;
+    color: var(--on-night);
+    box-shadow: inset 0 0 0 1.5px var(--on-night-muted);
+  }
+  :global(html[data-tone="night"][data-cta-near] .pnav:not([data-open]) .pnav__cta:hover) {
+    background: var(--night-line);
+  }
+  :global(:where(html:has(main.d)) .pnav .pnav__link[aria-current]) {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.5em;
+  }
+  /* Nad nocą pasek jest nocny. */
+  :global(html[data-tone="night"] .pnav) {
+    background: var(--night);
+    border-bottom-color: var(--night-line);
+  }
+  :global(html[data-tone="night"] .pnav .pnav__link),
+  :global(html[data-tone="night"] .pnav .pnav__toggle) {
+    color: var(--on-night);
+  }
+  :global(html[data-tone="night"] .pnav .pnav__link--quiet) {
+    color: var(--on-night-muted);
+  }
+  :global(html[data-tone="night"] .pnav) {
+    --pnav-rule: var(--night-line);
+  }
+  :global(html[data-tone="night"] .pnav .pnav__alt.pnav__alt--rider) {
+    --pnav-alt: var(--on-night);
+  }
+  :global(html[data-tone="night"] .pnav .pnav__link:hover) {
+    background: var(--night-line);
+    color: var(--on-night);
+  }
+  :global(html[data-tone="night"] .pnav .pnav__cta) {
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: none;
+  }
+  :global(html[data-tone="night"] .pnav .pnav__cta:hover) {
+    background: var(--primary-soft);
+  }
+  :global(html[data-tone="night"] .pnav a:focus-visible),
+  :global(html[data-tone="night"] .pnav button:focus-visible) {
+    outline-color: var(--accent-on-dark);
+  }
+  :global(html:not(.js):where(:has(main.d)) .pnav) {
+    background: var(--bg);
+  }
+  @media (width < 1280px) {
+    :global(:where(html:has(main.d)) .pnav .pnav__brand) {
+      min-height: 2.75rem;
+    }
+    /* Przycisk menu to ikona ze słowem, bez obwódki. */
+    :global(:where(html:has(main.d)) .pnav .pnav__toggle) {
+      border-color: transparent;
+      background: transparent;
+    }
+    :global(:where(html:has(main.d)) .pnav--cta-bar .pnav__cta) {
+      min-height: 2.75rem;
+      padding-inline: 0.85rem;
+      font-size: 0.8125rem;
+      box-shadow: none;
+    }
+    /* Menu jest panelem pod paskiem: otwarcie nie przesuwa strony i nie rozpycha paska. */
+    :global(.js:where(:has(main.d)) .pnav .pnav__menu) {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      left: 0;
+      max-height: calc(100dvh - var(--nav-h));
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 0.5rem 1.125rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      box-shadow: var(--shadow-md);
+    }
+    /* Zamknięty panel jest ułożony, tylko niewidoczny: pierwsze otwarcie nie układa go od zera (INP). */
+    :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu) {
+      display: grid;
+      visibility: hidden;
+    }
+    :global(html[data-tone="night"] .pnav .pnav__menu) {
+      border-bottom-color: var(--night-line);
+      background: var(--night);
+    }
+    /* Otwarte menu przyciemnia stronę pod sobą — nad nocą panel inaczej zlewa się z polem nocy.
+       Zasłona nie łapie dotyku, więc stuknięcie w stronę dalej zamyka menu. */
+    :global(.js:where(:has(main.d)) .pnav[data-open]::after) {
+      content: "";
+      position: absolute;
+      top: 100%;
+      right: 0;
+      left: 0;
+      z-index: -1;
+      height: 100dvh;
+      background: color-mix(in oklab, var(--fg) 45%, transparent);
+      pointer-events: none;
+    }
+  }
+  @media (width < 1000px) {
+    /* Bez JavaScriptu menu jest stale rozwinięte, więc pasek nie może się kleić do ekranu. */
+    :global(html:not(.js):where(:has(main.d)) .pnav) {
+      position: static;
+    }
+  }
+  /* 1000–1279 px: zamknięty pasek ma znak, przycisk menu, sześć sekcji z kreską bieżącej i wezwanie — w kolejności
+     z DOM, więc tabulator idzie tak jak oko. „Menu” otwiera panel pod sobą, od lewej krawędzi treści (pod znakiem
+     i przyciskiem), z sekcjami, poradnikiem, kontaktem i kontem. Reguły odwracają rząd paska od 1000 px (scoped
+     w `_Navbar.astro`), stąd powtórzone klasy. */
+  @media (1000px <= width < 1280px) {
+    :global(.js:where(:has(main.d)) .pnav .pnav__inner.pnav__inner) {
+      position: relative;
+    }
+    :global(.js:where(:has(main.d)) .pnav .pnav__brand.pnav__brand) {
+      margin-right: 0;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__toggle.pnav__toggle) {
+      order: 1;
+      display: inline-flex;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta) {
+      margin-left: auto;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu) {
+      position: static;
+      display: flex;
+      visibility: visible;
+      max-height: none;
+      overflow: visible;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu > :not(.pnav__list)) {
+      display: none;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
+      right: auto;
+      left: 24px;
+      width: 22rem;
+      display: grid;
+      align-items: stretch;
+      gap: 2px;
+      padding: 0.5rem 1rem 1.25rem;
+      border: 1px solid var(--border);
+      border-top: 0;
+      border-radius: 0 0 var(--r-lg) var(--r-lg);
+    }
+    :global(html[data-tone="night"] .pnav.pnav[data-open] .pnav__menu.pnav__menu.pnav__menu) {
+      border-color: var(--night-line);
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__list.pnav__list.pnav__list) {
+      display: grid;
+      margin: 0 0 6px;
+      padding: 0 0 6px;
+      border-bottom: 1px solid var(--pnav-rule, var(--border));
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__more.pnav__more) {
+      display: grid;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav[data-open] .pnav__alt.pnav__alt) {
+      display: flex;
+    }
+    :global(.js:where(:has(main.d)) .pnav.pnav.pnav[data-open] .pnav__menu .pnav__link) {
+      min-height: 46px;
+      padding: 8px 12px;
+      border-radius: var(--r);
+      font-size: 16px;
+      white-space: normal;
+    }
+    :global(
+      html:not([data-tone="night"]).js:where(:has(main.d))
+        .pnav[data-open]
+        .pnav__menu
+        .pnav__link:not(.pnav__link--quiet, :hover)
+    ) {
+      color: var(--fg);
+    }
+  }
+  @media (width < 430px) {
+    /* W wąskim pasku obok wezwania mieści się sama ikona menu; słowo zostaje dla czytnika ekranu. */
+    :global(:where(html:has(main.d)) .pnav .pnav__toggle-label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    :global(:where(html:has(main.d)) .pnav .pnav__toggle) {
+      padding: 0;
+    }
+  }
+  @media (width < 372px) {
+    /* Wąski telefon: wezwanie zostaje w pasku, tylko ciaśniejsze. */
+    :global(:where(html:has(main.d)) .pnav.pnav--cta-bar .pnav__cta.pnav__cta.pnav__cta) {
+      display: inline-flex;
+      padding-inline: 0.6rem;
+      font-size: 0.75rem;
+    }
+    :global(:where(html:has(main.d)) .pnav .pnav__inner.pnav__inner.pnav__inner) {
+      gap: 0 8px;
+    }
+  }
+
+  /* ── Przyciski i linki ────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    min-height: 3.375rem;
+    padding: 0 1.6rem;
+    border-radius: 999px;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition:
+      background-color var(--dur-fast),
+      transform var(--dur-fast);
+  }
+  .btn :global(svg) {
+    flex: none;
+    transition: transform var(--dur-base) var(--ease);
+  }
+  .btn:hover :global(svg) {
+    transform: translateX(4px);
+  }
+  .btn:active {
+    transform: scale(0.98);
+  }
+  .btn--primary {
+    background: var(--primary);
+    color: var(--color-primary-foreground);
+  }
+  .btn--primary:hover {
+    background: var(--primary-strong);
+  }
+  .btn--light {
+    background: var(--bg);
+    color: var(--fg);
+  }
+  .btn--light:hover {
+    background: var(--primary-soft);
+  }
+  .ulink {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    color: inherit;
+    text-decoration: none;
+  }
+  .ulink::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0.6rem;
+    height: 1px;
+    background: currentColor;
+    transform-origin: 50% 100%;
+    transition: transform var(--dur-fast);
+  }
+  .ulink:hover::after {
+    transform: scaleY(2.5);
+  }
+
+  /* ── Hero: obietnica po lewej, produkt po prawej (układ wariantu A) ─────
+     Pierwszy kadr dnia: oba ekrany produktu noszą godzinę swojego momentu. */
+  .hero {
+    overflow-x: clip;
+  }
+  .hero__grid {
+    --hero-pad: clamp(1.75rem, 1rem + 3vw, 3rem);
+    --hero-gap: clamp(2rem, 1.25rem + 3vw, 3.25rem);
+    display: grid;
+    gap: var(--hero-gap) var(--gap);
+    padding-top: var(--hero-pad);
+  }
+  .hero__copy {
+    min-width: 0;
+  }
+  .hero__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-hero);
+    font-weight: 800;
+    line-height: 0.98;
+    letter-spacing: -0.05em;
+    word-spacing: var(--ws);
+  }
+  .hero__kicker {
+    display: block;
+    margin-bottom: 0.55em;
+    font-size: max(0.34em, 1.15rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+    color: var(--primary);
+  }
+  .hero__main {
+    display: block;
+    text-wrap: balance;
+  }
+  /* Slogan i opis to jeden akapit w jednym stopniu pisma: slogan niesie krój, opis — treść. */
+  .hero__deck {
+    max-width: 50ch;
+    margin: clamp(1.25rem, 0.9rem + 1.2vw, 2rem) 0 0;
+    font-size: clamp(1.075rem, 1rem + 0.4vw, 1.3rem);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .hero__slogan {
+    display: block;
+    margin-bottom: 0.3rem;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--fg);
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.75rem;
+    margin-top: clamp(1.5rem, 1.2rem + 1vw, 2.25rem);
+  }
+  .hero__price {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin: 0.9rem 0 0;
+    font-size: var(--fs-small);
+    line-height: 1.45;
+  }
+  .hero__price :global(svg) {
+    flex: none;
+    margin-top: 0.12rem;
+    color: var(--primary);
+  }
+
+  /* Pierwszy kadr dnia to wczorajsze 19:00, a 19:00 jest w tej stronie już nocą — jak pierwszy krok sceny.
+     Kolumna produktu stoi więc na polu nocy aż do krawędzi ekranu: pierwszy ekran pokazuje oba pola dnia,
+     zanim przewijanie ruszy zegar. Tło ma sam element (narzędzia kontrastu widzą je pod tekstem), a cień
+     przycięty `clip-path` przedłuża je do krawędzi ekranu. */
+  .hero__preview {
+    position: relative;
+    min-width: 0;
+    padding-block: 1.25rem 0;
+    background: var(--night);
+    box-shadow: 0 0 0 100vmax var(--night);
+    clip-path: inset(0 -100vmax);
+  }
+  .hero__preview .stamp {
+    color: var(--on-night-muted);
+  }
+  .hero__preview .stamp__face,
+  .hero__preview .stamp:hover .stamp__title {
+    color: var(--on-night);
+  }
+  /* Poniżej 900 px okno niesie zrzut „telefon”, więc nie rośnie ponad jego ostrość. */
+  .hero__frame--window {
+    width: 100%;
+    max-width: 24.375rem;
+  }
+  /* Okno wychodzi spod dolnej krawędzi pola nocy, jak telefon w nagłówkach podstron: bez dolnej ramy. */
+  .hero__preview :global(.hero__window) {
+    border-bottom-width: 0;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  /* Godzina momentu przy ekranie produktu — i link do tego momentu w scenie dnia. */
+  .stamp {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.65rem;
+    min-height: 2.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .stamp:hover .stamp__title {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  /* Cały kadr — godzina i okno — prowadzi do tego samego momentu w scenie dnia: obraz, który wygląda na klikalny,
+     jest klikalny. */
+  .hero__frame--window {
+    position: relative;
+  }
+  .hero__frame--window .stamp::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  /* Na dotyku linkiem jest tylko godzina z podpisem: stuknięcie w przyciski na zrzucie nie przewija strony. */
+  @media (hover: none) {
+    .hero__frame--window .stamp::after {
+      content: none;
+    }
+  }
+  /* Opis momentu czyta się jak nagłówek pod godziną, nie jak przypis — także na telefonie. */
+  .hero__frame--window .stamp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero__preview .stamp {
+    margin-bottom: 0.75rem;
+  }
+  .hero__preview .stamp__title {
+    margin-top: 0.5rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.05rem, 0.55rem + 0.8vw, 1.375rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+    color: var(--on-night);
+  }
+  /* Poniżej 900 px wejście dla jeźdźca stoi zaraz pod wezwaniem ośrodka, przed polem nocy — nie pod zrzutem. */
+  @media (width < 900px) {
+    .hero__preview {
+      order: 1;
+    }
+  }
+
+  /* Podstawa hero: dla kogo jest strona i osobne wejście dla jeźdźca. */
+  .hero__base {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 2rem;
+    padding-block: 0.9rem;
+    border-top: 1px solid var(--border-2);
+  }
+  .hero__rider {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5rem;
+    margin: 0;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+
+  @media (width >= 900px) {
+    /* Dwie kolumny na cały pierwszy ekran. Okno produktu jest większe niż kolumna i wychodzi
+       poza prawą krawędź ekranu — zrzut jest wtedy na tyle duży, że da się go czytać. */
+    .hero__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: 1fr auto;
+      align-items: center;
+      min-height: min(calc(100svh - var(--nav-h)), 62rem);
+    }
+    .hero__copy {
+      grid-column: 1 / span 7;
+      grid-row: 1;
+      padding-bottom: 1rem;
+    }
+    /* Pole nocy to pole, nie karta: od dolnej krawędzi paska do linii podstawy hero i za prawą krawędź ekranu
+       (ujemne marginesy zjadają górny odstęp siatki i odstęp nad podstawą). Moment i okno stoją na dolnej
+       krawędzi pola, a okno wychodzi spod niej — na linię podstawy. */
+    .hero__preview {
+      grid-column: 8 / -1;
+      grid-row: 1;
+      align-self: stretch;
+      margin-block: calc(-1 * var(--hero-pad)) calc(-1 * var(--hero-gap));
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 1.75rem 0 0 clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
+      clip-path: inset(0 -100vmax 0 0);
+    }
+    /* Okno ośrodka stoi w skali 1:1 (zrzut ma 880 px) i wychodzi za prawą krawędź ekranu: odsłonięta część —
+       kolumna godzin i limity miejsc — ma tekst tej samej wielkości co w aplikacji. */
+    .hero__frame--window {
+      width: auto;
+      max-width: none;
+    }
+    .hero__preview :global(.hero__window) {
+      width: 55.125rem;
+      max-width: none;
+    }
+    /* Pierwszy kadr dnia: godzina w skali zegara sceny, który przejmuje ją po pierwszym przewinięciu. */
+    .hero__frame--window .stamp__face {
+      font-size: var(--fs-face);
+      letter-spacing: -0.05em;
+    }
+    .hero__base {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Okno to największy element pierwszego ekranu, więc wjeżdża samym przesunięciem — widać je od razu. */
+    .hero__preview :global(.hero__window) {
+      animation: vd-slide var(--dur-slow) var(--ease) both;
+    }
+  }
+  @keyframes vd-slide {
+    from {
+      transform: translateY(18px);
+    }
+  }
+
+  /* ── Nagłówek sekcji: etykieta na marginesie, tytuł od czwartej kolumny ─ */
+  .sec {
+    /* Granicę sekcji znaczy już zmiana pola albo linia, więc odstęp jest krótszy niż pełny `--sp-section`. */
+    padding-block: calc(var(--sp-section) * 0.72);
+    /* Sekcje pod zegarem dnia przeglądarka układa i maluje dopiero, gdy zbliżą się do ekranu —
+       na telefonie to mniej pracy wątku głównego przed pierwszą klatką z obrazem LCP.
+       Hero i `.day` tego nie mają: pierwsze jest na ekranie, drugie trzyma przyklejone zegary i strefy pory dnia.
+       `auto` zapamiętuje zmierzoną wysokość, więc przewijanie w górę nie skacze. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 1200px;
+  }
+  /* Dwie najwyższe sekcje mają własny szacunek, bliski zmierzonej wysokości (telefon i tablet: funkcje 2,5–3,1 tys. px,
+     „Dla kogo” 2,1 tys. px na telefonie, 1,5 tys. px na tablecie, gdzie obrazy poranka stoją obok siebie): pasek przewijania nie zaniża długości strony, a treść sekcji jeszcze nie
+     malowanej nie wystaje w układzie na następną. */
+  .sec#funkcje {
+    contain-intrinsic-size: auto 3100px;
+  }
+  .sec#dla-kogo {
+    contain-intrinsic-size: auto 2100px;
+  }
+  @media (640px <= width < 900px) {
+    .sec#dla-kogo {
+      contain-intrinsic-size: auto 1500px;
+    }
+  }
+  @media (width >= 900px) {
+    .sec#funkcje {
+      contain-intrinsic-size: auto 2700px;
+    }
+    .sec#dla-kogo {
+      contain-intrinsic-size: auto 1450px;
+    }
+  }
+  /* Pas poranka zamyka sekcję: pod podpisami krótki odstęp jak pod linią sekcji, bez pustego papieru przed kreską. */
+  .sec#dla-kogo {
+    padding-bottom: clamp(1.75rem, 1rem + 2vw, 2.75rem);
+  }
+  /* Sekcje na tym samym papierze dzieli linia nad nagłówkiem, w szerokości treści. Pole koloru znaczy w tej
+     stronie porę dnia (papier, łuna, noc), więc sekcja nie dostaje własnego tła. Linia to tło kontenera
+     liczone od jego treści (bez marginesów), przesunięte w górę o odstęp nad nagłówkiem. */
+  /* Linia należy do nagłówka pod nią: odstęp sekcji idzie nad linię, pod nią zostaje krótki odstęp. */
+  .sec--ruled {
+    --rule-gap: clamp(1.75rem, 1rem + 2vw, 2.75rem);
+    padding-top: calc(var(--sp-section) * 0.72 - var(--rule-gap));
+  }
+  .sec--ruled > .container-page {
+    padding-top: var(--rule-gap);
+    background-image: linear-gradient(var(--border-2), var(--border-2));
+    background-repeat: no-repeat;
+    background-origin: content-box;
+    background-position: left 0 top calc(var(--rule-gap) * -1);
+    background-size: 100% 1px;
+  }
+  .sec__head {
+    display: grid;
+    gap: 1rem var(--gap);
+  }
+
+  /* ── Scena dnia ───────────────────────────────────────────────────────────
+     Noc i dzień to dwa pola w układzie strony, więc przewijanie samo przesuwa zmierzch i świt
+     przez ekran — bez animowania kolorów. Jedyne, co przecina granicę pól, to przyklejony zegar:
+     ma dwie warstwy, nocną i dzienną, a skrypt przesuwa między nimi linię cięcia (`clip-path`). */
+  .day {
+    /* Zrzuty w skali 1:1 wychodzą za prawą krawędź ekranu — bez poziomego przewijania strony. */
+    overflow-x: clip;
+    --clock-size: var(--fs-face);
+    --clock-top: calc(var(--nav-h) + 2.5rem);
+    /* Górna krawędź cyfr przyklejonego zegara: pod podpisem dnia. */
+    --face-top: calc(var(--clock-top) + 1.475rem);
+    /* Wysokość jednej godziny na osi nocy: noc mija szybciej niż dzień, w którym coś się dzieje. */
+    --hour: clamp(3.75rem, 7svh, 5.25rem);
+    /* Małe etykiety w dzień: ciemniejsze niż zwykły tekst pomocniczy, bo trafiają na łunę świtu. */
+    --label-day: color-mix(in oklab, var(--muted) 55%, var(--fg));
+    /* Łuna zmierzchu i świtu. */
+    --glow: color-mix(in oklab, var(--accent-on-dark) 58%, var(--bg));
+    position: relative;
+    isolation: isolate;
+    padding-block: var(--sp-section);
+    overflow-x: clip;
+    background: var(--bg);
+  }
+  .tone--day {
+    --soft: var(--muted);
+    /* Małe etykiety trafiają na łunę świtu, więc są ciemniejsze niż zwykły tekst pomocniczy. */
+    --label: var(--label-day);
+    --line: var(--border-2);
+    --inst: var(--primary);
+    --rider: var(--fg);
+    color: var(--fg);
+  }
+  .tone--night {
+    --soft: var(--on-night-muted);
+    --label: var(--on-night-muted);
+    --line: var(--night-line);
+    --inst: var(--primary-soft);
+    --rider: var(--on-night);
+    color: var(--on-night);
+  }
+  .tone--night :global(a:focus-visible) {
+    outline-color: var(--accent-on-dark);
+  }
+  /* Nocne bloki (kroki, oś godzin) stoją na polu nocy (`.sky`), ale to rodzeństwo w siatce, nie przodek.
+     Pole obejmuje dokładnie wiersze nocnych bloków, więc ten sam kolor na bloku nic nie zmienia na
+     ekranie, a jasny tekst ma ciemne tło także dla czytników kontrastu (axe, Lighthouse), które nie
+     widzą tła pod `pointer-events: none`. */
+  .flow > .tone--night {
+    background: var(--night);
+  }
+  /* Łuna zmierzchu ma wysokość jednego odstępu bloków; nad nią zostaje jeszcze pół odstępu powietrza,
+     więc horyzont nie wjeżdża pod ostatni wiersz wstępu. */
+  .day__grid {
+    margin-top: calc(var(--sp-block) * 1.6);
+  }
+  .clock-rail {
+    display: contents;
+  }
+  .flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  .flow > * {
+    grid-column: 1;
+  }
+  .steps.flow__first {
+    padding-top: clamp(1.5rem, 1rem + 2vw, 3rem);
+  }
+  /* Pole nocy: pełna szerokość ekranu za blokami nocy, z łuną po obu stronach. */
+  .sky {
+    position: relative;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .sky::before {
+    content: "";
+    position: absolute;
+    inset: 0 -100vw;
+    background: var(--night);
+  }
+  .sky__dusk,
+  .sky__dawn {
+    position: absolute;
+    inset-inline: -100vw;
+  }
+  .sky__dusk {
+    bottom: 100%;
+    height: var(--sp-block);
+    background: linear-gradient(to top, var(--glow), transparent);
+  }
+  .sky__dawn {
+    top: 100%;
+    height: calc(var(--hour) * 2);
+    background: linear-gradient(to bottom, var(--glow), transparent);
+  }
+
+  /* Zegar: podpis dnia, cyfry, lista godzin dnia. */
+  .clock,
+  .gap,
+  .layer.tone--day {
+    display: none;
+  }
+  .clock__day {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--label);
+    transition: opacity var(--dur-base) var(--ease);
+  }
+  .clock__stage {
+    position: relative;
+  }
+  .clock__face {
+    display: flex;
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0;
+    transition:
+      opacity var(--dur-base) var(--ease),
+      transform var(--dur-base) var(--ease);
+  }
+  .clock__digit {
+    display: block;
+    width: 0.68em;
+    height: 1em;
+    overflow: hidden;
+    /* Cyfra zajmuje pas 0,14–0,92 em okienka (Plus Jakarta Sans, interlinia 1): okienko przycięte do tego pasa
+       pokazuje przetaczaną cyfrę jak w liczniku, bez skrawków nad wersalikami i pod linią pisma. */
+    clip-path: inset(0.14em 0 0.06em);
+    text-align: center;
+    transition:
+      opacity var(--dur-base) var(--ease),
+      transform var(--dur-base) var(--ease);
+  }
+  /* Cyfra to okienko na dwa znaki: bieżący i następny. Skrypt przesuwa parę o ułamek wysokości,
+     więc godzina przetacza się razem z przewijaniem — bez przejść CSS, samym `transform`. */
+  .clock__roll {
+    display: block;
+    transform: translate3d(0, calc(var(--f, 0) * -1em), 0);
+    will-change: transform;
+  }
+  .clock__glyph {
+    display: block;
+    height: 1em;
+  }
+  .clock__colon {
+    width: 0.28em;
+    text-align: center;
+    /* Glif dwukropka stoi przy prawej krawędzi swojej kolumny — bez przesunięcia lgnie do minut. */
+    transform: translate(-0.078em, -0.07em);
+    transition: transform var(--dur-base) var(--ease);
+  }
+  /* Moment bez godziny: cyfry ustępują słowom („koniec miesiąca”). */
+  .clock__words {
+    position: absolute;
+    inset: 0 auto auto 0;
+    margin: 0;
+    font-family: var(--font-display);
+    /* Słowa stoją na miejscu cyfr w dwóch wierszach („Koniec / miesiąca”), które razem mają wysokość cyfr:
+       ostatnia chwila dnia zostaje na zegarze, a tytuł kroku obok jest jak przy każdej godzinie stopień niżej. */
+    width: min-content;
+    font-size: calc(var(--clock-size) * 0.5);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    /* Przygaszone: czas dnia się skończył, a tytuł kroku obok prowadzi. */
+    color: var(--soft);
+    opacity: 0;
+    transform: translateY(0.35em);
+    transition:
+      opacity var(--dur-base) var(--ease),
+      transform var(--dur-base) var(--ease);
+  }
+  .clock__words::first-letter {
+    text-transform: uppercase;
+  }
+  .day[data-words] .clock__face {
+    opacity: 0;
+    transform: translateY(-0.2em);
+  }
+  .day[data-words] .clock__words {
+    opacity: 1;
+    transform: none;
+  }
+  .clock__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .clock__dots {
+    display: none;
+    margin: 0;
+  }
+
+  .steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .step {
+    padding-block: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
+    border-top: 1px solid var(--line);
+    scroll-margin-top: calc(var(--nav-h) + 4rem + 8svh);
+  }
+  /* Pierwszy krok wieczoru stoi pod rzędem zegara (na telefonie) albo pod nagłówkiem sekcji — bez drugiej linii. */
+  .flow__first > .step:first-child {
+    border-top: 0;
+  }
+  .step__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin: 0;
+  }
+  .step__time {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .step__role {
+    padding: 0.1rem 0.65rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--inst);
+  }
+  .step--rider .step__role {
+    color: var(--rider);
+  }
+  .step__title {
+    margin: 0.9rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.75rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  .step__text {
+    max-width: 46ch;
+    margin: 0.9rem 0 0;
+    color: var(--soft);
+  }
+  .step :global(.step__shot) {
+    width: 100%;
+    margin: 1.75rem 0 0;
+  }
+  /* Poniżej 900 px zrzut pochodzi z telefonu (390 px) — na tablecie nie rośnie ponad swoją skalę. */
+  @media (width < 900px) {
+    .step :global(.step__shot) {
+      width: min(100%, 24.375rem);
+    }
+  }
+  /* Tablet: krok ze zrzutem ma dwie kolumny — tekst po lewej, ekran telefonu po prawej, zamiast telefonu
+     pod tekstem i pustej prawej połowy. Ostatni wiersz bierze nadmiar wysokości zrzutu. */
+  @media (640px <= width < 900px) {
+    .step--shot {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) min(24.375rem, 50%);
+      grid-template-rows: auto auto auto 1fr;
+      column-gap: var(--gap);
+    }
+    .step--shot > * {
+      grid-column: 1;
+    }
+    .step--shot :global(.step__shot) {
+      grid-row: 1 / -1;
+      grid-column: 2;
+      width: 100%;
+      margin-top: 0;
+    }
+  }
+  /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu —
+     tekst w nim da się przeczytać. */
+  @media (width >= 1280px) {
+    :global(.js) .step :global(.step__shot) {
+      width: 55.125rem;
+      max-width: none;
+    }
+  }
+  /* Kulminacja dnia: samo słowo, tak duże jak cyfry zegara. */
+  .step--peak {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    /* Kulminacja ma ekran dla siebie: następny krok wchodzi dopiero, gdy „Jazda.” zjedzie. */
+    min-height: calc(100svh - var(--nav-h));
+  }
+  @media (width < 900px) {
+    /* Rząd zegara chowa się w kulminacji, więc linia kroku stałaby tuż pod linią paska — jak podwójna kreska. */
+    .step--peak {
+      border-top-color: transparent;
+    }
+  }
+  /* Ekran kulminacji to tylko tusz i koń: krok po niej nie ma linii nad sobą. */
+  .step--peak + .step {
+    border-top-color: transparent;
+  }
+  /* „Jazda.” stoi tuszem jak cyfry zegara — jedynym kolorem kulminacji jest koń z logo. */
+  .step--peak .step__title {
+    margin-top: 0.5rem;
+    font-size: clamp(4.5rem, 30vw, 10.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.06em;
+  }
+
+  /* Oś godzin nocy: każda pełna godzina ma wiersz, a jego górna linia to ta godzina. */
+  .hours__row {
+    position: relative;
+    height: var(--hour);
+    margin: 0;
+    padding-top: 0.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    color: var(--label);
+  }
+  .hours__row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1.25rem;
+    height: 1px;
+    background: currentColor;
+  }
+  /* Telefon i tablet: zegar jest drugim rzędem paska nawigacji, a na czas nocy — zegarem na cały ekran. */
+  @media (width < 900px) {
+    :global(.js) .clock {
+      position: sticky;
+      top: var(--nav-h);
+      z-index: 5;
+      display: block;
+      margin-inline: calc(50% - 50vw);
+      border-bottom: 1px solid var(--night-line);
+      background: var(--night);
+      color: var(--on-night);
+      transition:
+        transform var(--dur-base) var(--ease),
+        opacity var(--dur-base) var(--ease);
+    }
+    :global(.js) .clock[data-tone="day"] {
+      border-bottom-color: var(--border-2);
+      background: var(--bg);
+      color: var(--fg);
+    }
+    .clock[data-tone="day"] .layer {
+      --soft: var(--muted);
+      --label: var(--label-day);
+      --rider: var(--fg);
+    }
+    .clock .layer {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 2.75rem;
+      padding: 0.4rem 1.125rem;
+      color: inherit;
+    }
+    .clock .layer.tone--day {
+      display: none;
+    }
+    .clock .clock__face {
+      font-size: 1.75rem;
+    }
+    .clock .clock__day {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .clock__ticks,
+    .clock__words {
+      display: none;
+    }
+
+    .clock__dots {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .dot {
+      width: 0.4rem;
+      height: 0.4rem;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.35;
+      transition:
+        opacity var(--dur-base) var(--ease),
+        transform var(--dur-base) var(--ease);
+    }
+    .dot[data-done] {
+      opacity: 0.7;
+    }
+    .dot[data-on] {
+      opacity: 1;
+      transform: scale(1.7);
+    }
+    /* Na osi godzin rząd zegara chowa się pod pasek: godzinę pokazuje zegar nocy. W kulminacji też —
+       wtedy jedynym zegarem na ekranie jest „11:00 Jazda.” w samym kroku. */
+    .day[data-stage="gap"] .clock,
+    .day[data-peak] .clock {
+      opacity: 0;
+      transform: translateY(-100%);
+    }
+    /* Moment bez godziny („koniec miesiąca”) w rzędzie zegara: słowa krojem cyfr, na miejscu cyfr. */
+    .day[data-words] .clock__stage {
+      display: none;
+    }
+    .day[data-words] .clock .clock__day {
+      font-family: var(--font-display);
+      font-size: 1.375rem;
+      font-weight: 800;
+      line-height: 1.75rem;
+      letter-spacing: -0.02em;
+      text-transform: none;
+      color: var(--soft);
+    }
+    .day[data-words] .clock .clock__day::first-letter {
+      text-transform: uppercase;
+    }
+    /* Na osi nocy godzina ma niższy wiersz niż na komputerze: noc trwa ok. jednego ekranu, nie dwóch. */
+    .day {
+      --hour: clamp(3rem, 6.5svh, 5rem);
+    }
+
+    :global(.js) .gap {
+      display: block;
+      z-index: 1;
+      padding-left: 4.5rem;
+      pointer-events: none;
+    }
+    .gap__clock {
+      position: sticky;
+      top: calc(var(--nav-h) + 14svh);
+      transition: opacity var(--dur-base) var(--ease);
+    }
+    /* Rano rząd zegara wraca pod pasek, zanim zegar nocy zjedzie z ekranu — zegar nocy wtedy gaśnie,
+       żeby na ekranie była jedna godzina. */
+    .day:has(.steps.tone--day .step[data-now]) .gap__clock {
+      opacity: 0;
+    }
+    .gap__clock .clock__face {
+      margin-top: 0.35rem;
+      font-size: min(calc((100vw - 6.75rem) / 3.02), 9rem);
+    }
+    /* Warstwa dzienna leży na nocnej; dopóki skrypt jej nie odsłoni, jest przycięta do zera. */
+    .gap__clock .layer.tone--day {
+      display: block;
+      position: absolute;
+      inset: 0;
+      clip-path: inset(100% 0 0);
+    }
+  }
+  @media (width < 900px) and (height < 480px) {
+    /* Niski ekran (telefon poziomo): pasek z zegarem zabierałby trzecią część okna. */
+    :global(.js) .clock {
+      position: static;
+    }
+  }
+  @media (width >= 640px) and (width < 900px) {
+    .clock .layer {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  /* ── Funkcje: indeks redakcyjny ───────────────────────────────────────── */
+  .feat {
+    margin: var(--sp-block) 0 0;
+    padding: 0;
+    border-bottom: 1px solid var(--border-2);
+    list-style: none;
+  }
+  .feat__row {
+    display: grid;
+    gap: 0.6rem var(--gap);
+    padding-block: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    border-top: 1px solid var(--border-2);
+    scroll-margin-top: calc(var(--nav-h) + 1rem);
+  }
+  .feat__index {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1.25rem;
+  }
+  .feat__n,
+  .start__n {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    color: var(--primary);
+  }
+  /* Godzina momentu dnia, w którym tę funkcję widać — link do tego momentu. */
+  .feat__when {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color var(--dur-fast);
+  }
+  .feat__when:hover {
+    color: var(--primary-strong);
+  }
+  .feat__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  .feat__summary {
+    margin: 0;
+  }
+  .feat__points {
+    display: grid;
+    gap: 0.45rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+
+  .feat__point {
+    position: relative;
+    padding-left: 1.6rem;
+  }
+  /* Kreska to znak pisma, nie pasek 1 px: linia pisma leży zawsze na pełnym pikselu, więc każda kreska
+     na liście ma ten sam ton (pasek na ułamku piksela rozmywał się na dwa wiersze). */
+  .feat__point::before {
+    content: "\2014" / "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: var(--primary);
+  }
+
+  /* ── Reguły ───────────────────────────────────────────────────────────── */
+  .rules {
+    display: grid;
+    gap: 0 var(--gap);
+    margin: var(--sp-block) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rule {
+    padding-block: 1.4rem 2rem;
+    border-top: 1px solid var(--fg);
+  }
+  .rule__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  .rule__text {
+    max-width: 40ch;
+    margin: 0.6rem 0 0;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+
+  /* ── Dla kogo ─────────────────────────────────────────────────────────── */
+  .who {
+    display: grid;
+    gap: 2rem var(--gap);
+    margin-top: var(--sp-block);
+  }
+  /* Właściciel ośrodka to pierwszy wiersz tej samej listy co pozostali odbiorcy: większy tytuł i pełne
+     wezwanie, bez osobnej karty. */
+  .who__lead {
+    padding-block: 1.4rem 2rem;
+    border-top: 1px solid var(--border-2);
+    scroll-margin-top: calc(var(--nav-h) + 1rem);
+  }
+  .who__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.5rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  .who__text {
+    max-width: 44ch;
+    margin: 1rem 0 0;
+  }
+  .who :global(.who__cta) {
+    margin-top: 1.75rem;
+  }
+  /* Bez dolnej linii: listę zamyka linia nad cennikiem (`.sec--ruled`), a dwie linie z pustym papierem
+     między nimi czytały się jak pusty wiersz listy. */
+  .who__rest {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .who__item {
+    padding-block: 1.4rem;
+    border-top: 1px solid var(--border-2);
+    scroll-margin-top: calc(var(--nav-h) + 1rem);
+  }
+  .who__item-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .who__item-text {
+    margin: 0.5rem 0 0;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  /* Ilustracje: jeden poranek w dwóch obrazach pod listą — 08:00 ośrodek wyprowadza konia z tej samej stajni,
+     którą zamknięcie pokazuje nocą, 10:15 Anna przy osiodłanej Belli sprawdza zapisy. Galop ze smugami zostaje
+     dla kulminacji „11:00 Jazda.”. Oba w jednym kadrze przyciętym do sceny, z linią ziemi w tym samym miejscu,
+     więc przy tej samej szerokości mają jedną ziemię. Język znaku: płaskie płaszczyzny, twarde krawędzie, bez
+     gradientów. Cień to jedna płaszczyzna w jednym odcieniu i mówi o porze dnia: o 8:00 długi, o 10:15 krótszy.
+     Tło ilustracji to dokładnie papier strony, więc stoją bez ramki; pod każdą godzina i tytuł momentu
+     dnia, do którego prowadzi link — widać, dokąd zabierze. */
+  .who__fig {
+    margin-top: 0.5rem;
+  }
+  /* Poniżej 900 px poranek też stoi w jednym rzędzie: dwa obrazy obok siebie, jak od 900 px — nie dwa pełne
+     ekrany papieru jeden pod drugim. */
+  @media (width < 900px) {
+    .who {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 0;
+    }
+    .who > :not(.who__fig) {
+      grid-column: 1 / -1;
+    }
+    /* Obrazy od jednej górnej linii: podpisy mają różną liczbę wierszy, a ziemia ma być jedna. */
+    .who__fig {
+      align-self: start;
+    }
+  }
+  /* Na telefonie obrazy jeden pod drugim na pełną szerokość: postacie mają skalę ilustracji, nie ikon. */
+  @media (width < 640px) {
+    .who {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* Od 640 px obrazy stykają się bez przerwy — jeden pas z jedną linią ziemi; podpisy zostają w swoich kolumnach. */
+  @media (width >= 640px) {
+    .who__fig--morning .feat__when {
+      margin-right: calc(var(--gap) / 2);
+    }
+    .who__fig--rider .feat__when {
+      margin-left: calc(var(--gap) / 2);
+    }
+  }
+  .who__when-title {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: 0.3rem;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--fg);
+  }
+  .who__fig :global(picture),
+  .who__fig :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  /* Tytuł momentu pod godziną nie rozpycha kolumny godziny: strzałka stoi tuż przy cyfrach. */
+  .who__fig .feat__when {
+    grid-template-columns: auto 1fr;
+    margin-top: 0.75rem;
+  }
+  .who__item-title {
+    text-wrap: balance;
+  }
+
+  /* ── Cennik: liczba jest obrazem ──────────────────────────────────────── */
+  .price {
+    display: grid;
+    gap: 2.5rem var(--gap);
+    margin-top: var(--sp-block);
+  }
+  /* Cena w skali tarczy zegara: jedna liczba dnia więcej, nie największy tekst strony. */
+  .price__amount {
+    margin: 0.1em 0 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-face);
+    font-weight: 800;
+    line-height: 0.9;
+    letter-spacing: -0.065em;
+    word-spacing: var(--ws);
+  }
+  .price__terms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    margin: 1.25rem 0 0;
+    font-size: var(--fs-lead);
+    line-height: 1.3;
+  }
+  /* Okres próbny czyta się jak notka przy cenie w hero: znak i zdanie, bez plakietki. */
+  .price__trial {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin: 1.25rem 0 0;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--primary-strong);
+  }
+  .price__trial :global(svg) {
+    flex: none;
+    margin-top: 0.12rem;
+    color: var(--primary);
+  }
+  .price :global(.price__cta) {
+    display: flex;
+    width: fit-content;
+    margin-top: 1.75rem;
+  }
+  .price__list,
+  .price__open {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .price__line {
+    padding-block: 0.7rem;
+    border-top: 1px solid var(--border-2);
+  }
+  .price__open-label {
+    margin-top: 2rem;
+  }
+  .price__open-line {
+    padding-block: 0.35rem;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+
+  /* ── Jak zacząć: cztery kroki w jednym wierszu ────────────────────────── */
+  .start {
+    display: grid;
+    gap: 0 var(--gap);
+    margin: var(--sp-block) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .start__step {
+    padding-block: 1.25rem 1.75rem;
+    border-top: 1px solid var(--fg);
+  }
+  .start__title {
+    margin: 0.75rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  .start__text {
+    margin: 0.6rem 0 0;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .start__cta {
+    margin-top: 1.5rem;
+  }
+
+  /* ── FAQ ──────────────────────────────────────────────────────────────── */
+  .faq__grid {
+    display: grid;
+    gap: 2.5rem var(--gap);
+  }
+  .faq__head .h2 {
+    margin-top: 1rem;
+  }
+  /* Sekcja pytań otwiera się jak każda inna: tytuł w skali H2 (od 900 px od 4. kolumny, lista od 8. pod nim).
+     Grupy poradnika zostają przy mniejszym, przyklejonym tytule z boku — to spis do czytania, nie sekcja strony. */
+  .faq .faq__head .h2 {
+    font-size: var(--fs-h2);
+    letter-spacing: -0.04em;
+  }
+  .faq__list {
+    border-bottom: 1px solid var(--border-2);
+  }
+  .faq__item {
+    border-top: 1px solid var(--border-2);
+  }
+  .faq__q {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    padding-block: 1.25rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  .faq__q::-webkit-details-marker {
+    display: none;
+  }
+  .faq__title {
+    flex: 1;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+  }
+  .faq__icon {
+    flex: none;
+    align-self: center;
+    display: inline-flex;
+    color: var(--primary);
+    transition: transform var(--dur-base) var(--ease);
+  }
+  .faq__q:hover .faq__title {
+    color: var(--primary-strong);
+  }
+  .faq__item[open] .faq__icon {
+    transform: rotate(45deg);
+  }
+  .faq__a {
+    max-width: 62ch;
+    margin: 0;
+    padding: 0 2.25rem 1.5rem 0;
+  }
+
+  /* Odpowiedź rozwija się płynnie tam, gdzie przeglądarka umie animować wysokość `auto` (bez JS). */
+  @supports (interpolate-size: allow-keywords) {
+    @media (prefers-reduced-motion: no-preference) {
+      .faq__item {
+        interpolate-size: allow-keywords;
+      }
+      .faq__item::details-content {
+        block-size: 0;
+        overflow: clip;
+        transition:
+          block-size var(--dur-base) var(--ease),
+          content-visibility var(--dur-base) allow-discrete;
+      }
+      .faq__item[open]::details-content {
+        block-size: auto;
+      }
+    }
+  }
+
+  /* ── Zamknięcie i stopka: wraca wieczór ───────────────────────────────── */
+  .closing {
+    padding-block: var(--sp-section) clamp(3rem, 2rem + 4vw, 5rem);
+    background: var(--night);
+    color: var(--on-night);
+  }
+  /* Nagłówek zamknięcia w skali H1 strony — nie większy niż H1. */
+  .closing__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-hero);
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: -0.05em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  .closing__row {
+    display: grid;
+    gap: 1.75rem var(--gap);
+    margin-top: clamp(2rem, 1rem + 3vw, 3.5rem);
+  }
+  .closing__text {
+    max-width: 40ch;
+    margin: 0;
+    font-size: var(--fs-lead);
+    line-height: 1.42;
+    color: var(--on-night-muted);
+  }
+  .closing__rider {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5rem;
+    margin: 0.75rem 0 0;
+    font-size: var(--fs-small);
+    color: var(--on-night-muted);
+  }
+  .closing :global(.ulink) {
+    color: var(--on-night);
+  }
+  /* Stajnia nocą zamyka stronę: stoi na siatce (krawędzie budynku na kolumnach 1 i 12) i na linii stopki
+     (zamknięcie nie ma już dolnego odstępu); tło ilustracji to pole nocy. */
+  .closing:has(:global(.closing__art)) {
+    padding-bottom: 0;
+  }
+  .closing :global(.closing__art) {
+    display: block;
+    margin-top: clamp(2.5rem, 1.5rem + 4vw, 5rem);
+  }
+  .closing :global(.closing__art img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  @media (width < 640px) {
+    .closing :global(.closing__art) {
+      margin-right: -18px;
+    }
+  }
+  .closing :global(a:focus-visible),
+  .foot :global(a:focus-visible) {
+    outline-color: var(--accent-on-dark);
+  }
+
+  .foot {
+    padding-block: 0 6rem;
+    background: var(--night);
+    color: var(--on-night);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 700px;
+  }
+  .foot__top {
+    display: grid;
+    gap: 2.5rem var(--gap);
+    padding-top: clamp(2.5rem, 1.5rem + 3vw, 4rem);
+    border-top: 1px solid var(--night-line);
+  }
+  .foot__logo {
+    font-size: 2rem;
+  }
+  .foot__brand {
+    max-width: 36ch;
+    margin: 1.25rem 0 0;
+    font-size: var(--fs-small);
+    color: var(--on-night-muted);
+  }
+  .foot__nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem var(--gap);
+  }
+  .foot__title {
+    color: var(--on-night-muted);
+  }
+  .foot__links {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .foot :global(.foot__link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-size: var(--fs-small);
+    color: var(--on-night);
+    text-decoration: none;
+    transition: color var(--dur-fast);
+  }
+  .foot :global(.foot__link:hover) {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .foot__legal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 2.5rem;
+    margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--night-line);
+    font-size: 0.8125rem;
+    color: var(--on-night-muted);
+  }
+  .foot__line {
+    margin: 0;
+  }
+  .foot__legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .foot__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--brand);
+  }
+  .foot__facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1.75rem;
+  }
+  .foot__copy {
+    white-space: nowrap;
+  }
+  .foot :global(.foot__link--inline) {
+    font-size: 0.8125rem;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  /* ── Od 700 px: siatki pośrednie ──────────────────────────────────────── */
+  @media (width >= 700px) {
+    .rules,
+    .start {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .foot__nav {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* ── Od 900 px: siatka 12 kolumn ──────────────────────────────────────── */
+  @media (width >= 900px) {
+    .sec__head,
+    .day__grid,
+    .feat__row,
+    .who,
+    .price,
+    .faq__grid,
+    .closing__row,
+    .foot__top {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+
+    .sec__titles {
+      grid-column: 4 / -1;
+    }
+
+    /* Scena dnia: zegar przyklejony w lewych pięciu kolumnach, kroki i oś godzin w prawych siedmiu. */
+    .day__grid {
+      display: grid;
+      column-gap: var(--gap);
+    }
+    .flow {
+      grid-column: 4 / -1;
+    }
+    :global(.js) .flow {
+      grid-column: 6 / -1;
+    }
+    :global(.js) .clock-rail {
+      display: block;
+      grid-column: 1 / span 5;
+      padding-top: clamp(1.5rem, 1rem + 2vw, 3rem);
+    }
+    :global(.js) .clock {
+      position: sticky;
+      top: var(--clock-top);
+      display: block;
+    }
+    /* Linia świtu dzieli zegar: nad nią warstwa nocna, pod nią dzienna. */
+    .clock .layer.tone--day {
+      display: block;
+      position: absolute;
+      inset: 0;
+      clip-path: inset(100% 0 0);
+    }
+    .clock .clock__face {
+      margin-top: 0.35rem;
+      font-size: var(--clock-size);
+    }
+    .day[data-words] .clock .clock__day {
+      opacity: 0;
+    }
+    .clock__ticks {
+      margin-top: 1.5rem;
+      transition:
+        opacity var(--dur-base) var(--ease),
+        visibility 0s linear 0s;
+    }
+    .tick__link {
+      display: flex;
+      align-items: baseline;
+      gap: 0.9rem;
+      min-height: 2.25rem;
+      padding-block: 0.45rem;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      line-height: 1.3;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--label);
+      text-decoration: none;
+    }
+    .tick__link::before {
+      content: "";
+      flex: none;
+      width: 2rem;
+      height: 1px;
+      background: currentColor;
+      /* Kreska stoi na wysokości małych liter pierwszego wiersza, nie na linii pisma. */
+      position: relative;
+      top: -0.3em;
+      transform: scaleX(0.3125);
+      transform-origin: 0 50%;
+      transition: transform var(--dur-base) var(--ease);
+    }
+    .tick__link:hover {
+      color: inherit;
+    }
+    /* Lista godzin jest spisem treści sceny: przy godzinie stoi tytuł momentu — tymi samymi słowami co w spisie
+       na telefonie. Godziny mają stałą kolumnę, więc tytuły zaczynają się w jednej linii. */
+    .tick__time {
+      flex: none;
+      width: 9rem;
+    }
+    .tick__name {
+      min-width: 0;
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    .tick__link:hover .tick__name {
+      text-decoration: underline;
+      text-underline-offset: 0.25em;
+    }
+    .tick[data-on] .tick__name {
+      font-weight: 600;
+    }
+    /* Dotyk (tablet poziomo, laptop z ekranem dotykowym): wiersz listy godzin ma pełne 44 px. */
+    @media (pointer: coarse) {
+      .tick__link {
+        min-height: 2.75rem;
+      }
+    }
+    .tick[data-on] .tick__link {
+      font-weight: 700;
+      color: inherit;
+    }
+    .tick[data-on] .tick__link::before {
+      transform: none;
+    }
+    /* W nocy żaden moment nie trwa: „tu jesteś” to wiersz między ostatnim wieczornym a pierwszym porannym
+       momentem — ta sama długa kreska i pogrubienie co bieżący moment w dzień, z godziną z zegara. Miejsce
+       na wiersz stoi przez cały dzień (lista nie skacze, gdy zapada noc). */
+    .tick--night,
+    .tick--night .tick__time {
+      transition: opacity var(--dur-base) var(--ease);
+    }
+    /* W dzień to przygaszony wiersz z krótką kreską i godzinami nocy z osi („20:00–07:00”): lista pokazuje,
+       gdzie w dniu wypada noc. */
+    .tick--night:not([data-show]) {
+      opacity: 0.6;
+    }
+    .tick--night:not([data-show]) .tick__link {
+      font-weight: 400;
+    }
+    .tick--night:not([data-show]) .tick__link::before {
+      transform: scaleX(0.3125);
+    }
+    .tick--night .tick__link {
+      font-weight: 700;
+      color: inherit;
+    }
+    .tick--night .tick__link::before {
+      transform: none;
+    }
+    /* Wiersz nocy nie ma nazwy, a linię pisma wiersza wyznacza nazwa (krój tekstu, większy stopień): pusty znak
+       w kroju nazwy trzyma godzinę nocy na tej samej linii co godziny pozostałych wierszy (krok 36 px). */
+    .tick--night .tick__link::after {
+      content: "\200b";
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+    }
+    /* Wiersz, przez który biegnie krawędź nocy, znika na obu warstwach (skrypt: `data-veiled`) od razu — bez
+       przejścia, które przez chwilę pokazałoby go przeciętego; wraca już po jednej stronie krawędzi. */
+    .clock .tick[data-veiled]:not(:has(:focus-visible, [data-focus])),
+    .clock .clock__day[data-veiled] {
+      opacity: 0;
+      transition: none;
+    }
+    /* W kulminacji lista godzin zostaje: 11:00 jest w niej bieżącą godziną dnia, a kolumna pod zegarem
+       nie stoi pusta. */
+
+    .step {
+      --step-pad: clamp(3rem, 1.5rem + 4vw, 5.25rem);
+      padding-block: var(--step-pad);
+      scroll-margin-top: calc(var(--face-top) + var(--clock-size) / 2 - 8svh);
+    }
+    .flow__first > .step:first-child {
+      border-top: 0;
+      padding-top: 0;
+      /* Skok do pierwszego wieczornego kroku kończy się, gdy pole nocy stoi tuż pod paskiem: pasek jest już nocny,
+         a łuna zmierzchu zostaje nad krawędzią ekranu, więc wieczór nie otwiera się pasem łuny pod papierowym paskiem. */
+      scroll-margin-top: calc(var(--nav-h) + clamp(1.5rem, 1rem + 2vw, 3rem) - 2px);
+    }
+    /* Krok bez godziny („koniec miesiąca”): skok z listy kończy się, gdy pierwszy wiersz tytułu kroku stoi na
+       linii pisma pierwszego słowa zegara („Koniec”). Słowa rosną z zegarem, więc poprawka też (zmierzona
+       przy 1024, 1440 i 1920 px). */
+    :global(.js) .step:not([data-min]) {
+      scroll-margin-top: calc(var(--clock-top) - var(--step-pad) - 2.6rem + 0.36 * var(--clock-size));
+    }
+    /* Noc na komputerze mija w ok. pół ekranu: godzina ma niższy wiersz, a jej etykieta jest stopień większa. */
+    .day {
+      --hour: clamp(2.5rem, 4.9svh, 3.25rem);
+    }
+    /* Oś nocy to linijka przy etykietach godzin, a nie pusta tabela na całą szerokość kolumny. */
+    .hours__row {
+      padding: 0.6rem 0 0;
+      font-size: 0.8125rem;
+    }
+    .hours__row::before {
+      width: 5rem;
+      background: var(--line);
+    }
+    /* Za linijką biegnie cienka linia godziny aż za prawą krawędź ekranu: noc to pusty grafik jutra,
+       a linie przechodzą przez krawędź świtu w łunę. */
+    .hours__row::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 5rem;
+      width: 100vw;
+      height: 1px;
+      background: var(--line);
+      opacity: 0.45;
+    }
+    /* Linia zamykająca oś (nad pierwszym porannym krokiem) biegnie jak linie godzin za prawą krawędź ekranu. */
+    .hours + .steps > .step:first-child {
+      border-image: linear-gradient(var(--line), var(--line)) 1 0 0 / 1px 0 0 / 0 100vw 0 0;
+    }
+    /* „Jazda.” zatrzymuje się w jednym wierszu z cyframi zegara: na ekranie stoi „11:00 Jazda.”. */
+    /* Krok jest o ćwierć ekranu dłuższy niż ekran: przez cały czas, gdy zegar stoi na 11:00, słowo i koń
+       stoją przyklejone w wierszu cyfr, a następny krok jest jeszcze pod krawędzią ekranu. */
+    :global(.js) .step--peak {
+      display: block;
+      min-height: calc(100svh + 16rem);
+      /* Skok do tego kroku kończy się, gdy słowo już stoi w wierszu cyfr (2 rem w głąb przyklejenia). */
+      scroll-margin-top: calc(var(--face-top) - var(--step-pad) - 4.6rem);
+    }
+    :global(.js) .step--peak .peak {
+      position: sticky;
+      top: var(--face-top);
+      display: block;
+      margin-top: 1.25rem;
+    }
+    :global(.js) .step--peak .step__title {
+      flex: none;
+      margin-top: 0;
+      font-size: var(--clock-size);
+      line-height: 1;
+      letter-spacing: -0.05em;
+    }
+    /* Koń z logo wbiega pod słowo, gdy zegar dochodzi do godziny jazdy, i wypełnia kolumnę kroków:
+       „11:00 Jazda.” i galop zajmują cały ekran. W niskim oknie maleje, żeby zmieścił się pod słowem. */
+    :global(.js) .peak__horse {
+      width: min(100%, 46rem, calc((100svh - var(--face-top) - var(--clock-size) - 4.5rem) * 1.552));
+      margin: clamp(1rem, 3svh, 2.25rem) 0 0;
+      opacity: 0;
+      transform: translateX(-14%);
+      transition:
+        opacity 0.35s var(--ease),
+        transform 0.9s var(--ease);
+    }
+    :global(.js) .day[data-landed] .peak__horse {
+      opacity: 1;
+      transform: none;
+    }
+    /* Smugi znaku dorysowują się od piersi konia w tył, jedna po drugiej, gdy koń jeszcze dobiega —
+       „Jazda.” ląduje galopem, nie samym pojawieniem się znaku. Tylko transform. */
+    :global(.js) .peak__band {
+      transform: scaleX(0);
+      transition: transform 0.6s var(--ease) calc(0.15s + var(--i) * 70ms);
+    }
+    :global(.js) .day[data-landed] .peak__band {
+      transform: none;
+    }
+
+    .feat__row {
+      align-items: start;
+    }
+    .feat__index {
+      grid-column: 1 / span 3;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+      padding-top: 0.55rem;
+    }
+    .feat__title {
+      grid-column: 4 / span 4;
+    }
+    .feat__body {
+      grid-column: 8 / -1;
+    }
+
+    .who {
+      align-items: start;
+    }
+    .who__lead {
+      grid-column: 1 / span 5;
+    }
+    /* Dwa obrazy poranka to jeden pas na całą szerokość treści: każdy na 6 kolumnach (jedna skala koni), stykają się
+       w połowie odstępu kolumn, więc linia ziemi biegnie bez przerwy od 08:00 do 10:15. Oba od górnej linii rzędu. */
+    .who__fig {
+      align-self: start;
+    }
+    .who__fig--morning {
+      grid-column: 1 / span 6;
+      margin-right: calc(var(--gap) / -2);
+    }
+    .who__fig--rider {
+      grid-column: 7 / -1;
+      margin-left: calc(var(--gap) / -2);
+    }
+    /* Podpis 10:15 zaczyna się na 8. kolumnie, jak „Dla pensjonariusza…” nad nim; obraz zostaje od 7., żeby ziemia
+       była ciągła. Obraz ma 6 kolumn i 5,5 odstępu, więc do 8. kolumny jest szósta część jego szerokości i 7/12 odstępu. */
+    .who__fig--rider .feat__when {
+      margin-left: calc(100% / 6 + var(--gap) * 7 / 12);
+    }
+    .who__rest {
+      grid-column: 8 / -1;
+    }
+
+    .price {
+      align-items: start;
+    }
+    .price__main {
+      grid-column: 1 / span 7;
+    }
+    .price__detail {
+      grid-column: 8 / -1;
+    }
+
+    .faq__grid {
+      align-items: start;
+    }
+    /* Druga kolumna treści wszystkich sekcji zaczyna się na tej samej linii (8. kolumna siatki). */
+    .faq__head {
+      grid-column: 1 / span 6;
+    }
+    /* Cena z wezwaniem i nagłówek pytań stoją przy przewijanej kolumnie tylko w dość wysokim oknie: w niskim
+       (albo przy dużym powiększeniu) wezwanie zostałoby przypięte pod dolną krawędzią ekranu. */
+    @media (height >= 720px) {
+      .price__main {
+        position: sticky;
+        top: calc(var(--nav-h) + 2rem);
+      }
+      .faq__head {
+        position: sticky;
+        top: calc(var(--nav-h) + 2.5rem);
+      }
+    }
+    .faq .faq__head {
+      grid-column: 4 / -1;
+      position: static;
+    }
+    .faq__list {
+      grid-column: 8 / -1;
+    }
+
+    /* Ostatni ekran to jeden obraz: zdanie, wezwanie i oświetlona stajnia mieszczą się razem w oknie. */
+    .closing__row {
+      align-items: first baseline;
+      margin-top: 2rem;
+    }
+    .closing :global(.closing__art) {
+      margin-top: 1.5rem;
+    }
+    .closing__text {
+      grid-column: 1 / span 6;
+    }
+    .closing__actions {
+      grid-column: 8 / -1;
+    }
+
+    /* Stopka trzyma linie zamknięcia nad nią: opis marki jak tekst zamknięcia, grupy linków od kolumny 8. */
+    .foot__about {
+      grid-column: 1 / span 6;
+    }
+    .foot__nav {
+      grid-column: 8 / -1;
+      grid-template-columns: subgrid;
+      row-gap: 2.5rem;
+    }
+    .foot__col:nth-child(odd) {
+      grid-column: 1 / span 2;
+    }
+    .foot__col:nth-child(even) {
+      grid-column: 3 / -1;
+    }
+  }
+
+  @media (width >= 1000px) {
+    .rules {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .start {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* ── Znak marki ────────────────────────────────────────────────────────── */
+  /* Kształty logo są w dokumencie raz (ukryty arkusz), a pasek, stopka i kulminacja tylko je przywołują. */
+  .brand-sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+  .brand {
+    display: block;
+    flex: none;
+    width: auto;
+  }
+  /* W pasku koń i napis stoją osobno: w małej skali ściśnięty znak zlewał ogon z literami. */
+  :global(:where(html:has(main.d)) .pnav .pnav__brand) {
+    gap: 0.625rem;
+  }
+  .brand--mark {
+    height: 3.125rem;
+    aspect-ratio: 565 / 364;
+  }
+  .brand--word {
+    height: 2.375rem;
+    aspect-ratio: 617 / 255;
+  }
+  /* Arkusz znaku ma dwie wersje — na papier i na pole nocy; kolory obu ustawiają tokeny --goh-* na :root. */
+  .brand__on-dark {
+    display: none;
+  }
+  :global(html[data-tone="night"] .pnav) .brand__on-dark {
+    display: inline;
+  }
+  :global(html[data-tone="night"] .pnav) .brand__on-light {
+    display: none;
+  }
+  .brand--foot {
+    height: clamp(4.5rem, 3rem + 5vw, 7rem);
+    aspect-ratio: 1178 / 360;
+    max-width: 100%;
+  }
+  @media (width < 640px) {
+    .brand--mark {
+      height: 2.75rem;
+    }
+    .brand--word {
+      height: 2.125rem;
+    }
+    /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń. */
+    :global(html:not([data-hero]):not([data-cta-near]) .pnav) .brand--word,
+    :global(.pnav[data-open]) .brand--word {
+      display: none;
+    }
+  }
+  /* 1000–1179 px: w rzędzie paska stoją sześć sekcji, przycisk menu (bez JavaScriptu „Zaloguj się”) i wezwanie —
+     ze znaku zostaje sam koń. */
+  @media (1000px <= width < 1180px) {
+    :global(.pnav) .brand--word {
+      display: none;
+    }
+  }
+  /* Koń przy kulminacji: w układzie bez dużego zegara stoi pod słowem. Smugi kurczą się do piersi konia. */
+  .peak__band {
+    transform-box: fill-box;
+    transform-origin: 100% 50%;
+  }
+  .peak__horse {
+    --body: var(--goh-body);
+    --ink: var(--goh-ink);
+    --hi: var(--goh-hi);
+    display: block;
+    width: min(100%, 22rem);
+    height: auto;
+    aspect-ratio: 565 / 364;
+    margin-top: 1.25rem;
+  }
+
+  /* ── Skład ─────────────────────────────────────────────────────────────── */
+  .btn,
+  .hero__slogan,
+  .who__item-title,
+  .clock__words {
+    word-spacing: var(--ws);
+  }
+  .hero__title,
+  .closing__title {
+    --ws: 0.11em;
+  }
+  .price__amount {
+    --ws: 0.14em;
+  }
+  /* Kropka w ciasnym składzie odstaje od litery; w środku nazwy („getona.horse”) dosuwa się z obu stron. */
+  .d :global(.stop) {
+    margin-left: -0.07em;
+  }
+  .d :global(.stop--in) {
+    margin-right: -0.07em;
+  }
+
+  /* ── Hero: godzina momentu w kroju zegara ──────────────────────────────── */
+  .stamp {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 0.75rem;
+    padding-block: 0.4rem;
+  }
+  .stamp__day {
+    grid-column: 1 / -1;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .stamp__face {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.1rem + 2.2vw, 3.25rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--fg);
+  }
+  .stamp__title {
+    max-width: 24ch;
+  }
+  @media (width < 640px) {
+    /* Pierwszy ekran telefonu: jedno wezwanie i początek produktu. */
+    .hero__grid {
+      gap: 1.5rem var(--gap);
+    }
+    .hero__deck {
+      font-size: 1rem;
+    }
+    .hero__actions :global(.hero__more) {
+      display: none;
+    }
+    .hero__lead-first,
+    .hero__lead-tail {
+      display: none;
+    }
+    .hero__lead-head::after {
+      content: ".";
+    }
+    /* Podpis odbiorców powtarza nadtytuł H1 — na telefonie zostaje samo wejście dla jeźdźca. */
+    .hero__base .label {
+      display: none;
+    }
+    /* Nad hero w pasku stoi pełny znak, a wezwanie jest w hero; niżej zostaje koń i wezwanie. */
+    /* Otwarte menu nad hero: wezwanie wraca do paska, bo wezwanie z hero jest pod zasłoną. */
+    :global(html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
+      display: none;
+    }
+    /* Wezwanie w pasku ma na telefonie jeden wygląd — obrys; pełne są tylko wezwania w treści. Gdy całe
+       wezwanie z treści stoi na ekranie, to w pasku ustępuje znakowi, jak nad hero: na ekranie nie ma dwóch
+       jednakowych przycisków. W otwartym menu jest jedynym wezwaniem, więc jest pełne. */
+    :global(:where(html:has(main.d)) .pnav:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
+      background: transparent;
+      color: var(--primary-strong);
+      box-shadow: inset 0 0 0 1.5px var(--primary);
+    }
+    :global(html[data-tone="night"] .pnav:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
+      background: transparent;
+      color: var(--on-night);
+      box-shadow: inset 0 0 0 1.5px var(--on-night-muted);
+    }
+    :global(html[data-cta-near] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
+      display: none;
+    }
+  }
+  /* Zmiana nacisku wezwania w pasku (pełne ↔ obrys) przechodzi płynnie: tło, tekst i obrys razem. */
+  :global(:where(html:has(main.d)) .pnav .pnav__cta) {
+    transition:
+      background-color 0.15s,
+      color 0.15s,
+      box-shadow 0.15s,
+      opacity 0.2s,
+      visibility 0.2s;
+  }
+  @media (width >= 900px) {
+    /* Podpis stoi pod godziną w skali zegara i mieści się w jednym wierszu. */
+    .hero__frame--window .stamp__title {
+      max-width: 24ch;
+    }
+  }
+
+  /* ── Scena dnia: wątek zapisu, kulminacja, fokus, niskie okno ──────────── */
+  /* Kropki przy tekście mają kolor konia z logo: godzina, na którą zapisała się Anna (od zapisu do jazdy),
+     i znacznik podstrony w przygotowaniu (wspólny komponent linku; nadpisanie tylko w tym wariancie). */
+  .tick[data-booked] .tick__time::after {
+    content: "";
+    display: inline-block;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin-left: 0.45rem;
+    vertical-align: 0.1em;
+    border-radius: 50%;
+    background: var(--brand);
+  }
+  /* Kulminacja: koń pod „Jazda.” jest jedynym kolorem ekranu — znak w pasku przechodzi w atrament,
+     a wezwanie w pasku w obrys, jak nad hero. */
+  :global(html[data-peak] .pnav:not([data-open])) {
+    --goh-body: var(--fg);
+    --goh-body-night: var(--fg);
+  }
+  :global(html[data-peak] .pnav:not([data-open]) .pnav__cta.pnav__cta) {
+    background: transparent;
+    color: var(--primary-strong);
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+  :global(html[data-peak] .pnav:not([data-open]) .pnav__cta.pnav__cta:hover) {
+    background: var(--primary-soft);
+  }
+  .dot[data-booked] {
+    background: var(--brand);
+  }
+  :global(:where(html:has(main.d)) .proto-planned.proto-planned--dot.proto-planned--dot) {
+    background: var(--brand);
+  }
+  /* Podpis dnia, przez który biegnie linia świtu, znika na obu warstwach na każdej szerokości (telefon też ma
+     duży zegar przecinany świtem, a zegar przerwy nocnej też) — nigdy nie stoi do połowy jasnym tuszem nocy na papierze. */
+  [data-tonal] .clock__day[data-veiled] {
+    opacity: 0;
+    transition: none;
+  }
+  .tick__link[data-focus] {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  .tone--night .tick__link[data-focus] {
+    outline-color: var(--accent-on-dark);
+  }
+  .step__time {
+    transition: opacity var(--dur-base) var(--ease);
+  }
+  /* Kulminacja bez dużego zegara obok (telefon, brak JavaScriptu): godzina i słowo jako jeden napis. */
+  .step--peak .step__time {
+    font-family: var(--font-display);
+    font-size: clamp(4.5rem, 30vw, 10.5rem);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.05em;
+    text-transform: none;
+    color: inherit;
+  }
+  .step--peak .step__title {
+    margin-top: 0;
+  }
+  /* Spis momentów dnia: na telefonie cały rząd zegara otwiera listę wszystkich godzin — to samo, co na
+     komputerze daje tarcza z godzinami. Bez popover (starsze przeglądarki) rząd zostaje samym zegarem. */
+  .clock__open,
+  .clock__hint {
+    display: none;
+  }
+  @media (width < 900px) {
+    :global(.js) .clock__open {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      width: 100%;
+      padding: 0 1rem;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    :global(.js) .clock:has(.clock__open) .layer {
+      padding-right: 3.75rem;
+    }
+    .clock__open:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -5px;
+    }
+    /* Strzałka w kółku: rząd zegara czyta się jako przycisk, który otwiera spis, a nie ozdobnik przy godzinie. */
+    .clock__open :global(.clock__chev) {
+      box-sizing: content-box;
+      flex: none;
+      padding: 7px;
+      border: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+      border-radius: 50%;
+      transition: transform var(--dur-base) var(--ease);
+    }
+    .clock-rail:has(.dindex:popover-open) .clock__open :global(.clock__chev) {
+      transform: rotate(180deg);
+    }
+  }
+  @supports not selector(:popover-open) {
+    :global(.js) .clock__open {
+      display: none;
+    }
+    :global(.js) .clock:has(.clock__open) .layer {
+      padding-right: 1.125rem;
+    }
+  }
+  /* Lista stoi jak drugi rząd paska: od krawędzi do krawędzi, tuż pod zegarem, w jego kolorach. */
+  .dindex:popover-open {
+    position: fixed;
+    inset: var(--index-top, 7.5rem) 0 auto;
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - var(--index-top, 7.5rem));
+    margin: 0;
+    padding: 0 0 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-bottom: 1px solid var(--night-line);
+    background: var(--night);
+    box-shadow: var(--shadow-md);
+    color: var(--on-night);
+  }
+  .dindex[data-tone="day"] {
+    border-bottom-color: var(--border-2);
+    background: var(--bg);
+    color: var(--fg);
+  }
+  /* Pod listą strona przygasa jak pod otwartym menu; rząd zegara nad listą zostaje jasny i dalej ją zamyka. */
+  .dindex::backdrop {
+    background: color-mix(in oklab, var(--fg) 45%, transparent);
+    clip-path: inset(var(--index-top, 7.5rem) 0 0 0);
+  }
+  /* Nocą nazwę spisu pokazuje już rząd zegara nad listą — tytuł listy byłby jej powtórzeniem. Lista wisi
+     wtedy wprost na linii rzędu, bez drugiej linii tuż pod nią. */
+  .day[data-stage="gap"] .dindex__title {
+    display: none;
+  }
+  .day[data-stage="gap"] .dindex__list {
+    padding-top: 0;
+  }
+  .day[data-stage="gap"] .dindex__item:first-child :global(.dindex__link) {
+    border-top-color: transparent;
+  }
+  /* Nocą strona pod listą przygasa tuszem, nie kolorem nocy: lista (w kolorze nocy) ma wtedy widoczną dolną krawędź. */
+  .dindex:not([data-tone="day"])::backdrop {
+    background: color-mix(in oklab, var(--fg) 86%, transparent);
+  }
+  .dindex__title {
+    margin: 0;
+    padding: 0.875rem 1.125rem 0.625rem;
+    color: var(--on-night-muted);
+  }
+  .dindex__list {
+    margin: 0;
+    padding: 0.375rem 0 0;
+    list-style: none;
+  }
+  .dindex :global(.dindex__link) {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 0.75rem;
+    min-height: 3rem;
+    padding: 0.75rem 1.125rem;
+    border-top: 1px solid var(--night-line);
+    color: inherit;
+    text-decoration: none;
+  }
+  .dindex__time {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--on-night-muted);
+  }
+  .dindex__name {
+    word-spacing: var(--ws);
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+  /* Bieżący moment: kreska w kolorze tekstu przy krawędzi, jak bieżąca kreska postępu w rzędzie zegara.
+     Pomarańcz w spisie znaczy tylko jedno — zapis. */
+  .dindex__item[data-on] :global(.dindex__link),
+  .dindex__item--night :global(.dindex__link) {
+    box-shadow: inset 3px 0 0 currentColor;
+  }
+  .dindex__item[data-on] .dindex__time {
+    color: inherit;
+  }
+  /* Nocą „tu jesteś” to niski wiersz z godziną z zegara między wieczornym a porannym momentem. */
+  .dindex__item--night:not([data-show]) {
+    display: none;
+  }
+  .dindex__item--night :global(.dindex__link) {
+    width: 100%;
+    min-height: 2.5rem;
+    margin: 0;
+    padding-block: 0.6rem;
+    border-width: 1px 0 0;
+    background: none;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .dindex__item--night .dindex__time {
+    font-weight: 700;
+    color: inherit;
+  }
+  /* Kolumna nazwy w wierszu nocy jest pusta — stoi w niej krótka kreska, jak przy godzinach osi nocy. */
+  .dindex__item--night :global(.dindex__link)::after {
+    content: "";
+    align-self: center;
+    justify-self: start;
+    width: 1.25rem;
+    height: 1px;
+    background: currentColor;
+  }
+  /* Krok bez godziny na telefonie: rząd zegara już go nazywa („Koniec miesiąca”), więc etykieta przy plakietce
+     nie powtarza tych słów. */
+  @media (width < 900px) and (height >= 480px) {
+    :global(.js) .step:not([data-min])[data-now] .step__time {
+      visibility: hidden;
+    }
+  }
+  .dindex :global(.dindex__link:focus-visible) {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+  .dindex[data-tone="day"] .dindex__title,
+  .dindex[data-tone="day"] .dindex__time {
+    color: var(--muted);
+  }
+  .dindex[data-tone="day"] :global(.dindex__link) {
+    border-top-color: var(--border);
+  }
+  .dindex[data-tone="day"] .dindex__item[data-on] .dindex__time {
+    color: inherit;
+  }
+
+  @media (width < 900px) {
+    /* Postęp dnia to kreski, nie kropki do stukania. */
+    .clock__dots {
+      gap: 3px;
+    }
+    .dot {
+      width: 0.625rem;
+      height: 2px;
+      border-radius: 1px;
+      opacity: 0.4;
+    }
+    .dot[data-done] {
+      opacity: 0.75;
+    }
+    .dot[data-on] {
+      opacity: 1;
+      transform: scaleY(3);
+    }
+    .day[data-stage="gap"] .clock,
+    .day[data-peak] .clock {
+      pointer-events: none;
+    }
+    /* Nocą rząd zegara zostaje cienkim paskiem postępu ze spisem momentów — godzinę pokazuje zegar nocy,
+       a do następnego momentu jest jedno stuknięcie. */
+    :global(.js) .day[data-stage="gap"] .clock:has(.clock__open) {
+      opacity: 1;
+      transform: none;
+      pointer-events: auto;
+    }
+    :global(.js) .day[data-stage="gap"] .clock:has(.clock__open) :is(.clock__day, .clock__stage) {
+      visibility: hidden;
+    }
+    .day[data-peak] .clock__open {
+      visibility: hidden;
+    }
+    /* Zamiast pustego rzędu — nazwa spisu, który rząd otwiera. */
+    :global(.js) .day[data-stage="gap"] .clock__hint {
+      display: block;
+      margin-right: auto;
+      padding-left: 0.125rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+  }
+  @media (width >= 900px) {
+    :global(.js) .step--peak .step__time {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 400;
+      line-height: inherit;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--soft);
+    }
+    /* Gdy zegar pokazuje słowa, ten sam podpis przy kroku byłby powtórzeniem. */
+    :global(.js) .day[data-words] .step:not([data-min]) .step__time,
+    :global(.js) .day[data-peak] .step--peak .step__time {
+      opacity: 0;
+    }
+  }
+  @media (width >= 900px) and (height < 600px) {
+    /* Niskie, szerokie okno: zegar mniejszy, a lista godzin zwarta i bez nazw momentów (zostają dla czytnika),
+       żeby całość mieściła się na ekranie. */
+    .day {
+      --clock-top: calc(var(--nav-h) + 1rem);
+      --clock-size: min(var(--fs-face), 26svh);
+    }
+    .clock__ticks {
+      margin-top: 0.75rem;
+    }
+    .tick--night .tick__link::after {
+      content: none;
+    }
+    .tick__name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  /* Zwarte wiersze tylko pod myszą: dotyk zachowuje 44 px. */
+  @media (width >= 900px) and (height < 600px) and (pointer: fine) {
+    .tick__link {
+      min-height: 1.75rem;
+      padding-block: 0.25rem;
+    }
+  }
+  @media (width >= 900px) and (width < 1200px) {
+    .tick--night .tick__link::after {
+      content: none;
+    }
+    .tick__name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  :global(.js:where(:has(main.d)) .pnav .pnav__menu) {
+    overscroll-behavior: contain;
+  }
+  /* Poniżej 900 px zrzut jest z telefonu: bez paska okna przeglądarki, zostaje karta z zaokrągleniem. */
+  @media (width < 900px) {
+    .d :global(.pshot--responsive .pshot__bar) {
+      display: none;
+    }
+  }
+  /* Ramka telefonu to cienka kreska tuszem, jak obrys okna przeglądarki — nie najciemniejsza plama ekranu. */
+  .d :global(.pshot--phone) {
+    border-width: 2px;
+  }
+  /* Poniżej 900 px każdy zrzut jest zrzutem z telefonu i stoi w tej samej ramce telefonu co na podstronach. */
+  @media (width < 900px) {
+    .d :global(.pshot--responsive) {
+      border: 2px solid var(--fg);
+      border-radius: 30px;
+      box-shadow: none;
+    }
+  }
+
+  /* ── Funkcje: godzina momentu jako kotwica wiersza ─────────────────────── */
+  .feat__when {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: start;
+    gap: 0 0.4rem;
+    font-family: inherit;
+    font-size: inherit;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--fg);
+  }
+  .feat__clock {
+    display: block;
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    word-spacing: var(--ws);
+  }
+  .feat__clock::first-letter {
+    text-transform: uppercase;
+  }
+  .feat__day {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  /* Godzina jest linkiem do momentu dnia: podkreślona od razu, jak każdy link w tekście. */
+  .feat__clock {
+    grid-row: 2;
+    text-decoration-line: underline;
+    text-decoration-thickness: max(1.5px, 0.05em);
+    text-underline-offset: 0.14em;
+    text-decoration-color: var(--primary);
+  }
+  .feat__when :global(svg) {
+    grid-row: 2;
+    width: calc(var(--fs-h3) * 0.6);
+    height: calc(var(--fs-h3) * 0.6);
+    color: var(--primary);
+  }
+  .feat__when:hover .feat__clock {
+    color: var(--primary-strong);
+  }
+
+  /* ── Reguły: jeden wiersz, jedna reguła ────────────────────────────────── */
+  .rules {
+    display: block;
+    border-bottom: 1px solid var(--fg);
+  }
+  .rule {
+    display: grid;
+    gap: 0.4rem var(--gap);
+    padding-block: 1.25rem 1.5rem;
+  }
+  .rule__text {
+    max-width: 60ch;
+    margin: 0;
+  }
+  @media (width >= 900px) {
+    .rule {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      align-items: baseline;
+    }
+    .rule__title {
+      grid-column: 1 / span 6;
+    }
+    .rule__text {
+      grid-column: 8 / -1;
+    }
+  }
+
+  /* ── Cennik: nadtytuł „Cennik:” jak w każdej sekcji, a tytułem jest sama kwota na tarczy ─────────── */
+  .price__title .price__amount {
+    display: block;
+  }
+  .price__per {
+    display: block;
+    margin-top: 0.9rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: 0.08em;
+    word-spacing: normal;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  /* „Brutto” dopowiada jednostkę ceny, więc stoi tuż pod nią, w tym samym wierszu etykiet. */
+  .price__terms {
+    display: grid;
+    gap: 0.15rem;
+    margin-top: 0.15rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* „Jak zacząć” i FAQ stoją na tym samym papierze — jeden odstęp między nimi, nie dwa. */
+  .faq {
+    padding-top: 0;
+  }
+
+  /* ── Ograniczony ruch: te same stany, bez podróży ─────────────────────── */
+  @media (prefers-reduced-motion: reduce) {
+    :global(.js) .peak__horse,
+    :global(.js) .peak__band {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+    /* Cała strona, nie tylko <main>: pasek zmienia ton (dzień/noc) podczas przewijania, stopka ma hovery. */
+    :global(body:has(main.d) *),
+    :global(body:has(main.d) *::before),
+    :global(body:has(main.d) *::after) {
+      transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
+      animation: none !important;
+    }
+  }
+</style>

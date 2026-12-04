@@ -1,0 +1,159 @@
+---
+// PROTOTYP — do wyrzucenia. Zrzut ekranu z `_content.ts` w ramce okna albo telefonu
+// (ramka okna jak w `src/components/landing/DayTimeline.astro`). Plik, wymiary i opis
+// pochodzą z manifestu — obrazek zawsze ma `width`, `height` i `alt`.
+// `class` i reszta atrybutów trafiają na `<figure>`, więc wariant ustawia szerokość u siebie.
+import type { DayShot } from "@/lib/landing/day";
+
+interface Props {
+  shot: DayShot;
+  /** Który plik: `responsive` — od 900 px „komputer”, niżej „telefon”; `desktop` i `phone` — zawsze ten sam. */
+  source?: "responsive" | "desktop" | "phone";
+  /** Ramka: okno przeglądarki albo telefon. */
+  frame?: "window" | "phone";
+  /** Wysokość kadru jako ułamek szerokości ramki; wyższy zrzut jest ucinany od dołu. Bez niej zrzut stoi w całości. */
+  crop?: number;
+  /** Kadr od 900 px (plik „komputer” ma inne proporcje niż „telefon”). Domyślnie taki jak `crop`. */
+  cropWide?: number;
+  /** Poniżej 900 px kadr zaczyna się niżej: zrzut przesunięty w górę o ten ułamek szerokości ramki. */
+  shift?: number;
+  /** Od 900 px kadr zaczyna się niżej: zrzut przesunięty w górę o ten ułamek szerokości ramki. */
+  shiftWide?: number;
+  /** Pierwszy ekran strony: bez `loading="lazy"`, z wysokim priorytetem pobierania. */
+  eager?: boolean;
+  class?: string;
+}
+
+/** Od tej szerokości okna przeglądarka bierze zrzut „komputer”. */
+const WIDE = "(width >= 900px)";
+
+const {
+  shot,
+  source = "responsive",
+  frame = "window",
+  crop,
+  cropWide,
+  shift,
+  shiftWide,
+  eager = false,
+  class: className,
+  ...rest
+} = Astro.props;
+const file = source === "desktop" ? shot.desktop : shot.phone;
+/** Linie cięcia zrzutów z telefonu (ułamki szerokości): przerwy między kartami i linie wierszy tabeli.
+    Kadr zrzutu z telefonu kończy się na najbliższej z nich albo na dole zrzutu — nigdy w pół karty
+    ani w pół wiersza. Zrzut bez listy linii stoi w całości. */
+const PHONE_CUTS: Readonly<Partial<Record<string, readonly number[]>>> = {
+  "/jeden-dzien/grafik-telefon.webp": [0.48, 0.735, 1.146, 1.2895, 1.4335, 1.5765, 1.723, 1.8665, 2.01],
+  "/jeden-dzien/sloty-telefon.webp": [0.605, 1.025, 1.446, 1.866, 2.287],
+};
+const bottom = shot.phone.height / shot.phone.width;
+/** Wysokość kadru zaczynającego się `from` pod górą zrzutu: najbliższa `size`, z dołem na linii cięcia. */
+const fit = (from: number, size: number) => {
+  const lines = [...(PHONE_CUTS[shot.phone.src] ?? []), bottom].filter((line) => line > from + 0.25);
+  const end = lines.reduce(
+    (best, line) => (Math.abs(line - from - size) < Math.abs(best - from - size) ? line : best),
+    bottom,
+  );
+  return Math.round((end - from) * 1000) / 1000;
+};
+const phoneCrop = crop === undefined || source === "desktop" ? crop : fit(shift ?? 0, crop);
+// Od 900 px plik „komputer” (`responsive`) ma własne proporcje — tam kadr zostaje taki, jak podany.
+// Kadr zrzutu z telefonu od 900 px też kończy się na linii — także gdy strona podaje własną wysokość kadru.
+let wideCrop = cropWide ?? crop;
+if (wideCrop !== undefined && source === "phone") wideCrop = fit(shiftWide ?? 0, wideCrop);
+const crops = [
+  phoneCrop === undefined ? null : `--shot-crop:${String(phoneCrop)}`,
+  wideCrop === undefined ? null : `--shot-crop-wide:${String(wideCrop)}`,
+  shift === undefined ? null : `--shot-shift:${String(shift)}`,
+  shiftWide === undefined ? null : `--shot-shift-wide:${String(shiftWide)}`,
+].filter((entry) => entry !== null);
+---
+
+<figure
+  class:list={["pshot", `pshot--${frame}`, source === "responsive" && "pshot--responsive", className]}
+  style={crops.length > 0 ? crops.join(";") : undefined}
+  {...rest}
+>
+  {
+    frame === "window" && (
+      <span class="pshot__bar" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+    )
+  }
+  <div class="pshot__view">
+    <picture>
+      {
+        source === "responsive" && (
+          <source media={WIDE} srcset={shot.desktop.src} width={shot.desktop.width} height={shot.desktop.height} />
+        )
+      }
+      <img
+        src={file.src}
+        width={file.width}
+        height={file.height}
+        alt={shot.alt}
+        loading={eager ? "eager" : "lazy"}
+        fetchpriority={eager ? "high" : undefined}
+        decoding="async"
+      />
+    </picture>
+  </div>
+</figure>
+
+<style>
+  .pshot {
+    container-type: inline-size;
+    width: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-md);
+  }
+  .pshot--phone {
+    border: 7px solid var(--fg);
+    border-radius: 30px;
+  }
+  .pshot__bar {
+    display: flex;
+    gap: 6px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .pshot__bar i {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--border-2);
+  }
+  /* Zrzut zawsze wypełnia szerokość ramki; kadr ucina go tylko od dołu (`max-height`,
+     nie `object-fit: cover`, bo cover ucinałby boki niskich zrzutów). */
+  .pshot__view {
+    max-height: calc(100cqw * var(--shot-crop, 99));
+    overflow: hidden;
+  }
+  @media (width < 900px) {
+    .pshot img {
+      margin-top: calc(-100cqw * var(--shot-shift, 0));
+    }
+  }
+  @media (width >= 900px) {
+    .pshot__view {
+      max-height: calc(100cqw * var(--shot-crop-wide, var(--shot-crop, 99)));
+    }
+    .pshot img {
+      margin-top: calc(-100cqw * var(--shot-shift-wide, 0));
+    }
+  }
+  .pshot img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+</style>
