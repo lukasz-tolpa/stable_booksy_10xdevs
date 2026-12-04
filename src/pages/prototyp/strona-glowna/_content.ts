@@ -770,14 +770,16 @@ export const ART = {
   /** Ośrodek rano: ta sama stajnia co nocą, z tego samego miejsca (widok z ukosa, dwuspadowy dach, cztery boksy
       w tej samej kolejności), w niskim porannym słońcu: łuna na szczycie, długie cienie w prawo — stajenny
       wyprowadza Bellę z pierwszego boksu. W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. Ten sam
-      kadr co 10:15, więc dzień czyta się jak poklatkowe ujęcie jednego miejsca, a godzinę niesie światło. Na telefonie
-      szczyt i dwa pierwsze boksy — postacie większe. */
+      kadr co 10:15, więc dzień czyta się jak poklatkowe ujęcie jednego miejsca, a godzinę niesie światło. Budynek
+      w leśnej zieleni pola nocy (nie w morskim modelu), Bella w jednej maści o każdej godzinie: kasztan, kremowa
+      łata na zadzie, kremowa strzałka, ciemna grzywa i ogon. Na telefonie szczyt i dwa pierwsze boksy — postacie
+      większe. */
   stable: {
     name: "osrodek-rano",
     widths: [640, 1280],
     width: 1280,
-    height: 575,
-    phone: { name: "osrodek-rano-tel", widths: [640, 1280], width: 1280, height: 841 },
+    height: 576,
+    phone: { name: "osrodek-rano-tel", widths: [640, 1280], width: 1280, height: 842 },
     moment: "dziś, 08:00",
   },
   /** Przed jazdą, 10:15: przed tą samą stajnią (pierwszy boks pusty, Bella już wyszła) Anna stoi przy osiodłanej
@@ -788,8 +790,8 @@ export const ART = {
     name: "jezdziec-przed-jazda",
     widths: [640, 1280],
     width: 1280,
-    height: 575,
-    phone: { name: "jezdziec-przed-jazda-tel", widths: [640, 1280], width: 1280, height: 841 },
+    height: 576,
+    phone: { name: "jezdziec-przed-jazda-tel", widths: [640, 1280], width: 1280, height: 842 },
     moment: "10:15",
   },
 } as const satisfies Record<string, Art>;
