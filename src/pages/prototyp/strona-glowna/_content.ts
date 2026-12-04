@@ -771,13 +771,13 @@ export const ART = {
       stajenny wyprowadza konia z boksu. W scenie dnia pod krokiem 08:00: koń przydzielony, koń wychodzi. */
   stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 635, moment: "dziś, 08:00" },
   /** Przed jazdą, 10:15: Anna stoi przy osiodłanej Belli i sprawdza w telefonie swoje zapisy. Spokojny koń bez
-      smug — galop i smugi znaku należą tylko do kulminacji „11:00 Jazda.”. Ten sam kadr i ta sama ziemia co
-      poranek; cień krótszy niż o 8:00. */
+      smug — galop i smugi znaku należą tylko do kulminacji „11:00 Jazda.”. Kadr przycięty do postaci (10% zapasu
+      nad uszami konia), ta sama skala i ta sama ziemia co poranek; cień krótszy niż o 8:00. */
   rider: {
     name: "jezdziec-przed-jazda",
     widths: [640, 1280],
     width: 1280,
-    height: 635,
+    height: 498,
     moment: "10:15",
   },
 } as const satisfies Record<string, Art>;

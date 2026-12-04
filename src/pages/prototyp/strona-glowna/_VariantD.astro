@@ -528,14 +528,23 @@ const year = new Date().getFullYear();
                         )}
                       </div>
                       {step.moment.text && <p class="step__text">{tidy(step.moment.text)}</p>}
-                      {step.moment.shot && (
-                        <Shot
-                          shot={step.moment.shot}
-                          crop={step.moment.shot === HERO.preview.stable ? 0.49 : 1.25}
-                          cropWide={step.moment.shot === HERO.preview.stable ? 0.212 : 0.72}
-                          class="step__shot"
-                        />
-                      )}
+                      {step.moment.shot &&
+                        (step.moment.role === "rider" ? (
+                          <Shot
+                            shot={step.moment.shot}
+                            source="phone"
+                            frame="phone"
+                            crop={1.2}
+                            class="step__shot step__shot--phone"
+                          />
+                        ) : (
+                          <Shot
+                            shot={step.moment.shot}
+                            crop={step.moment.shot === HERO.preview.stable ? 0.49 : 1.25}
+                            cropWide={step.moment.shot === HERO.preview.stable ? 0.212 : 0.72}
+                            class="step__shot"
+                          />
+                        ))}
                       {step.art && <Art art={step.art} sizes="(width >= 900px) 46vw, 92vw" class="step__art" />}
                     </li>
                   ))}
@@ -1403,6 +1412,7 @@ const year = new Date().getFullYear();
       // Telefon: godzinę pokazuje rząd pod paskiem (jedna warstwa, bez cięcia), a linia odczytu stoi niżej, przy
       // zegarze nocy. Cyfry rzędu trzymają godzinę kroku, dopóki jego plakietka stoi pod rzędem, i przetaczają się,
       // gdy linia następnego kroku dochodzi do dolnej krawędzi rzędu — na ekranie nie ma dwóch różnych godzin.
+      // Przetoczenie trwa 12 px przewijania, więc zatrzymany ekran nie stoi na minucie pomiędzy krokami.
       const row = tonal.find((item) => item.height > 0 && !item.split);
       const edge = row && row.stick + row.height < read ? row.stick + row.height : null;
       const track = [];
@@ -1424,7 +1434,7 @@ const year = new Date().getFullYear();
           stages.push({ start: first, end: nextTop });
         } else if (edge !== null) {
           const under = nextTop + read - edge;
-          track.push({ p: under - height * 0.06, t: time }, { p: under, t: next, ease: true });
+          track.push({ p: under - 12, t: time }, { p: under, t: next, ease: true });
         } else {
           const before = Math.min(height * 0.3, (bottom - top) * 0.6);
           track.push({ p: nextTop - before, t: time }, { p: nextTop + height * 0.035, t: next, ease: true });
@@ -2556,6 +2566,11 @@ const year = new Date().getFullYear();
     width: 100%;
     margin: 1.75rem 0 0;
   }
+  /* Krok jeźdźca pokazuje ekran telefonu w ramce telefonu, jak strona „Dla jeźdźców”: ośrodek pracuje na komputerze,
+     jeździec na telefonie, a „Odwołaj” nie ucina się na krawędzi ekranu. */
+  .step :global(.step__shot--phone) {
+    width: min(100%, 24.375rem);
+  }
   /* Poniżej 900 px zrzut pochodzi z telefonu (390 px) — na tablecie nie rośnie ponad swoją skalę. */
   @media (width < 900px) {
     .step :global(.step__shot) {
@@ -2584,7 +2599,7 @@ const year = new Date().getFullYear();
   /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu —
      tekst w nim da się przeczytać. */
   @media (width >= 1280px) {
-    :global(.js) .step :global(.step__shot) {
+    :global(.js) .step :global(.step__shot:not(.step__shot--phone)) {
       width: 55.125rem;
       max-width: none;
     }
@@ -2955,7 +2970,9 @@ const year = new Date().getFullYear();
     line-height: 1.2;
     letter-spacing: -0.02em;
   }
+  /* Miara wiersza jak w tekstach kroków: na tablecie lista biegnie przez całą szerokość treści. */
   .who__item-text {
+    max-width: 60ch;
     margin: 0.5rem 0 0;
     font-size: var(--fs-small);
     color: var(--muted);
@@ -3581,11 +3598,32 @@ const year = new Date().getFullYear();
     .who {
       align-items: start;
     }
+    /* Właściciel to jeden szeroki wiersz jak wiersz funkcji: tytuł w kolumnach 1–6, tekst i wezwanie od 8. kolumny.
+       Pod nim trzej pozostali odbiorcy w trzech równych kolumnach — bez pustej lewej połowy pod wezwaniem. */
     .who__lead {
-      grid-column: 1 / span 5;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-column: 1 / -1;
+      column-gap: var(--gap);
+      align-items: start;
+    }
+    .who__title {
+      grid-column: 1 / span 6;
+      grid-row: 1 / span 2;
+    }
+    .who__text {
+      grid-column: 8 / -1;
+      margin-top: 0;
+    }
+    .who__lead > :global(.who__cta) {
+      grid-column: 8 / -1;
+      justify-self: start;
     }
     .who__rest {
-      grid-column: 8 / -1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-column: 1 / -1;
+      column-gap: var(--gap);
     }
 
     .price {

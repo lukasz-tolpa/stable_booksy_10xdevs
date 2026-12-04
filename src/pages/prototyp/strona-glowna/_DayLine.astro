@@ -312,6 +312,12 @@ const lastNight = items.findLastIndex((item) => item.night);
     .dl__when {
       grid-column: 1 / span 5;
     }
+    /* Godzina zostaje przy swoim ekranie i obrazie, dopóki jej moment jest na ekranie — nieruchoma wersja
+       przyklejonego zegara strony głównej (pod paskiem i wierszem spisu treści). */
+    .dl__m:not(.dl__m--peak) .dl__when {
+      position: sticky;
+      top: calc(var(--nav-h) + 4.5rem);
+    }
     .dl__body {
       grid-column: 6 / -1;
     }
