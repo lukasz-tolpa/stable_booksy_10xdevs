@@ -123,11 +123,12 @@ const crops = [
     border-radius: 30px;
   }
   /* Pas okna przeglądarki: gładki, z linią pod spodem — bez trzech „świateł”, jak każda krawędź strony rysowana
-     jedną linią; zrzut i tak mówi „aplikacja”. Wysokość jak z kropkami (30 px), więc kadry się nie przesuwają. */
+     jedną linią. W kolorze papieru, nie bieli zrzutu: biały pas czytał się jak pusty pierwszy wiersz aplikacji, a nie
+     jak ramka. Wysokość jak z kropkami (30 px), więc kadry się nie przesuwają. */
   .pshot__bar {
     display: block;
     min-height: 30px;
-    background: var(--surface);
+    background: var(--bg);
     border-bottom: 1px solid var(--border);
   }
   /* Zrzut zawsze wypełnia szerokość ramki; kadr ucina go tylko od dołu (`max-height`,

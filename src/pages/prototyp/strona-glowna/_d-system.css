@@ -723,9 +723,11 @@ main.d .sec__label {
   margin-top: var(--sp-block);
 }
 /* Pierwszy odbiorca to pierwszy wiersz listy, na linii jak pozostałe — bez karty i tła, jak na stronie głównej. */
+/* Wiersze odbiorców wiszą na linii w tuszu, jak każda lista pozycji (reguły, kroki startu, kafle Kontaktu); blade
+   linie dzielą tylko sekcje. */
 .who__lead {
   padding-block: 1.4rem 2rem;
-  border-top: 1px solid var(--border-2);
+  border-top: 1px solid var(--fg);
   scroll-margin-top: calc(var(--nav-h) + 1rem);
 }
 .who__title {
@@ -748,12 +750,12 @@ main.d .sec__label {
 .who__rest {
   margin: 0;
   padding: 0;
-  border-bottom: 1px solid var(--border-2);
+  border-bottom: 1px solid var(--fg);
   list-style: none;
 }
 .who__item {
   padding-block: 1.4rem;
-  border-top: 1px solid var(--border-2);
+  border-top: 1px solid var(--fg);
   scroll-margin-top: calc(var(--nav-h) + 1rem);
 }
 /* Jeden stopień śródtytułu pod H3 funkcji: zasady, start, FAQ, odbiorcy i śródtytuły tekstu ciągłego. */
@@ -1412,8 +1414,9 @@ main.d .dl .dl__shot.pshot--whole {
   background: none;
   box-shadow: none;
 }
-/* Od 900 px karta godziny stoi przy prawej krawędzi treści, tuż nad dachem obrazu — jak na stronie głównej
-   (spad obrazu do krawędzi ekranu ustawia `_DayLine.astro`). */
+/* Od 900 px karta godziny stoi przy prawej krawędzi treści, nad dachem obrazu, z wyraźnym odstępem (ok. 50–59 px
+   do grzbietu) — jak na stronie głównej, tam też uzasadnienie (spad obrazu do krawędzi ekranu ustawia
+   `_DayLine.astro`). */
 @media (width >= 900px) {
   main.d .dl .dl__shot.pshot--whole {
     position: relative;
@@ -1424,7 +1427,7 @@ main.d .dl .dl__shot.pshot--whole {
     margin-inline-start: calc(16 / 390 * 100cqw);
   }
   main.d .dl .dl__shot.pshot--whole + .dl__art {
-    margin-top: calc(-0.08 * (100% + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad))));
+    margin-top: calc(3.25rem - 3.25vw);
   }
 }
 /* Kotwica momentu (spis, wiersze funkcji ze strony głównej) ląduje pod paskami: treść wiersza zaczyna się tam, gdzie

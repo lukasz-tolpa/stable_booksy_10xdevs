@@ -2728,11 +2728,13 @@ const year = new Date().getFullYear();
       --pad: 24px;
     }
   }
-  /* Od 900 px karta godziny (zrzut w całości) stoi przy prawej krawędzi treści, tuż nad dachem obrazu: ekran
-     i podwórze to jedna kompozycja — o 10:15 karta „Nadchodzące” stoi nad telefonem Anny, o 8:00 nad stajennym
-     z Bellą — a szczyt, który niesie światło godziny, zostaje wolny. Obraz podchodzi pod kartę o 8% swojej
-     szerokości: dach przechodzi za lewym dolnym rogiem karty (30–42 px od 900 do 1920) i wychodzi spod niej w prawo —
-     karta leży na dachu, a nie wisi tuż nad nim; postacie zostają 46–95 px pod kartą. */
+  /* Od 900 px karta godziny (zrzut w całości) stoi przy prawej krawędzi treści, nad dachem obrazu: ekran nad
+     podwórzem — o 10:15 karta „Nadchodzące” stoi nad telefonem Anny, o 8:00 nad stajennym z Bellą — a szczyt, który
+     niesie światło godziny, zostaje wolny. Między kartą a dachem jest wyraźny odstęp: grzbiet dachu pod lewą
+     krawędzią karty (najbliższy punkt rysunku) leży ok. 50–59 px pod widoczną dolną krawędzią karty przy każdej
+     szerokości od 900 do 1920 px (zmierzone na pikselach). Karta nie może leżeć na dachu: grzbiet opada w prawo
+     o ok. 12% (ok. 48 px na szerokości karty), więc płaska krawędź karty przecinałaby go w połowie, a nieprzezroczysty
+     margines zrzutu (16 px pod kartą) ucinał dach prostą linią — z bliska to czytało się jak przypadek (runda 41). */
   @media (width >= 900px) {
     .step :global(.step__shot.pshot--whole) {
       position: relative;
@@ -2744,7 +2746,7 @@ const year = new Date().getFullYear();
       margin-inline-start: calc(16 / 390 * 100cqw);
     }
     .step :global(.step__shot.pshot--whole + .step__art) {
-      margin-top: calc(-0.08 * (100% + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad))));
+      margin-top: calc(3.25rem - 3.25vw);
     }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
@@ -3059,9 +3061,11 @@ const year = new Date().getFullYear();
   }
   /* Właściciel ośrodka to pierwszy wiersz tej samej listy co pozostali odbiorcy: większy tytuł i pełne
      wezwanie, bez osobnej karty. */
+  /* Wiersze odbiorców wiszą na linii w tuszu, jak każda lista pozycji (reguły, kroki startu, kafle Kontaktu); blade
+     linie dzielą tylko sekcje. */
   .who__lead {
     padding-block: 1.4rem 2rem;
-    border-top: 1px solid var(--border-2);
+    border-top: 1px solid var(--fg);
     scroll-margin-top: calc(var(--nav-h) + 1rem);
   }
   .who__title {
@@ -3090,7 +3094,7 @@ const year = new Date().getFullYear();
   }
   .who__item {
     padding-block: 1.4rem;
-    border-top: 1px solid var(--border-2);
+    border-top: 1px solid var(--fg);
     scroll-margin-top: calc(var(--nav-h) + 1rem);
   }
   /* Godzina i tytuł odbiorcy w siatce, jak w wierszu właściciela: pole dotyku godziny chowa dopełnienie ujemnym

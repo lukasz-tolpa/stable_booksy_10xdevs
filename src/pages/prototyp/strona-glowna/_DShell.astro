@@ -510,6 +510,10 @@ const hasVisual = Astro.slots.has("visual");
     <script is:inline>
       // Pasek jak na stronie głównej: bez tła nad samą górą strony, a wezwanie w pasku jest obrysem,
       // dopóki wezwanie z nagłówka strony nie zjedzie pod pasek.
+      // Pasek „Na tej stronie”: gdy spis treści z nagłówka zjedzie z ekranu, spod paska nawigacji wyjeżdża
+      // drugi rząd z sekcją, którą właśnie czytasz; dotknięcie otwiera cały spis. Za ostatnią sekcją chowa się.
+      // Jedna klatka na przewinięcie dla obu: najpierw wszystkie odczyty, potem wszystkie zapisy — bez wymuszonego
+      // układu w środku klatki; wysokość paska i rzędu mierzone tylko przy zmianie rozmiaru okna.
       (() => {
         const root = document.documentElement;
         const cta = document.querySelector(".ph__actions [data-cta='primary']");
@@ -518,140 +522,122 @@ const hasVisual = Astro.slots.has("visual");
         const zones = [...document.querySelectorAll("[data-zone='night']")];
         // Pozostałe główne wezwania w treści (przy sekcjach, w zamknięciu) — wezwanie z nagłówka ma `data-hero`.
         const pageCtas = [...document.querySelectorAll("main [data-cta='primary']")].filter((el) => el !== cta);
-        let nav = 68;
-        let queued = false;
-        const measure = () => {
-          nav = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
-        };
-        const frame = () => {
-          queued = false;
-          // Najpierw odczyty, potem zapisy — bez wymuszonego układu w środku klatki.
-          const hero = cta !== null && cta.getBoundingClientRect().bottom > nav;
-          const near = pageCtas.some((el) => {
-            const rect = el.getBoundingClientRect();
-            return rect.top >= nav && rect.bottom <= window.innerHeight;
-          });
-          const box = peak?.getBoundingClientRect();
-          const night = zones.some((zone) => {
-            const rect = zone.getBoundingClientRect();
-            return rect.top <= nav && rect.bottom > nav;
-          });
-          root.toggleAttribute("data-top", window.scrollY < 8);
-          root.toggleAttribute("data-hero", hero);
-          // Główne wezwanie z treści na ekranie (pod „Dla kogo”, w cenniku, w zamknięciu): w pasku zostaje obrys, żeby nie stały dwa jednakowe pełne przyciski.
-          root.toggleAttribute("data-cta-near", near);
-          // Kulminacja linii dnia: koń w kolorze marki stoi na ekranie, więc znak w pasku gaśnie do tuszu.
-          if (box) root.toggleAttribute("data-peak", box.top < window.innerHeight * 0.6 && box.bottom > nav);
-          const tone = night ? "night" : "day";
-          if (root.dataset.tone !== tone) root.dataset.tone = tone;
-        };
-        const request = () => {
-          if (queued) return;
-          queued = true;
-          requestAnimationFrame(frame);
-        };
-        window.addEventListener("scroll", request, { passive: true });
-        window.addEventListener("resize", () => {
-          measure();
-          request();
-        });
-        measure();
-        frame();
-      })();
-    </script>
-    <script is:inline>
-      // Pasek „Na tej stronie”: gdy spis treści z nagłówka zjedzie z ekranu, spod paska nawigacji wyjeżdża
-      // drugi rząd z sekcją, którą właśnie czytasz; dotknięcie otwiera cały spis. Za ostatnią sekcją chowa się.
-      (() => {
+        // Rząd „Na tej stronie”. Bez obsługi popover rząd nie wyjeżdża — nawigacją zostaje spis w nagłówku.
         const bar = document.querySelector("[data-where]");
         const list = document.querySelector("[data-where-list]");
         const toc = document.querySelector(".toc");
-        if (!bar || !list || !toc) return;
-        const links = [...list.querySelectorAll("a")];
+        const hasRow = Boolean(bar && list && toc) && "popover" in HTMLElement.prototype;
+        const links = hasRow ? [...list.querySelectorAll("a")] : [];
         const targets = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
         const heads = targets.map((target) => (target?.matches("h2") ? target : (target?.querySelector("h2") ?? null)));
-        const number = bar.querySelector("[data-where-n]");
-        const label = bar.querySelector("[data-where-label]");
+        const lastTarget = targets.filter(Boolean).at(-1);
+        const number = bar?.querySelector("[data-where-n]");
+        const label = bar?.querySelector("[data-where-label]");
         // Linia dnia: rząd niesie też godzinę momentu, który właśnie czytasz — na telefonie tarcza godziny zjeżdża
         // z ekranu nad tytułem, a na stronie głównej tę samą robotę robi rząd zegara.
-        const time = bar.querySelector("[data-where-time]");
+        const time = bar?.querySelector("[data-where-time]");
         const moments = [...document.querySelectorAll(".dl__m:not(.dl__m--peak)")].map((moment) => ({
           moment,
           face: moment.querySelector(".dl__face:not(.dl__face--words)")?.textContent?.trim() ?? "",
         }));
-        let hour = null;
-        const root = document.documentElement;
+        // Od 900 px linia dnia ma własną przyklejoną godzinę i spis momentów, które same mówią, gdzie jesteś: rząd
+        // chowa się nad nią (jak rząd zegara strony głównej w kulminacji), a godzina stoi tak wysoko jak tam.
+        const day = document.querySelector(".dl");
+        const wide = window.matchMedia("(width >= 900px)");
+        let nav = 68;
+        let under = 68;
         let queued = false;
         let shown = null;
         let current = -1;
+        let hour = null;
         let openedAt = 0;
-        list.addEventListener("beforetoggle", (event) => {
-          if (event.newState === "open") openedAt = window.scrollY;
-        });
         // Skok do sekcji tej strony (ze spisu w nagłówku, z rzędu albo z paska).
         let jumped = -1;
         let jumpedAt = 0;
-        document.addEventListener("click", (event) => {
-          const link = event.target instanceof Element ? event.target.closest("a[href*='#']") : null;
-          if (!link || event.defaultPrevented || link.pathname !== window.location.pathname) return;
-          const id = decodeURIComponent(link.hash.slice(1));
-          const index = targets.findIndex((target) => target?.id === id);
-          if (index < 0) return;
-          jumped = index;
-          jumpedAt = performance.now();
-          request();
-        });
+        const isOpen = () => hasRow && list.matches(":popover-open");
+        const measure = () => {
+          nav = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
+          under = nav + (hasRow ? bar.offsetHeight : 0);
+        };
         const frame = () => {
           queued = false;
-          // Jak menu: przewinięcie strony o więcej niż 48 px zamyka spis.
-          if (list.matches(":popover-open") && Math.abs(window.scrollY - openedAt) > 48) list.hidePopover();
-          const nav = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
-          const under = nav + bar.offsetHeight;
-          // Sekcja wchodzi do rzędu, gdy jej nagłówek wejdzie pod rząd: rząd zmienia wtedy numer i nazwę, nie znika.
-          let at = -1;
-          targets.forEach((target, index) => {
-            const head = heads[index] ?? target;
-            if (head && head.getBoundingClientRect().top < under) at = index;
+          // Odczyty.
+          const y = window.scrollY;
+          const vh = window.innerHeight;
+          const hero = cta !== null && cta.getBoundingClientRect().bottom > nav;
+          const near = pageCtas.some((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.top >= nav && rect.bottom <= vh;
           });
-          const last = targets.filter(Boolean).at(-1);
-          const past = last ? last.getBoundingClientRect().bottom < under : false;
-          // W kulminacji linii dnia rząd chowa się pod pasek, jak rząd zegara na stronie głównej: na ekranie
-          // zostaje sam tusz i koń.
-          const peak = root.hasAttribute("data-peak");
-          // Zaraz po skoku nagłówek celu stoi pod paskiem i sam nazywa sekcję: rząd czeka schowany, aż nagłówek wejdzie
-          // pod rząd (albo czytelnik wróci wyżej), więc nie powtarza nagłówka tuż nad nim.
-          if (jumped >= 0) {
-            const head = (heads[jumped] ?? targets[jumped])?.getBoundingClientRect();
-            const settled = performance.now() - jumpedAt > 1200;
-            if (!head || head.top < under || (settled && head.top > window.innerHeight)) jumped = -1;
-          }
-          const landing = jumped >= 0;
-          if (landing) at = jumped;
-          const show = toc.getBoundingClientRect().bottom < nav + 24 && at >= 0 && !past && !peak && !landing;
-          if (show !== shown) {
-            shown = show;
-            bar.toggleAttribute("data-show", show);
-            bar.inert = !show;
-            if (!show && list.matches(":popover-open")) list.hidePopover();
-          }
-          // Moment, którego treść przecina linię na jednej trzeciej ekranu pod rzędem.
-          const read = under + (window.innerHeight - under) / 3;
-          const now = moments.find(({ moment }) => {
-            const box = moment.getBoundingClientRect();
-            return box.top <= read && box.bottom > read;
+          const box = peak?.getBoundingClientRect();
+          // Kulminacja linii dnia: koń w kolorze marki stoi na ekranie, więc znak w pasku gaśnie do tuszu.
+          const peakOn = box ? box.top < vh * 0.6 && box.bottom > nav : false;
+          const night = zones.some((zone) => {
+            const rect = zone.getBoundingClientRect();
+            return rect.top <= nav && rect.bottom > nav;
           });
-          const face = now?.face ?? "";
-          if (time && face !== hour) {
-            hour = face;
-            time.textContent = face;
-            time.hidden = !face;
+          let row = null;
+          if (hasRow) {
+            // Sekcja wchodzi do rzędu, gdy jej nagłówek wejdzie pod rząd: rząd zmienia wtedy numer i nazwę, nie znika.
+            let at = -1;
+            targets.forEach((target, index) => {
+              const head = heads[index] ?? target;
+              if (head && head.getBoundingClientRect().top < under) at = index;
+            });
+            const past = lastTarget ? lastTarget.getBoundingClientRect().bottom < under : false;
+            // Zaraz po skoku nagłówek celu stoi pod paskiem i sam nazywa sekcję: rząd czeka schowany, aż nagłówek
+            // wejdzie pod rząd (albo czytelnik wróci wyżej), więc nie powtarza nagłówka tuż nad nim.
+            if (jumped >= 0) {
+              const head = (heads[jumped] ?? targets[jumped])?.getBoundingClientRect();
+              const settled = performance.now() - jumpedAt > 1200;
+              if (!head || head.top < under || (settled && head.top > vh)) jumped = -1;
+            }
+            const landing = jumped >= 0;
+            if (landing) at = jumped;
+            const dayBox = wide.matches ? day?.getBoundingClientRect() : undefined;
+            const inDay = dayBox ? dayBox.top < under && dayBox.bottom > under : false;
+            // Moment, którego treść przecina linię na jednej trzeciej ekranu pod rzędem.
+            const read = under + (vh - under) / 3;
+            const now = moments.find(({ moment }) => {
+              const rect = moment.getBoundingClientRect();
+              return rect.top <= read && rect.bottom > read;
+            });
+            row = {
+              at,
+              // W kulminacji linii dnia rząd chowa się pod pasek: na ekranie zostaje sam tusz i koń.
+              show: toc.getBoundingClientRect().bottom < nav + 24 && at >= 0 && !past && !peakOn && !landing && !inDay,
+              face: now?.face ?? "",
+              // Jak menu: przewinięcie strony o więcej niż 48 px zamyka spis.
+              close: isOpen() && Math.abs(y - openedAt) > 48,
+            };
           }
-          if (at >= 0 && at !== current) {
-            current = at;
-            number.textContent = links[at].querySelector(".wlist__n")?.textContent ?? "";
-            label.textContent = links[at].querySelector(".wlist__label")?.textContent ?? "";
+          // Zapisy.
+          root.toggleAttribute("data-top", y < 8);
+          root.toggleAttribute("data-hero", hero);
+          // Główne wezwanie z treści na ekranie (pod „Dla kogo”, w cenniku, w zamknięciu): w pasku zostaje obrys, żeby nie stały dwa jednakowe pełne przyciski.
+          root.toggleAttribute("data-cta-near", near);
+          if (box) root.toggleAttribute("data-peak", peakOn);
+          const tone = night ? "night" : "day";
+          if (root.dataset.tone !== tone) root.dataset.tone = tone;
+          if (!row) return;
+          if (row.close) list.hidePopover();
+          if (row.show !== shown) {
+            shown = row.show;
+            bar.toggleAttribute("data-show", row.show);
+            bar.inert = !row.show;
+            if (!row.show && isOpen()) list.hidePopover();
+          }
+          if (time && row.face !== hour) {
+            hour = row.face;
+            time.textContent = row.face;
+            time.hidden = !row.face;
+          }
+          if (row.at >= 0 && row.at !== current) {
+            current = row.at;
+            number.textContent = links[row.at].querySelector(".wlist__n")?.textContent ?? "";
+            label.textContent = links[row.at].querySelector(".wlist__label")?.textContent ?? "";
             links.forEach((link, index) => {
-              if (index === at) link.setAttribute("aria-current", "location");
+              if (index === row.at) link.setAttribute("aria-current", "location");
               else link.removeAttribute("aria-current");
             });
           }
@@ -661,12 +647,31 @@ const hasVisual = Astro.slots.has("visual");
           queued = true;
           requestAnimationFrame(frame);
         };
-        list.addEventListener("click", (event) => {
-          if (event.target instanceof Element && event.target.closest("a")) list.hidePopover();
-        });
+        if (hasRow) {
+          list.addEventListener("beforetoggle", (event) => {
+            if (event.newState === "open") openedAt = window.scrollY;
+          });
+          document.addEventListener("click", (event) => {
+            const link = event.target instanceof Element ? event.target.closest("a[href*='#']") : null;
+            if (!link || event.defaultPrevented || link.pathname !== window.location.pathname) return;
+            const id = decodeURIComponent(link.hash.slice(1));
+            const index = targets.findIndex((target) => target?.id === id);
+            if (index < 0) return;
+            jumped = index;
+            jumpedAt = performance.now();
+            request();
+          });
+          list.addEventListener("click", (event) => {
+            if (event.target instanceof Element && event.target.closest("a")) list.hidePopover();
+          });
+        }
         window.addEventListener("scroll", request, { passive: true });
-        window.addEventListener("resize", request);
-        request();
+        window.addEventListener("resize", () => {
+          measure();
+          request();
+        });
+        measure();
+        frame();
       })();
     </script>
   </body>
@@ -1107,6 +1112,13 @@ const hasVisual = Astro.slots.has("visual");
     transition:
       transform var(--dur-base) var(--ease),
       visibility 0s;
+  }
+  /* Bez obsługi popover lista nie byłaby ukryta, a rząd nie miałby czego otwierać: rząd zostaje schowany,
+     nawigacją jest spis w nagłówku (skrypt też go wtedy nie pokazuje). */
+  @supports not selector(:popover-open) {
+    .where {
+      display: none;
+    }
   }
   .where__open {
     display: flex;
