@@ -7,6 +7,7 @@ import { ROLE_LABELS } from "@/lib/auth/constants";
 import type { DayShot } from "@/lib/landing/day";
 import Shot from "./_Shot.astro";
 import type { Moment } from "./_content";
+import { GALLOP_BANDS } from "./_gallop";
 import { BRAND, momentWhen, stops, tidy } from "./_subpages/shell";
 
 interface Props {
@@ -91,7 +92,19 @@ const lastNight = items.findLastIndex((item) => item.night);
             </div>
             {item.peak && (
               <svg class="dl__horse" viewBox={BRAND.mark} aria-hidden="true" focusable="false">
-                <use href="#goh-mark-light" />
+                {GALLOP_BANDS.map((band) => (
+                  <rect
+                    class="dl__band"
+                    x={band.x}
+                    y={band.y}
+                    width={band.width}
+                    height={band.height}
+                    fill={`url(#goh-fade-${band.fade}-light)`}
+                    style={`--i: ${String(band.order)}`}
+                  />
+                ))}
+                <use href="#goh-body" />
+                <use href="#goh-hi" />
               </svg>
             )}
           </div>
@@ -252,6 +265,9 @@ const lastNight = items.findLastIndex((item) => item.night);
   /* Koń dostaje własny wiersz pod „11:00 Jazda.”: na telefonie w pełnej szerokości, od 900 px w skali,
      w której kulminacja czyta się z daleka — jak na stronie głównej. */
   .dl__horse {
+    --body: var(--goh-body);
+    --ink: var(--goh-ink);
+    --hi: var(--goh-hi);
     flex: 1 0 100%;
     max-width: 22rem;
     margin-top: 1rem;
@@ -301,6 +317,22 @@ const lastNight = items.findLastIndex((item) => item.night);
       animation: dl-gallop linear both;
       animation-timeline: view();
       animation-range: entry 10% cover 45%;
+    }
+    /* Smugi znaku dorysowują się od piersi konia w tył, jedna po drugiej, na tej samej osi przewijania. */
+    .dl__horse {
+      view-timeline-name: --dl-gallop;
+    }
+    .dl__band {
+      transform-box: fill-box;
+      transform-origin: 100% 50%;
+      animation: dl-streak linear both;
+      animation-timeline: --dl-gallop;
+      animation-range: entry calc(20% + var(--i) * 5%) cover calc(45% + var(--i) * 2%);
+    }
+    @keyframes dl-streak {
+      from {
+        transform: scaleX(0);
+      }
     }
     @keyframes dl-gallop {
       from {

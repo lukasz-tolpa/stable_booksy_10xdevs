@@ -61,7 +61,6 @@ const { data } = CONTACT;
               >{stops(dataTitle.tail).map((p) => [p.text, p.stop && <span class:list={[p.stop]}>.</span>])}</span
             >
           </h2>
-          <p class="lead">{tidy(data.intro)}</p>
         </div>
       </div>
       <ul class="tiles">
@@ -70,14 +69,12 @@ const { data } = CONTACT;
             <Mail size={16} aria-hidden="true" />{" "}{data.email.label}
           </p>
           <p class="tile__value"><a href={`mailto:${data.email.value}`}>{tidy(data.email.value)}</a></p>
-          <p class="tile__note">{tidy(data.email.note)}</p>
         </li>
         <li class="tile">
           <p class="label">
             <Phone size={16} aria-hidden="true" />{" "}{data.phone.label}
           </p>
           <p class="tile__value"><a href={data.phone.href}>{data.phone.value}</a></p>
-          <p class="tile__note">{tidy(data.phone.note)}</p>
         </li>
         <li class="tile">
           <p class="label">

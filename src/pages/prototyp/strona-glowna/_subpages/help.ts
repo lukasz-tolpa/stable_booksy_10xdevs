@@ -75,14 +75,12 @@ export const CONTACT = {
   },
   data: {
     label: "Dane",
-    heading: "Dane kontaktowe: operator aplikacji.",
-    intro: `Kontakt w sprawach aplikacji ${PRODUCT_NAME}.`,
-    email: { label: "E-mail", value: OPERATOR.email, note: `Operator aplikacji ${PRODUCT_NAME}.` },
+    heading: "Dane kontaktowe: e-mail, telefon i firma.",
+    email: { label: "E-mail", value: OPERATOR.email },
     phone: {
       label: "Telefon",
       value: OPERATOR.phone.label,
       href: OPERATOR.phone.href,
-      note: `Operator aplikacji ${PRODUCT_NAME}.`,
     },
     site: {
       label: "Strona operatora",

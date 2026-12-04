@@ -140,7 +140,7 @@ export const RIDERS = {
     label: "Twój dzień",
     heading: "Twój dzień: od zapisu do jazdy.",
     intro:
-      "Między zapisem a sprawdzeniem zapisu ośrodek przyjmuje Twój zapis i przydziela konia. Tak wygląda Twoja część dnia.",
+      "Zapisujesz się wieczorem, ośrodek przyjmuje zapis i przydziela konia, a przed jazdą sprawdzasz, na kim jedziesz.",
     // Część dnia jeźdźca i chwila, w której widzi „Twój zapis” (19:40, ośrodek przyjmuje zapis).
     moments: HOW.moments.filter((m) => m.role === "rider" || m.role === null || m.time === "19:40"),
   },

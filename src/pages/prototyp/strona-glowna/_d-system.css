@@ -102,6 +102,13 @@ main.d:focus {
   text-transform: uppercase;
   color: var(--muted);
 }
+/* Od 900 px etykiety (dzień, jednostka ceny, nazwy kolumn) są o krok większe i ciaśniej rozstawione. */
+@media (width >= 900px) {
+  .label {
+    font-size: 0.8125rem;
+    letter-spacing: 0.08em;
+  }
+}
 /* Ciasny krój zwęża też odstęp między słowami — `word-spacing` go oddaje, żeby słowa się nie zlewały. */
 .h2 {
   margin: 0;
@@ -1148,11 +1155,27 @@ main.d .sec__label {
     height: 2.125rem;
   }
   /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń. */
-  html:not([data-hero]) .pnav .brand--word {
+  html:not([data-hero]):not([data-cta-near]) .pnav .brand--word {
     display: none;
   }
   /* Nad hero w pasku stoi pełny znak, a wezwanie jest w hero; otwarte menu przywraca wezwanie do paska. */
   html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
+    display: none;
+  }
+  /* Wezwanie w pasku ma na telefonie jeden wygląd — obrys; pełne są tylko wezwania w treści. Gdy całe
+     wezwanie z treści stoi na ekranie, to w pasku ustępuje znakowi, jak nad nagłówkiem strony. W otwartym
+     menu jest jedynym wezwaniem, więc jest pełne. */
+  .pnav:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
+    background: transparent;
+    color: var(--primary-strong);
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+  html[data-tone="night"] .pnav:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
+    background: transparent;
+    color: var(--on-night);
+    box-shadow: inset 0 0 0 1.5px var(--on-night-muted);
+  }
+  html[data-cta-near] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
     display: none;
   }
 }

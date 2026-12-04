@@ -237,12 +237,14 @@ const items =
   .pnav :global(.pnav__link--quiet) {
     color: var(--pnav-quiet);
   }
+  /* Podstrony pod kreską, a pod nimi konto: panel czyta się „sekcje / strony / konto”. */
   .pnav__more {
     display: grid;
     gap: 2px;
-    margin: 0;
-    padding: 0;
+    margin: 0 0 6px;
+    padding: 0 0 6px;
     list-style: none;
+    border-bottom: 1px solid var(--pnav-rule, var(--border));
   }
 
   /* Jedyne wypełnione wezwanie paska. */
@@ -321,9 +323,22 @@ const items =
     outline-offset: 2px;
   }
 
+  /* Od 1280 px podstrony stoją w pasku przed „Zaloguj się”, ciche jak ono: z każdej strony da się wejść
+     do poradnika i kontaktu, a na nich pasek ma zaznaczoną bieżącą pozycję. */
+  @media (width >= 1280px) {
+    .pnav .pnav__more {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin: 0;
+      padding: 0;
+      border-bottom: 0;
+    }
+  }
+
   /* Od 1000 px wszystko stoi w jednym rzędzie: logo, pozycje, „Zaloguj się”, wezwanie. */
   @media (width >= 1000px) {
-    /* Na szerokim ekranie podstrony są w stopce i w hero; pasek ma tylko sekcje. */
+    /* 1000–1279 px: pasek ma tylko sekcje; podstrony są w stopce. */
     .pnav__more {
       display: none;
     }
@@ -368,6 +383,11 @@ const items =
       font-size: 14.5px;
       color: var(--pnav-quiet);
       white-space: nowrap;
+    }
+    /* Pasek z podstronami (wariant D) ma ciaśniejsze pozycje: sześć sekcji, „Zaloguj się” i wezwanie mieszczą się
+       w rzędzie od 1000 px, a od 1280 px jeszcze poradnik i kontakt. */
+    .pnav:has(.pnav__more) :global(.pnav__link) {
+      padding-inline: 8px;
     }
     .pnav__cta,
     .pnav--cta-bar .pnav__cta,

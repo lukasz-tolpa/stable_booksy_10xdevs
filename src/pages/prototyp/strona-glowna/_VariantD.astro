@@ -40,6 +40,7 @@ import Marked from "./_Marked.astro";
 import Navbar from "./_Navbar.astro";
 import Shot from "./_Shot.astro";
 import Art from "./_Art.astro";
+import { GALLOP_BANDS } from "./_gallop";
 import {
   ART,
   AUDIENCES,
@@ -79,7 +80,7 @@ const pad = (value: number): string => String(value).padStart(2, "0");
 const tidy = (text: string): string =>
   text
     .replace(/(?<=^|[\s(\u201e])(\d+)\s+(?=\p{L})/gu, "$1\u00a0")
-    .replace(/(?<=^|[\s(\u201e])([aiouwz]|za|na|do|od|po|ze|we)\s+/gi, "$1\u00a0")
+    .replace(/(?<=^|[\s(\u201e])([aiouwz]|za|na|do|od|po|ze|we|bez)\s+/gi, "$1\u00a0")
     .replace(/\b([eE])-mail/g, "$1\u2011mail");
 /** Nagłówek pocięty na kropkach: w ciasnym składzie kropka odstaje od litery („getona . horse”), więc dostaje własny element. */
 const stops = (text: string): { text: string; stop: string | null }[] => {
@@ -247,6 +248,10 @@ const leadAudience = audiences.find((item) => item.cta && isPrimary(item.cta));
 const otherAudiences = audiences.filter((item) => item !== leadAudience);
 
 const plan = PRICING.plan;
+/** Nagłówek cennika: kwota z nagłówka staje się liczbą na tarczy, reszta zdania stoi pod nią — cena pada raz. */
+const priceTitle = titles.pricing.tail.startsWith(plan.price)
+  ? { amount: plan.price, per: titles.pricing.tail.slice(plan.price.length).trim() }
+  : { amount: "", per: titles.pricing.tail };
 const year = new Date().getFullYear();
 ---
 
@@ -508,7 +513,19 @@ const year = new Date().getFullYear();
                         </h3>
                         {step.peak && (
                           <svg class="peak__horse" viewBox={BRAND.mark} aria-hidden="true">
-                            <use href="#goh-mark-light" />
+                            {GALLOP_BANDS.map((band) => (
+                              <rect
+                                class="peak__band"
+                                x={band.x}
+                                y={band.y}
+                                width={band.width}
+                                height={band.height}
+                                fill={`url(#goh-fade-${band.fade}-light)`}
+                                style={`--i: ${String(band.order)}`}
+                              />
+                            ))}
+                            <use href="#goh-body" />
+                            <use href="#goh-hi" />
                           </svg>
                         )}
                       </div>
@@ -725,24 +742,14 @@ const year = new Date().getFullYear();
 
   <section id={SECTIONS.pricing} class="sec sec--ruled" aria-labelledby={hid("pricing")}>
     <div class="container-page">
-      <div class="sec__head">
-        <div class="sec__titles">
-          <h2 id={hid("pricing")} class="h2 h2--label">
-            {titles.pricing.head && <span class="h2__kicker">{titles.pricing.head}</span>}{" "}<span class="h2__main"
-              >{
-                stops(titles.pricing.tail).map((part) => [
-                  part.text,
-                  part.stop && <span class:list={[part.stop]}>.</span>,
-                ])
-              }</span
-            >
-          </h2>
-        </div>
-      </div>
       <div class="price">
         <div class="price__main">
+          <h2 id={hid("pricing")} class="h2 price__title">
+            {titles.pricing.head && <span class="h2__kicker">{titles.pricing.head}</span>}{" "}
+            {priceTitle.amount && <span class="price__amount">{priceTitle.amount}</span>}{" "}
+            <span class="price__per">{tidy(priceTitle.per)}</span>
+          </h2>
           <h3 class="sr">{plan.name}</h3>
-          <p class="price__amount">{plan.price}</p>
           <p class="price__terms">{plan.tax}</p>
           <p class="price__trial"><BadgeCheck size={18} aria-hidden="true" /><span>{plan.trial}</span></p>
           <Link link={plan.cta} primary class="btn btn--primary price__cta">
@@ -1060,8 +1067,6 @@ const year = new Date().getFullYear();
       })
       .filter((entry) => entry.target);
     const still = matchMedia("(prefers-reduced-motion: reduce)");
-    // Na telefonie wezwanie w pasku ma jeden wygląd (obrys): pełne są tylko wezwania w treści.
-    const narrow = matchMedia("(width < 640px)");
     if (faces.length === 0 || steps.length === 0) return;
 
     const DAY = 1440;
@@ -1328,7 +1333,7 @@ const year = new Date().getFullYear();
       flag(
         root,
         "data-cta-near",
-        narrow.matches || geo.ctas.some(([top, bottom]) => top >= y + geo.nav && bottom <= y + window.innerHeight),
+        geo.ctas.some(([top, bottom]) => top >= y + geo.nav && bottom <= y + window.innerHeight),
       );
       const mark = y + geo.height * 0.4;
       let here = null;
@@ -1629,6 +1634,13 @@ const year = new Date().getFullYear();
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
+  }
+  /* Od 900 px etykiety (dzień, jednostka ceny, nazwy kolumn) są o krok większe i ciaśniej rozstawione. */
+  @media (width >= 900px) {
+    .label {
+      font-size: 0.8125rem;
+      letter-spacing: 0.08em;
+    }
   }
   /* Ciasny krój zwęża też odstęp między słowami — `word-spacing` go oddaje, żeby słowa się nie zlewały. */
   .h2 {
@@ -2817,8 +2829,9 @@ const year = new Date().getFullYear();
     color: var(--muted);
   }
   /* Ilustracje: jeden poranek w dwóch obrazach pod listą — 08:00 ośrodek wyprowadza konia, 11:00 jazda.
-     Oba w jednym kadrze 4:3 z tym samym miękkim dołem, więc przy tej samej szerokości mają jedną wysokość
-     i jedną ziemię. Smugi galopu gasną w lewo w samym pliku (maska CSS dawała przy składaniu pionowe pasy).
+     Oba w kadrze 4:3, cała scena w kadrze z marginesem papieru i linia ziemi na 3/4 wysokości, więc przy tej
+     samej szerokości mają jedną ziemię. Język znaku: płaskie płaszczyzny, twarde krawędzie, bez gradientów;
+     galop to koń ze znaku z jeźdźcem i smugami znaku (tusz i terakota).
      Tło ilustracji to dokładnie papier strony, więc stoją bez ramki; pod każdą godzina i tytuł momentu
      dnia, do którego prowadzi link — widać, dokąd zabierze. */
   .who__fig {
@@ -3449,6 +3462,15 @@ const year = new Date().getFullYear();
       opacity: 1;
       transform: none;
     }
+    /* Smugi znaku dorysowują się od piersi konia w tył, jedna po drugiej, gdy koń jeszcze dobiega —
+       „Jazda.” ląduje galopem, nie samym pojawieniem się znaku. Tylko transform. */
+    :global(.js) .peak__band {
+      transform: scaleX(0);
+      transition: transform 0.6s var(--ease) calc(0.15s + var(--i) * 70ms);
+    }
+    :global(.js) .day[data-peak] .peak__band {
+      transform: none;
+    }
 
     .feat__row {
       align-items: start;
@@ -3614,7 +3636,7 @@ const year = new Date().getFullYear();
       height: 2.125rem;
     }
     /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń. */
-    :global(html:not([data-hero]) .pnav) .brand--word,
+    :global(html:not([data-hero]):not([data-cta-near]) .pnav) .brand--word,
     :global(.pnav[data-open]) .brand--word {
       display: none;
     }
@@ -3625,8 +3647,15 @@ const year = new Date().getFullYear();
       display: none;
     }
   }
-  /* Koń przy kulminacji: w układzie bez dużego zegara stoi pod słowem. */
+  /* Koń przy kulminacji: w układzie bez dużego zegara stoi pod słowem. Smugi kurczą się do piersi konia. */
+  .peak__band {
+    transform-box: fill-box;
+    transform-origin: 100% 50%;
+  }
   .peak__horse {
+    --body: var(--goh-body);
+    --ink: var(--goh-ink);
+    --hi: var(--goh-hi);
     display: block;
     width: min(100%, 22rem);
     height: auto;
@@ -3707,6 +3736,22 @@ const year = new Date().getFullYear();
     /* Nad hero w pasku stoi pełny znak, a wezwanie jest w hero; niżej zostaje koń i wezwanie. */
     /* Otwarte menu nad hero: wezwanie wraca do paska, bo wezwanie z hero jest pod zasłoną. */
     :global(html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
+      display: none;
+    }
+    /* Wezwanie w pasku ma na telefonie jeden wygląd — obrys; pełne są tylko wezwania w treści. Gdy całe
+       wezwanie z treści stoi na ekranie, to w pasku ustępuje znakowi, jak nad hero: na ekranie nie ma dwóch
+       jednakowych przycisków. W otwartym menu jest jedynym wezwaniem, więc jest pełne. */
+    :global(:where(html:has(main.d)) .pnav:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
+      background: transparent;
+      color: var(--primary-strong);
+      box-shadow: inset 0 0 0 1.5px var(--primary);
+    }
+    :global(html[data-tone="night"] .pnav:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
+      background: transparent;
+      color: var(--on-night);
+      box-shadow: inset 0 0 0 1.5px var(--on-night-muted);
+    }
+    :global(html[data-cta-near] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta) {
       display: none;
     }
   }
@@ -4189,37 +4234,33 @@ const year = new Date().getFullYear();
     }
   }
 
-  /* ── Cennik: nagłówek w skali etykiety, liczba jest jedynym dużym elementem ─ */
-  .h2--label {
-    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
-    line-height: 1.2;
-    letter-spacing: -0.02em;
+  /* ── Cennik: nadtytuł „Cennik:” jak w każdej sekcji, a tytułem jest sama kwota na tarczy ─────────── */
+  .price__title .price__amount {
+    display: block;
   }
-  .h2--label .h2__kicker,
-  .h2--label :global(.h2__main) {
-    display: inline;
-    margin: 0;
-    font-size: inherit;
-    letter-spacing: inherit;
+  .price__per {
+    display: block;
+    margin-top: 0.9rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: 0.08em;
+    word-spacing: normal;
+    text-transform: uppercase;
+    color: var(--muted);
   }
-  .sec__head:has(.h2--label) + .price {
-    margin-top: clamp(1.5rem, 1rem + 2vw, 2.5rem);
-  }
+  /* „Brutto” dopowiada jednostkę ceny, więc stoi tuż pod nią, w tym samym wierszu etykiet. */
   .price__terms {
     display: grid;
     gap: 0.15rem;
+    margin-top: 0.15rem;
     font-family: var(--font-mono);
     font-size: 0.8125rem;
     line-height: 1.5;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
-  }
-  @media (width >= 900px) {
-    /* Nagłówek cennika stoi tuż nad liczbą, w kolumnie ceny — nie na linii tytułów pozostałych sekcji. */
-    .sec__head:has(.h2--label) .sec__titles {
-      grid-column: 1 / span 7;
-    }
   }
 
   /* „Jak zacząć” i FAQ stoją na tym samym papierze — jeden odstęp między nimi, nie dwa. */
@@ -4229,7 +4270,8 @@ const year = new Date().getFullYear();
 
   /* ── Ograniczony ruch: te same stany, bez podróży ─────────────────────── */
   @media (prefers-reduced-motion: reduce) {
-    :global(.js) .peak__horse {
+    :global(.js) .peak__horse,
+    :global(.js) .peak__band {
       opacity: 1;
       transform: none;
       transition: none;
