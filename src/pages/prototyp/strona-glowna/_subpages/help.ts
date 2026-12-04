@@ -105,3 +105,23 @@ export const CONTACT = {
     guide: { ...PLANNED.guide, label: "Wszystkie odpowiedzi w poradniku" } satisfies SiteLink,
   },
 } as const;
+
+// ── Strona 404 ───────────────────────────────────────────────────────────────
+
+/** Teksty jak w produkcyjnym `src/pages/404.astro`, do tego motyw zegara: godzina, której nie ma. */
+export const NOT_FOUND = {
+  title: `Nie ma takiej strony | ${PRODUCT_NAME}`,
+  description:
+    "Adres jest błędny albo strona została usunięta. Wróć na stronę główną albo wybierz moment dnia w stajni.",
+  crumb: "Nie ma takiej strony",
+  label: "Błąd 404",
+  heading: "Nie ma takiej strony.",
+  lead: "Adres jest błędny albo strona została usunięta.",
+  home: "Wróć na stronę główną",
+  face: "25:00",
+  day: {
+    label: "Godzina spoza grafiku",
+    heading: "Takiej godziny nie ma w grafiku.",
+    lead: "Każda z tych godzin prowadzi do swojego momentu dnia w stajni.",
+  },
+} as const;

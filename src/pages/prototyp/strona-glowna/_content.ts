@@ -437,6 +437,8 @@ export interface Moment {
 export const HOW = {
   heading: `Jak to działa: jeden dzień z ${PRODUCT_NAME}`,
   intro: "Ten sam dzień widziany przez ośrodek i przez jeźdźca — od ułożenia grafiku po rozliczenie miesiąca.",
+  /** Spis momentów, który na telefonie otwiera rząd zegara (na komputerze ten spis to tarcza z godzinami). */
+  index: { label: "Momenty dnia", open: "Pokaż wszystkie momenty dnia" },
   moments: [
     {
       time: "wczoraj, 19:00",

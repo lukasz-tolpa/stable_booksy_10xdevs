@@ -1,12 +1,13 @@
 ---
 /* eslint-disable astro/no-set-html-directive -- JSON-LD z naszych stałych; `jsonLd` zabezpiecza `</script>`. */
+/* eslint-disable astro/no-unused-css-selector -- `data-show` paska „Na tej stronie” dokłada skrypt. */
 // PROTOTYP — do wyrzucenia. Rama podstrony wariantu D: <head> z SEO (noindex, jak cała trasa
 // prototypu), wspólny pasek, nagłówek strony z okruszkami i spisem treści, slot na treść,
 // „Zobacz też”, zamknięcie i stopka. Klasy treści są wspólne ze stroną główną D (`_d-system.css`),
 // więc strona podana w slocie składa się z tych samych klocków: `.sec`, `.feat`, `.rules`, `.faq__*`…
 import "@/styles/global.css";
 import "./_d-system.css";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { OG_IMAGE, jsonLd } from "@/lib/seo/home";
 import BrandSprite from "./_brand.svg";
@@ -59,6 +60,8 @@ interface Props {
   visualMoment?: { moment?: Moment; href: string };
   /** Sekcje strony głównej, które ta podstrona ma u siebie: pozycja paska prowadzi wtedy do kotwicy tutaj. */
   localSections?: Readonly<Partial<Record<SectionKey, string>>>;
+  /** Strona błędu 404: bez adresu kanonicznego, `og:url` i JSON-LD — tego adresu nie ma. */
+  notFound?: boolean;
 }
 
 const {
@@ -76,6 +79,7 @@ const {
   navCta = NAV.cta,
   visualMoment,
   localSections = {},
+  notFound = false,
 } = Astro.props;
 
 // Podpis zrzutu: jak przy ekranach w hero strony głównej — dzień, godzina i tytuł momentu.
@@ -152,11 +156,11 @@ const hasVisual = Astro.slots.has("visual");
     <meta name="description" content={description} />
     <!-- Tylko trasa prototypu: produkcyjna podstrona tego znacznika nie ma. -->
     <meta name="robots" content="noindex, follow" />
-    <link rel="canonical" href={canonical} />
+    {!notFound && <link rel="canonical" href={canonical} />}
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pl_PL" />
     <meta property="og:site_name" content={PRODUCT_NAME} />
-    <meta property="og:url" content={canonical} />
+    {!notFound && <meta property="og:url" content={canonical} />}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={imageUrl} />
@@ -164,7 +168,7 @@ const hasVisual = Astro.slots.has("visual");
     <meta property="og:image:height" content={String(OG_IMAGE.height)} />
     <meta property="og:image:alt" content={OG_IMAGE.alt} />
     <meta name="twitter:card" content="summary_large_image" />
-    <script type="application/ld+json" is:inline set:html={jsonLd(graph)} />
+    {!notFound && <script type="application/ld+json" is:inline set:html={jsonLd(graph)} />}
     <meta name="color-scheme" content="light" />
     <script is:inline>
       document.documentElement.classList.add("js");
@@ -270,6 +274,38 @@ const hasVisual = Astro.slots.has("visual");
           }
         </div>
       </header>
+
+      {
+        toc.length > 0 && (
+          <div class="where" data-where inert>
+            <div class="container-page">
+              <button type="button" class="where__open" popovertarget="na-tej-stronie">
+                <span class="sr">{SHELL.tocLabel}: </span>
+                <span class="where__n" data-where-n>
+                  {pad(1)}
+                </span>
+                <span class="where__label" data-where-label>
+                  {toc[0]?.label}
+                </span>
+                <ChevronDown size={18} aria-hidden="true" className="where__chev" />
+              </button>
+            </div>
+            <div id="na-tej-stronie" class="wlist" popover data-where-list>
+              <p class="label wlist__title">{SHELL.tocLabel}</p>
+              <ol class="wlist__list">
+                {toc.map((link, index) => (
+                  <li>
+                    <Link link={link} local class="wlist__link">
+                      <span class="wlist__n">{pad(index + 1)}</span>
+                      <span class="wlist__label">{link.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )
+      }
 
       <slot />
 
@@ -405,6 +441,63 @@ const hasVisual = Astro.slots.has("visual");
           },
           { passive: true },
         );
+      })();
+    </script>
+    <script is:inline>
+      // Pasek „Na tej stronie”: gdy spis treści z nagłówka zjedzie z ekranu, spod paska nawigacji wyjeżdża
+      // drugi rząd z sekcją, którą właśnie czytasz; dotknięcie otwiera cały spis. Za ostatnią sekcją chowa się.
+      (() => {
+        const bar = document.querySelector("[data-where]");
+        const list = document.querySelector("[data-where-list]");
+        const toc = document.querySelector(".toc");
+        if (!bar || !list || !toc) return;
+        const links = [...list.querySelectorAll("a")];
+        const targets = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+        const number = bar.querySelector("[data-where-n]");
+        const label = bar.querySelector("[data-where-label]");
+        const root = document.documentElement;
+        let queued = false;
+        let shown = null;
+        let current = -1;
+        const frame = () => {
+          queued = false;
+          const nav = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
+          const under = nav + bar.offsetHeight;
+          const line = under + window.innerHeight * 0.2;
+          let at = -1;
+          targets.forEach((target, index) => {
+            if (target && target.getBoundingClientRect().top <= line) at = index;
+          });
+          const last = targets.filter(Boolean).at(-1);
+          const past = last ? last.getBoundingClientRect().bottom < under : false;
+          const show = toc.getBoundingClientRect().bottom < nav && at >= 0 && !past;
+          if (show !== shown) {
+            shown = show;
+            bar.toggleAttribute("data-show", show);
+            bar.inert = !show;
+            if (!show && list.matches(":popover-open")) list.hidePopover();
+          }
+          if (at >= 0 && at !== current) {
+            current = at;
+            number.textContent = links[at].querySelector(".wlist__n")?.textContent ?? "";
+            label.textContent = links[at].querySelector(".wlist__label")?.textContent ?? "";
+            links.forEach((link, index) => {
+              if (index === at) link.setAttribute("aria-current", "location");
+              else link.removeAttribute("aria-current");
+            });
+          }
+        };
+        const request = () => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(frame);
+        };
+        list.addEventListener("click", (event) => {
+          if (event.target instanceof Element && event.target.closest("a")) list.hidePopover();
+        });
+        window.addEventListener("scroll", request, { passive: true });
+        window.addEventListener("resize", request);
+        request();
       })();
     </script>
   </body>
@@ -658,6 +751,152 @@ const hasVisual = Astro.slots.has("visual");
     color: var(--fg);
     text-decoration: underline;
     text-underline-offset: 0.25em;
+  }
+
+  /* Pasek „Na tej stronie”: drugi rząd paska nawigacji, jak rząd zegara na stronie głównej. Stoi poza
+     układem (bez przesunięć treści) i wyjeżdża spod paska samym przesunięciem. */
+  .where {
+    position: fixed;
+    top: var(--nav-h);
+    inset-inline: 0;
+    z-index: 40;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    transform: translateY(-100%);
+    visibility: hidden;
+    transition:
+      transform var(--dur-base) var(--ease),
+      visibility 0s linear var(--dur-base);
+  }
+  .where[data-show] {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform var(--dur-base) var(--ease),
+      visibility 0s;
+  }
+  .where__open {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .where__open:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -3px;
+  }
+  .where__n,
+  .wlist__n {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--primary);
+  }
+  .where__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .where__open :global(.where__chev) {
+    flex: none;
+    color: var(--muted);
+    transition: transform var(--dur-base) var(--ease);
+  }
+  .where:has(.wlist:popover-open) :global(.where__chev) {
+    transform: rotate(180deg);
+  }
+  /* Spis pod paskiem: na telefonie od krawędzi do krawędzi, od 900 px pod samym napisem, wyrównany do treści. */
+  .wlist {
+    --pad: 18px;
+  }
+  .wlist:popover-open {
+    position: fixed;
+    inset: calc(var(--nav-h) + 2.75rem + 1px) 0 auto;
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - var(--nav-h) - 2.75rem - 1px);
+    margin: 0;
+    padding: 0 0 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-bottom: 1px solid var(--border-2);
+    background: var(--bg);
+    box-shadow: var(--shadow-md);
+    color: var(--fg);
+  }
+  .wlist__title {
+    margin: 0;
+    padding: 0.875rem var(--pad) 0.625rem;
+  }
+  .wlist__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .wlist :global(.wlist__link) {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0.75rem var(--pad);
+    border-top: 1px solid var(--border);
+    color: var(--fg);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .wlist :global(.wlist__link:hover) {
+    color: var(--primary);
+  }
+  .wlist :global(.wlist__link[aria-current]) {
+    box-shadow: inset 3px 0 0 var(--brand);
+  }
+  .wlist :global(.wlist__link:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: -4px;
+  }
+  @media (width >= 640px) {
+    .wlist {
+      --pad: 24px;
+    }
+  }
+  @media (width >= 900px) {
+    /* Na szerokim pasku strzałka stoi tuż za nazwą sekcji, nie na drugim końcu ekranu. */
+    .where__open {
+      width: auto;
+      max-width: 100%;
+    }
+    .where__label {
+      flex: 0 1 auto;
+    }
+    .wlist:popover-open {
+      right: auto;
+      left: max(0px, calc((100% - var(--maxw)) / 2));
+      width: 30rem;
+      border: 1px solid var(--border-2);
+      border-top: 0;
+      border-radius: 0 0 var(--r-lg) var(--r-lg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .where,
+    .where[data-show] {
+      transition: none;
+    }
   }
 
   /* „Zobacz też”: pozostałe podstrony jako duże wiersze — wyraźny następny krok bez wracania na górę. */

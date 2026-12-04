@@ -1,0 +1,162 @@
+---
+// PROTOTYP — do wyrzucenia. Strona 404 wariantu D: każdy nieznany adres pod trasą prototypu trafia tutaj.
+// Teksty: `./_subpages/help.ts` (te same co w produkcyjnym `src/pages/404.astro`, plus motyw zegara).
+// Godziny dnia to te z osi dnia na stronie głównej — każda prowadzi do swojego kroku (`#moment-N`).
+import { ArrowRight } from "lucide-react";
+import DShell from "./_DShell.astro";
+import { HOW } from "./_content";
+import { PROTO_HOME } from "./_routes";
+import { NOT_FOUND } from "./_subpages/help";
+import { tidy } from "./_subpages/shell";
+
+Astro.response.status = 404;
+const page = { label: NOT_FOUND.crumb, href: Astro.url.pathname };
+---
+
+<DShell
+  page={page}
+  title={NOT_FOUND.title}
+  description={NOT_FOUND.description}
+  heading={NOT_FOUND.heading}
+  label={NOT_FOUND.label}
+  lead={NOT_FOUND.lead}
+  closing={false}
+  notFound
+>
+  <Fragment slot="actions">
+    <a class="btn btn--primary" href={PROTO_HOME}>{NOT_FOUND.home}<ArrowRight size={18} aria-hidden="true" /></a>
+  </Fragment>
+
+  <section class="nf" data-zone="night" aria-labelledby="nf-h">
+    <div class="container-page nf__grid">
+      <div class="nf__clock">
+        <p class="label nf__label">{NOT_FOUND.day.label}</p>
+        <p class="nf__face" aria-hidden="true">{NOT_FOUND.face}</p>
+      </div>
+      <div class="nf__copy">
+        <h2 id="nf-h" class="nf__title">{tidy(NOT_FOUND.day.heading)}</h2>
+        <p class="nf__lead">{tidy(NOT_FOUND.day.lead)}</p>
+        <ol class="nf__list">
+          {
+            HOW.moments.map((moment, index) => (
+              <li>
+                <a class="nf__link" href={`${PROTO_HOME}#moment-${String(index + 1)}`}>
+                  <span class="nf__time">{moment.time}</span>
+                  <span class="nf__name">{tidy(moment.title)}</span>
+                  <ArrowRight size={18} aria-hidden="true" className="nf__arrow" />
+                </a>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </div>
+  </section>
+</DShell>
+
+<style>
+  /* Noc jak na osi dnia: godzina, której nie ma, w skali tarczy zegara, a obok godziny, które są. */
+  .nf {
+    padding-block: var(--sp-section);
+    background: var(--night);
+    color: var(--on-night);
+  }
+  .nf__grid {
+    display: grid;
+    gap: clamp(2rem, 1.25rem + 3vw, 4rem) var(--gap);
+  }
+  .nf__label {
+    margin: 0 0 1rem;
+    color: var(--on-night-muted);
+  }
+  .nf__face {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(6rem, 2.5rem + 17vw, 15rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 0.85;
+    letter-spacing: -0.06em;
+  }
+  .nf__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.75rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .nf__lead {
+    max-width: 46ch;
+    margin: 0.9rem 0 0;
+    color: var(--on-night-muted);
+  }
+  .nf__list {
+    margin: clamp(1.5rem, 1.2rem + 1vw, 2.25rem) 0 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--night-line);
+  }
+  .nf__link {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 1rem;
+    min-height: 3rem;
+    padding-block: 0.875rem;
+    border-top: 1px solid var(--night-line);
+    color: inherit;
+    text-decoration: none;
+  }
+  .nf__time {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--on-night-muted);
+  }
+  .nf__name {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+  .nf__link :global(.nf__arrow) {
+    align-self: center;
+    color: var(--brand);
+    transition: transform var(--dur-base) var(--ease);
+  }
+  .nf__link:hover .nf__name {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .nf__link:hover :global(.nf__arrow),
+  .nf__link:focus-visible :global(.nf__arrow) {
+    transform: translateX(0.25rem);
+  }
+  .nf__link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  @media (width >= 900px) {
+    .nf__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      align-items: start;
+    }
+    .nf__clock {
+      position: sticky;
+      top: calc(var(--nav-h) + 2.5rem);
+      grid-column: 1 / span 7;
+    }
+    .nf__copy {
+      grid-column: 8 / -1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nf__link :global(.nf__arrow) {
+      transition: none;
+    }
+  }
+</style>

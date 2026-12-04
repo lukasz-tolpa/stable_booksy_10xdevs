@@ -31,7 +31,7 @@
 // Skrypt mierzy geometrię raz (i po zmianie rozmiaru), a w klatce tylko liczy na `scrollY`;
 // do DOM pisze `transform` cyfr, linię świtu i — przy zmianie — atrybuty stanu.
 // Wszystkie słowa pochodzą z `_content.ts`; ten plik niczego nie dopisuje.
-import { ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck, Plus } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck, ChevronDown, Plus } from "lucide-react";
 import { ROLE_LABELS } from "@/lib/auth/constants";
 import type { DayShot } from "@/lib/landing/day";
 import BrandSprite from "./_brand.svg";
@@ -388,7 +388,26 @@ const year = new Date().getFullYear();
                 </div>
               ))
             }
+            <button type="button" class="clock__open" popovertarget="momenty-dnia">
+              <span class="sr">{HOW.index.open}</span>
+              <ChevronDown size={20} aria-hidden="true" className="clock__chev" />
+            </button>
           </div>
+          <nav id="momenty-dnia" class="dindex" popover aria-label={HOW.index.label} data-index>
+            <p class="label dindex__title">{HOW.index.label}</p>
+            <ol class="dindex__list" data-ticks>
+              {
+                steps.map((step, index) => (
+                  <li class="dindex__item" data-tick data-on={index === 0 ? "" : undefined}>
+                    <Link link={step.link} class="dindex__link" aria-current={index === 0 ? "step" : undefined}>
+                      <span class="dindex__time">{step.moment.time}</span>
+                      <span class="dindex__name">{tidy(step.moment.title)}</span>
+                    </Link>
+                  </li>
+                ))
+              }
+            </ol>
+          </nav>
         </div>
         <div class="flow">
           {
@@ -1282,6 +1301,20 @@ const year = new Date().getFullYear();
     scene.addEventListener("focusout", (event) => {
       mirror(event.target, false);
     });
+
+    // Spis momentów (telefon): otwiera się tuż pod rzędem zegara, w jego porze dnia; wybór momentu go zamyka.
+    const index = scene.querySelector("[data-index]");
+    const clock = scene.querySelector("[data-clock]");
+    if (index && clock) {
+      index.addEventListener("beforetoggle", (event) => {
+        if (event.newState !== "open") return;
+        index.style.setProperty("--index-top", `${String(Math.round(clock.getBoundingClientRect().bottom))}px`);
+        index.dataset.tone = clock.dataset.tone ?? "night";
+      });
+      index.addEventListener("click", (event) => {
+        if (event.target instanceof Element && event.target.closest("a")) index.hidePopover();
+      });
+    }
 
     window.addEventListener("scroll", request, { passive: true });
     // Chowający się pasek adresu na telefonie zmienia samą wysokość okna — geometria strony zostaje ta sama,
@@ -3308,6 +3341,130 @@ const year = new Date().getFullYear();
   .step--peak .step__title {
     margin-top: 0;
   }
+  /* Spis momentów dnia: na telefonie cały rząd zegara otwiera listę wszystkich godzin — to samo, co na
+     komputerze daje tarcza z godzinami. Bez popover (starsze przeglądarki) rząd zostaje samym zegarem. */
+  .clock__open {
+    display: none;
+  }
+  @media (width < 900px) {
+    :global(.js) .clock__open {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      width: 100%;
+      padding: 0 1rem;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    :global(.js) .clock:has(.clock__open) .layer {
+      padding-right: 3.25rem;
+    }
+    .clock__open:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -5px;
+    }
+    .clock__open :global(.clock__chev) {
+      transition: transform var(--dur-base) var(--ease);
+    }
+    .clock-rail:has(.dindex:popover-open) .clock__open :global(.clock__chev) {
+      transform: rotate(180deg);
+    }
+  }
+  @supports not selector(:popover-open) {
+    :global(.js) .clock__open {
+      display: none;
+    }
+    :global(.js) .clock:has(.clock__open) .layer {
+      padding-right: 1.125rem;
+    }
+  }
+  /* Lista stoi jak drugi rząd paska: od krawędzi do krawędzi, tuż pod zegarem, w jego kolorach. */
+  .dindex:popover-open {
+    position: fixed;
+    inset: var(--index-top, 7.5rem) 0 auto;
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - var(--index-top, 7.5rem));
+    margin: 0;
+    padding: 0 0 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-bottom: 1px solid var(--night-line);
+    background: var(--night);
+    box-shadow: var(--shadow-md);
+    color: var(--on-night);
+  }
+  .dindex[data-tone="day"] {
+    border-bottom-color: var(--border-2);
+    background: var(--bg);
+    color: var(--fg);
+  }
+  .dindex__title {
+    margin: 0;
+    padding: 0.875rem 1.125rem 0.625rem;
+    color: var(--on-night-muted);
+  }
+  .dindex__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dindex :global(.dindex__link) {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 0.75rem;
+    min-height: 3rem;
+    padding: 0.75rem 1.125rem;
+    border-top: 1px solid var(--night-line);
+    color: inherit;
+    text-decoration: none;
+  }
+  .dindex__time {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--on-night-muted);
+  }
+  .dindex__name {
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+  /* Bieżący moment: kreska w kolorze konia przy krawędzi, jak kreska postępu w rzędzie zegara. */
+  .dindex__item[data-on] :global(.dindex__link) {
+    box-shadow: inset 3px 0 0 var(--brand);
+  }
+  .dindex__item[data-on] .dindex__time {
+    color: inherit;
+  }
+  .dindex :global(.dindex__link:focus-visible) {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+  .dindex[data-tone="day"] .dindex__title,
+  .dindex[data-tone="day"] .dindex__time {
+    color: var(--muted);
+  }
+  .dindex[data-tone="day"] :global(.dindex__link) {
+    border-top-color: var(--border);
+  }
+  .dindex[data-tone="day"] .dindex__item[data-on] .dindex__time {
+    color: inherit;
+  }
+
   @media (width < 900px) {
     /* Postęp dnia to kreski, nie kropki do stukania. */
     .clock__dots {
