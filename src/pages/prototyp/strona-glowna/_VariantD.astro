@@ -1564,6 +1564,11 @@ const year = new Date().getFullYear();
       background: var(--bg);
       box-shadow: var(--shadow-md);
     }
+    /* Zamknięty panel jest ułożony, tylko niewidoczny: pierwsze otwarcie nie układa go od zera (INP). */
+    :global(.js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu) {
+      display: grid;
+      visibility: hidden;
+    }
     :global(html[data-tone="night"] .pnav .pnav__menu) {
       border-bottom-color: var(--night-line);
       background: var(--night);

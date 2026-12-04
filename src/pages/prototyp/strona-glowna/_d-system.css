@@ -226,6 +226,13 @@ html:not(.js):where(:has(main.d)) .pnav {
     background: var(--bg);
     box-shadow: var(--shadow-md);
   }
+  /* Zamknięty panel jest ułożony, tylko niewidoczny (bez fokusu i bez czytnika ekranu): pierwsze
+     otwarcie nie układa go od zera — przy 4× wolniejszym CPU mediana spadła ze 104 do 72 ms.
+     Potrójna klasa wygrywa ze scoped `display: none` paska. */
+  .js:where(:has(main.d)) .pnav.pnav:not([data-open]) .pnav__menu.pnav__menu.pnav__menu {
+    display: grid;
+    visibility: hidden;
+  }
   /* Bez JavaScriptu menu jest stale rozwinięte, więc pasek nie może się kleić do ekranu. */
   html:not(.js):where(:has(main.d)) .pnav {
     position: static;
