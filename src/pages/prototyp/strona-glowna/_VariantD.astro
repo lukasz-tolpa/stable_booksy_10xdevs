@@ -440,6 +440,7 @@ const year = new Date().getFullYear();
                           <span class="dindex__time" data-night-time={nightRows.get(index)}>
                             {nightRows.get(index)}
                           </span>
+                          <span class="sr">{HOW.index.night}</span>
                         </button>
                       </li>
                     )}
@@ -930,6 +931,51 @@ const year = new Date().getFullYear();
       );
     }
 
+    // Dotknięcie przygaszonej strony tylko zamyka menu albo spis — nie klika tego, co leży pod zasłoną
+    // (zamykanie idzie na `pointerdown`, a `click` z tego samego dotknięcia trafiłby w stronę pod spodem).
+    // Kliknięcia ze skryptu (`toggle.click()` przy zamykaniu) przechodzą bez zmian.
+    let veiledTap = 0;
+    const openList = () => {
+      try {
+        return document.querySelector(":popover-open");
+      } catch {
+        return null;
+      }
+    };
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const list = openList();
+        const menu =
+          toggle?.getAttribute("aria-expanded") === "true" &&
+          header != null &&
+          target !== null &&
+          !header.contains(target);
+        const page =
+          list !== null && target !== null && !list.contains(target) && !target.closest("[data-nav], [popovertarget]");
+        veiledTap = menu || page ? event.timeStamp : 0;
+      },
+      true,
+    );
+    document.addEventListener(
+      "pointercancel",
+      () => {
+        veiledTap = 0;
+      },
+      true,
+    );
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (!event.isTrusted || veiledTap === 0 || event.timeStamp - veiledTap > 1000) return;
+        veiledTap = 0;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      true,
+    );
+
     const scene = document.querySelector("[data-day]");
     const grid = scene?.querySelector("[data-day-grid]");
     const main = document.querySelector("main");
@@ -1218,10 +1264,14 @@ const year = new Date().getFullYear();
         if (item.height === 0) continue;
         const top = Math.min(Math.max(y + item.stick, item.min), item.max);
         let cut = Math.round(Math.min(Math.max(geo.horizon - top, -32), item.height + 32) * 2) / 2;
-        // Cyfry linia świtu tnie co do piksela, ale wiersza tekstu nie przecina: w podpisie dnia i w liście
-        // godzin staje w przerwie między wierszami — wiersz zmienia ton w całości, gdy krawędź minie jego środek.
-        for (const [from, to] of item.bands) {
-          if (cut > from && cut < to) cut = cut < (from + to) / 2 ? from : to;
+        // Cyfry linia świtu tnie co do piksela. Wiersz listy godzin (albo podpis dnia), przez który akurat biegnie
+        // krawędź nocy, znika na obu warstwach: nigdy nie stoi do połowy tuszem na zieleni nocy.
+        let veil = null;
+        for (const band of item.bands) if (cut > band.from && cut < band.to) veil = band;
+        if (veil !== item.veil) {
+          item.veil?.els.forEach((el) => el.removeAttribute("data-veiled"));
+          veil?.els.forEach((el) => el.setAttribute("data-veiled", ""));
+          item.veil = veil;
         }
         if (cut === item.cut) continue;
         item.cut = cut;
@@ -1243,7 +1293,8 @@ const year = new Date().getFullYear();
         });
       }
 
-      const line = y + geo.nav / 2;
+      // Pasek jest nocny, gdy pole nocy sięga jego dolnej krawędzi — nad polem nocy nie stoi papierowy pasek.
+      const line = y + geo.nav;
       const tone = geo.zones.some(([top, bottom]) => line >= top && line < bottom) ? "night" : "day";
       if (root.dataset.tone !== tone) root.dataset.tone = tone;
       flag(root, "data-top", y < 8);
@@ -1294,12 +1345,15 @@ const year = new Date().getFullYear();
         const rect = item.el.getBoundingClientRect();
         item.stick = parseFloat(style.top) || 0;
         item.height = rect.height;
+        const twins = item.split ? [...item.layers[1].querySelectorAll(".clock__day, .tick")] : [];
         item.bands = item.split
           ? [...item.layers[0].querySelectorAll(".clock__day, .tick")]
-              .map((el) => el.getBoundingClientRect())
-              .filter((band) => band.height > 0)
-              .map((band) => [band.top - rect.top, band.bottom - rect.top])
+              .map((el, index) => ({ els: [el, twins[index]].filter(Boolean), box: el.getBoundingClientRect() }))
+              .filter((band) => band.box.height > 0)
+              .map((band) => ({ els: band.els, from: band.box.top - rect.top, to: band.box.bottom - rect.top }))
           : [];
+        item.veil?.els.forEach((el) => el.removeAttribute("data-veiled"));
+        item.veil = null;
         item.min = top + (parseFloat(getComputedStyle(rail).paddingTop) || 0);
         item.max = Math.max(item.min, bottom - rect.height);
         const digits = item.face?.getBoundingClientRect();
@@ -1311,6 +1365,11 @@ const year = new Date().getFullYear();
         }
       }
 
+      // Telefon: godzinę pokazuje rząd pod paskiem (jedna warstwa, bez cięcia), a linia odczytu stoi niżej, przy
+      // zegarze nocy. Cyfry rzędu trzymają godzinę kroku, dopóki jego plakietka stoi pod rzędem, i przetaczają się,
+      // gdy linia następnego kroku dochodzi do dolnej krawędzi rzędu — na ekranie nie ma dwóch różnych godzin.
+      const row = tonal.find((item) => item.height > 0 && !item.split);
+      const edge = row && row.stick + row.height < read ? row.stick + row.height : null;
       const track = [];
       const stages = [];
       times.forEach((time, index) => {
@@ -1328,6 +1387,9 @@ const year = new Date().getFullYear();
             { p: nextTop, t: next, axis: true },
           );
           stages.push({ start: first, end: nextTop });
+        } else if (edge !== null) {
+          const under = nextTop + read - edge;
+          track.push({ p: under - height * 0.06, t: time }, { p: under, t: next, ease: true });
         } else {
           const before = Math.min(height * 0.3, (bottom - top) * 0.6);
           track.push({ p: nextTop - before, t: time }, { p: nextTop + height * 0.035, t: next, ease: true });
@@ -1336,8 +1398,7 @@ const year = new Date().getFullYear();
 
       // Rząd zegara pod paskiem zmienia ton, gdy linia świtu mija jego środek — pasek zmienia go razem z nim.
       const navH = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
-      const row = tonal.find((item) => item.height > 0 && !item.split);
-      const lift = row ? row.stick + row.height / 2 - navH / 2 : 0;
+      const lift = row ? row.stick + row.height / 2 - navH : 0;
 
       geo = {
         height,
@@ -3123,13 +3184,25 @@ const year = new Date().getFullYear();
       transform: scaleX(0.5);
     }
     .tick--night .tick__link {
-      min-height: 1.75rem;
-      padding-block: 0.15rem;
       font-weight: 700;
       color: inherit;
     }
     .tick--night .tick__link::before {
       transform: scaleX(1.6);
+    }
+    /* Wiersz nocy nie ma nazwy, a linię pisma wiersza wyznacza nazwa (krój tekstu, większy stopień): pusty znak
+       w kroju nazwy trzyma godzinę nocy na tej samej linii co godziny pozostałych wierszy (krok 36 px). */
+    .tick--night .tick__link::after {
+      content: "\200b";
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+    }
+    /* Wiersz, przez który biegnie krawędź nocy, znika na obu warstwach (skrypt: `data-veiled`) od razu — bez
+       przejścia, które przez chwilę pokazałoby go przeciętego; wraca już po jednej stronie krawędzi. */
+    .clock .tick[data-veiled],
+    .clock .clock__day[data-veiled] {
+      opacity: 0;
+      transition: none;
     }
     /* W kulminacji lista godzin zostaje: 11:00 jest w niej bieżącą godziną dnia, a kolumna pod zegarem
        nie stoi pusta. */
@@ -3142,6 +3215,9 @@ const year = new Date().getFullYear();
     .flow__first > .step:first-child {
       border-top: 0;
       padding-top: 0;
+      /* Skok do pierwszego wieczornego kroku kończy się, gdy pole nocy stoi tuż pod paskiem: pasek jest już nocny,
+         a łuna zmierzchu zostaje nad krawędzią ekranu, więc wieczór nie otwiera się pasem łuny pod papierowym paskiem. */
+      scroll-margin-top: calc(var(--nav-h) + clamp(1.5rem, 1rem + 2vw, 3rem) - 2px);
     }
     /* Krok bez godziny („koniec miesiąca”): skok z listy kończy się, gdy pierwszy wiersz tytułu kroku stoi na
        linii pisma pierwszego słowa zegara („Koniec”). Słowa rosną z zegarem, więc poprawka też (zmierzona
@@ -3683,13 +3759,21 @@ const year = new Date().getFullYear();
     font-weight: 700;
     color: inherit;
   }
-  /* Kolumna nazwy w wierszu nocy jest pusta — biegnie przez nią linia: noc mija bez momentów. */
+  /* Kolumna nazwy w wierszu nocy jest pusta — stoi w niej krótka kreska, jak przy godzinach osi nocy. */
   .dindex__item--night :global(.dindex__link)::after {
     content: "";
     align-self: center;
+    justify-self: start;
+    width: 1.25rem;
     height: 1px;
     background: currentColor;
-    opacity: 0.5;
+  }
+  /* Krok bez godziny na telefonie: rząd zegara już go nazywa („Koniec miesiąca”), więc etykieta przy plakietce
+     nie powtarza tych słów. */
+  @media (width < 900px) and (height >= 480px) {
+    :global(.js) .step:not([data-min])[data-now] .step__time {
+      visibility: hidden;
+    }
   }
   .dindex :global(.dindex__link:focus-visible) {
     outline: 2px solid currentColor;

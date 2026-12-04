@@ -446,6 +446,50 @@ const hasVisual = Astro.slots.has("visual");
         header.addEventListener("focusout", (event) => {
           if (isOpen() && event.relatedTarget instanceof Node && !header.contains(event.relatedTarget)) toggle.click();
         });
+        // Dotknięcie przygaszonej strony tylko zamyka menu albo spis — nie klika tego, co leży pod zasłoną
+        // (zamykanie idzie na `pointerdown`, a `click` z tego samego dotknięcia trafiłby w stronę pod spodem).
+        // Kliknięcia ze skryptu (`toggle.click()` przy zamykaniu) przechodzą bez zmian.
+        let veiledTap = 0;
+        const openList = () => {
+          try {
+            return document.querySelector(":popover-open");
+          } catch {
+            return null;
+          }
+        };
+        document.addEventListener(
+          "pointerdown",
+          (event) => {
+            const target = event.target instanceof Element ? event.target : null;
+            const list = openList();
+            const menu = isOpen() && target !== null && !header.contains(target);
+            const page =
+              list !== null &&
+              target !== null &&
+              !list.contains(target) &&
+              !target.closest("[data-nav], [popovertarget]");
+            veiledTap = menu || page ? event.timeStamp : 0;
+          },
+          true,
+        );
+        document.addEventListener(
+          "pointercancel",
+          () => {
+            veiledTap = 0;
+          },
+          true,
+        );
+        document.addEventListener(
+          "click",
+          (event) => {
+            if (!event.isTrusted || veiledTap === 0 || event.timeStamp - veiledTap > 1000) return;
+            veiledTap = 0;
+            event.preventDefault();
+            event.stopPropagation();
+          },
+          true,
+        );
+
         window.addEventListener(
           "scroll",
           () => {
@@ -516,27 +560,46 @@ const hasVisual = Astro.slots.has("visual");
         list.addEventListener("beforetoggle", (event) => {
           if (event.newState === "open") openedAt = window.scrollY;
         });
+        // Skok do sekcji tej strony (ze spisu w nagłówku, z rzędu albo z paska).
+        let jumped = -1;
+        let jumpedAt = 0;
+        document.addEventListener("click", (event) => {
+          const link = event.target instanceof Element ? event.target.closest("a[href*='#']") : null;
+          if (!link || event.defaultPrevented || link.pathname !== window.location.pathname) return;
+          const id = decodeURIComponent(link.hash.slice(1));
+          const index = targets.findIndex((target) => target?.id === id);
+          if (index < 0) return;
+          jumped = index;
+          jumpedAt = performance.now();
+          request();
+        });
         const frame = () => {
           queued = false;
           // Jak menu: przewinięcie strony o więcej niż 48 px zamyka spis.
           if (list.matches(":popover-open") && Math.abs(window.scrollY - openedAt) > 48) list.hidePopover();
           const nav = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
           const under = nav + bar.offsetHeight;
-          const line = under + window.innerHeight * 0.2;
+          // Sekcja wchodzi do rzędu, gdy jej nagłówek wejdzie pod rząd: rząd zmienia wtedy numer i nazwę, nie znika.
           let at = -1;
           targets.forEach((target, index) => {
-            if (target && target.getBoundingClientRect().top <= line) at = index;
+            const head = heads[index] ?? target;
+            if (head && head.getBoundingClientRect().top < under) at = index;
           });
           const last = targets.filter(Boolean).at(-1);
           const past = last ? last.getBoundingClientRect().bottom < under : false;
           // W kulminacji linii dnia rząd chowa się pod pasek, jak rząd zegara na stronie głównej: na ekranie
           // zostaje sam tusz i koń.
           const peak = root.hasAttribute("data-peak");
-          // Rząd nie powtarza nagłówka, który widać: dopóki nagłówek bieżącej sekcji stoi na ekranie pod paskiem
-          // (także zaraz po skoku ze spisu), sekcję nazywa on sam; rząd wyjeżdża, gdy nagłówek schowa się pod pasek.
-          const head = at >= 0 ? heads[at]?.getBoundingClientRect() : undefined;
-          const titled = head ? head.bottom > under && head.top < window.innerHeight : false;
-          const show = toc.getBoundingClientRect().bottom < nav + 24 && at >= 0 && !past && !peak && !titled;
+          // Zaraz po skoku nagłówek celu stoi pod paskiem i sam nazywa sekcję: rząd czeka schowany, aż nagłówek wejdzie
+          // pod rząd (albo czytelnik wróci wyżej), więc nie powtarza nagłówka tuż nad nim.
+          if (jumped >= 0) {
+            const head = (heads[jumped] ?? targets[jumped])?.getBoundingClientRect();
+            const settled = performance.now() - jumpedAt > 1200;
+            if (!head || head.top < under || (settled && head.top > window.innerHeight)) jumped = -1;
+          }
+          const landing = jumped >= 0;
+          if (landing) at = jumped;
+          const show = toc.getBoundingClientRect().bottom < nav + 24 && at >= 0 && !past && !peak && !landing;
           if (show !== shown) {
             shown = show;
             bar.toggleAttribute("data-show", show);

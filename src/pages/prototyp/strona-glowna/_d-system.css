@@ -1267,6 +1267,23 @@ main.d .pshot--phone {
   }
 }
 
+/* Linia dnia podstron (`_DayLine`, którego arkusz musi zostać pod 4 KB): „Koniec” stoi na linii pisma pierwszego
+   wiersza tytułu — plakietka z odstępem plus linia pisma tytułu minus linia pisma słów (zmierzone przy 1024, 1440
+   i 1920 px). */
+@media (width >= 900px) {
+  .dl__face--words {
+    margin-top: max(0px, 2.64rem + 0.93 * clamp(1.65rem, 1.2rem + 1.8vw, 2.75rem) - 0.449 * var(--face));
+  }
+}
+
+/* Zamykająca linia kart (Kontakt) jest linią nad następną sekcją: pod nią krótki odstęp, jak w sekcjach z linią. */
+.sec:has(> .container-page > .tiles) {
+  padding-bottom: 0;
+}
+.sec:has(> .container-page > .tiles) + .sec {
+  padding-top: clamp(1.75rem, 1rem + 2vw, 2.75rem);
+}
+
 /* ── Podstrony: dokument ze spisem treści przy lewej krawędzi ─────────── */
 /* Na telefonie spis stoi nad tekstem; od 900 px trzyma się ekranu w lewych kolumnach
    i podświetla rozdział, który właśnie czytasz. Bez JavaScriptu to zwykła lista linków. */
