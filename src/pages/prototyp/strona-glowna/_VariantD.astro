@@ -71,9 +71,13 @@ type Phase = (typeof TONES)[number];
 
 const hid = (key: SectionKey): string => `${SECTIONS[key]}-h`;
 const pad = (value: number): string => String(value).padStart(2, "0");
-/** Skład, nie treść: jednoliterowe słowo nie zostaje na końcu wiersza, a „e-mail” nie łamie się na łączniku. */
+/** Skład, nie treść: jednoliterowe słowo ani liczba („3 miesiące”) nie zostają na końcu wiersza, a „e-mail” nie
+ *  łamie się na łączniku. */
 const tidy = (text: string): string =>
-  text.replace(/(?<=^|[\s(\u201e])([aiouwz])\s+/gi, "$1\u00a0").replace(/\b([eE])-mail/g, "$1\u2011mail");
+  text
+    .replace(/(?<=^|[\s(\u201e])(\d+)\s+(?=\p{L})/gu, "$1\u00a0")
+    .replace(/(?<=^|[\s(\u201e])([aiouwz])\s+/gi, "$1\u00a0")
+    .replace(/\b([eE])-mail/g, "$1\u2011mail");
 /** Nagłówek pocięty na kropkach: w ciasnym składzie kropka odstaje od litery („getona . horse”), więc dostaje własny element. */
 const stops = (text: string): { text: string; stop: string | null }[] => {
   const parts = tidy(text).split(".");
@@ -101,6 +105,10 @@ const h1 = split(HERO.h1);
 const leadBreak = HERO.lead.indexOf(". ") + 1;
 const leadFirst = leadBreak > 0 ? HERO.lead.slice(0, leadBreak) : HERO.lead;
 const leadRest = leadBreak > 0 ? HERO.lead.slice(leadBreak + 1) : "";
+// Na telefonie lid skraca się do pierwszego członu drugiego zdania — korzyści dla ośrodka, nie jego pracy.
+const restBreak = leadRest.indexOf(", ");
+const restHead = restBreak > 0 ? leadRest.slice(0, restBreak) : leadRest;
+const restTail = restBreak > 0 ? leadRest.slice(restBreak) : "";
 const titles = {
   how: split(HOW.heading),
   features: split(FEATURES.heading),
@@ -261,8 +269,13 @@ const year = new Date().getFullYear();
           {h1.head && <span class="hero__kicker">{h1.head}</span>}{" "}<span class="hero__main">{tidy(h1.tail)}</span>
         </h1>
         <p class="hero__deck">
-          <strong class="hero__slogan">{tidy(HERO.slogan)}</strong>{" "}<span>{tidy(leadFirst)}</span>{
-            leadRest && <span class="hero__lead-rest"> {tidy(leadRest)}</span>
+          <strong class="hero__slogan">{tidy(HERO.slogan)}</strong>{" "}<span class="hero__lead-first"
+            >{tidy(leadFirst)}{leadRest && " "}</span
+          >{
+            leadRest && [
+              <span class="hero__lead-head">{tidy(restHead)}</span>,
+              restTail && <span class="hero__lead-tail">{tidy(restTail)}</span>,
+            ]
           }
         </p>
         <div class="hero__actions">
@@ -417,12 +430,17 @@ const year = new Date().getFullYear();
                       </Link>
                     </li>
                     {nightRows.has(index) && (
-                      <li class="dindex__item dindex__item--night" aria-hidden="true" data-night={index}>
-                        <span class="dindex__link">
+                      <li class="dindex__item dindex__item--night" data-night={index}>
+                        <button
+                          type="button"
+                          class="dindex__link"
+                          popovertarget="momenty-dnia"
+                          popovertargetaction="hide"
+                        >
                           <span class="dindex__time" data-night-time={nightRows.get(index)}>
                             {nightRows.get(index)}
                           </span>
-                        </span>
+                        </button>
                       </li>
                     )}
                   </>
@@ -1146,7 +1164,12 @@ const year = new Date().getFullYear();
         });
       }
       nightRows.forEach((row) => {
-        row.toggleAttribute("data-show", now === -1 && Number(row.dataset.night) === at);
+        const show = now === -1 && Number(row.dataset.night) === at;
+        row.toggleAttribute("data-show", show);
+        // Nocą wiersz nocy w spisie na telefonie jest bieżącym miejscem — jak bieżący krok za dnia.
+        const button = row.querySelector("button");
+        if (button && show) button.setAttribute("aria-current", "time");
+        else button?.removeAttribute("aria-current");
       });
       lists.forEach((ticks) => {
         ticks.forEach((tick, index) => {
@@ -2162,7 +2185,8 @@ const year = new Date().getFullYear();
     font-weight: 800;
     line-height: 1;
     letter-spacing: -0.045em;
-    color: inherit;
+    /* Przygaszone: czas dnia się skończył, a tytuł kroku obok prowadzi. */
+    color: var(--soft);
     opacity: 0;
     transform: translateY(0.35em);
     transition:
@@ -2419,7 +2443,7 @@ const year = new Date().getFullYear();
       line-height: 1.75rem;
       letter-spacing: -0.02em;
       text-transform: none;
-      color: inherit;
+      color: var(--soft);
     }
     .day[data-words] .clock .clock__day::first-letter {
       text-transform: uppercase;
@@ -2535,18 +2559,19 @@ const year = new Date().getFullYear();
     font-size: var(--fs-small);
     color: var(--muted);
   }
+
   .feat__point {
     position: relative;
     padding-left: 1.6rem;
   }
+  /* Kreska to znak pisma, nie pasek 1 px: linia pisma leży zawsze na pełnym pikselu, więc każda kreska
+     na liście ma ten sam ton (pasek na ułamku piksela rozmywał się na dwa wiersze). */
   .feat__point::before {
-    content: "";
+    content: "\2014" / "";
     position: absolute;
-    top: 0.78em;
+    top: 0;
     left: 0;
-    width: 0.9rem;
-    height: 1px;
-    background: var(--primary);
+    color: var(--primary);
   }
 
   /* ── Reguły ───────────────────────────────────────────────────────────── */
@@ -3408,8 +3433,12 @@ const year = new Date().getFullYear();
     .hero__actions :global(.hero__more) {
       display: none;
     }
-    .hero__lead-rest {
+    .hero__lead-first,
+    .hero__lead-tail {
       display: none;
+    }
+    .hero__lead-head::after {
+      content: ".";
     }
     /* Podpis odbiorców powtarza nadtytuł H1 — na telefonie zostaje samo wejście dla jeźdźca. */
     .hero__base .label {
@@ -3588,7 +3617,7 @@ const year = new Date().getFullYear();
   }
   /* Nocą strona pod listą przygasa tuszem, nie kolorem nocy: lista (w kolorze nocy) ma wtedy widoczną dolną krawędź. */
   .dindex:not([data-tone="day"])::backdrop {
-    background: color-mix(in oklab, var(--fg) 72%, transparent);
+    background: color-mix(in oklab, var(--fg) 86%, transparent);
   }
   .dindex__title {
     margin: 0;
@@ -3640,8 +3669,15 @@ const year = new Date().getFullYear();
     display: none;
   }
   .dindex__item--night :global(.dindex__link) {
+    width: 100%;
     min-height: 2.5rem;
+    margin: 0;
     padding-block: 0.6rem;
+    border-width: 1px 0 0;
+    background: none;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
   }
   .dindex__item--night .dindex__time {
     font-weight: 700;
@@ -3715,13 +3751,6 @@ const year = new Date().getFullYear();
       font-weight: 500;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-    }
-  }
-  @media (width < 900px) and (height >= 480px) {
-    /* Godzinę bieżącego kroku pokazuje rząd zegara pod paskiem — ta sama przy kroku byłaby powtórzeniem.
-       Plakietka roli stoi przed godziną, więc nie zostaje sama w pół wiersza. */
-    :global(.js) .step[data-now]:not(.step--peak) .step__time {
-      opacity: 0;
     }
   }
   @media (width >= 900px) {

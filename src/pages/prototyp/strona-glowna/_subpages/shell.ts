@@ -41,9 +41,13 @@ export const momentWhen = (moment: Moment): MomentWhen => {
   };
 };
 
-/** Skład, nie treść: jednoliterowe słowo nie zostaje na końcu wiersza, a „e-mail” nie łamie się na łączniku. */
+/** Skład, nie treść: jednoliterowe słowo ani liczba („3 miesiące”) nie zostają na końcu wiersza, a „e-mail” nie
+ *  łamie się na łączniku. */
 export const tidy = (text: string): string =>
-  text.replace(/(?<=^|[\s(„])([aiouwz])\s+/gi, "$1 ").replace(/\b([eE])-mail/g, "$1‑mail");
+  text
+    .replace(/(?<=^|[\s(\u201e])(\d+)\s+(?=\p{L})/gu, "$1\u00a0")
+    .replace(/(?<=^|[\s(„])([aiouwz])\s+/gi, "$1 ")
+    .replace(/\b([eE])-mail/g, "$1‑mail");
 
 /** Kropki w dużym nagłówku jako osobne znaki — CSS dosuwa je do liter (`.stop`, `.stop--in`). */
 export const stops = (text: string): { text: string; stop: string | null }[] => {

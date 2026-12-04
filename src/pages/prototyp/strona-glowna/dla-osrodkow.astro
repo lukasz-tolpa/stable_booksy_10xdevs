@@ -64,7 +64,7 @@ const plan = PAGE.pricing.plan;
   }}
 >
   <Fragment slot="visual">
-    <Shot shot={HERO.preview.stable} source="phone" frame="phone" crop={1.6} shiftWide={0.475} cropWide={0.82} />
+    <Shot shot={HERO.preview.stable} source="phone" frame="phone" crop={1.6} cropWide={0.74} />
   </Fragment>
   <Fragment slot="actions">
     <Link link={CTA.primary} primary class="btn btn--primary">
@@ -126,7 +126,7 @@ const plan = PAGE.pricing.plan;
               {featureRows.map(({ f, when }, i) => (
                 <li id={f.id} class="feat__row">
                   <div class="feat__index">
-                    <span class="feat__n">{pad(i + 1)}</span>
+                    <span class="feat__n">{`${pad(n)}.${String(i + 1)}`}</span>
                     {when && (
                       <a href={`#${when.id}`} class="feat__when">
                         <span class="feat__clock">{when.face}</span>
@@ -276,7 +276,7 @@ const plan = PAGE.pricing.plan;
             <ol class="start">
               {PAGE.start.steps.map((step, i) => (
                 <li class="start__step">
-                  <span class="start__n">{pad(i + 1)}</span>
+                  <span class="start__n">{`${pad(n)}.${String(i + 1)}`}</span>
                   <h3 class="start__title">{tidy(step.title)}</h3>
                   <p class="start__text">{tidy(step.text)}</p>
                 </li>

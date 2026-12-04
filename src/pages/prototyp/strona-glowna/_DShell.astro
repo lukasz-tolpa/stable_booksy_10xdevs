@@ -277,7 +277,7 @@ const hasVisual = Astro.slots.has("visual");
                     <li>
                       <Link link={link} local class="toc__link">
                         <span class="toc__n">{pad(index + 1)}</span>
-                        <span>{link.label}</span>
+                        <span>{tidy(link.label)}</span>
                       </Link>
                     </li>
                   ))}
@@ -313,7 +313,7 @@ const hasVisual = Astro.slots.has("visual");
                   <li>
                     <Link link={link} local class="wlist__link">
                       <span class="wlist__n">{pad(index + 1)}</span>
-                      <span class="wlist__label">{link.label}</span>
+                      <span class="wlist__label">{tidy(link.label)}</span>
                     </Link>
                   </li>
                 ))}
@@ -334,7 +334,7 @@ const hasVisual = Astro.slots.has("visual");
                 {siblings.map((link) => (
                   <li>
                     <Link link={link} class="next__link">
-                      <span class="next__label">{link.label}</span>
+                      <span class="next__label">{tidy(link.label)}</span>
                       <ArrowUpRight size={26} aria-hidden="true" className="next__arrow" />
                     </Link>
                   </li>

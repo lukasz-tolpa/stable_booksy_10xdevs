@@ -112,7 +112,7 @@ const cost = split(PAGE.cost.heading);
           featureRows.map(({ f, when }, i) => (
             <li id={f.id} class="feat__row">
               <div class="feat__index">
-                <span class="feat__n">{pad(i + 1)}</span>
+                <span class="feat__n">{`${pad(2)}.${String(i + 1)}`}</span>
                 {when && (
                   <a href={`#${when.id}`} class="feat__when">
                     <span class="feat__clock">{when.face}</span>

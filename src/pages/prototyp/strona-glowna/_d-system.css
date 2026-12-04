@@ -480,14 +480,14 @@ main.d .sec__label {
   position: relative;
   padding-left: 1.6rem;
 }
+/* Kreska to znak pisma, nie pasek 1 px: linia pisma leży zawsze na pełnym pikselu, więc każda kreska
+   na liście ma ten sam ton (pasek na ułamku piksela rozmywał się na dwa wiersze). */
 .feat__point::before {
-  content: "";
+  content: "\2014" / "";
   position: absolute;
-  top: 0.78em;
+  top: 0;
   left: 0;
-  width: 0.9rem;
-  height: 1px;
-  background: var(--primary);
+  color: var(--primary);
 }
 
 /* ── Reguły ───────────────────────────────────────────────────────────── */
@@ -1144,9 +1144,10 @@ main.d .sec__label {
 
 /* ── Podstrony: tekst ciągły ───────────────────────────────────────────── */
 /* Strony prawne i poradnik: jedna wygodna kolumna, nagłówki w kroju nagłówkowym, linki podkreślone. */
-/* Około 70 znaków w wierszu długiego tekstu. */
+/* Około 70 znaków w wierszu długiego tekstu (`ch` to szerokość cyfry „0” Intera — szersza od średniej litery,
+   więc miara jest w `em`). */
 .prose {
-  max-width: 62ch;
+  max-width: 33em;
 }
 /* Ramka telefonu to cienka kreska tuszem, jak obrys okna przeglądarki — nie najciemniejsza plama ekranu. */
 main.d .pshot--phone {

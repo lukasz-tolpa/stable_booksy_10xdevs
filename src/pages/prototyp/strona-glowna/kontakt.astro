@@ -1,6 +1,6 @@
 ---
 // PROTOTYP — do wyrzucenia. Kontakt: dane operatora i odpowiedzi na częste pytania. Teksty: `./_subpages/help.ts`.
-import { ArrowRight, ArrowUpRight, Building2, Mail, Phone, Plus } from "lucide-react";
+import { ArrowRight, Building2, Globe, Mail, Phone, Plus } from "lucide-react";
 import DShell from "./_DShell.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
@@ -81,7 +81,7 @@ const { data } = CONTACT;
         </li>
         <li class="tile">
           <p class="label">
-            <ArrowUpRight size={16} aria-hidden="true" />{" "}{data.site.label}
+            <Globe size={16} aria-hidden="true" />{" "}{data.site.label}
           </p>
           <p class="tile__value"><a href={data.site.href} rel="noopener">{data.site.value}</a></p>
           <p class="tile__note">{tidy(data.site.note)}</p>
@@ -98,7 +98,7 @@ const { data } = CONTACT;
     </div>
   </section>
 
-  <section id={CONTACT.ids.before} class="sec sec--ruled faq" aria-labelledby="zanim-napiszesz-h">
+  <section id={CONTACT.ids.before} class="sec faq" aria-labelledby="zanim-napiszesz-h">
     <div class="container-page faq__grid">
       <div class="faq__head">
         <p class="label sec__label"><span class="sec__n">{pad(2)}</span><span>{CONTACT.before.label}</span></p>

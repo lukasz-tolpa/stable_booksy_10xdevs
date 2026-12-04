@@ -185,6 +185,8 @@ const lastNight = items.findLastIndex((item) => item.night);
   /* Słowa zamiast godziny stoją na miejscu cyfr: dwa wiersze o łącznej wysokości cyfr. */
   .dl__face--words {
     width: min-content;
+    /* Przygaszone: czas dnia się skończył, a tytuł momentu obok prowadzi. */
+    color: var(--muted);
     font-size: calc(var(--face) / 2);
     line-height: 1;
     letter-spacing: -0.045em;

@@ -55,7 +55,7 @@ const featureLinks = GUIDE.features.items.map((f) => ({ label: f.title, href: `#
         {
           GUIDE.start.steps.map((step, i) => (
             <li class="start__step">
-              <span class="start__n">{pad(i + 1)}</span>
+              <span class="start__n">{`${pad(1)}.${String(i + 1)}`}</span>
               <h3 class="start__title">{tidy(step.title)}</h3>
               <p class="start__text">{tidy(step.text)}</p>
             </li>
