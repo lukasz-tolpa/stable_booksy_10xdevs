@@ -273,10 +273,13 @@ const items =
     padding-bottom: 6px;
     border-bottom: 1px solid var(--pnav-rule, var(--border));
   }
+  /* Na tablecie przycisk nie rozciąga się na całą szerokość panelu. */
   .pnav__alt {
     display: flex;
     align-items: center;
     justify-content: center;
+    justify-self: start;
+    width: min(100%, 24rem);
     min-height: 46px;
     margin-top: 8px;
     padding: 8px 18px;
