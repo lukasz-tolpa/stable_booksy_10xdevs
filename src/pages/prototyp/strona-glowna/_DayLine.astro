@@ -122,7 +122,7 @@ const lastNight = items.findLastIndex((item) => item.night);
                   class="dl__shot dl__shot--phone"
                 />
               )}
-              {item.art && <Art art={item.art} sizes="(width >= 900px) 54vw, 92vw" class="dl__art" />}
+              {item.art && <Art art={item.art} sizes="(width >= 900px) 58vw, 100vw" class="dl__art" />}
             </div>
             {item.peak && (
               <svg class="dl__horse" viewBox={BRAND.mark} aria-hidden="true" focusable="false">
@@ -288,8 +288,17 @@ const lastNight = items.findLastIndex((item) => item.night);
     width: 100%;
     height: auto;
   }
+  /* Obraz dochodzi do prawej krawędzi ekranu: ucięcie dachu leży na krawędzi, nie w pół papieru. */
   .dl :global(.dl__art) {
+    --pad: 18px;
+    width: calc(100% + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad)));
+    max-width: none;
     margin-top: 2rem;
+  }
+  @media (width >= 640px) {
+    .dl :global(.dl__art) {
+      --pad: 24px;
+    }
   }
 
   /* Kulminacja: godzina, słowo i koń w jednym wierszu, w skali tarczy. */

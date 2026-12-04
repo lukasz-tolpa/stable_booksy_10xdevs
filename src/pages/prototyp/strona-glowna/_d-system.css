@@ -1538,6 +1538,11 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
   display: flex;
   align-items: baseline;
 }
+/* Akapit i podtytuł rozdziału stoją na linii tekstu nagłówka i pozycji listy: na krawędzi numeru wiszą tylko numer
+   rozdziału i kreski listy. */
+.doc__body:has(> h2 > .doc__hn) > :is(p, h3) {
+  padding-left: var(--list-indent);
+}
 .prose a {
   color: var(--primary-strong);
   font-weight: 600;

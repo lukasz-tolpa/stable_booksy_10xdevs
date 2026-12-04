@@ -550,7 +550,7 @@ const year = new Date().getFullYear();
                             class="step__shot"
                           />
                         ))}
-                      {step.art && <Art art={step.art} sizes="(width >= 900px) 46vw, 92vw" class="step__art" />}
+                      {step.art && <Art art={step.art} sizes="(width >= 900px) 58vw, 100vw" class="step__art" />}
                     </li>
                   ))}
                 </ol>
@@ -737,18 +737,20 @@ const year = new Date().getFullYear();
               const itemWhen = audienceStep(item);
               return (
                 <li id={item.id} class="who__item">
-                  {itemWhen && (
-                    <Link link={itemWhen.link} class="who__when">
-                      <span class="who__clock">
-                        {itemWhen.face && itemWhen.day
-                          ? `${itemWhen.day}, ${itemWhen.face}`
-                          : itemWhen.face || itemWhen.moment.time}
-                      </span>
-                      <ArrowUp size={14} aria-hidden="true" />
-                      <span class="sr">{tidy(itemWhen.moment.title)}</span>
-                    </Link>
-                  )}
-                  <h3 class="who__item-title">{tidy(item.title)}</h3>
+                  <div class="who__head">
+                    {itemWhen && (
+                      <Link link={itemWhen.link} class="who__when">
+                        <span class="who__clock">
+                          {itemWhen.face && itemWhen.day
+                            ? `${itemWhen.day}, ${itemWhen.face}`
+                            : itemWhen.face || itemWhen.moment.time}
+                        </span>
+                        <ArrowUp size={14} aria-hidden="true" />
+                        <span class="sr">{tidy(itemWhen.moment.title)}</span>
+                      </Link>
+                    )}
+                    <h3 class="who__item-title">{tidy(item.title)}</h3>
+                  </div>
                   <p class="who__item-text">{tidy(item.text)}</p>
                   {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
                 </li>
@@ -2717,16 +2719,16 @@ const year = new Date().getFullYear();
   .step :global(.step__art) {
     margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
   }
-  /* Telefon i tablet: obraz dochodzi do prawej krawędzi ekranu — ucięcie dachu leży na krawędzi, a nie w pół papieru. */
-  @media (width < 900px) {
-    .step :global(.step__art) {
-      width: calc(100% + 18px);
-      max-width: none;
-    }
+  /* Obraz dochodzi do prawej krawędzi ekranu na każdej szerokości — ucięcie dachu leży na krawędzi, a nie w pół
+     papieru; od 900 px wychodzi poza kolumnę kroków jak zrzut 1:1 (sekcja dnia przycina nadmiar). */
+  .step :global(.step__art) {
+    --pad: 18px;
+    width: calc(100% + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad)));
+    max-width: none;
   }
-  @media (640px <= width < 900px) {
+  @media (width >= 640px) {
     .step :global(.step__art) {
-      width: calc(100% + 24px);
+      --pad: 24px;
     }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
@@ -3787,25 +3789,22 @@ const year = new Date().getFullYear();
        w dwóch wierszach zaczyna się na tej samej linii co pozostałe dwa. */
     .who__item {
       display: grid;
-      grid-row: span 4;
+      grid-row: span 3;
       grid-template-rows: subgrid;
       align-content: start;
     }
-    /* Wiersze wspólne trzem kolumnom: godzina, tytuł, tekst, wezwanie — odbiorca bez godziny (pensjonariusz)
-       zostawia pierwszy wiersz pusty, a jego tytuł stoi na linii pozostałych. */
-    .who__item > :global(.who__when) {
+    /* Wiersze wspólne trzem kolumnom: nagłówek, tekst, wezwanie. Nagłówek (godzina nad tytułem) stoi na dole
+       swojego wiersza jako całość: godzina jest zawsze tuż nad własnym tytułem, zapas wysokości leży między
+       górną linią a godziną, a teksty dalej zaczynają się na jednej linii. */
+    .who__head {
       grid-row: 1;
-      justify-self: start;
-    }
-    .who__item-title {
-      grid-row: 2;
       align-self: end;
     }
     .who__item-text {
-      grid-row: 3;
+      grid-row: 2;
     }
     .who__item > :global(.ulink) {
-      grid-row: 4;
+      grid-row: 3;
       justify-self: start;
       align-self: start;
     }
