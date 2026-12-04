@@ -29,6 +29,7 @@ const items = moments.map((moment) => {
     moment,
     id: when.id,
     face: when.face,
+    hour,
     timed: when.timed,
     day: when.day,
     night: hour !== null && hour >= 18,
@@ -60,6 +61,7 @@ const lastNight = items.findLastIndex((item) => item.night);
           item.peak && "dl__m--peak",
           index === firstNight && "dl__m--dusk",
           lastNight >= 0 && index === lastNight + 1 && "dl__m--dawn",
+          lastNight >= 0 && index === lastNight + 1 && item.hour !== null && item.hour <= 8 && "dl__m--sunrise",
         ]}
       >
         <div class="container-page">
@@ -188,8 +190,10 @@ const lastNight = items.findLastIndex((item) => item.night);
     background: linear-gradient(to top, var(--glow), transparent);
     pointer-events: none;
   }
-  /* Świt: łuna u góry pierwszego porannego momentu; tekst pomocniczy na niej jest ciemniejszy. */
-  .dl__m--dawn {
+  /* Świt: łuna u góry pierwszego porannego momentu, gdy jest nim ranek (do 8:00); tekst pomocniczy na niej jest
+     ciemniejszy. Gdy po nocy przychodzi od razu 10:15 (strona jeźdźca), słońce stoi wysoko: bez łuny, jak bez ciepła
+     w szczycie stajni o tej godzinie. */
+  .dl__m--sunrise {
     --soft: color-mix(in oklab, var(--muted) 55%, var(--fg));
     background: linear-gradient(to bottom, var(--glow), transparent 9rem);
   }
@@ -353,10 +357,11 @@ const lastNight = items.findLastIndex((item) => item.night);
       grid-column: 1 / span 5;
     }
     /* Godzina i spis momentów zostają przy swoim ekranie i obrazie, dopóki ich moment jest na ekranie — nieruchoma
-       wersja przyklejonego zegara strony głównej (pod paskiem i wierszem spisu treści). */
+       wersja przyklejonego zegara strony głównej, na tej samej wysokości (rząd spisu treści chowa się nad linią
+       dnia). */
     .dl__m:not(.dl__m--peak) .dl__side {
       position: sticky;
-      top: calc(var(--nav-h) + 4.5rem);
+      top: calc(var(--nav-h) + 3rem);
     }
     .dl__body {
       grid-column: 6 / -1;

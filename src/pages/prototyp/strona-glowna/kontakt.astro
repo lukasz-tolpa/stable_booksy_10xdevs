@@ -1,7 +1,7 @@
 ---
 // PROTOTYP — do wyrzucenia. Kontakt: e-mail, telefon i firma operatora w nagłówku, pod nimi odpowiedzi na częste
 // pytania. Teksty: `./_subpages/help.ts`.
-import { ArrowRight, Building2, Mail, Phone, Plus } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import DShell from "./_DShell.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
@@ -45,19 +45,19 @@ const { data } = CONTACT;
     <ul class="tiles">
       <li class="tile">
         <p class="label">
-          <Mail size={16} aria-hidden="true" />{" "}{data.email.label}
+          {data.email.label}
         </p>
         <p class="tile__value"><a href={`mailto:${data.email.value}`}>{tidy(data.email.value)}</a></p>
       </li>
       <li class="tile">
         <p class="label">
-          <Phone size={16} aria-hidden="true" />{" "}{data.phone.label}
+          {data.phone.label}
         </p>
         <p class="tile__value"><a href={data.phone.href}>{data.phone.value}</a></p>
       </li>
       <li class="tile">
         <p class="label">
-          <Building2 size={16} aria-hidden="true" />{" "}{data.company.label}
+          {data.company.label}
         </p>
         <p class="tile__value">{data.company.value}</p>
         <p class="tile__note">
