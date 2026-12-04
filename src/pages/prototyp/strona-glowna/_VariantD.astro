@@ -2226,6 +2226,18 @@ const year = new Date().getFullYear();
       max-width: none;
       margin-top: auto;
     }
+    /* Na wysokim ekranie okno pokazuje więcej wierszy grafiku (do 15:00), zamiast zostawiać pusty pas nocy między
+       godziną a oknem; kadr rośnie w górę od dolnej krawędzi pola, najwyżej do końca zrzutu. */
+    .hero__preview :global(.hero__window.pshot .pshot__view) {
+      max-height: clamp(100cqw * 0.415, min(100svh - var(--nav-h), 62rem) - 30rem, 100cqw * 0.56);
+    }
+    /* Do 1279 px z okna widać 342–494 px: okno maleje razem z polem tak, że na ekranie zawsze mieści się godzina
+       i cała kolumna instruktorki z licznikami miejsc (ok. 490 px kadru) — tabela nie urywa się w pół licznika. */
+    @media (width < 1280px) {
+      .hero__preview :global(.hero__window) {
+        width: min(55.125rem, calc(180% + 2.7rem));
+      }
+    }
     /* Pierwszy kadr dnia: godzina w skali zegara sceny, który przejmuje ją po pierwszym przewinięciu. */
     .hero__frame--window .stamp__face {
       font-size: var(--fs-face);
