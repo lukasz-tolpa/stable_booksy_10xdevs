@@ -734,6 +734,26 @@ export const FAQ = {
   ] satisfies FaqItem[],
 } as const;
 
+// ── Ilustracje ───────────────────────────────────────────────────────────────
+
+/** Ilustracja w `public/prototyp/ilustracje/` (`<name>-<szerokość>.avif|webp`); wymiary największego pliku. */
+export interface Art {
+  name: string;
+  widths: readonly number[];
+  width: number;
+  height: number;
+}
+
+/** Ilustracje (płaskie, w palecie strony, bez tekstu). Dekoracyjne: stoją obok tekstu, który mówi to samo. */
+export const ART = {
+  /** Stajnia nocą — zamknięcie każdej strony, stoi na linii stopki. */
+  night: { name: "stajnia-noc", widths: [800, 1600, 2400], width: 2400, height: 845 },
+  /** Ośrodek rano: prowadzenie konia ze stajni. */
+  stable: { name: "osrodek-rano", widths: [640, 1280], width: 1280, height: 956 },
+  /** Jeździec na ujeżdżalni. */
+  rider: { name: "jezdziec-ujezdzalnia", widths: [640, 1280], width: 1280, height: 956 },
+} as const satisfies Record<string, Art>;
+
 // ── Zamknięcie ───────────────────────────────────────────────────────────────
 
 export const CLOSING = {

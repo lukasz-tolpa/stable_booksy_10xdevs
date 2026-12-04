@@ -39,7 +39,9 @@ import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import Navbar from "./_Navbar.astro";
 import Shot from "./_Shot.astro";
+import Art from "./_Art.astro";
 import {
+  ART,
   AUDIENCES,
   CLOSING,
   CTA,
@@ -679,20 +681,24 @@ const year = new Date().getFullYear();
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
               )}
+              <Art art={ART.stable} sizes="(width >= 900px) 40vw, 100vw" class="who__art" />
             </div>
           )
         }
-        <ul class="who__rest">
-          {
-            otherAudiences.map((item) => (
-              <li id={item.id} class="who__item">
-                <h3 class="who__item-title">{tidy(item.title)}</h3>
-                <p class="who__item-text">{tidy(item.text)}</p>
-                {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
-              </li>
-            ))
-          }
-        </ul>
+        <div class="who__side">
+          <ul class="who__rest">
+            {
+              otherAudiences.map((item) => (
+                <li id={item.id} class="who__item">
+                  <h3 class="who__item-title">{tidy(item.title)}</h3>
+                  <p class="who__item-text">{tidy(item.text)}</p>
+                  {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
+                </li>
+              ))
+            }
+          </ul>
+          <Art art={ART.rider} sizes="(width >= 900px) 34vw, 100vw" class="who__art who__art--rider" />
+        </div>
       </div>
     </div>
   </section>
@@ -836,6 +842,7 @@ const year = new Date().getFullYear();
         </div>
       </div>
     </div>
+    <Art art={ART.night} sizes="(width >= 100rem) 100rem, 100vw" class="closing__art" />
   </section>
 </main>
 
@@ -2718,6 +2725,17 @@ const year = new Date().getFullYear();
     font-size: var(--fs-small);
     color: var(--muted);
   }
+  /* Ilustracje: ośrodek pod wezwaniem właściciela, jeździec pod listą pozostałych odbiorców. Tło ilustracji
+     to dokładnie papier strony, więc stoją bez ramki. */
+  .who :global(.who__art) {
+    display: block;
+    margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
+  }
+  .who :global(.who__art img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
 
   /* ── Cennik: liczba jest obrazem ──────────────────────────────────────── */
   .price {
@@ -2937,6 +2955,22 @@ const year = new Date().getFullYear();
   }
   .closing :global(.ulink) {
     color: var(--on-night);
+  }
+  /* Stajnia nocą zamyka stronę: stoi na linii stopki (zamknięcie nie ma już dolnego odstępu), a tło
+     ilustracji to pole nocy. Boki gasną w pole, żeby nie było widać krawędzi obrazu. */
+  .closing:has(:global(.closing__art)) {
+    padding-bottom: 0;
+  }
+  .closing :global(.closing__art) {
+    display: block;
+    max-width: 100rem;
+    margin: clamp(2.5rem, 1.5rem + 4vw, 5rem) auto 0;
+  }
+  .closing :global(.closing__art img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    mask-image: linear-gradient(to right, transparent, var(--fg) 4%, var(--fg) 96%, transparent);
   }
   .closing :global(a:focus-visible),
   .foot :global(a:focus-visible) {
@@ -3315,7 +3349,7 @@ const year = new Date().getFullYear();
     .who__lead {
       grid-column: 1 / span 6;
     }
-    .who__rest {
+    .who__side {
       grid-column: 8 / -1;
     }
 

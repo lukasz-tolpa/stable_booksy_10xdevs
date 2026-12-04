@@ -790,6 +790,21 @@ main.d .sec__label {
 .closing .ulink {
   color: var(--on-night);
 }
+/* Stajnia nocą zamyka stronę: stoi na linii stopki, tło ilustracji to pole nocy, boki gasną w pole. */
+.closing:has(.closing__art) {
+  padding-bottom: 0;
+}
+.closing__art {
+  display: block;
+  max-width: 100rem;
+  margin: clamp(2.5rem, 1.5rem + 4vw, 5rem) auto 0;
+}
+.closing__art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  mask-image: linear-gradient(to right, transparent, var(--fg) 4%, var(--fg) 96%, transparent);
+}
 .closing a:focus-visible,
 .foot a:focus-visible {
   outline-color: var(--accent-on-dark);

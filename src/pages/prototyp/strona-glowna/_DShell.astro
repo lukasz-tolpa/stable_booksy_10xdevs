@@ -11,11 +11,13 @@ import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { OG_IMAGE, jsonLd } from "@/lib/seo/home";
 import BrandSprite from "./_brand.svg";
+import Art from "./_Art.astro";
 import Fonts from "./_Fonts.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import Navbar from "./_Navbar.astro";
 import {
+  ART,
   CLOSING,
   CTA,
   FOOTER,
@@ -369,6 +371,7 @@ const hasVisual = Astro.slots.has("visual");
                 </div>
               </div>
             </div>
+            <Art art={ART.night} sizes="(width >= 100rem) 100rem, 100vw" class="closing__art" />
           </section>
         )
       }

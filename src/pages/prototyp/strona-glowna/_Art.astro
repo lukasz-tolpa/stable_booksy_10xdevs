@@ -1,0 +1,31 @@
+---
+// PROTOTYP — do wyrzucenia. Ilustracja strony (AVIF z zapasowym WebP w kilku szerokościach). Ilustracje są
+// dekoracją obok tekstu, który mówi to samo, więc `alt=""` — czytnik ekranu ich nie odczytuje.
+import type { Art } from "./_content";
+
+interface Props {
+  art: Art;
+  /** Atrybut `sizes`: szerokość ilustracji na ekranie. */
+  sizes: string;
+  class?: string;
+}
+
+const { art, sizes, class: className } = Astro.props;
+const path = (width: number, ext: string) => `/prototyp/ilustracje/${art.name}-${String(width)}.${ext}`;
+const set = (ext: string) => art.widths.map((width) => `${path(width, ext)} ${String(width)}w`).join(", ");
+const largest = art.widths[art.widths.length - 1] ?? art.width;
+---
+
+<picture class:list={[className]}>
+  <source type="image/avif" srcset={set("avif")} sizes={sizes} />
+  <img
+    src={path(largest, "webp")}
+    srcset={set("webp")}
+    sizes={sizes}
+    width={art.width}
+    height={art.height}
+    alt=""
+    loading="lazy"
+    decoding="async"
+  />
+</picture>
