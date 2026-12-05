@@ -1,62 +1,71 @@
 ---
-import { LOGO_PARTS, PRODUCT_NAME } from "@/lib/brand";
+import { PRODUCT_NAME } from "@/lib/brand";
+// Znak marki ze strony głównej: koń i napis „get on a .horse” z jednego arkusza (`_brand.svg`), te same kształty co
+// w pasku strony głównej i jej podstron. Kolory znaku ustawiają tokeny `--goh-*` niżej — koń w cynobrze marki, cień
+// w kolorze tekstu, napis w kolorze tekstu (nocą biel).
+import BrandSprite from "@/pages/prototyp/strona-glowna/_brand.svg";
+import { BRAND } from "@/pages/prototyp/strona-glowna/_subpages/shell";
 
 interface Props {
   /**
-   * Tło, na którym stoi logo: `light` — górny pasek, `dark` — ciemna zieleń stopki
-   * strony głównej. Rozmiar dziedziczy z miejsca użycia. DESIGN.md §4 „Logo”.
+   * Tło, na którym stoi logo: `light` — górny pasek, `dark` — ciemna zieleń. Rozmiar dziedziczy z miejsca użycia
+   * (`font-size`): koń ma 1,6 em wysokości, napis 1,2 em.
    */
   surface: "light" | "dark";
 }
 
 const { surface } = Astro.props;
+const suffix = surface === "light" ? "-light" : "";
 ---
 
-{
-  /* Logo to żywy tekst, ale dla czytnika ekranu jeden obrazek o nazwie produktu:
-     `role="img"` chowa rozbicie na wiersze i kolory, więc nazwa nie jest czytana
-     w kawałkach ani dwa razy. W linku (górny pasek) ta nazwa staje się nazwą linku. */
-}
+{/* Dla czytnika ekranu jeden obrazek o nazwie produktu; w linku (górny pasek) ta nazwa staje się nazwą linku. */}
 <span class:list={["logo", `logo--${surface}`]} role="img" aria-label={PRODUCT_NAME}>
-  <span class="logo__lead">{LOGO_PARTS.sentence}</span><span class="logo__tld">{LOGO_PARTS.tld}</span>
+  <svg class="logo__mark" viewBox={BRAND.mark} aria-hidden="true"><use href={`#goh-mark${suffix}`}></use></svg>
+  <svg class="logo__word" viewBox={BRAND.word} aria-hidden="true"><use href={`#goh-word${suffix}`}></use></svg>
+  <BrandSprite class="logo__sprite" width="0" height="0" aria-hidden="true" />
 </span>
 
 <style>
-  /* Dwa wiersze: „get on a” (0,55 wysokości) nad „.horse”. */
   .logo {
-    display: inline-grid;
-    justify-items: start;
-    gap: 0.03em;
-    font-family: var(--font-display);
-    font-weight: 800;
-    line-height: 1;
-    white-space: nowrap;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    line-height: 0;
+    --goh-body: var(--brand);
+    --goh-ink: var(--fg);
+    --goh-hi: var(--bg);
+    --goh-word: var(--fg);
+    --goh-body-night: var(--brand);
+    --goh-ink-night: var(--fg);
+    --goh-hi-night: var(--color-primary-foreground);
+    --goh-word-night: var(--color-primary-foreground);
   }
-  .logo__lead {
-    font-size: 0.55em;
-    /* Naturalna interlinia kroju, jak w koncepcji (wariant B) — przy `1`
-       „.horse” podjeżdża pod „get on a”. */
-    line-height: normal;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    word-spacing: 0.18em;
+  .logo__mark {
+    flex: none;
+    height: 1.6em;
+    width: auto;
+    aspect-ratio: 565 / 364;
   }
-  .logo__tld {
-    line-height: 0.95;
-    letter-spacing: -0.05em;
+  .logo__word {
+    flex: none;
+    height: 1.2em;
+    width: auto;
+    aspect-ratio: 617 / 255;
   }
-
-  .logo--light {
-    color: var(--primary-strong);
+  /* Arkusz kształtów: w dokumencie, ale bez miejsca w układzie (gradienty grzywy liczą kolory z tokenów wyżej). */
+  .logo__sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
   }
-  .logo--light .logo__tld {
-    color: var(--accent);
-  }
-
-  .logo--dark {
-    color: var(--color-primary-foreground);
-  }
-  .logo--dark .logo__tld {
-    color: var(--accent-on-dark);
+  @media (width < 640px) {
+    .logo__mark {
+      height: 1.25em;
+    }
+    .logo__word {
+      height: 0.95em;
+    }
   }
 </style>

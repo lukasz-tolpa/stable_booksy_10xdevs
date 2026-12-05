@@ -36,10 +36,12 @@ export const subpageFor = (href: string): string | null => (SUBPAGES[href] ? hre
 /** Czy adres to podstrona pod docelowym adresem (`/kontakt`…), a nie jej kopia pod trasą prototypu. */
 export const onPublicSubpage = (url: URL): boolean => Boolean(SUBPAGES[path(url)]);
 
-/** Czy to podstrona prototypu (a nie strona główna z wariantami ani jej trasa wariantu D). */
+/** Czy to podstrona wariantu D, a nie strona główna (`/`, jej trasa wariantu D) ani przełącznik wariantów: podstrony
+    prototypu, podstrony pod docelowymi adresami, a także strony spoza tej mapy w ramie D — 404 pod dowolnym
+    nieznanym adresem i strony konta (logowanie, rejestracja). */
 export const onSubpage = (url: URL): boolean => {
   const current = path(url);
-  return (current.startsWith(`${PROTO_BASE}/`) && current !== D_HOME_ROUTE) || Boolean(SUBPAGES[current]);
+  return current !== "" && current !== PROTO_BASE && current !== D_HOME_ROUTE;
 };
 
 /** Czy linki do planowanych stron mają prowadzić do podstron prototypu: wariant D i jego podstrony. */

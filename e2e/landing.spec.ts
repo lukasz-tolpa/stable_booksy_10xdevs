@@ -238,7 +238,7 @@ test("roboty widzą tylko publiczną część strony", async ({ page, request })
     const response = await page.goto("/nie-ma-takiej-strony");
     expect(response?.status()).toBe(404);
     await expect(robotsMeta).toHaveAttribute("content", "noindex, follow");
-    await expect(page.getByRole("heading", { level: 1, name: "Nie ma takiej strony", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Nie ma takiej strony.", exact: true })).toBeVisible();
   });
 });
 
