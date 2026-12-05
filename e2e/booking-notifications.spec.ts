@@ -43,8 +43,20 @@ async function openNotifications(page: Page) {
   await expect(bell(page)).toHaveAccessibleName("Powiadomienia");
 }
 
+/** Lista nazywa się „Powiadomienia” u każdej roli; jeździec ma ich dwie („Nowe” nad „Wcześniej”), pierwsza pozycja jest najnowsza. */
 function newestNotification(page: Page) {
   return page.getByRole("list", { name: "Powiadomienia", exact: true }).getByRole("listitem").first();
+}
+
+/**
+ * Nowe powiadomienia jeźdźca: stoją osobno w grupie „Nowe”, bez znacznika „nowe” przy każdym
+ * (ośrodek i instruktor mają jedną listę ze znacznikiem).
+ */
+function riderNewNotifications(page: Page) {
+  return page
+    .getByRole("region", { name: "Nowe", exact: true })
+    .getByRole("list", { name: "Powiadomienia", exact: true })
+    .getByRole("listitem");
 }
 
 test("zapis i przyjęcie zapisu powiadamiają ośrodek i jeźdźca", async ({ page, browser }) => {
@@ -94,7 +106,9 @@ test("zapis i przyjęcie zapisu powiadamiają ośrodek i jeźdźca", async ({ pa
       await expect(item).toContainText("Ośrodek przyjął Twój zapis");
       await expect(item).toContainText(STABLE_NAME);
       await expect(item).toContainText(`${String(HOUR)}:00`);
-      await expect(item.getByText("nowe", { exact: true })).toBeVisible();
+      // Nowe jest dokładnie to jedno (dzwonek pokazał 1) — i to ono stoi na górze listy.
+      await expect(riderNewNotifications(page)).toHaveCount(1);
+      await expect(riderNewNotifications(page)).toContainText("Ośrodek przyjął Twój zapis");
 
       await item.getByRole("link").click();
       await page.waitForURL(/\/jezdziec\/zapisy$/);

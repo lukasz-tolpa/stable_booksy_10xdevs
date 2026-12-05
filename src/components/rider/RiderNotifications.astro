@@ -2,6 +2,8 @@
 // „Powiadomienia” jeźdźca (`/powiadomienia`, #129) w ramie przestrzeni jeźdźca: nagłówek jak w innych sekcjach, potem karty jak na „Moich zapisach”. Nowe (nowsze od poprzedniego wejścia) stoją
 // osobno na górze na białej karcie, przeczytane niżej na szarej — tak jak nadchodzące i historia zapisów. Ikona
 // w kółku mówi rodzaj od razu: przyjęty, odrzucony, odwołany przez ośrodek, wygasły. Cała karta prowadzi do zapisu.
+// Każda lista nazywa się „Powiadomienia”, tak jak u pozostałych ról (`powiadomienia.astro`) — po tej nazwie
+// znajduje ją czytnik ekranu i scenariusz e2e; grupę z nagłówkiem („Nowe”, „Wcześniej”) nazywa jej tytuł.
 import { Bell, CalendarX2, ChevronRight, CircleCheck, CircleX, Hourglass, type LucideIcon } from "lucide-react";
 import { formatClockHour, formatDateTime, formatLongDate } from "@/lib/format";
 import type { NotificationItem, NotificationKind } from "@/lib/notifications/notifications";
@@ -70,14 +72,14 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
       groups
         .filter((group) => group.items.length > 0)
         .map((group) => (
-          <section class="group" aria-label={group.title ?? "Powiadomienia"}>
+          <section class="group" aria-label={group.title}>
             {group.title && (
               <h2 class="group__title">
                 {group.title}
                 <span class="rider-seg__n">({group.items.length})</span>
               </h2>
             )}
-            <ul class="cards">
+            <ul class="cards" aria-label="Powiadomienia">
               {group.items.map((item) => {
                 const kind = KIND[item.kind];
                 const Icon = kind.icon;
