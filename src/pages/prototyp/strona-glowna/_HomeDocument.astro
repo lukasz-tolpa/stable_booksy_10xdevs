@@ -56,6 +56,12 @@ const structuredData = homeStructuredData(site);
     <!-- Menu mobilne zwija się dopiero, gdy działa JavaScript; bez niego jest rozwinięte (`_Navbar.astro`). -->
     <script is:inline>
       document.documentElement.classList.add("js");
+      // `--vw`: szerokość okna bez paska przewijania (`100vw` go wlicza) — ramki zrzutów i obrazy kończą się na
+      // widocznej krawędzi ekranu. Obserwator łapie też pojawienie się paska, gdy strona urośnie.
+      if ("ResizeObserver" in window) {
+        const page = document.documentElement;
+        new ResizeObserver(() => page.style.setProperty("--vw", `${String(page.clientWidth)}px`)).observe(page);
+      }
     </script>
     <link rel="icon" type="image/png" href="/favicon.png" sizes="32x32" />
     <link rel="icon" type="image/png" href="/icon-512.png" sizes="512x512" />

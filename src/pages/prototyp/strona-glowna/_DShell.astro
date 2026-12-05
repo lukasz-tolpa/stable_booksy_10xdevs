@@ -186,6 +186,12 @@ const hasVisual = Astro.slots.has("visual");
       document.documentElement.classList.add("js");
       // Strona otwiera się u góry: pasek bez tła od pierwszej klatki (skrypt na końcu strony to potwierdza).
       document.documentElement.setAttribute("data-top", "");
+      // `--vw`: szerokość okna bez paska przewijania (`100vw` go wlicza) — ramki zrzutów i obrazy kończą się na
+      // widocznej krawędzi ekranu. Obserwator łapie też pojawienie się paska, gdy strona urośnie.
+      if ("ResizeObserver" in window) {
+        const page = document.documentElement;
+        new ResizeObserver(() => page.style.setProperty("--vw", `${String(page.clientWidth)}px`)).observe(page);
+      }
     </script>
     {
       hasActions && (
@@ -518,7 +524,8 @@ const hasVisual = Astro.slots.has("visual");
         const root = document.documentElement;
         const cta = document.querySelector(".ph__actions [data-cta='primary']");
         const peak = document.querySelector(".dl__m--peak");
-        // Pola nocy (zamknięcie, stopka, pas 404): gdy któreś sięga dolnej krawędzi paska, pasek jest nocny.
+        // Pola nocy (nocne momenty linii dnia, zamknięcie, stopka, pas 404): gdy któreś sięga dolnej krawędzi paska,
+        // pasek jest nocny — jak na stronie głównej; pas nocy pod jasnym paskiem czytał się jak gruba linia (runda 48).
         const zones = [...document.querySelectorAll("[data-zone='night']")];
         // Pozostałe główne wezwania w treści (przy sekcjach, w zamknięciu) — wezwanie z nagłówka ma `data-hero`.
         const pageCtas = [...document.querySelectorAll("main [data-cta='primary']")].filter((el) => el !== cta);
@@ -843,7 +850,9 @@ const hasVisual = Astro.slots.has("visual");
   .toc__title {
     margin: 0;
   }
-  /* Spis treści stoi na liniach jak lista godzin przy zegarze: numer w kroju zegara i nazwa sekcji. */
+  /* Spis treści stoi na liniach jak lista godzin przy zegarze: numer w kroju zegara i nazwa sekcji. Wiersze 44 px
+     i nazwy w stopniu małego tekstu — jak spis Regulaminu i Polityki: każdy numerowany spis to ten sam przedmiot
+     (wcześniej 47 px i 18 px, runda 48). */
   .toc__list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -861,8 +870,9 @@ const hasVisual = Astro.slots.has("visual");
     padding: 0.7rem 0;
     border-top: 1px solid var(--border-2);
     color: var(--fg);
+    font-size: var(--fs-small);
     font-weight: 600;
-    line-height: 1.3;
+    line-height: 1.35;
     text-decoration: none;
     transition:
       border-color var(--dur-fast),
