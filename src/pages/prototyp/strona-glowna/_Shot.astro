@@ -23,7 +23,7 @@ interface Props {
   /** Pierwszy ekran strony: bez `loading="lazy"`, z wysokim priorytetem pobierania. */
   eager?: boolean;
   /** Zrzut prowadzi do wiersza „Funkcje”, który opisuje ten ekran: `label` stoi pod zrzutem jako widoczny link
-      (strzałka ↓ na tej samej stronie, ↗ na innej), a cały zrzut jest tym samym linkiem dla myszy. */
+      (strzałka ↓ na tej samej stronie, ↗ na innej). Sam zrzut nie jest linkiem. */
   href?: string;
   label?: string;
   class?: string;
@@ -120,13 +120,6 @@ const crops = [
         decoding="async"
       />
     </picture>
-    {
-      href !== undefined && (
-        <a href={href} class="pshot__link" tabindex="-1" aria-hidden="true">
-          <span class="pshot__hide">{label}</span>
-        </a>
-      )
-    }
   </div>
 </figure>
 {
@@ -192,37 +185,13 @@ const crops = [
     width: 100%;
     height: auto;
   }
-  /* Zrzut, który wygląda jak żywy ekran, jest klikalny (runda 43 — karty godziny pokazywały „Odwołaj” i listę koni,
-     a nic się nie klikało), ale cel nie może być zagadką: stoi pod zrzutem jako podpis-link w kroju godzin („FUNKCJA:
-     ZAPISY ONLINE ↓”), w tej samej formie co godziny przy wierszach funkcji, które linkują z powrotem. Klawiatura
-     i czytnik ekranu dostają tylko podpis; zrzut jest tym samym linkiem dla myszy, a najechanie go zaznacza: ramka
-     ciemnieje, podkreślenie podpisu grubieje (runda 44). */
-  .pshot__view {
-    position: relative;
-  }
-  .pshot__link {
-    position: absolute;
-    inset: 0;
-  }
-  .pshot__hide {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .pshot:has(.pshot__link:hover),
+  /* Zrzut nie jest linkiem: narysowane „Odwołaj”, „Zapisz konia” czy „− 1 +” wyglądają jak przyciski, a kliknięcie
+     w nie przewijało stronę kilka ekranów niżej, do wiersza funkcji (na dotyku zdjęte w rundzie 46, myszą w rundzie 49).
+     Celem jest sam podpis pod zrzutem w kroju godzin („FUNKCJA: ZAPISY ONLINE ↓”), w tej samej formie co godziny przy
+     wierszach funkcji, które linkują z powrotem; najechanie podpisu zaznacza też zrzut: ramka ciemnieje, a podkreślenie
+     grubieje (runda 44). */
   .pshot:has(+ .pshot__to .pshot__to-link:hover) {
     border-color: currentColor;
-  }
-  /* Na dotyku zrzut nie jest linkiem: narysowane „Odwołaj” czy „Zapisz konia” wyglądają jak przyciski, a stuknięcie
-     w nie przewijało stronę do wiersza funkcji. Celem dotyku jest sam podpis pod zrzutem (44 px) — jak w nagłówkach
-     podstron, gdzie na dotyku linkują tylko godzina i podpis (runda 46). */
-  @media (hover: none) {
-    .pshot__link {
-      display: none;
-    }
   }
   .pshot__to {
     display: flex;
@@ -248,8 +217,7 @@ const crops = [
     text-underline-offset: 0.3em;
     text-decoration-color: currentColor;
   }
-  .pshot__to-link:hover .pshot__to-text,
-  .pshot:has(.pshot__link:hover) + .pshot__to .pshot__to-text {
+  .pshot__to-link:hover .pshot__to-text {
     text-decoration-thickness: 2px;
   }
   /* Zrzut w całości stoi bez ramki: margines aplikacji wokół karty (17 z 390 px) chowa się za lewą krawędzią

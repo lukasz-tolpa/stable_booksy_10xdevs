@@ -1217,6 +1217,15 @@ main.d .sec__label {
   .faq__list {
     grid-column: 8 / -1;
   }
+  /* Kontakt: nagłówek i pytania od piątej kolumny, na linii telefonu z kafli nad nimi, a odpowiedzi w mierze tekstu
+     dokumentów — kafle i pytania dzielą linie 1, 5 i 9, zamiast pięciu lewych krawędzi na jednym ekranie (runda 49). */
+  .faq--doc.faq .faq__head,
+  .faq--doc .faq__list {
+    grid-column: 5 / -1;
+  }
+  .faq--doc .faq__a {
+    max-width: 33em;
+  }
 
   .closing__row {
     align-items: first baseline;
