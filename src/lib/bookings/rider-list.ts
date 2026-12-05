@@ -1,3 +1,4 @@
+import { RIDER_BOOKINGS_ROUTE } from "@/lib/auth/roles";
 import type { RiderBooking } from "@/lib/bookings/queries";
 import { slotEndedAt } from "@/lib/bookings/rides";
 import { hasSlotStarted, unknownInstructorName } from "@/lib/bookings/slots";
@@ -57,6 +58,23 @@ export interface RiderBookingSections {
   upcoming: RiderBookingRow[];
   /** Minione i odwołane — sortowane malejąco (najnowsze na górze). */
   history: RiderBookingRow[];
+}
+
+/** Parametr adresu „Moich zapisów” ze wskazanym zapisem — strona otwiera listę, na której ten zapis stoi. */
+export const RIDER_BOOKING_PARAM = "zapis";
+
+/** Kotwica karty zapisu na „Moich zapisach” — przeglądarka przewija do niej po wejściu z adresu `riderBookingHref`. */
+export function riderBookingAnchor(bookingId: number): string {
+  return `zapis-${String(bookingId)}`;
+}
+
+/**
+ * Adres „Moich zapisów” prowadzący do zapisu `bookingId` (#166): parametr wybiera listę („Nadchodzące” albo
+ * „Historia” — rozstrzyga strona, bo tylko ona zna bieżący stan zapisu), kotwica przewija do jego karty.
+ */
+export function riderBookingHref(bookingId: number): string {
+  const query = new URLSearchParams({ [RIDER_BOOKING_PARAM]: String(bookingId) }).toString();
+  return `${RIDER_BOOKINGS_ROUTE}?${query}#${riderBookingAnchor(bookingId)}`;
 }
 
 /** Przed przydziałem konia — żeby brak konia nie wyglądał na błąd (US 52). */
@@ -138,4 +156,22 @@ export function splitRiderBookings(bookings: RiderBooking[], now: Date = new Dat
   history.sort((a, b) => byDayHourAsc(b, a));
 
   return { upcoming, history };
+}
+
+/** Zapis wskazany w adresie „Moich zapisów” i lista, na której stoi. */
+export interface RiderBookingFocus {
+  id: number;
+  section: keyof RiderBookingSections;
+}
+
+/**
+ * Zapis wskazany parametrem `RIDER_BOOKING_PARAM` (wartość `param`) — strona otwiera listę, na której stoi, żeby
+ * wejście z powiadomienia trafiało na zapis także wtedy, gdy jest w historii. `null` — adres nie wskazuje zapisu
+ * z listy konta (brak parametru, nie numer, cudzy albo usunięty zapis): strona otwiera się jak zwykle.
+ */
+export function focusedRiderBooking(sections: RiderBookingSections, param: string | null): RiderBookingFocus | null {
+  if (param === null || !/^\d+$/.test(param)) return null;
+  const id = Number(param);
+  const section = (["upcoming", "history"] as const).find((key) => sections[key].some((row) => row.id === id));
+  return section ? { id, section } : null;
 }
