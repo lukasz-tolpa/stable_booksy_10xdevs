@@ -408,8 +408,9 @@ html:not(.js):where(:has(main.d)) .pnav {
     padding: 0;
   }
 }
-@media (width < 372px) {
-  /* Wąski telefon: wezwanie zostaje w pasku, tylko ciaśniejsze. */
+@media (width < 390px) {
+  /* Wąski telefon: wezwanie zostaje w pasku, tylko ciaśniejsze. Próg 390 px, bo znak ze słowem (114 px), zwykłe
+     wezwanie i menu potrzebują całych 390 px — przy 375 px menu spadało do drugiego wiersza (runda 53). */
   :where(html:has(main.d)) .pnav.pnav--cta-bar .pnav__cta.pnav__cta.pnav__cta {
     display: inline-flex;
     padding-inline: 0.6rem;
@@ -1240,17 +1241,23 @@ main.d .sec__label {
   max-width: 100%;
 }
 @media (width < 640px) {
+  /* Na telefonie znak w pasku ma jeden rozmiar i kształt w każdym stanie — koń z napisem także obok
+     przycisku rejestracji, więc logo nie zmienia się przy przewijaniu, a nazwa produktu stoi w pasku każdej podstrony
+     (runda 53). Dopiero poniżej 360 px, gdzie znak z napisem i przycisk się nie mieszczą, zostaje sam koń. */
   .brand--mark {
-    height: 2.75rem;
+    height: 2rem;
   }
   .brand--word {
-    height: 2.125rem;
+    height: 1.5rem;
   }
-  /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń — także w otwartym menu, które przywraca
-     wezwanie do paska. */
-  html:not([data-hero]):not([data-cta-near]) .pnav .brand--word,
-  .pnav[data-open] .brand--word {
-    display: none;
+  :where(html:has(main.d)) .pnav .pnav__brand {
+    gap: 0.375rem;
+  }
+  @media (width < 360px) {
+    html:not([data-hero]):not([data-cta-near]) .pnav .brand--word,
+    .pnav[data-open] .brand--word {
+      display: none;
+    }
   }
   /* Nad hero w pasku stoi pełny znak, a wezwanie jest w hero; otwarte menu przywraca wezwanie do paska. */
   html[data-hero] .pnav.pnav--cta-bar:not([data-open]) .pnav__cta.pnav__cta.pnav__cta {
@@ -1561,6 +1568,45 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
 .prose ul,
 .prose ol {
   margin: 1rem 0 0;
+}
+/* Poradnik: pod tytułem funkcji, której ekran pojawia się w dniu na stronie głównej, stoi godzina tego momentu —
+   podpis dnia i godzina, link do momentu w scenie dnia, jak godziny wierszy funkcji (runda 53). */
+.prose .doc__when {
+  margin-top: 0.5rem;
+}
+.prose .doc__when a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+.prose .doc__when svg {
+  align-self: center;
+}
+.doc__day {
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  font-weight: 400;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.doc__clock {
+  font-variant-numeric: tabular-nums;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.doc__clock::first-letter {
+  text-transform: uppercase;
+}
+.prose .doc__when a:hover {
+  color: var(--primary-strong);
+}
+.prose .doc__when a:hover .doc__clock {
+  text-decoration-thickness: 2px;
 }
 .prose ul,
 .prose ol {

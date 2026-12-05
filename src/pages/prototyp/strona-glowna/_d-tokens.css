@@ -7,6 +7,9 @@
    i do nieba o zmierzchu i świcie. Na `:root`, bo noc przejmuje też wspólny pasek nawigacji. */
 :root:has(main.d) {
   --night: color-mix(in oklab, var(--primary-strong) 82%, var(--fg));
+  /* Łuna zmierzchu i świtu na granicy papieru i nocy (scena dnia na stronie głównej i na stronach odbiorców). Tylko tam:
+     na samej nocy, bez papieru pod spodem, terakota miesza się z zielenią w oliwkowy nalot (hero, runda 53). */
+  --glow: color-mix(in oklab, var(--accent-on-dark) 58%, var(--bg));
   --on-night: var(--color-primary-foreground);
   --on-night-muted: color-mix(in oklab, var(--color-primary-foreground) 76%, var(--primary));
   /* Znak marki: cynober to token --brand (kolor z logo), a neutralne role biorą barwy strony — cień konia

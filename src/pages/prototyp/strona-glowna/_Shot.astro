@@ -185,6 +185,13 @@ const crops = [
     width: 100%;
     height: auto;
   }
+  /* Zrzut nie reaguje na wskaźnik: bez przeciągania, zaznaczenia i menu długiego przytrzymania, więc narysowane
+     „Odwołaj” czy „Zapisz konia” nie dostają stanu wciśnięcia ani zaznaczenia jak żywy przycisk (runda 53). Opis
+     zrzutu (alt) zostaje dla czytników ekranu. */
+  .pshot img {
+    pointer-events: none;
+    user-select: none;
+  }
   /* Zrzut nie jest linkiem: narysowane „Odwołaj”, „Zapisz konia” czy „− 1 +” wyglądają jak przyciski, a kliknięcie
      w nie przewijało stronę kilka ekranów niżej, do wiersza funkcji (na dotyku zdjęte w rundzie 46, myszą w rundzie 49).
      Celem jest sam podpis pod zrzutem w kroju godzin („FUNKCJA: ZAPISY ONLINE ↓”), w tej samej formie co godziny przy
