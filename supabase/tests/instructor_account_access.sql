@@ -7,7 +7,9 @@
 --   * imie i nazwisko jezdzca oraz przydzielonego konia czyta przez
 --     public.get_my_slot_bookings - ograniczona do jego slotow, bez poluzowania RLS na profiles;
 --     imie jezdzca widzi wylacznie instruktor slotu i wlasciciel,
---   * instruktor niczego w osrodku nie zmienia (odmowa albo 0 wierszy) i nie zapisuje sie na jazde,
+--   * instruktor niczego w osrodku nie zmienia (odmowa albo 0 wierszy) i nie zapisuje sie na jazde: na slot
+--     swojego instruktora nie zapisuje sie zadne konto (SB087, #165), a na cudzy - konto rodzaju instructor
+--     (brama roli, 42501),
 --   * dezaktywacja instruktora przez wlasciciela odcina mu odczyt (kontekst private.current_instructor_id()
 --     pusty), a ponowna aktywacja go przywraca (#73),
 --   * jezdziec i wlasciciel czytaja jak dotad - poza powiazaniem instruktora z kontem
@@ -35,16 +37,20 @@ declare
   v_stable bigint;
   v_stable_b bigint;
   v_day bigint;
+  v_day_b bigint;
   v_joanna bigint;
   v_karol bigint;
+  v_tomasz bigint;
   v_bella bigint;
   v_kasztan bigint;
 begin
   select id into v_stable from public.stables where name = 'Stadnina Pod Dębem';
   select id into v_stable_b from public.stables where name = 'Stajnia Nad Rzeką';
   select id into v_day from public.schedule_days where stable_id = v_stable and day = current_date + 1;
+  select id into v_day_b from public.schedule_days where stable_id = v_stable_b and day = current_date + 1;
   select id into v_joanna from public.instructors where stable_id = v_stable and name = 'Joanna Wrona';
   select id into v_karol from public.instructors where stable_id = v_stable and name = 'Karol Jasny';
+  select id into v_tomasz from public.instructors where stable_id = v_stable_b and name = 'Tomasz Lis';
   select id into v_bella from public.horses where stable_id = v_stable and name = 'Bella';
   select id into v_kasztan from public.horses where stable_id = v_stable and name = 'Kasztan';
   if v_day is null or not exists (
@@ -68,8 +74,10 @@ begin
   perform set_config('app.stable_a', v_stable::text, true);
   perform set_config('app.stable_b', v_stable_b::text, true);
   perform set_config('app.day_a', v_day::text, true);
+  perform set_config('app.day_b', v_day_b::text, true);
   perform set_config('app.joanna', v_joanna::text, true);
   perform set_config('app.karol', v_karol::text, true);
+  perform set_config('app.tomasz', v_tomasz::text, true);
   perform set_config('app.bella', v_bella::text, true);
   perform set_config('app.kasztan', v_kasztan::text, true);
 end;
@@ -279,10 +287,22 @@ begin
   end if;
   raise notice 'PASS: zmiana danych osrodka dotknela 0 wierszy';
 
-  -- Wolny slot (Joanna o 12), zeby jedyna odmowa byla brama roli, a nie wyzwalacz miejsc.
+  -- Slot swojego instruktora (Joanna o 12, wolny): zakaz wlasnego slotu (#165) odpowiada przed brama roli,
+  -- bo wyzwalacze BEFORE INSERT odpalaja przed sprawdzeniem polityki RLS.
   begin
     insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id)
     values (v_day_a, v_joanna, 12, '99999999-9999-9999-9999-999999999999');
+    raise exception 'FAIL: konto instruktora zapisalo sie na swoj slot';
+  exception when sqlstate 'SB087' then
+    raise notice 'PASS: konto instruktora nie zapisuje sie na swoj slot (SB087)';
+  end;
+
+  -- Cudzy, wolny slot (Tomasz Lis o 11, Stajnia Nad Rzeką), zeby jedyna odmowa byla brama roli, a nie zakaz
+  -- wlasnego slotu ani wyzwalacz miejsc.
+  begin
+    insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id)
+    values (current_setting('app.day_b')::bigint, current_setting('app.tomasz')::bigint, 11,
+            '99999999-9999-9999-9999-999999999999');
     raise exception 'FAIL: konto instruktora zapisalo sie na jazde';
   exception when insufficient_privilege then
     raise notice 'PASS: konto instruktora nie zapisuje sie na jazde (42501)';

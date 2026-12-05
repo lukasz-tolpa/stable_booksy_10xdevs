@@ -7,6 +7,7 @@ import {
   NO_SEATS_LEFT,
   NOT_A_BOARDER_ON_TRAINING_SLOT,
   NOT_MY_BOARDING_HORSE,
+  OWN_SLOT,
   SCHEDULE_CHANGED,
   SLOT_STARTED,
   TRAINING_HORSE_NOT_CHOSEN,
@@ -84,10 +85,10 @@ describe("bookingErrorMessage", () => {
     },
   );
 
-  // Zbiór komunikatów jest zamknięty: cokolwiek wejdzie, wychodzi jedno z sześciu polskich
+  // Zbiór komunikatów jest zamknięty: cokolwiek wejdzie, wychodzi jedno z trzynastu polskich
   // zdań. Regresja, którą łapie: przepuszczenie treści dostawcy (`fetch failed`,
   // `duplicate key`) albo angielskiego tekstu do parametru `?error=`.
-  it("każdy kod trafia w zamknięty zbiór sześciu polskich zdań bez treści dostawcy", () => {
+  it("każdy kod trafia w zamknięty zbiór trzynastu polskich zdań bez treści dostawcy", () => {
     const refusals: [string | undefined, string | undefined][] = [
       [NO_SEATS_LEFT, undefined],
       [ALREADY_BOOKED_THIS_HOUR, RIDER_HOUR_KEY],
@@ -100,10 +101,11 @@ describe("bookingErrorMessage", () => {
       [TRAINING_HORSE_NOT_CHOSEN, undefined],
       [NO_HORSE_ON_RIDE_DAY, undefined],
       [SLOT_STARTED, undefined],
+      [OWN_SLOT, undefined],
       [undefined, undefined],
     ];
     const closedSet = new Set(refusals.map(([code, constraint]) => bookingErrorMessage(code, constraint)));
-    expect(closedSet.size).toBe(12);
+    expect(closedSet.size).toBe(13);
 
     const probes: [string | undefined, string | undefined][] = [
       ...refusals,
@@ -151,6 +153,15 @@ describe("bookingErrorMessage", () => {
   it("zapis na slot, który się zaczął (SB064), podpowiada późniejszy slot", () => {
     expect(SLOT_STARTED).toBe("SB064");
     expect(bookingErrorMessage(SLOT_STARTED)).toBe("Ta godzina już minęła. Wybierz późniejszy slot.");
+  });
+
+  // Oracle: spec #162 (historyjki 48–49), AC #165 — nikt nie zapisuje się na slot instruktora, z którym powiązane
+  // jest jego konto (GLOSSARY „Jeździec”); odmowa bazy ma własny kod (migracja 20261217090000) i polski komunikat.
+  it("zapis na slot instruktora powiązanego z kontem (SB087) mówi, że to własny slot, i podpowiada innego instruktora", () => {
+    expect(OWN_SLOT).toBe("SB087");
+    expect(bookingErrorMessage(OWN_SLOT)).toBe(
+      "To Twój slot — nie zapiszesz się na niego. Wybierz slot innego instruktora.",
+    );
   });
 
   // Słownik (GLOSSARY „Slot”): termin to nie slot.

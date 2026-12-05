@@ -16,6 +16,10 @@ import type { SlotSeats } from "@/lib/schedule/queries";
  * treningowych ani dni, w których są wyłącznie takie (`riderSeesDay`); pensjonariusz (reguła „pensjonariusz
  * w miesiącu”, `riderStandingOn`) dostaje sloty treningowe z końmi do zapisu, a rekreacyjne — jako nie dla
  * siebie. Odmowy i tak podnosi baza (wyzwalacz `bookings_slot_rules`); tu tylko to, co jeździec widzi.
+ *
+ * Własny slot (#165, ADR-0007, GLOSSARY „Jeździec”): nikt nie zapisuje się na slot instruktora, z którym powiązane
+ * jest jego konto — przy takim slocie nie ma zapisu, tylko wyjaśnienie (`own_slot`). Odmawia baza (wyzwalacz
+ * `bookings_own_slot`, SB087).
  */
 
 /** Liczba aktywnych zapisów w slocie — z `get_slot_occupancy`, bez tożsamości jeźdźców. */
@@ -40,15 +44,17 @@ export interface MySlot {
 
 /**
  * `free` — są wolne miejsca; `mine` — własny aktywny zapis; `pending` — własny zapis czeka na przyjęcie;
+ * `own_slot` — slot instruktora, z którym powiązane jest konto oglądającego (SB087);
  * `full` — brak wolnych miejsc; `unavailable` — jeździec ma już zapis (aktywny albo oczekujący) o tej
  * godzinie u innego instruktora (baza odmówiłaby drugiego zapisu na tę godzinę); `not_for_me` — slot rekreacyjny u pensjonariusza (SB049);
  * `no_horse` — slot treningowy, a żaden koń pensjonariusza nie stoi tego dnia w ośrodku (SB053).
  */
-export type SlotStatus = "free" | "mine" | "pending" | "full" | "unavailable" | "not_for_me" | "no_horse";
+export type SlotStatus = "free" | "mine" | "pending" | "own_slot" | "full" | "unavailable" | "not_for_me" | "no_horse";
 
 const SLOT_STATUS_LABELS: Record<Exclude<SlotStatus, "free">, string> = {
   mine: "Twój zapis",
   pending: "Czekasz na przyjęcie",
+  own_slot: "To Twój slot — nie zapisujesz się u siebie",
   full: "Brak miejsc",
   unavailable: "Masz już zapis o tej godzinie",
   not_for_me: "Slot rekreacyjny — nie dla pensjonariuszy",
@@ -142,6 +148,11 @@ export interface SlotHoursInput {
   currentHour: number | null;
   /** Jeździec wobec oglądanego dnia (`riderStandingOn`). */
   standing: RiderStanding;
+  /**
+   * Instruktor, z którym powiązane jest konto oglądającego — także nieaktywny (`my_instructor`); `null` albo brak —
+   * konto bez powiązania. Jego sloty są dla konta slotami własnymi (`own_slot`).
+   */
+  ownInstructorId?: number | null;
 }
 
 /** Nazwa zastępcza instruktora spoza listy — wiersz z identyfikatorem zamiast wywróconego widoku. */
@@ -160,9 +171,13 @@ function statusOf(
   mine: Map<string, MySlot>,
   myHours: Set<number>,
   standing: RiderStanding,
+  ownInstructorId: number | null,
 ): SlotStatus {
+  // Własny zapis jest pierwszy — także złożony na własny slot przed powiązaniem konta (zostaje, #165).
   const own = mine.get(slotKey(slot.instructorId, slot.hour));
   if (own) return own.pending ? "pending" : "mine";
+  // Zakaz własnego slotu nie zależy od miejsc, godziny ani rodzaju slotu — dlatego przed pozostałymi powodami.
+  if (slot.instructorId === ownInstructorId) return "own_slot";
   if (myHours.has(slot.hour)) return "unavailable";
   if (standing.boarder && slot.kind === SLOT_KIND.recreation) return "not_for_me";
   if (standing.boarder && standing.horses.length === 0) return "no_horse";
@@ -178,6 +193,7 @@ export function computeSlotHours(input: SlotHoursInput): SlotHour[] {
   const byHour = new Map<number, RiderSlot[]>();
 
   const { standing } = input;
+  const ownInstructorId = input.ownInstructorId ?? null;
 
   for (const slot of input.seats) {
     if (slot.seats <= 0) continue;
@@ -194,7 +210,7 @@ export function computeSlotHours(input: SlotHoursInput): SlotHour[] {
       placeName: placeName(slot.placeId),
       seats: slot.seats,
       freeSeats,
-      status: statusOf(slot, freeSeats, mine, myHours, standing),
+      status: statusOf(slot, freeSeats, mine, myHours, standing, ownInstructorId),
       kind: slot.kind,
       horses: standing.boarder && slot.kind === SLOT_KIND.training ? standing.horses : [],
       // Kto widzi liczbę czekających, rozstrzyga baza: wołający, który ją widzi, dostaje wiersz każdego slotu
