@@ -804,13 +804,17 @@ export interface Art extends ArtFile {
     który mówi to samo. */
 export const ART = {
   /** Stajnia nocą (cztery boksy, trzy konie, każdy inaczej, czwarty boks pusty) — zamknięcie strony głównej
-      i stron dla odbiorców, stoi na linii stopki. Na telefonie dwa pierwsze boksy. */
+      i stron dla odbiorców, stoi na linii stopki. Na stronie głównej też w scenie dnia pod 19:20 (Anna zapisuje się
+      wieczorem z domu, a ośrodek śpi): ta sama stajnia z tego samego miejsca co o 8:00 i 10:15, więc dzień otwiera
+      i zamyka ten sam obraz. Na telefonie dwa pierwsze boksy. Rysunek kończy się na 2245 z 2400 px szerokości
+      pliku — dalej tylko pole nocy. */
   night: {
     name: "stajnia-noc",
     widths: [800, 1600, 2400],
     width: 2400,
     height: 937,
     phone: { name: "stajnia-noc-tel", widths: [640, 1280], width: 1280, height: 781 },
+    moment: "19:20",
   },
   /** Ośrodek rano: ta sama stajnia co nocą, z tego samego miejsca (widok z ukosa, dwuspadowy dach, cztery boksy
       w tej samej kolejności), w niskim porannym słońcu: łuna na szczycie, długie cienie w prawo — stajenny

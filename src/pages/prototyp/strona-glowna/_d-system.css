@@ -1019,6 +1019,18 @@ main.d .sec__label {
     margin-right: -18px;
   }
 }
+/* Rysunek stajni kończy się na 2245 z 2400 px pliku (dalej pole nocy), więc przy obrazie na szerokość treści
+   prawy okap stał ok. 76 px przed krawędzią kolumny 12, a lewy na krawędzi kolumny 1 (runda 47). Od 640 px obraz
+   jest szerszy o resztę pliku, a pudełko ucina samo pole nocy: oba okapy stoją na krawędziach siatki. */
+@media (width >= 640px) {
+  .closing__art {
+    overflow: clip;
+  }
+  .closing__art img {
+    width: calc(100% * 2400 / 2245);
+    max-width: none;
+  }
+}
 .closing a:focus-visible,
 .foot a:focus-visible {
   outline-color: var(--accent-on-dark);

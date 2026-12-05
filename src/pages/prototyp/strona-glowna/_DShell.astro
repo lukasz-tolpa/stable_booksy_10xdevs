@@ -901,16 +901,14 @@ const hasVisual = Astro.slots.has("visual");
     }
     .ph__grid:has(.toc):not(:has(.ph__visual)) .toc {
       grid-column: 8 / -1;
-      align-self: stretch;
-      grid-template-rows: auto 1fr;
       padding-top: 0.6rem;
       border-top: 0;
     }
-    /* Spis zaczyna się na linii nadtytułu i kończy na ostatnim wierszu wstępu: wiersze dzielą wysokość
-       nagłówka po równo, jak spis w książce. */
+    /* Spis zaczyna się na linii nadtytułu; wiersze mają 44 px, z podpisem na środku — ten sam rytm co spis
+       Regulaminu i Polityki. Rozciągnięte do wysokości nagłówka (ok. 62 px) stawiały podpis pod górną linią, a pod nim
+       zostawało dwa razy więcej powietrza (runda 47). */
     .ph__grid:has(.toc):not(:has(.ph__visual)) .toc__list {
       grid-template-columns: minmax(0, 1fr);
-      grid-auto-rows: 1fr;
     }
     /* Spis obok tytułu nie ma własnej linii nad podpisem — listę otwiera linia pierwszej pozycji, w tuszu. */
     .ph__grid:has(.toc):not(:has(.ph__visual)) .toc__list > li:first-child :global(.toc__link:not(:hover)) {

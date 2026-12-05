@@ -418,10 +418,12 @@ const cells = (face: string) => {
       width: 100%;
     }
   }
-  /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu. */
+  /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px), jeśli się mieści; gdy nie, maleje tak, że prawa
+     krawędź ramki staje na krawędzi ekranu (przy 1440 px ok. 0,91×) — ekran ucinał komórki i przyciski w pół słowa
+     („Koni zajęt…”, „Zapisz si…”, runda 47), a teraz kończy się na marginesie aplikacji. */
   @media (width >= 1280px) {
     .dl :global(.dl__shot:not(.dl__shot--phone)) {
-      width: 55.125rem;
+      width: min(55.125rem, calc(100% + max(24px, (100vw - var(--maxw)) / 2 + 24px)));
       max-width: none;
     }
   }
