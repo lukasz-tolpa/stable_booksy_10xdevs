@@ -3849,7 +3849,10 @@ const year = new Date().getFullYear();
     .step {
       --step-pad: clamp(3rem, 1.5rem + 4vw, 5.25rem);
       padding-block: var(--step-pad);
-      scroll-margin-top: calc(var(--face-top) + var(--clock-size) / 2 - 8svh);
+      /* Skok z listy godzin kończy się, gdy etykieta roli kroku („OŚRODEK”) stoi w linii podpisu dnia przy zegarze
+         („DZIŚ”, `--clock-top`): tekst i zegar dzielą górną linię. Wcześniej rola lądowała ok. 100 px niżej, przy
+         środku cyfr, i obie kolumny nie miały wspólnej krawędzi (runda 53). */
+      scroll-margin-top: calc(var(--clock-top) - var(--step-pad));
     }
     .flow__first > .step:first-child {
       border-top: 0;
