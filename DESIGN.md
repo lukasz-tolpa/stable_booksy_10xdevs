@@ -66,7 +66,7 @@ obrysem niczego innego i nie stoi na jasnym tle.
 ## 3. Typografia
 
 - Display (h1, h2, przyciski): **Plus Jakarta Sans** 700/800,
-  `letter-spacing: -0.02em`, `line-height: 1.1`.
+  `letter-spacing: -0.02em`, `line-height: 1.1`; h1 i h2 ekranów aplikacji — 800 i `-0.035em`, jak tytuły strony głównej.
 - Logo stoi w tym samym kroju, ale ma własne wagi i odstępy (§4 „Logo"):
   800, a górny wiersz układu pełnego 600.
 - Body: **Inter** 400/500/600, 16 px, `line-height: 1.55`.
