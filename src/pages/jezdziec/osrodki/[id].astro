@@ -79,7 +79,8 @@ if (id !== null && supabase && user) {
           getSlotOccupancy(supabase, id, day),
           getMyBookings(supabase, scheduleDay.id, user.id),
           // Instruktor powiązany z kontem, także nieaktywny (#165) — przy jego slotach nie ma „Zapisz się”.
-          getOwnInstructorId(supabase),
+          // Konto bez powiązania (stan konta policzony w tym żądaniu przez middleware) nie ma własnych slotów.
+          Astro.locals.account?.standing === "none" ? null : getOwnInstructorId(supabase),
         ]);
 
         // Sloty = instruktor × godzina z limitem miejsc (ADR-0002); reguła odczytu — także rodzaju slotu wobec
