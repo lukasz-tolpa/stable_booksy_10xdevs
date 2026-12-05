@@ -8,7 +8,7 @@ import { PRODUCT_NAME } from "@/lib/brand";
 import { USER_ROLES } from "@/lib/auth/constants";
 import type { UserRole } from "@/types";
 import Art from "./_Art.astro";
-import { ART, HERO } from "./_content";
+import { ART, HERO, RIDER_ACCOUNT_NOTE } from "./_content";
 import { tidy } from "./_subpages/shell";
 
 interface Props {
@@ -61,7 +61,7 @@ const NEXT: Record<UserRole, { steps: Step[]; note: string }> = {
         text: "Widzisz, na kim jedziesz. Gdyby coś wypadło, odwołujesz zapis sam.",
       },
     ],
-    note: "Konto jeźdźca jest darmowe.",
+    note: RIDER_ACCOUNT_NOTE,
   },
 };
 ---
