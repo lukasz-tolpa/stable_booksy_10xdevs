@@ -58,7 +58,7 @@ import {
   PRICING,
   SECTIONS,
   START,
-  featureFor,
+  featureLink,
   isCard,
   type Audience,
   type Moment,
@@ -144,12 +144,6 @@ interface Step {
   /** Ilustracja tej godziny (`ART.*.moment`): stoi w kroku pod jego ekranem. */
   art: (typeof ART)["stable" | "rider"] | null;
 }
-
-/** Zrzut w kroku prowadzi do wiersza „Funkcje”, który opisuje ten ekran. */
-const featureLink = (screen: DayShot | null) => {
-  const feature = featureFor(screen);
-  return feature ? { href: `#${feature.id}`, label: `Funkcja: ${feature.title}` } : {};
-};
 
 const CLOCK_TIME = /(\d{1,2}):(\d{2})/;
 const moments: readonly Moment[] = HOW.moments;
@@ -563,6 +557,7 @@ const year = new Date().getFullYear();
                         <Art
                           art={step.art}
                           close={step.art === ART.rider}
+                          under={step.art === ART.rider ? ART.stable : undefined}
                           sizes="(width >= 900px) 58vw, 100vw"
                           class:list={["step__art", step.art === ART.rider && "step__art--close"]}
                         />
@@ -1966,15 +1961,17 @@ const year = new Date().getFullYear();
       white-space: normal;
     }
   }
-  /* 1080–1279 px: konto („Zaloguj się” / „Mój panel”) stoi w pasku tuż przed wezwaniem, jak od 1280 px — logowanie
-     bez otwierania menu; w panelu „Menu” go wtedy nie ma. Poniżej 1080 px między sekcjami a wezwaniem nie ma na nie
-     miejsca, więc zostaje w panelu. */
+  /* 1080–1279 px: konto („Zaloguj się” / „Mój panel”) stoi w pasku, jak od 1280 px — logowanie bez otwierania menu;
+     w panelu „Menu” go wtedy nie ma. Poniżej 1080 px między sekcjami a wezwaniem nie ma na nie miejsca, więc zostaje
+     w panelu. Konto stoi tuż za „Menu”, a kreska grupy między nimi (16 px do „Menu”, 12 px do konta — jak od 1280 px);
+     wolne miejsce paska leży za kontem, więc wezwanie stoi samo przy prawej krawędzi treści. Wcześniej wolne miejsce
+     leżało przed kreską (59 px przy 1100 px), a kreska przylegała do konta (runda 44). */
   @media (1080px <= width < 1280px) {
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__account.pnav__account) {
       position: relative;
       display: flex;
       order: 2;
-      margin-left: auto;
+      margin-left: -4px;
       font-size: 13.5px;
     }
     /* Ta sama krótka kreska grupy co od 1280 px (sekcje | konto): konto nie wisi samo w dziurze przed wezwaniem. */
@@ -1990,7 +1987,7 @@ const year = new Date().getFullYear();
       opacity: 0.55;
     }
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__cta.pnav__cta) {
-      margin-left: 4px;
+      margin-left: auto;
     }
     :global(.js:where(:has(main.d)) .pnav.pnav .pnav__extra > .pnav__link.pnav__link) {
       display: none;
@@ -2320,34 +2317,14 @@ const year = new Date().getFullYear();
       max-width: none;
       margin-top: auto;
     }
-    /* Pas nocy między podpisem a oknem to puste wiersze grafiku jutra, bez podpisów: linia co wiersz tabeli w oknie
-       (56,3 px zrzutu × skala okna), w tej samej fazie co linie wierszy pod nią — rozliniowanie tabeli biegnie w górę
-       ponad okno. Krótka kreska (2 px, pełna linia) stoi nad marginesem aplikacji, od lewej krawędzi okna do lewej
-       krawędzi tabeli; blada linia biegnie od krawędzi tabeli za prawą krawędź ekranu. Na niskim ekranie pas mieści
-       mniej niż wiersz i linii nie ma. Wcześniej pas brał rytm osi nocy (ok. 44 px), więc nad tabelą o wierszach
-       56 px stały dwa rytmy (runda 43). */
+    /* Pas nocy między podpisem a oknem jest pusty: to samo nocne pole co pod godziną, a rozliniowanie grafiku zaczyna
+       się dopiero w oknie. Pas mieści 26–106 px przy każdym ekranie od 900 × 800 do 2560 × 1440 (zmierzone), czyli
+       najwyżej jedną linię wiersza tabeli (56 px) — jedna linia nie niesie rytmu i czytała się jak przypadkowy
+       separator między podpisem a oknem (runda 45); wcześniej jasna kreska przed nią — jak pasek postępu (runda 44). */
     .hero__frame--window::before {
-      --w: 55.125rem;
-      --row: calc((var(--w) - 2px) * 56.33 / 880);
-      --table: calc(1px + (var(--w) - 2px) * 47 / 880);
-      --phase: calc(32px - (var(--w) - 2px) * 32.2 / 880);
       content: "";
       order: 1;
       flex: 1;
-      margin-right: -100vw;
-      padding-top: 0.5rem;
-      background-image:
-        linear-gradient(to bottom, var(--line) 2px, transparent 2px),
-        linear-gradient(to bottom, color-mix(in oklab, var(--line) 40%, transparent) 1px, transparent 1px);
-      background-repeat: repeat-y;
-      background-size:
-        var(--table) var(--row),
-        100% var(--row);
-      background-position:
-        left 0 bottom calc(-1 * var(--phase)),
-        left var(--table) bottom calc(-1 * var(--phase));
-      background-clip: content-box;
-      background-origin: content-box;
     }
     /* Na wysokim ekranie okno pokazuje więcej wierszy grafiku (do 15:00), zamiast zostawiać pusty pas nocy między
        godziną a oknem; kadr rośnie w górę od dolnej krawędzi pola, najwyżej do końca zrzutu. */
@@ -2359,9 +2336,6 @@ const year = new Date().getFullYear();
     @media (width < 1280px) {
       .hero__preview :global(.hero__window) {
         width: min(55.125rem, calc(180% + 2.7rem));
-      }
-      .hero__frame--window::before {
-        --w: min(55.125rem, 180cqw + 2.7rem);
       }
     }
     .hero__base {
@@ -2799,6 +2773,15 @@ const year = new Date().getFullYear();
       margin-inline-start: calc(-16 / 357 * 100cqw);
     }
   }
+  /* Na telefonie podpis też stoi tuż pod widoczną kartą (ok. 14 px), a nie w połowie drogi do dachu: margines
+     aplikacji pod kartą (16 z 357 px szerokości karty, karta ma szerokość figury) przechodzi pod podpis, więc obraz
+     stoi tam, gdzie stał (runda 46). */
+  @media (width < 640px) {
+    .step :global(.step__shot.pshot--whole + .pshot__to) {
+      --card: min(100%, 24.375rem);
+      margin: calc(0.5rem - var(--card) * 16 / 357) 0 calc(0.5rem + var(--card) * 16 / 357);
+    }
+  }
   /* Od 900 px karta godziny (zrzut w całości) stoi przy prawej krawędzi treści, nad dachem obrazu: ekran nad
      podwórzem — o 10:15 karta „Nadchodzące” stoi nad telefonem Anny, o 8:00 nad stajennym z Bellą — a szczyt, który
      niesie światło godziny, zostaje wolny. Między kartą a dachem jest wyraźny odstęp: grzbiet dachu pod lewą
@@ -2816,10 +2799,14 @@ const year = new Date().getFullYear();
        trzeciego odbiorcy „Dla kogo” i kafla „Firma” w Kontakcie, a nie 8 px obok niej (runda 42). Kolumna kroku to
        kolumny 6–12 (7 kolumn, 6 odstępów). Do 1099 px karta bierze kolumny 8–12 (linia pola nocy w hero) — cztery
        kolumny zmniejszałyby zrzut poniżej 90% jego skali. */
+    /* Nad kartą margines aplikacji (ok. 16 z 357 px szerokości karty) odejmuje się od odstępu
+       od wstępu, jak pod kartą: widoczna karta stoi ok. 31 px pod tekstem, nie 47 px — krok 8:00 mieści się w ekranie
+       1440 × 900 od tytułu do dołu obrazu (runda 45). */
     .step :global(.step__shot.pshot--whole) {
       --span: calc((400% - 3 * var(--gap)) / 7);
       width: calc(var(--span) * 390 / 357);
       max-width: none;
+      margin-top: calc(1.75rem - var(--span) * 16 / 357);
     }
     @media (width < 1100px) {
       .step :global(.step__shot.pshot--whole) {
@@ -2830,13 +2817,64 @@ const year = new Date().getFullYear();
     .step :global(.step__shot.pshot--whole .pshot__view) {
       margin-inline-start: calc(16 / 390 * 100cqw);
     }
-    .step :global(.step__shot.pshot--whole + .step__art) {
-      margin-top: calc(3.25rem - 3.25vw);
+    /* Podpis celu stoi tuż pod widoczną kartą, od jej lewej krawędzi (kolumny 9–12, do 1099 px 8–12): należy do
+       karty, nie do dachu. Margines aplikacji pod kartą (16 z 357 px szerokości karty) odejmuje się od odstępu nad
+       podpisem i dodaje pod nim, więc dach stoi tam, gdzie stał, a odstęp karta–grzbiet dzieli się na ok. 15 px nad
+       podpisem i ok. 30–45 px pod nim. Wcześniej podpis stał ok. 38 px pod kartą i 12–20 px nad dachem — czytał się jak
+       szyld na stajni (runda 45). */
+    .step :global(.step__shot.pshot--whole + .pshot__to) {
+      --span: calc((400% - 3 * var(--gap)) / 7);
+      position: relative;
+      z-index: 1;
+      width: var(--span);
+      margin: calc(0.5rem - var(--span) * 16 / 357) 0 calc(0.5rem + var(--span) * 16 / 357) auto;
     }
-    /* 10:15: kamera podjeżdża. Obraz stoi w tym samym pudełku co o 8:00 — od linii tekstu kroku do prawej krawędzi
-       ekranu — ale to bliski kadr tej samej stajni (szczyt, dwa pierwsze boksy; Anna i Bella ok. 1,46× większe na
-       ekranie): zmienia się skala, nie miejsce, więc obie godziny mają te same dwie krawędzie, tekstu i karty. Kadr
-       od 8. kolumny był mniejszy niż szeroki plan i zostawiał pustą plamę pod wstępem (runda 43). */
+    @media (width < 1100px) {
+      .step :global(.step__shot.pshot--whole + .pshot__to) {
+        --span: calc((500% - 2 * var(--gap)) / 7);
+      }
+    }
+    .step :global(.step__shot.pshot--whole ~ .step__art) {
+      margin-top: calc(1.5rem - 3.25vw);
+    }
+    /* 10:15: kamera stoi tam, gdzie o 8:00 — ten sam kadr, to samo pudełko, ta sama skala; zmienia się tylko światło
+       i postacie (poklatkowe ujęcie jednego miejsca). Zbliżenie 1,25× czytało się jak skok montażowy, nie jak upływ
+       czasu (runda 45). Pod cieniem na ziemi rysunek 10:15 ma 54 z 576 px pustego papieru (8:00: 15): pudełko ucina
+       36 z nich, więc dół obrazu stoi jak o 8:00, a krok jest o ok. 23 px niższy niż 8:00. Poniżej 900 px zostaje
+       bliski kadr z pliku telefonu (szczyt i dwa boksy, ok. 1,5×) — tam to prawdziwa zmiana planu. */
+    /* `clip`, nie `hidden`: `hidden` robi z pudełka kontener przewijania, a oś `view()` obrazu liczyłaby się wtedy
+       względem pudełka, nie strony. */
+    .step :global(.step__art--close) {
+      aspect-ratio: 1280 / 540;
+      /* Przy `clip` minimalna wysokość z `aspect-ratio` rosłaby do wysokości obrazu. */
+      min-height: 0;
+      overflow: clip;
+    }
+    /* Gdy obraz 10:15 wjeżdża na ekran, pod nim leży 8:00 w tym samym kadrze i skali, a 10:15 wyłania się z niego
+       (tylko krycie, ok. 340 px przewijania, do chwili, gdy cały obraz stoi na ekranie): stajenny z cieniem znika,
+       pojawiają się Anna i osiodłana Bella, szczyt blednie. Upływ czasu widać w samym miejscu, nie tylko w cyfrach —
+       8:00 i 10:15 stały ekran od siebie i trzeba było porównywać światło z pamięci (runda 46). Plik 8:00 jest już
+       w pamięci przeglądarki z kroku wyżej. Bez osi przewijania w CSS albo przy ograniczonym ruchu — sam obraz 10:15. */
+    @supports (animation-timeline: view()) {
+      @media (prefers-reduced-motion: no-preference) {
+        .step :global(.step__art--close) {
+          background: var(--under) top / 100% auto no-repeat;
+        }
+        .step :global(.step__art--close img) {
+          animation: step-dawn linear both;
+          animation-timeline: view();
+          animation-range: entry 0% entry 100%;
+        }
+      }
+    }
+  }
+  @keyframes step-dawn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
   @media (640px <= width < 900px) {

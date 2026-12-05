@@ -3,6 +3,7 @@
 // (ramka okna jak w `src/components/landing/DayTimeline.astro`). Plik, wymiary i opis
 // pochodzą z manifestu — obrazek zawsze ma `width`, `height` i `alt`.
 // `class` i reszta atrybutów trafiają na `<figure>`, więc wariant ustawia szerokość u siebie.
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import type { DayShot } from "@/lib/landing/day";
 
 interface Props {
@@ -21,7 +22,8 @@ interface Props {
   shiftWide?: number;
   /** Pierwszy ekran strony: bez `loading="lazy"`, z wysokim priorytetem pobierania. */
   eager?: boolean;
-  /** Cały zrzut jest linkiem (krok dnia → wiersz „Funkcje”, który opisuje ten ekran); `label` to nazwa linku. */
+  /** Zrzut prowadzi do wiersza „Funkcje”, który opisuje ten ekran: `label` stoi pod zrzutem jako widoczny link
+      (strzałka ↓ na tej samej stronie, ↗ na innej), a cały zrzut jest tym samym linkiem dla myszy. */
   href?: string;
   label?: string;
   class?: string;
@@ -52,21 +54,30 @@ const PHONE_CUTS: Readonly<Partial<Record<string, readonly number[]>>> = {
   "/jeden-dzien/grafik-telefon.webp": [0.48, 0.735, 1.146, 1.2895, 1.4335, 1.5765, 1.723, 1.8665, 2.01],
   "/jeden-dzien/sloty-telefon.webp": [0.605, 1.025, 1.446, 1.866, 2.287],
 };
-const bottom = shot.phone.height / shot.phone.width;
-/** Wysokość kadru zaczynającego się `from` pod górą zrzutu: najbliższa `size`, z dołem na linii cięcia. */
-const fit = (from: number, size: number) => {
-  const lines = [...(PHONE_CUTS[shot.phone.src] ?? []), bottom].filter((line) => line > from + 0.25);
-  const end = lines.reduce(
-    (best, line) => (Math.abs(line - from - size) < Math.abs(best - from - size) ? line : best),
-    bottom,
-  );
-  return Math.round((end - from) * 1000) / 1000;
+/** Linie cięcia zrzutów z komputera (880 px): przerwy między grupami i linie wierszy tabeli. Kadr od 900 px też
+    kończy się na najbliższej z nich — okno z zaokrąglonym dołem ucinało tabelę limitów w pół wiersza 15:00 (runda 46). */
+const DESKTOP_CUTS: Readonly<Partial<Record<string, readonly number[]>>> = {
+  "/jeden-dzien/grafik-komputer.webp": [0.212, 0.367, 0.431, 0.495, 0.559, 0.623, 0.686, 0.751],
+  "/jeden-dzien/sloty-komputer.webp": [0.235, 0.389, 0.543, 0.697, 0.851],
 };
+const bottom = shot.phone.height / shot.phone.width;
+/** Wysokość kadru zaczynającego się `from` pod górą zrzutu: najbliższa `size`, z dołem na linii cięcia (`lines`)
+    albo na dole zrzutu (`end`); linie bliżej niż `min` pod początkiem kadru się nie liczą. */
+const snap = (lines: readonly number[], end: number, from: number, size: number, min: number) => {
+  const best = [...lines, end]
+    .filter((line) => line > from + min)
+    .reduce((found, line) => (Math.abs(line - from - size) < Math.abs(found - from - size) ? line : found), end);
+  return Math.round((best - from) * 1000) / 1000;
+};
+const fit = (from: number, size: number) => snap(PHONE_CUTS[shot.phone.src] ?? [], bottom, from, size, 0.25);
 const phoneCrop = crop === undefined || source === "desktop" ? crop : fit(shift ?? 0, crop);
-// Od 900 px plik „komputer” (`responsive`) ma własne proporcje — tam kadr zostaje taki, jak podany.
-// Kadr zrzutu z telefonu od 900 px też kończy się na linii — także gdy strona podaje własną wysokość kadru.
+// Kadr zrzutu z telefonu od 900 px też kończy się na linii — także gdy strona podaje własną wysokość kadru; plik
+// „komputer” (`responsive`) — na linii z `DESKTOP_CUTS`, gdy zrzut ją ma.
 let wideCrop = cropWide ?? crop;
+const desktopCuts = DESKTOP_CUTS[shot.desktop.src];
 if (wideCrop !== undefined && source === "phone") wideCrop = fit(shiftWide ?? 0, wideCrop);
+if (wideCrop !== undefined && source === "responsive" && desktopCuts)
+  wideCrop = snap(desktopCuts, shot.desktop.height / shot.desktop.width, shiftWide ?? 0, wideCrop, 0.1);
 /** Zrzut z telefonu stoi w całości (kadr kończy się na dole zrzutu): ramka telefonu jest wtedy zamknięta —
     otwarty dół bez ucięcia stałby na niczym, w pół papieru. */
 const ends = (from: number, size: number | undefined) => size === undefined || Math.abs(from + size - bottom) < 0.002;
@@ -111,13 +122,27 @@ const crops = [
     </picture>
     {
       href !== undefined && (
-        <a href={href} class="pshot__link">
-          <span class="pshot__sr">{label}</span>
+        <a href={href} class="pshot__link" tabindex="-1" aria-hidden="true">
+          <span class="pshot__hide">{label}</span>
         </a>
       )
     }
   </div>
 </figure>
+{
+  href !== undefined && label && (
+    <p class="pshot__to">
+      <a href={href} class="pshot__to-link">
+        <span class="pshot__to-text">{label}</span>
+        {href.startsWith("#") ? (
+          <ArrowDown size={14} aria-hidden="true" />
+        ) : (
+          <ArrowUpRight size={14} aria-hidden="true" />
+        )}
+      </a>
+    </p>
+  )
+}
 
 <style>
   .pshot {
@@ -167,9 +192,11 @@ const crops = [
     width: 100%;
     height: auto;
   }
-  /* Zrzut, który wygląda jak żywy ekran, jest klikalny: link rozciągnięty na cały widok (runda 43 — karty godziny
-     pokazywały „Odwołaj” i listę koni, a nic się nie klikało). Pierścień fokusu stoi na figurze, bo figura ucina to,
-     co z niej wychodzi. */
+  /* Zrzut, który wygląda jak żywy ekran, jest klikalny (runda 43 — karty godziny pokazywały „Odwołaj” i listę koni,
+     a nic się nie klikało), ale cel nie może być zagadką: stoi pod zrzutem jako podpis-link w kroju godzin („FUNKCJA:
+     ZAPISY ONLINE ↓”), w tej samej formie co godziny przy wierszach funkcji, które linkują z powrotem. Klawiatura
+     i czytnik ekranu dostają tylko podpis; zrzut jest tym samym linkiem dla myszy, a najechanie go zaznacza: ramka
+     ciemnieje, podkreślenie podpisu grubieje (runda 44). */
   .pshot__view {
     position: relative;
   }
@@ -177,20 +204,53 @@ const crops = [
     position: absolute;
     inset: 0;
   }
-  .pshot .pshot__link:focus-visible {
-    outline: none;
-  }
-  .pshot:has(.pshot__link:focus-visible) {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
-  }
-  .pshot__sr {
+  .pshot__hide {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  .pshot:has(.pshot__link:hover),
+  .pshot:has(+ .pshot__to .pshot__to-link:hover) {
+    border-color: currentColor;
+  }
+  /* Na dotyku zrzut nie jest linkiem: narysowane „Odwołaj” czy „Zapisz konia” wyglądają jak przyciski, a stuknięcie
+     w nie przewijało stronę do wiersza funkcji. Celem dotyku jest sam podpis pod zrzutem (44 px) — jak w nagłówkach
+     podstron, gdzie na dotyku linkują tylko godzina i podpis (runda 46). */
+  @media (hover: none) {
+    .pshot__link {
+      display: none;
+    }
+  }
+  .pshot__to {
+    display: flex;
+    margin: 1rem 0 0;
+  }
+  /* Pole dotyku ma 44 px, a podpis stoi na swojej linii (ujemny margines zjada dopełnienie pola). */
+  .pshot__to-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    margin-block: -0.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: inherit;
+    text-decoration: none;
+  }
+  .pshot__to-text {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+    text-decoration-color: currentColor;
+  }
+  .pshot__to-link:hover .pshot__to-text,
+  .pshot:has(.pshot__link:hover) + .pshot__to .pshot__to-text {
+    text-decoration-thickness: 2px;
   }
   /* Zrzut w całości stoi bez ramki: margines aplikacji wokół karty (17 z 390 px) chowa się za lewą krawędzią
      figury, więc krawędź karty stoi na linii kolumny tekstu, a nie 17 px w głąb. Szerokość widoku zostaje 100%,

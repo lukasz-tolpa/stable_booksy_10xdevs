@@ -7,7 +7,7 @@ import { ROLE_LABELS } from "@/lib/auth/constants";
 import type { DayShot } from "@/lib/landing/day";
 import Art from "./_Art.astro";
 import Shot from "./_Shot.astro";
-import { ART, HOW, featureFor, isCard, type Moment } from "./_content";
+import { ART, HOW, featureLink, isCard, type FeatureRow, type Moment } from "./_content";
 import { GALLOP_BANDS } from "./_gallop";
 import { BRAND, momentWhen, stops, tidy } from "./_subpages/shell";
 
@@ -16,14 +16,11 @@ interface Props {
   moments: readonly Moment[];
   /** Zrzut z telefonu dla momentu bez własnego (klucz: `time` momentu); `crop` — kadr od góry. */
   extraShots?: Readonly<Partial<Record<string, { shot: DayShot; crop: number }>>>;
+  /** Wiersze funkcji tej strony — podpis pod zrzutem prowadzi do nich zamiast na stronę główną. */
+  rows?: readonly FeatureRow[];
 }
 
-const { moments, extraShots = {} } = Astro.props;
-/** Zrzut w kroku prowadzi do wiersza „Funkcje”, który opisuje ten ekran. */
-const featureLink = (screen: DayShot | null) => {
-  const feature = featureFor(screen);
-  return feature ? { href: `/#${feature.id}`, label: `Funkcja: ${feature.title}` } : {};
-};
+const { moments, extraShots = {}, rows = [] } = Astro.props;
 
 // Podpis dnia („wczoraj”, „dziś”) bierze się z całej osi dnia, a kotwica momentu ma ten sam numer co
 // krok sceny dnia na stronie głównej — wiersze funkcji linkują do niej.
@@ -91,7 +88,7 @@ const cells = (face: string) => {
             <div class="dl__side">
               <p class="dl__when">
                 {item.day && <span class="dl__day">{item.day}</span>}
-                <span class:list={["dl__face", !item.timed && "dl__face--words"]}>
+                <span class:list={["dl__face", !item.timed && "dl__face--words"]} data-face={item.face}>
                   {item.timed
                     ? [
                         <span class="sr">{item.face}</span>,
@@ -143,7 +140,7 @@ const cells = (face: string) => {
               {item.moment.shot &&
                 (item.moment.role === "rider" || isCard(item.moment.shot) ? (
                   <Shot
-                    {...featureLink(item.moment.shot)}
+                    {...featureLink(item.moment.shot, rows)}
                     shot={item.moment.shot}
                     source="phone"
                     frame="phone"
@@ -152,7 +149,7 @@ const cells = (face: string) => {
                   />
                 ) : (
                   <Shot
-                    {...featureLink(item.moment.shot)}
+                    {...featureLink(item.moment.shot, rows)}
                     shot={item.moment.shot}
                     crop={1.25}
                     cropWide={0.72}
