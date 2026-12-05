@@ -26,7 +26,7 @@ import {
   formatLongDateWithYear,
   type PluralForms,
 } from "@/lib/format";
-import { listStableInstructors } from "@/lib/instructors/queries";
+import { getOwnInstructorId, listStableInstructors } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { listStablePlaces } from "@/lib/places/queries";
 import { addDays, defaultScheduleDate, isPastDate, parseScheduleDate, todayIso } from "@/lib/schedule/dates";
@@ -73,15 +73,17 @@ if (id !== null && supabase && user) {
       scheduleDay = day_ && riderSeesDay(day_.seats, standing) ? day_ : null;
 
       if (scheduleDay) {
-        const [instructors, places, occupancy, myBookings] = await Promise.all([
+        const [instructors, places, occupancy, myBookings, ownInstructorId] = await Promise.all([
           listStableInstructors(supabase, id),
           listStablePlaces(supabase, id),
           getSlotOccupancy(supabase, id, day),
           getMyBookings(supabase, scheduleDay.id, user.id),
+          // Instruktor powiązany z kontem, także nieaktywny (#165) — przy jego slotach nie ma „Zapisz się”.
+          getOwnInstructorId(supabase),
         ]);
 
         // Sloty = instruktor × godzina z limitem miejsc (ADR-0002); reguła odczytu — także rodzaju slotu wobec
-        // jeźdźca (#115) — żyje w `computeSlotHours` (czysta, testowana jednostkowo).
+        // jeźdźca (#115) i własnego slotu (#165) — żyje w `computeSlotHours` (czysta, testowana jednostkowo).
         hours = computeSlotHours({
           openHour: scheduleDay.openHour,
           closeHour: scheduleDay.closeHour,
@@ -92,6 +94,7 @@ if (id !== null && supabase && user) {
           myBookings,
           currentHour: day === today ? currentWarsawHour() : null,
           standing,
+          ownInstructorId,
         });
       }
     }
