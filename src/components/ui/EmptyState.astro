@@ -5,14 +5,29 @@
 // a stylowanie idzie przez `:global(p)`, bo treść ze slotu nie dostaje zakresu tego
 // komponentu. Zdania w rodzaju "Nie masz nadchodzących zapisów." są asercjami e2e i
 // muszą zostać w JEDNYM elemencie, nieprzerwane.
+//
+// Nad zdaniem spokojna głowa konia w kolorze znaku marki na jasnym kole — ten sam język co strona główna
+// (koń w terakocie na papierze; galop i smugi znaku zostają dla strony głównej). Dekoracja: `aria-hidden`,
+// zdanie mówi wszystko. `plain` ją chowa tam, gdzie pusty stan stoi w ciasnym miejscu.
+import { HorseHead } from "./HorseHead";
+
 interface Props {
   class?: string;
+  /** Bez głowy konia nad zdaniem. */
+  plain?: boolean;
 }
 
-const { class: className } = Astro.props;
+const { class: className, plain = false } = Astro.props;
 ---
 
 <div class:list={["empty", className]}>
+  {
+    !plain && (
+      <span class="empty__mark" aria-hidden="true">
+        <HorseHead />
+      </span>
+    )
+  }
   <slot />
 </div>
 
@@ -20,6 +35,20 @@ const { class: className } = Astro.props;
   .empty {
     padding: 26px 18px;
     text-align: center;
+  }
+  .empty__mark {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin: 0 auto 0.875rem;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--brand);
+  }
+  .empty__mark > :global(span) {
+    width: 2rem;
+    height: 2rem;
   }
   .empty :global(p) {
     color: var(--muted);

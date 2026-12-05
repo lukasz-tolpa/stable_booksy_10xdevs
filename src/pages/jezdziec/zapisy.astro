@@ -1,5 +1,5 @@
 ---
-import { ArrowLeft, CalendarX2 } from "lucide-react";
+import { ArrowLeft, CalendarX2, ChevronDown } from "lucide-react";
 import Layout from "@/layouts/Layout.astro";
 import Banner from "@/components/Banner.astro";
 import Topbar from "@/components/Topbar.astro";
@@ -38,6 +38,13 @@ if (supabase && user) {
   // Brak klienta Supabase lub sesji to awaria konfiguracji, nie brak zapisów.
   loadFailed = true;
 }
+
+// Historia rośnie z każdą jazdą: na wierzchu ostatnie wpisy, starsze pod rozwijanym „Pokaż starsze zapisy” —
+// strona zostaje krótka, a nic nie znika (lista idzie od najnowszych, więc świeże odwołanie jest zawsze na wierzchu).
+const HISTORY_VISIBLE = 10;
+const historyGroups = [sections.history.slice(0, HISTORY_VISIBLE), sections.history.slice(HISTORY_VISIBLE)].filter(
+  (rows) => rows.length > 0,
+);
 
 // Lista jest wielodniowa, więc data w wierszu ma format krótki - pełny dayLabel
 // z dniem tygodnia byłby za długi na telefonie.
@@ -132,30 +139,45 @@ function formatDay(day: string): string {
         <section class="history">
           <Card>
             <h2>Minione i odwołane</h2>
-            <ul class="rows rows--history">
-              {sections.history.map((row) => (
-                <li>
-                  <span class="row__when">
-                    {formatDay(row.day)}, {formatClockHour(row.hour)}
-                  </span>
-                  <span class="row__meta">
-                    <span class="row__sub">{row.stableName}</span>
-                    <span class="row__horse">{row.instructorName}</span>
-                    {row.horseLabel && <span class="row__sub">{row.horseLabel}</span>}
-                    {/* Cały tekst tego elementu to samo słowo - scenariusz odwołania
+            {historyGroups.map((rows, group) => {
+              const list = (
+                <ul class="rows rows--history">
+                  {rows.map((row) => (
+                    <li>
+                      <span class="row__when">
+                        {formatDay(row.day)}, {formatClockHour(row.hour)}
+                      </span>
+                      <span class="row__meta">
+                        <span class="row__sub">{row.stableName}</span>
+                        <span class="row__horse">{row.instructorName}</span>
+                        {row.horseLabel && <span class="row__sub">{row.horseLabel}</span>}
+                        {/* Cały tekst tego elementu to samo słowo - scenariusz odwołania
                         szuka wiersza po dokładnym dopasowaniu. */}
-                    {row.status === "cancelled" && <Tag>odwołany</Tag>}
-                    {row.stateView &&
-                      (row.stateView.as === "text" ? (
-                        <span class="row__rejected">{row.stateView.label}</span>
-                      ) : (
-                        <Tag variant={row.stateView.variant}>{row.stateView.label}</Tag>
-                      ))}
-                    {row.cancelledByLabel && <span class="row__sub">{row.cancelledByLabel}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                        {row.status === "cancelled" && <Tag>odwołany</Tag>}
+                        {row.stateView &&
+                          (row.stateView.as === "text" ? (
+                            <span class="row__rejected">{row.stateView.label}</span>
+                          ) : (
+                            <Tag variant={row.stateView.variant}>{row.stateView.label}</Tag>
+                          ))}
+                        {row.cancelledByLabel && <span class="row__sub">{row.cancelledByLabel}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              );
+              return group === 0 ? (
+                list
+              ) : (
+                <details class="older">
+                  <summary>
+                    <ChevronDown className="size-4" aria-hidden="true" />
+                    Pokaż starsze zapisy ({rows.length})
+                  </summary>
+                  {list}
+                </details>
+              );
+            })}
           </Card>
         </section>
       )
@@ -287,6 +309,39 @@ function formatDay(day: string): string {
   }
   .rows--history .row__rejected {
     color: var(--muted);
+  }
+  .older {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .older summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    margin-top: 6px;
+    font-weight: 600;
+    color: var(--primary);
+    cursor: pointer;
+    list-style: none;
+  }
+  .older summary::-webkit-details-marker {
+    display: none;
+  }
+  .older summary:hover {
+    color: var(--primary-strong);
+    text-decoration: underline;
+  }
+  .older summary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+    border-radius: 8px;
+  }
+  .older[open] summary :global(svg) {
+    rotate: 180deg;
+  }
+  .older > .rows {
+    margin-top: 8px;
   }
   .rows--history .row__when,
   .rows--history .row__horse {
