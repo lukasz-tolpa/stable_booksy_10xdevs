@@ -43,6 +43,11 @@ main.d:focus {
 
 .d {
   --fs-small: 0.9375rem;
+  /* Etykiety w kroju mono (godziny przy momentach, nagłówki kolumn, podpisy celów, numery spisów): jeden stopień
+     i jedno rozstrzelenie zamiast 12 i 13 px przy 0,08 i 0,1em. Godziny w liście przy zegarze mają stopień tekstu
+     obok (`--fs-small`): godzina i moment czytają się w jednym stopniu, godzina w kroju mono (runda 50). */
+  --fs-label: 0.8125rem;
+  --track-label: 0.06em;
   --fs-body: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
   --fs-lead: clamp(1.15rem, 1.04rem + 0.5vw, 1.5rem);
   --fs-h3: clamp(1.35rem, 1.2rem + 0.7vw, 1.875rem);
@@ -95,19 +100,12 @@ main.d:focus {
 .label {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   font-weight: 500;
   line-height: 1.5;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
   color: var(--muted);
-}
-/* Od 900 px etykiety (dzień, jednostka ceny, nazwy kolumn) są o krok większe i ciaśniej rozstawione. */
-@media (width >= 900px) {
-  .label {
-    font-size: 0.8125rem;
-    letter-spacing: 0.08em;
-  }
 }
 /* Ciasny krój zwęża też odstęp między słowami — `word-spacing` go oddaje, żeby słowa się nie zlewały. */
 .h2 {
@@ -181,8 +179,11 @@ html[data-hero] .pnav:not([data-open]) .pnav__cta:hover {
 }
 /* Nad polem nocy (zamknięcie, stopka, pas 404) pasek jest nocny — jak na stronie głównej; ton ustawia skrypt
    powłoki (`data-tone` na <html>). */
+/* Nocą pasek ma te same role co za dnia: druga grupa (Poradnik, Kontakt, konto) i kreski przed nią w odcieniu
+   przygaszonym nocy — za dnia stoją w przygaszonym tuszu; wcześniej kreski zostawały ciemne na zieleni (runda 50). */
 html[data-tone="night"] .pnav {
   --pnav-rule: var(--night-line);
+  --pnav-quiet: var(--on-night-muted);
   background: var(--night);
   border-bottom-color: var(--night-line);
 }
@@ -603,8 +604,8 @@ main.d .sec__label {
 .feat__n,
 .start__n {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.1em;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
   color: var(--primary);
 }
 /* Godzina momentu dnia, w którym tę funkcję widać — link do tego momentu w linii dnia: podpis dnia
@@ -623,8 +624,8 @@ main.d .sec__label {
   grid-column: 1 / -1;
   grid-row: 1;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.1em;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -1405,9 +1406,9 @@ main.d .sec__label {
   display: grid;
   gap: 0.15rem;
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--fs-label);
   line-height: 1.5;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -1808,9 +1809,10 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
     min-height: 2.25rem;
     padding-block: 0.45rem;
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
+    font-variant-numeric: tabular-nums;
     line-height: 1.3;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--soft);
     text-decoration: none;
@@ -1828,8 +1830,8 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
   }
   .dl__index-time {
     flex: none;
-    width: 9rem;
-    font-variant-numeric: tabular-nums;
+    width: 9.5rem;
+    white-space: nowrap;
   }
   .dl__index-title {
     min-width: 0;
@@ -1949,7 +1951,7 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
 }
 .doc__n {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   font-weight: 500;
   color: var(--primary);
 }

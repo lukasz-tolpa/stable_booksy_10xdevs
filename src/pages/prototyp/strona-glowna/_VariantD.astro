@@ -560,6 +560,11 @@ const year = new Date().getFullYear();
                         </div>
                       ) : step.art === ART.night ? (
                         <Art art={ART.night.phone} sizes="(width >= 900px) 58vw, 100vw" class="step__art" />
+                      ) : step.art === ART.stable ? (
+                        <div class="step__art step__art--morning">
+                          <Art art={ART.stable} sizes="(width >= 900px) 58vw, 100vw" />
+                          <Art art={ART.rider} sizes="(width >= 900px) 58vw, 100vw" class="step__art-next" />
+                        </div>
                       ) : (
                         step.art && <Art art={step.art} sizes="(width >= 900px) 58vw, 100vw" class="step__art" />
                       )}
@@ -1087,6 +1092,8 @@ const year = new Date().getFullYear();
     // Ostatnia cyfra przeskakuje, gdy jej obrót minie połowę — 0,3 minuty przed pełną minutą (zob. `roll`).
     const dawn = scene.querySelector(".step__art--dawn");
     const dawnAt = dawn ? (times[steps.findIndex((step) => step.contains(dawn))] ?? null) : null;
+    // Obraz 8:00 kroku wyżej przeskakuje razem z nim (`data-late`): całe widoczne podwórze zmienia się naraz.
+    const morning = scene.querySelector(".step__art--morning");
     const zones = [...document.querySelectorAll("[data-zone]")];
     const cta = main.querySelector("[data-cta='primary']");
     // Pozostałe główne wezwania w treści — wezwanie z hero ma własną flagę (`data-hero`).
@@ -1123,13 +1130,19 @@ const year = new Date().getFullYear();
     let shown = null;
     let lastY = null;
     let lastTime = 0;
+    // Zatrzymany ekran nie stoi na minucie pomiędzy krokami: gdy przewijanie stoi 180 ms, zegar dojeżdża do bliższej
+    // z dwóch godzin (na osi nocy — do pełnej godziny), tak jak przy ograniczonym ruchu. Strona się nie przesuwa;
+    // rusza się sam zegar, a lista godzin idzie za nim (runda 50: przy tytule 19:20 w pół ekranu stało „19:19”).
+    const SETTLE = 180;
+    let lastScroll = 0;
+    let idleTimer = 0;
     let active = "";
     let day = null;
     let current = null;
 
     // Godzina dla linii odczytu `p`: tor to punkty (pozycja, godzina); między sąsiednimi czas idzie
     // liniowo (oś godzin) albo łagodnie (przejście między krokami), a między równymi godzinami stoi.
-    const timeAt = (p) => {
+    const timeAt = (p, snap = still.matches) => {
       const track = geo.track;
       if (track.length === 0) return times.find((time) => time !== null) ?? 0;
       if (p <= track[0].p) return track[0].t;
@@ -1139,8 +1152,7 @@ const year = new Date().getFullYear();
         const from = track[index - 1];
         if (from.t === to.t) return from.t;
         const x = (p - from.p) / (to.p - from.p);
-        if (still.matches)
-          return to.axis ? Math.round((from.t + (to.t - from.t) * x) / 60) * 60 : x < 0.5 ? from.t : to.t;
+        if (snap) return to.axis ? Math.round((from.t + (to.t - from.t) * x) / 60) * 60 : x < 0.5 ? from.t : to.t;
         return from.t + (to.t - from.t) * (to.ease ? smooth(x) : x);
       }
       return track[track.length - 1].t;
@@ -1243,7 +1255,11 @@ const year = new Date().getFullYear();
       const step = steps[at];
       const timed = times[at] !== null;
       paint(time);
-      if (dawn && dawnAt !== null) flag(dawn, "data-early", time <= dawnAt - 0.3);
+      if (dawnAt !== null) {
+        const early = time <= dawnAt - 0.3;
+        if (dawn) flag(dawn, "data-early", early);
+        if (morning) flag(morning, "data-late", !early);
+      }
       // Podpis dnia idzie za pokazywaną godziną: po północy to już dzień następnego kroku.
       let owner = at;
       if (timed && Math.floor(time / DAY) !== Math.floor(times[at] / DAY)) owner = time > times[at] ? at + 1 : at - 1;
@@ -1262,7 +1278,18 @@ const year = new Date().getFullYear();
       }
       // W nocy (na osi godzin) żaden krok nie trwa: wieczorny jest już za nami, poranny dopiero przed nami.
       // Spis kroków nie wskazuje wtedy „teraz” — inaczej 19:40 świeciłoby się, gdy zegar pokazuje 2:00.
-      const now = stage ? -1 : at;
+      // Lista godzin idzie za zegarem, nie za linią odczytu: bieżący wiersz to moment, do którego godziny zegar jest
+      // bliżej. Na desktopie lista przełącza się więc w połowie obrotu (tytuł następnego kroku ok. w pół ekranu),
+      // a nie ok. 30 px przed lądowaniem; na telefonie czeka na obrót rzędu pod paskiem (runda 50).
+      let near = at;
+      if (timed && !stage) {
+        const next = times[at + 1];
+        const prev = times[at - 1];
+        if (next != null && !axes.some((axis) => axis.after === at) && time > (times[at] + next) / 2) near = at + 1;
+        else if (prev != null && !axes.some((axis) => axis.after === at - 1) && time < (prev + times[at]) / 2)
+          near = at - 1;
+      }
+      const now = stage ? -1 : near;
       // Nocą „tu jesteś” to osobny wiersz między wieczornym a porannym momentem, z godziną z zegara.
       if (stage) {
         const label = `${String(hourShown).padStart(2, "0")}:00`;
@@ -1279,7 +1306,7 @@ const year = new Date().getFullYear();
           el.textContent = el.dataset.nightTime ?? "";
         });
       }
-      const key = `${String(at)}${stage}`;
+      const key = `${String(at)}:${String(near)}${stage}`;
       if (key === active) return;
       active = key;
       steps.forEach((el, index) => flag(el, "data-now", index === at));
@@ -1302,11 +1329,11 @@ const year = new Date().getFullYear();
       lists.forEach((ticks) => {
         ticks.forEach((tick, index) => {
           tick.toggleAttribute("data-on", index === now);
-          tick.toggleAttribute("data-done", index < at || (index === at && now === -1));
+          tick.toggleAttribute("data-done", index < (now === -1 ? at + 1 : near));
           // Zapowiedziana godzina (zapis na 11:00) jest oznaczona od zapisu do jazdy; w samej kulminacji
           // kolor należy już do konia z logo.
           const from = tick.dataset.bookedFrom;
-          if (from !== undefined) tick.toggleAttribute("data-booked", at >= Number(from) && at < index);
+          if (from !== undefined) tick.toggleAttribute("data-booked", near >= Number(from) && near < index);
           const link = tick.querySelector("a");
           if (!link) return;
           if (index === now) link.setAttribute("aria-current", "step");
@@ -1327,7 +1354,7 @@ const year = new Date().getFullYear();
       if (!geo) return;
       const y = window.scrollY;
       const p = y + geo.read;
-      const target = timeAt(p);
+      const target = timeAt(p, still.matches || performance.now() - lastScroll > SETTLE);
       // Skok (kotwica, End, powrót przeglądarki) ustawia zegar od razu — bez kręcenia przez pół dnia.
       const jumped = lastY === null || Math.abs(y - lastY) > geo.height;
       lastY = y;
@@ -1591,7 +1618,16 @@ const year = new Date().getFullYear();
       });
     }
 
-    window.addEventListener("scroll", request, { passive: true });
+    window.addEventListener(
+      "scroll",
+      () => {
+        lastScroll = performance.now();
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(request, SETTLE + 20);
+        request();
+      },
+      { passive: true },
+    );
     // Chowający się pasek adresu na telefonie zmienia samą wysokość okna — geometria strony zostaje ta sama,
     // więc zegar nie jest wtedy mierzony od nowa (i nie przeskakuje w trakcie przewijania).
     window.addEventListener("resize", () => {
@@ -1645,6 +1681,11 @@ const year = new Date().getFullYear();
 
   .d {
     --fs-small: 0.9375rem;
+    /* Etykiety w kroju mono (godziny przy momentach, nagłówki kolumn, podpisy celów, numery spisów): jeden stopień
+       i jedno rozstrzelenie zamiast 12 i 13 px przy 0,08 i 0,1em. Godziny w liście przy zegarze mają stopień tekstu
+       obok (`--fs-small`): godzina i moment czytają się w jednym stopniu, godzina w kroju mono (runda 50). */
+    --fs-label: 0.8125rem;
+    --track-label: 0.06em;
     --fs-body: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
     --fs-lead: clamp(1.15rem, 1.04rem + 0.5vw, 1.5rem);
     --fs-h3: clamp(1.35rem, 1.2rem + 0.7vw, 1.875rem);
@@ -1697,19 +1738,12 @@ const year = new Date().getFullYear();
   .label {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--fs-label);
     font-weight: 500;
     line-height: 1.5;
-    letter-spacing: 0.1em;
+    letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--muted);
-  }
-  /* Od 900 px etykiety (dzień, jednostka ceny, nazwy kolumn) są o krok większe i ciaśniej rozstawione. */
-  @media (width >= 900px) {
-    .label {
-      font-size: 0.8125rem;
-      letter-spacing: 0.08em;
-    }
   }
   /* Ciasny krój zwęża też odstęp między słowami — `word-spacing` go oddaje, żeby słowa się nie zlewały. */
   .h2 {
@@ -1817,8 +1851,10 @@ const year = new Date().getFullYear();
   :global(html[data-tone="night"] .pnav .pnav__link--quiet) {
     color: var(--on-night-muted);
   }
+  /* Te same role co za dnia: druga grupa i kreski przed nią w przygaszonym odcieniu nocy (runda 50). */
   :global(html[data-tone="night"] .pnav) {
     --pnav-rule: var(--night-line);
+    --pnav-quiet: var(--on-night-muted);
   }
   :global(html[data-tone="night"] .pnav .pnav__alt.pnav__alt--rider) {
     --pnav-alt: var(--on-night);
@@ -2554,9 +2590,9 @@ const year = new Date().getFullYear();
   .clock__day {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--fs-label);
     line-height: 1.5;
-    letter-spacing: 0.1em;
+    letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--label);
     transition: opacity var(--dur-base) var(--ease);
@@ -2671,8 +2707,8 @@ const year = new Date().getFullYear();
   }
   .step__time {
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    letter-spacing: 0.08em;
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--soft);
   }
@@ -2867,13 +2903,15 @@ const year = new Date().getFullYear();
      tą samą godziną, którą rysuje zegar. Obraz 8:00 to zwykły `<img loading="lazy">` z tym samym `srcset` i `sizes`
      co w kroku 8:00. Poniżej 900 px, bez JavaScriptu albo przy ograniczonym ruchu obraz 8:00 się tu nie wyświetla (i nie
      pobiera): zostaje samo 10:15 (na telefonie stały dotąd pod nim oba obrazy, runda 49). */
-  .step :global(.step__art--dawn) {
+  .step :global(.step__art--dawn),
+  .step :global(.step__art--morning) {
     position: relative;
   }
-  .step :global(.step__art--dawn > picture:not(.step__art-prev)) {
+  .step :global(:is(.step__art--dawn, .step__art--morning) > picture:not(.step__art-prev, .step__art-next)) {
     display: block;
   }
-  .step :global(.step__art-prev) {
+  .step :global(.step__art-prev),
+  .step :global(.step__art-next) {
     display: none;
   }
   @media (width >= 900px) and (prefers-reduced-motion: no-preference) {
@@ -2881,6 +2919,19 @@ const year = new Date().getFullYear();
       display: block;
       position: absolute;
       inset: 0 0 auto;
+    }
+    /* To samo cięcie na obrazie 8:00 kroku wyżej: przy cięciu jego dół stoi jeszcze tuż pod paskiem (cień na ziemi,
+       14–28 px) i z ostatnią cyfrą też przeskakuje na 10:15 — całe widoczne podwórze zmienia się w jednej klatce, bez
+       smugi cienia 8:00 obok 10:15 (runda 50). Warstwa 10:15 to ten sam plik co obraz kroku 10:15 (ten sam `srcset`
+       i `sizes`): stoi niewidoczna, więc w chwili cięcia jest już pobrana i zdekodowana. */
+    .step :global(.step__art--morning > .step__art-next) {
+      display: block;
+      position: absolute;
+      inset: 0 0 auto;
+      visibility: hidden;
+    }
+    .step :global(.step__art--morning[data-late] > .step__art-next) {
+      visibility: visible;
     }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
@@ -2922,9 +2973,9 @@ const year = new Date().getFullYear();
     margin: 0;
     padding-top: 0.6rem;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--fs-label);
     line-height: 1;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--track-label);
     color: var(--label);
   }
   .hours__row::before {
@@ -3100,8 +3151,8 @@ const year = new Date().getFullYear();
   .feat__n,
   .start__n {
     font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.1em;
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
     color: var(--primary);
   }
   /* Godzina momentu dnia, w którym tę funkcję widać — link do tego momentu. */
@@ -3111,8 +3162,8 @@ const year = new Date().getFullYear();
     gap: 0.35rem;
     min-height: 2.75rem;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--muted);
     text-decoration: none;
@@ -3271,8 +3322,8 @@ const year = new Date().getFullYear();
     min-height: 2.75rem;
     margin: -0.85rem 0 -0.35rem;
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    letter-spacing: 0.08em;
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--fg);
     text-decoration: none;
@@ -3712,9 +3763,10 @@ const year = new Date().getFullYear();
       min-height: 2.25rem;
       padding-block: 0.45rem;
       font-family: var(--font-mono);
-      font-size: 0.8125rem;
+      font-size: var(--fs-small);
+      font-variant-numeric: tabular-nums;
       line-height: 1.3;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       color: var(--label);
       text-decoration: none;
@@ -3739,7 +3791,8 @@ const year = new Date().getFullYear();
        na telefonie. Godziny mają stałą kolumnę, więc tytuły zaczynają się w jednej linii. */
     .tick__time {
       flex: none;
-      width: 9rem;
+      width: 9.5rem;
+      white-space: nowrap;
     }
     .tick__name {
       min-width: 0;
@@ -3835,7 +3888,6 @@ const year = new Date().getFullYear();
     /* Oś nocy to linijka przy etykietach godzin, a nie pusta tabela na całą szerokość kolumny. */
     .hours__row {
       padding: 0.6rem 0 0;
-      font-size: 0.8125rem;
     }
     .hours__row::before {
       width: 5rem;
@@ -3992,6 +4044,20 @@ const year = new Date().getFullYear();
       grid-row: 3;
       justify-self: start;
       align-self: start;
+    }
+    /* Od 1280 px tytuł właściciela stoi w kolumnach 1–4, a jego tekst od 5. kolumny — na linii nagłówka i wstępu
+       „Dla kogo” nad nim i środkowego odbiorcy pod nim; wezwanie zostaje pod tytułem. Tekst od 9. kolumny zostawiał
+       ok. 350 px pustego papieru między tytułem a tekstem (runda 50). */
+    @media (width >= 1280px) {
+      .who__title,
+      .who__lead > :global(.who__when),
+      .who__lead:has(> .who__when) > :global(.who__cta) {
+        grid-column: 1 / span 4;
+      }
+      .who__text,
+      .who__lead > :global(.who__cta) {
+        grid-column: 5 / span 4;
+      }
     }
 
     .price {
@@ -4181,8 +4247,8 @@ const year = new Date().getFullYear();
   .stamp__day {
     grid-column: 1 / -1;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.1em;
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
     text-transform: uppercase;
   }
   .stamp__face {
@@ -4442,8 +4508,8 @@ const year = new Date().getFullYear();
   }
   .dindex__time {
     font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--on-night-muted);
   }
@@ -4555,19 +4621,19 @@ const year = new Date().getFullYear();
       margin-right: auto;
       padding-left: 0.125rem;
       font-family: var(--font-mono);
-      font-size: 0.75rem;
+      font-size: var(--fs-label);
       font-weight: 500;
-      letter-spacing: 0.1em;
+      letter-spacing: var(--track-label);
       text-transform: uppercase;
     }
   }
   @media (width >= 900px) {
     :global(.js) .step--peak .step__time {
       font-family: var(--font-mono);
-      font-size: 0.8125rem;
+      font-size: var(--fs-label);
       font-weight: 400;
       line-height: inherit;
-      letter-spacing: 0.08em;
+      letter-spacing: var(--track-label);
       text-transform: uppercase;
       color: var(--soft);
     }
@@ -4722,8 +4788,8 @@ const year = new Date().getFullYear();
     grid-column: 1 / -1;
     grid-row: 1;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.1em;
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -4780,10 +4846,10 @@ const year = new Date().getFullYear();
     display: block;
     margin-top: 0.9rem;
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
+    font-size: var(--fs-label);
     font-weight: 500;
     line-height: 1.5;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--track-label);
     word-spacing: normal;
     text-transform: uppercase;
     color: var(--muted);
@@ -4794,9 +4860,9 @@ const year = new Date().getFullYear();
     gap: 0.15rem;
     margin-top: 0.15rem;
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
+    font-size: var(--fs-label);
     line-height: 1.5;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--muted);
   }
