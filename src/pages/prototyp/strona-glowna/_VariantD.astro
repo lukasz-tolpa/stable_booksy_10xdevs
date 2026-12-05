@@ -142,7 +142,7 @@ interface Step {
   /** Kulminacja dnia: sam tytuł, bez opisu i zrzutu. */
   peak: boolean;
   /** Ilustracja tej godziny (`ART.*.moment`): stoi w kroku pod jego ekranem. */
-  art: (typeof ART)["stable" | "rider"] | null;
+  art: (typeof ART)["night" | "stable" | "rider"] | null;
 }
 
 const CLOCK_TIME = /(\d{1,2}):(\d{2})/;
@@ -173,7 +173,7 @@ for (const [index, moment] of moments.entries()) {
     phase: hour !== null && isNight(hour) ? "night" : "day",
     abs,
     peak: moment.text === null && moment.shot === null,
-    art: [ART.stable, ART.rider].find((art) => art.moment === moment.time) ?? null,
+    art: [ART.night, ART.stable, ART.rider].find((art) => art.moment === moment.time) ?? null,
   });
 }
 
@@ -553,14 +553,20 @@ const year = new Date().getFullYear();
                             class="step__shot"
                           />
                         ))}
-                      {step.art && (
-                        <Art
-                          art={step.art}
-                          close={step.art === ART.rider}
-                          under={step.art === ART.rider ? ART.stable : undefined}
-                          sizes="(width >= 900px) 58vw, 100vw"
-                          class:list={["step__art", step.art === ART.rider && "step__art--close"]}
-                        />
+                      {step.art === ART.stable ? (
+                        <div class="step__art step__art--dawn">
+                          <Art art={ART.stable} sizes="(width >= 900px) 58vw, 100vw" />
+                          <Art art={ART.rider} sizes="(width >= 900px) 58vw, 100vw" class="step__art-next" />
+                        </div>
+                      ) : (
+                        step.art && (
+                          <Art
+                            art={step.art}
+                            close={step.art === ART.rider}
+                            sizes="(width >= 900px) 58vw, 100vw"
+                            class:list={["step__art", step.art === ART.rider && "step__art--close"]}
+                          />
+                        )
                       )}
                     </li>
                   ))}
@@ -2730,11 +2736,12 @@ const year = new Date().getFullYear();
       margin-top: 0;
     }
   }
-  /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px) i wychodzi za prawą krawędź ekranu —
-     tekst w nim da się przeczytać. */
+  /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px), jeśli się mieści; gdy nie, maleje tak, że prawa
+     krawędź ramki staje na krawędzi ekranu (przy 1440 px ok. 0,91×) — ekran ucinał komórki i przyciski w pół słowa
+     („Koni zajęt…”, „Zapisz si…”, runda 47), a teraz kończy się na marginesie aplikacji. */
   @media (width >= 1280px) {
     :global(.js) .step :global(.step__shot:not(.step__shot--phone)) {
-      width: 55.125rem;
+      width: min(55.125rem, calc(100% + max(24px, (100vw - var(--maxw)) / 2 + 24px)));
       max-width: none;
     }
   }
@@ -2842,38 +2849,52 @@ const year = new Date().getFullYear();
        czasu (runda 45). Pod cieniem na ziemi rysunek 10:15 ma 54 z 576 px pustego papieru (8:00: 15): pudełko ucina
        36 z nich, więc dół obrazu stoi jak o 8:00, a krok jest o ok. 23 px niższy niż 8:00. Poniżej 900 px zostaje
        bliski kadr z pliku telefonu (szczyt i dwa boksy, ok. 1,5×) — tam to prawdziwa zmiana planu. */
-    /* `clip`, nie `hidden`: `hidden` robi z pudełka kontener przewijania, a oś `view()` obrazu liczyłaby się wtedy
-       względem pudełka, nie strony. */
     .step :global(.step__art--close) {
       aspect-ratio: 1280 / 540;
       /* Przy `clip` minimalna wysokość z `aspect-ratio` rosłaby do wysokości obrazu. */
       min-height: 0;
       overflow: clip;
     }
-    /* Gdy obraz 10:15 wjeżdża na ekran, pod nim leży 8:00 w tym samym kadrze i skali, a 10:15 wyłania się z niego
-       (tylko krycie, ok. 340 px przewijania, do chwili, gdy cały obraz stoi na ekranie): stajenny z cieniem znika,
-       pojawiają się Anna i osiodłana Bella, szczyt blednie. Upływ czasu widać w samym miejscu, nie tylko w cyfrach —
-       8:00 i 10:15 stały ekran od siebie i trzeba było porównywać światło z pamięci (runda 46). Plik 8:00 jest już
-       w pamięci przeglądarki z kroku wyżej. Bez osi przewijania w CSS albo przy ograniczonym ruchu — sam obraz 10:15. */
+  }
+  /* 8:00 przechodzi w 10:15 na tym samym obrazie: gdy obraz 8:00 wychodzi górą ekranu, a zegar przewija się od 8:00
+     do 10:15, nad nim przesuwa się od lewej do prawej twarda krawędź, za którą stoi 10:15 w tym samym kadrze i skali —
+     najpierw szczyt, na którym leży światło godziny, potem stajenny z Bellą zmienia się w Annę przy osiodłanej Belli,
+     na końcu boksy. Ta sama gramatyka co linia świtu, która tnie cyfry zegara: czas przechodzi krawędzią, nie
+     przenikaniem. Przenikanie na dole ekranu (runda 47) dawało w połowie dwie półprzezroczyste Belle i grało tam,
+     gdzie nikt nie patrzy, a 8:00 nie było nigdy widać w całości. Obraz 10:15 to zwykły `<img loading="lazy">` z tym
+     samym `srcset` i `sizes` co w kroku 10:15 — krok niżej bierze go z pamięci przeglądarki. Poniżej 900 px, bez osi
+     przewijania w CSS albo przy ograniczonym ruchu obraz 10:15 się nie wyświetla (i nie pobiera): zostaje samo 8:00. */
+  .step :global(.step__art--dawn) {
+    position: relative;
+  }
+  .step :global(.step__art--dawn > picture) {
+    display: block;
+  }
+  .step :global(.step__art-next) {
+    display: none;
+  }
+  @media (width >= 900px) {
     @supports (animation-timeline: view()) {
       @media (prefers-reduced-motion: no-preference) {
-        .step :global(.step__art--close) {
-          background: var(--under) top / 100% auto no-repeat;
+        .step :global(.step__art-next) {
+          display: block;
+          position: absolute;
+          inset: 0 0 auto;
         }
-        .step :global(.step__art--close img) {
+        .step :global(.step__art-next img) {
           animation: step-dawn linear both;
           animation-timeline: view();
-          animation-range: entry 0% entry 100%;
+          animation-range: exit 0% exit 70%;
         }
       }
     }
   }
   @keyframes step-dawn {
     from {
-      opacity: 0;
+      clip-path: inset(0 100% 0 0);
     }
     to {
-      opacity: 1;
+      clip-path: inset(0 0 0 0);
     }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
@@ -3516,6 +3537,18 @@ const year = new Date().getFullYear();
   @media (width < 640px) {
     .closing :global(.closing__art) {
       margin-right: -18px;
+    }
+  }
+  /* Rysunek stajni kończy się na 2245 z 2400 px pliku (dalej pole nocy), więc przy obrazie na szerokość treści
+     prawy okap stał ok. 76 px przed krawędzią kolumny 12, a lewy na krawędzi kolumny 1 (runda 47). Od 640 px obraz
+     jest szerszy o resztę pliku, a pudełko ucina samo pole nocy: oba okapy stoją na krawędziach siatki. */
+  @media (width >= 640px) {
+    .closing :global(.closing__art) {
+      overflow: clip;
+    }
+    .closing :global(.closing__art img) {
+      width: calc(100% * 2400 / 2245);
+      max-width: none;
     }
   }
   .closing :global(a:focus-visible),
