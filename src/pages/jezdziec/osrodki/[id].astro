@@ -2,7 +2,7 @@
 import { ArrowLeft, CalendarSearch, Check, ChevronLeft, ChevronRight, Hourglass, MapPin } from "lucide-react";
 import { dayNumber, daysFrom, monthShort, relativeDay, weekdayShort } from "@/components/rider/dates";
 import RiderEmpty from "@/components/rider/RiderEmpty.astro";
-import RiderLayout from "@/components/rider/RiderLayout.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
 import RiderNote from "@/components/rider/RiderNote.astro";
 import Art from "../../prototyp/strona-glowna/_Art.astro";
 import { ART } from "../../prototyp/strona-glowna/_content";
@@ -127,7 +127,7 @@ const FREE_FORMS: PluralForms = { one: "wolny slot", few: "wolne sloty", many: "
 const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.status === "free").length, 0);
 ---
 
-<RiderLayout title={stable ? stable.name : "Nie znaleziono ośrodka"}>
+<AccountLayout title={stable ? stable.name : "Nie znaleziono ośrodka"}>
   <a href={ROLE_HOME.rider} class="rider-link back">
     <ArrowLeft size={18} aria-hidden="true" />
     Ośrodki
@@ -319,7 +319,7 @@ const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.
       </div>
     )
   }
-</RiderLayout>
+</AccountLayout>
 
 <script is:inline>
   (() => {

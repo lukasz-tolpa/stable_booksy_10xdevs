@@ -10,7 +10,7 @@
 // Bez JavaScriptu menu jest po prostu rozwinięte (klasę `js` dokłada `index.astro`).
 import { ChevronDown, Menu, X } from "lucide-react";
 import Logo from "@/components/Logo.astro";
-import { homeRouteForRole, isUserRole } from "@/lib/auth/roles";
+import { homeRouteOf } from "@/lib/auth/account";
 import Link from "./_Link.astro";
 import { CTA, NAV, PANEL_LABEL, type SectionKey, type SiteLink } from "./_content";
 import { isCurrent, routesActive, subpageFor } from "./_routes";
@@ -54,13 +54,14 @@ const here = routesActive(Astro.url)
   : undefined;
 const items =
   order === "page" ? [...listed].sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section)) : listed;
-// Gość: „Zaloguj się”. Zalogowany: „Mój panel” jego roli; profil bez rozpoznanej roli nie dostaje żadnego linku.
-const { user, profile } = Astro.locals;
-const role = profile?.role;
+// Gość widzi „Zaloguj się”, zalogowany „Mój panel” — stronę startową konta ze stanu konta (@/lib/auth/account, #167),
+// czyli ostatnio używaną przestrzeń, bez niej „Jeżdżę” albo przestrzeń, którą konto ma. Konto bez ustalonego stanu
+// (profil bez rozpoznanego rodzaju konta) nie dostaje żadnego linku.
+const { user, account: accountState, rememberedSpace } = Astro.locals;
 const account: SiteLink | null = !user
   ? NAV.signIn
-  : isUserRole(role)
-    ? { label: PANEL_LABEL, href: homeRouteForRole(role) }
+  : accountState
+    ? { label: PANEL_LABEL, href: homeRouteOf(accountState, rememberedSpace) }
     : null;
 ---
 

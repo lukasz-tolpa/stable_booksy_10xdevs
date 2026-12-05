@@ -1,7 +1,7 @@
-/* Wspólne klocki przestrzeni jeźdźca (rama `RiderLayout`): nagłówek strony, karta na papierze, pigułka stanu,
-   przyciski, przełącznik segmentowy, komunikaty i stany puste, kafelek daty. Stoją na tokenach i klasach strony
-   głównej (`_d-tokens.css`, `_d-system.css`); każda klasa ma przedrostek `rider-`, bo arkusz wchodzi też na wspólną
-   stronę „Powiadomienia”, gdzie inne role mają swój pasek. */
+/* Wspólne klocki stron we wspólnej ramie konta (`AccountLayout`, #167): nagłówek strony, karta na papierze, pigułka
+   stanu, przyciski, przełącznik segmentowy, komunikaty i stany puste, kafelek daty. Stoją na tokenach i klasach
+   strony głównej (`_d-tokens.css`, `_d-system.css`); każda klasa ma przedrostek `rider-` (powstały dla przestrzeni
+   jeźdźca), bo arkusz wchodzi też na wspólną stronę „Powiadomienia”, gdzie właściciel ma swój pasek. */
 
 /* ── Nagłówek strony ───────────────────────────────────────────────────── */
 .rider-head {
@@ -358,7 +358,7 @@
 }
 
 /* ── Stany zależne od interakcji (atrybut dokłada przeglądarka) ────────── */
-.rider-acc[open] .rider-acc__chev {
+.frame-acc[open] .frame-acc__chev {
   rotate: 180deg;
 }
 .rider-older[open] .rider-older__chev {

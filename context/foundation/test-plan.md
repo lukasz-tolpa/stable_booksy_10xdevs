@@ -293,7 +293,7 @@ local role authenticated; set local request.jwt.claims =
   deactivates her once; its `finally` reactivates her and switches the permission off. Its second
   scenario (#79) grants the permission, signs Joanna in (empty storage state) and has her raise her
   own limit at 15:00 on the seed day 1 → 2 in the „Grafik” tab (`/instruktor/grafik`, tabs in
-  `getByRole("navigation", { name: "Przestrzeń instruktora" })`), then the owner revokes it while
+  `spaceTabs(page, "Uczę")` — the `navigation` „Sekcje: Uczę” of the shared account frame), then the owner revokes it while
   her form is open — her save lands on `/instruktor?error=` — and the owner's form sets 15:00 back
   to 1; a flag-guarded `finally` repeats both. Joanna Wrona@15 is reserved for it, and shared with
   `booking-acceptance.spec.ts` and `booking-notifications.spec.ts` (rider B; both cancel what they booked). The
@@ -325,9 +325,20 @@ local role authenticated; set local request.jwt.claims =
   „Minione i odwołane”, cancelled rows) under the no-JavaScript switch „Historia (n)” —
   `display: none` until chosen, so role locators find nothing there before
   `openBookingHistory(page)`, which clicks the label (the radio itself is invisible and
-  cannot be clicked); the notifications list is the `list` „Powiadomienia” for every role —
-  the rider's page has one per group (`region` „Nowe” above „Wcześniej”) and marks a new
-  notification by the group, the other roles by the tag `nowe` in the item;
+  cannot be clicked; both radios sit in the `radiogroup` „Pokaż zapisy”); the notifications list is the `list` „Powiadomienia” for every account —
+  in the shared account frame („Jeżdżę” and „Uczę”, #167) the page has one per group (`region` „Nowe” above „Wcześniej”) and marks a new
+  notification by the group, the owner's page by the tag `nowe` in the item;
+  the shared account frame (`AccountLayout`, #167 — every page of „Jeżdżę” and „Uczę” and the shared „Powiadomienia”)
+  names the tabs of the current space `navigation` „Sekcje: Jeżdżę” / „Sekcje: Uczę” (helper `spaceTabs(page, space)`,
+  exact name — the owner's pages have „Sekcje ośrodka”); a tab link is named by the full section name („Moje zapisy”,
+  „Zapisy do przyjęcia”): on a phone the visible short label („Zapisy”, „Przyjęcia”) is `aria-hidden` and the count
+  beside a tab is the link's description, never part of its name; the tabs live inside the `banner`, so
+  `getByRole("banner").getByRole("link", …)` sees them too; the space switcher is the `navigation` „Przestrzeń”
+  (helper `spaceSwitcher(page)`) and exists only for an account with two spaces — for any other account assert
+  `toHaveCount(0)`; the account menu is a `summary` labelled „Konto” (`getByLabel("Konto", { exact: true })`) with
+  the `Wyloguj się` button inside; the frame has no account-kind pill — the text „Instruktor” in the `banner` exists
+  only on the `Topbar` screens of a founder-kind account (inactive account, setting up a stable), and the owner's
+  frame („Ośrodek” pill, „Menu konta”, „Sekcje ośrodka”) is unchanged;
   the stable's day-list row holds the hour, instructor, rider and
   horse or `bez konia`; on „Moje sloty” (`/instruktor`, `instructor-slots.spec.ts`)
   each slot `<li>` holds the hour `"{h}:00"`, `"zajęte {taken} z {seats}"` and nested
@@ -347,8 +358,8 @@ się nie zapisał.`); the inactive-account screen (`/instruktor/konto-nieaktywne
   „Jeźdźcy” (one `listitem` per rider: name and `"{n} jazd…"`, „Usunięci jeźdźcy” last) and,
   inside an expanded rider, the `list` „Jazdy — {rider}” with one `listitem` per ride; the instructor's
   (`/instruktor/podsumowanie`, `month-summary-instructor.spec.ts`) is the same without instructor names and
-  with dates as plain text, behind the tab „Podsumowanie miesiąca” in the `navigation` „Przestrzeń instruktora”
-  (now shown to every instructor with an account; „Grafik” only with the schedule permission). The settlements page (`/osrodek/rozliczenia`,
+  with dates as plain text, behind the tab „Podsumowanie miesiąca” in the `navigation` „Sekcje: Uczę”
+  (shown to every instructor with an account; „Grafik” only with the schedule permission). The settlements page (`/osrodek/rozliczenia`,
   `settlements-owner.spec.ts`) has the region „Stawka ośrodka” (field „Nowa stawka (zł)”, radios `Od tego miesiąca (…)` /
   `Od następnego miesiąca (…)` — take them by role `radio`, a `^`-anchored `getByLabel` misses the wrapped label —, buttons
   `Zapisz stawkę` and `Usuń zaplanowaną zmianę`), the same month switcher and, per section (#118: `region` „Rekreacja” /

@@ -2,7 +2,7 @@
 import { Fence } from "lucide-react";
 import BoardingHorse from "@/components/boarding/BoardingHorse.astro";
 import RiderEmpty from "@/components/rider/RiderEmpty.astro";
-import RiderLayout from "@/components/rider/RiderLayout.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
 import RiderNote from "@/components/rider/RiderNote.astro";
 import { listBoardingHorses } from "@/lib/boarding/queries";
 import { SUCCESS_PARAM } from "@/lib/boarding/redirect";
@@ -38,7 +38,7 @@ if (supabase && profile) {
 }
 ---
 
-<RiderLayout title={texts.title}>
+<AccountLayout title={texts.title}>
   <header class="rider-head">
     <p class="label rider-head__label">Pensjonat</p>
     <div class="rider-head__row">
@@ -72,7 +72,7 @@ if (supabase && profile) {
       )
     }
   </div>
-</RiderLayout>
+</AccountLayout>
 
 <style>
   .horses {

@@ -1,7 +1,7 @@
 ---
 import { ChartColumn, ChevronLeft, ChevronRight } from "lucide-react";
 import RiderEmpty from "@/components/rider/RiderEmpty.astro";
-import RiderLayout from "@/components/rider/RiderLayout.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
 import { getRiderBookings } from "@/lib/bookings/queries";
 import { capitalize, pluralForm, RIDE_FORMS, type PluralForms } from "@/lib/format";
 import { logError } from "@/lib/log";
@@ -61,7 +61,7 @@ const stats = [
 const share = (rides: number) => `${String(total > 0 ? Math.round((rides / total) * 100) : 0)}%`;
 ---
 
-<RiderLayout title={texts.heading}>
+<AccountLayout title={texts.heading}>
   <header class="rider-head">
     <p class="label rider-head__label">Miesiąc</p>
     <h1 class="rider-head__title">{texts.heading}</h1>
@@ -142,7 +142,7 @@ const share = (rides: number) => `${String(total > 0 ? Math.round((rides / total
       )
     }
   </div>
-</RiderLayout>
+</AccountLayout>
 
 <style>
   .sum {

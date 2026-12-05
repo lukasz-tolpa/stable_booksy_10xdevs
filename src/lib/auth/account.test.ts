@@ -3,14 +3,18 @@ import {
   LINK_UNKNOWN,
   accountBadge,
   accountStateOf,
+  enteredSpaceOf,
+  frameSpaceOf,
   homeRouteOf,
   isProtectedRoute,
   pendingBookingsRouteFor,
+  rememberedSpaceOf,
   routeRedirect,
   scheduleCallerFor,
   scheduleHomeRoute,
   scheduleRouteFor,
   spaceHomeRoute,
+  spaceSwitcherOf,
   spaceTabs,
   spacesOf,
   stableTabBarSections,
@@ -93,6 +97,145 @@ describe("homeRouteOf — strona startowa konta", () => {
     expect(spaceHomeRoute("riding")).toBe("/jezdziec");
     expect(spaceHomeRoute("teaching")).toBe("/instruktor");
     expect(spaceHomeRoute("stable")).toBe("/osrodek");
+  });
+
+  // Oracle: zadanie #167 (historyjki 16–17 spec #162) — logowanie kieruje do zapamiętanej przestrzeni; bez niej albo
+  // gdy konto jej (już) nie ma, do „Jeżdżę”, a gdy konto nie ma „Jeżdżę”, do tej, którą ma.
+  describe("z zapamiętaną przestrzenią", () => {
+    it("konto po obu stronach wraca do przestrzeni, której używało ostatnio", () => {
+      expect(homeRouteOf(person("teaching"), "teaching")).toBe("/instruktor");
+      expect(homeRouteOf(person("arranging"), "teaching")).toBe("/instruktor");
+      expect(homeRouteOf(person("teaching"), "riding")).toBe("/jezdziec");
+    });
+
+    it("bez zapamiętanej przestrzeni konto po obu stronach zaczyna w „Jeżdżę”", () => {
+      expect(homeRouteOf(person("teaching"), null)).toBe("/jezdziec");
+      expect(homeRouteOf(person("teaching"))).toBe("/jezdziec");
+    });
+
+    it("zapamiętana przestrzeń, której konto już nie ma, nie blokuje wejścia: konto trafia do „Jeżdżę”", () => {
+      expect(homeRouteOf(person("inactive"), "teaching")).toBe("/jezdziec");
+      expect(homeRouteOf(person("none"), "teaching")).toBe("/jezdziec");
+      expect(homeRouteOf(person("teaching"), "stable")).toBe("/jezdziec");
+    });
+
+    it("konto bez „Jeżdżę” trafia do przestrzeni, którą ma, cokolwiek zapamiętano", () => {
+      expect(homeRouteOf(founded("teaching"), "riding")).toBe("/instruktor");
+      expect(homeRouteOf(founded("teaching"), null)).toBe("/instruktor");
+      expect(homeRouteOf(founded("owner"), "teaching")).toBe("/osrodek");
+    });
+
+    it("konto bez żadnej przestrzeni zostaje przy swoim jedynym ekranie", () => {
+      expect(homeRouteOf(founded("none"), "riding")).toBe("/osrodek/nowa-stadnina");
+      expect(homeRouteOf(founded("inactive"), "teaching")).toBe("/instruktor/konto-nieaktywne");
+    });
+  });
+});
+
+// Oracle: zadanie #167 (historyjki 7–8 spec #162) — przełącznik „Jeżdżę | Uczę” widzi tylko konto z dwiema
+// przestrzeniami; segment prowadzi na ekran startowy swojej przestrzeni (Start, Moje sloty).
+describe("spaceSwitcherOf — przełącznik przestrzeni", () => {
+  it("konto po obu stronach ma przełącznik „Jeżdżę | Uczę” z zaznaczoną bieżącą przestrzenią", () => {
+    expect(spaceSwitcherOf(person("teaching"), "riding")).toEqual([
+      { space: "riding", label: "Jeżdżę", href: "/jezdziec", current: true },
+      { space: "teaching", label: "Uczę", href: "/instruktor", current: false },
+    ]);
+    expect(spaceSwitcherOf(person("arranging"), "teaching")).toEqual([
+      { space: "riding", label: "Jeżdżę", href: "/jezdziec", current: false },
+      { space: "teaching", label: "Uczę", href: "/instruktor", current: true },
+    ]);
+  });
+
+  it("konto z jedną przestrzenią nie ma przełącznika", () => {
+    for (const [account, space] of [
+      [person("none"), "riding"],
+      [person("inactive"), "riding"],
+      [founded("teaching"), "teaching"],
+      [founded("arranging"), "teaching"],
+      [founded("owner"), "stable"],
+    ] as const) {
+      expect(spaceSwitcherOf(account, space)).toEqual([]);
+    }
+  });
+
+  it("konto bez przestrzeni i konto o nieustalonym stanie nie mają przełącznika", () => {
+    expect(spaceSwitcherOf(founded("none"), "stable")).toEqual([]);
+    expect(spaceSwitcherOf(founded("inactive"), "teaching")).toEqual([]);
+    expect(spaceSwitcherOf(null, "riding")).toEqual([]);
+  });
+});
+
+// Oracle: zadanie #167 — ostatnio używana przestrzeń żyje w ciasteczku; jego wartość to nazwa przestrzeni zapisana
+// przy wejściu. Ciasteczko jest po stronie przeglądarki, więc każda inna wartość znaczy „nic nie zapamiętano”.
+describe("rememberedSpaceOf — zapamiętana przestrzeń z ciasteczka", () => {
+  it("odczytuje przestrzeń zapisaną przy wejściu", () => {
+    expect(rememberedSpaceOf("riding")).toBe("riding");
+    expect(rememberedSpaceOf("teaching")).toBe("teaching");
+    expect(rememberedSpaceOf("stable")).toBe("stable");
+  });
+
+  it("brak ciasteczka albo wartość, której aplikacja nie zapisała, to brak zapamiętanej przestrzeni", () => {
+    for (const value of [undefined, null, "", "ucze", "TEACHING", " teaching", "riding,teaching"]) {
+      expect(rememberedSpaceOf(value), String(value)).toBeNull();
+    }
+  });
+});
+
+// Oracle: zadanie #167 — „Wejście do przestrzeni zapamiętuje ją”. Wejściem jest trasa przestrzeni, którą konto ma;
+// trasy wspólne („Powiadomienia”) i adres przestrzeni, której konto nie ma, niczego nie zapamiętują.
+describe("enteredSpaceOf — przestrzeń, do której konto weszło", () => {
+  it("trasa przestrzeni, którą konto ma, jest wejściem do niej", () => {
+    expect(enteredSpaceOf(person("teaching"), "/jezdziec")).toBe("riding");
+    expect(enteredSpaceOf(person("teaching"), "/jezdziec/osrodki/5")).toBe("riding");
+    expect(enteredSpaceOf(person("teaching"), "/instruktor")).toBe("teaching");
+    expect(enteredSpaceOf(person("arranging"), "/instruktor/grafik")).toBe("teaching");
+    expect(enteredSpaceOf(founded("teaching"), "/instruktor/podsumowanie")).toBe("teaching");
+    expect(enteredSpaceOf(founded("owner"), "/osrodek/konie")).toBe("stable");
+  });
+
+  it("trasa wspólna i trasa publiczna nie są wejściem do żadnej przestrzeni", () => {
+    for (const pathname of ["/powiadomienia", "/", "/auth/signin", "/dashboard"]) {
+      expect(enteredSpaceOf(person("teaching"), pathname), pathname).toBeNull();
+    }
+  });
+
+  it("adres przestrzeni, której konto nie ma, niczego nie zapamiętuje", () => {
+    expect(enteredSpaceOf(person("none"), "/instruktor")).toBeNull();
+    expect(enteredSpaceOf(person("inactive"), "/instruktor/podsumowanie")).toBeNull();
+    expect(enteredSpaceOf(person("teaching"), "/osrodek")).toBeNull();
+    expect(enteredSpaceOf(founded("inactive"), "/instruktor/konto-nieaktywne")).toBeNull();
+    expect(enteredSpaceOf(founded("none"), "/osrodek/nowa-stadnina")).toBeNull();
+    expect(enteredSpaceOf(null, "/jezdziec")).toBeNull();
+  });
+});
+
+// Oracle: zadanie #167 — rama pokazuje zakładki bieżącej przestrzeni. Strona przestrzeni stoi w jej ramie;
+// „Powiadomienia” są wspólne, więc stoją w ramie przestrzeni używanej ostatnio (wariant A prototypu: ekrany wspólne
+// stoją w ramie bieżącej), a bez niej tam, gdzie konto zaczyna: w „Jeżdżę” albo w przestrzeni, którą ma.
+describe("frameSpaceOf — przestrzeń, w której ramie stoi strona", () => {
+  it("strona przestrzeni stoi w jej ramie, cokolwiek zapamiętano", () => {
+    expect(frameSpaceOf(person("teaching"), "/instruktor/podsumowanie", "riding")).toBe("teaching");
+    expect(frameSpaceOf(person("teaching"), "/jezdziec/zapisy", "teaching")).toBe("riding");
+    expect(frameSpaceOf(founded("owner"), "/osrodek/konie", null)).toBe("stable");
+  });
+
+  it("„Powiadomienia” konta po obu stronach stoją w ramie ostatnio używanej przestrzeni, bez niej — w „Jeżdżę”", () => {
+    expect(frameSpaceOf(person("teaching"), "/powiadomienia", "teaching")).toBe("teaching");
+    expect(frameSpaceOf(person("teaching"), "/powiadomienia", "riding")).toBe("riding");
+    expect(frameSpaceOf(person("teaching"), "/powiadomienia", null)).toBe("riding");
+  });
+
+  it("„Powiadomienia” konta z jedną przestrzenią stoją w jej ramie", () => {
+    expect(frameSpaceOf(person("none"), "/powiadomienia", "teaching")).toBe("riding");
+    expect(frameSpaceOf(person("inactive"), "/powiadomienia", "teaching")).toBe("riding");
+    expect(frameSpaceOf(founded("teaching"), "/powiadomienia", null)).toBe("teaching");
+    expect(frameSpaceOf(founded("owner"), "/powiadomienia", "riding")).toBe("stable");
+  });
+
+  it("konto bez przestrzeni i konto o nieustalonym stanie nie mają ramy przestrzeni", () => {
+    expect(frameSpaceOf(founded("none"), "/osrodek/nowa-stadnina", null)).toBeNull();
+    expect(frameSpaceOf(founded("inactive"), "/instruktor/konto-nieaktywne", "teaching")).toBeNull();
+    expect(frameSpaceOf(null, "/powiadomienia", "riding")).toBeNull();
   });
 });
 
@@ -209,6 +352,32 @@ describe("routeRedirect — straże tras", () => {
   it("dzisiejsze konto instruktora zdezaktywowanego widzi wyłącznie ekran nieaktywnego konta", () => {
     expectGuards(founded("inactive"), [INACTIVE_SCREEN], () => "/instruktor/konto-nieaktywne");
   });
+
+  // Oracle: zadanie #167 — spod adresu przestrzeni, której konto nie ma, i ze starego adresu panelu konto trafia na
+  // swoją stronę startową, czyli do ostatnio używanej przestrzeni; zapamiętana przestrzeń niczego nie otwiera.
+  describe("z zapamiętaną przestrzenią", () => {
+    it("konto po obu stronach trafia spod cudzej przestrzeni i ze starego adresu panelu do ostatnio używanej", () => {
+      for (const pathname of [...STABLE, STABLE_SETUP, LEGACY]) {
+        expect(routeRedirect(person("teaching"), pathname, "teaching"), pathname).toBe("/instruktor");
+        expect(routeRedirect(person("teaching"), pathname, "riding"), pathname).toBe("/jezdziec");
+        expect(routeRedirect(person("teaching"), pathname, null), pathname).toBe("/jezdziec");
+      }
+    });
+
+    it("konto zostaje na trasach swoich przestrzeni niezależnie od tego, którą zapamiętano", () => {
+      for (const pathname of [...RIDING, ...TEACHING, NOTIFICATIONS]) {
+        expect(routeRedirect(person("teaching"), pathname, "teaching"), pathname).toBeNull();
+        expect(routeRedirect(person("teaching"), pathname, "riding"), pathname).toBeNull();
+      }
+    });
+
+    it("zapamiętana „Uczę” nie wpuszcza konta, które jej już nie ma: spod jej adresu trafia do „Jeżdżę”", () => {
+      for (const pathname of [...TEACHING, TEACHING_SCHEDULE, LEGACY]) {
+        expect(routeRedirect(person("inactive"), pathname, "teaching"), pathname).toBe("/jezdziec");
+        expect(routeRedirect(person("none"), pathname, "teaching"), pathname).toBe("/jezdziec");
+      }
+    });
+  });
 });
 
 // Oracle: spec #162 historyjki 12–15 — „Jeżdżę”: Start, Moje zapisy z liczbą nadchodzących, Podsumowanie miesiąca,
@@ -226,10 +395,21 @@ describe("spaceTabs — zakładki przestrzeni", () => {
     icon: "month",
   };
 
-  const MY_SLOTS = { href: "/instruktor", label: "Moje sloty" };
-  const PENDING = { href: "/instruktor/zapisy-do-przyjecia", label: "Zapisy do przyjęcia" };
-  const SCHEDULE = { href: "/instruktor/grafik", label: "Grafik" };
-  const TEACHING_MONTH = { href: "/instruktor/podsumowanie", label: "Podsumowanie miesiąca" };
+  // Krótkie podpisy i ikony „Uczę” (#167) — jak w wariancie A prototypu: Sloty, Przyjęcia, Grafik, Miesiąc.
+  const MY_SLOTS = { href: "/instruktor", label: "Moje sloty", shortLabel: "Sloty", icon: "my-slots" };
+  const PENDING = {
+    href: "/instruktor/zapisy-do-przyjecia",
+    label: "Zapisy do przyjęcia",
+    shortLabel: "Przyjęcia",
+    icon: "pending-bookings",
+  };
+  const SCHEDULE = { href: "/instruktor/grafik", label: "Grafik", icon: "schedule" };
+  const TEACHING_MONTH = {
+    href: "/instruktor/podsumowanie",
+    label: "Podsumowanie miesiąca",
+    shortLabel: "Miesiąc",
+    icon: "month",
+  };
 
   describe("„Jeżdżę”", () => {
     it("jeździec ma Start, Moje zapisy i Podsumowanie miesiąca", () => {
@@ -453,18 +633,20 @@ describe("stableTabBarSections — dolny pasek „Ośrodka”", () => {
 });
 
 // Oracle: #72 — pigułka w górnym pasku aplikacji mówi, po której stronie ośrodka konto stoi: właściciel i konto
-// przed założeniem ośrodka — „Ośrodek”, instruktor bez praw właściciela — „Instruktor”, jeździec — „Jeździec”.
-// Górny pasek aplikacji to rama „Uczę” i „Ośrodka”, więc konto osoby, które tam wchodzi, ma pigułkę tej strony.
+// przed założeniem ośrodka — „Ośrodek”, instruktor bez praw właściciela — „Instruktor”. Zadanie #167 (historyjka 6
+// spec #162): plakietka rodzaju konta nie występuje u konta osoby — rama „Jeżdżę” i „Uczę” jej nie ma, a górny
+// pasek aplikacji jest ramą „Ośrodka” i ekranów konta założonego do prowadzenia ośrodka; rama właściciela bez zmian.
 describe("accountBadge — pigułka konta w górnym pasku", () => {
   it.each([
-    ["jeździec", person("none"), { role: "rider", label: "Jeździec" }],
-    ["konto osoby powiązane z nieaktywnym instruktorem", person("inactive"), { role: "rider", label: "Jeździec" }],
-    ["konto osoby powiązane z aktywnym instruktorem", person("teaching"), { role: "instructor", label: "Instruktor" }],
-    [
-      "konto osoby z uprawnieniem do układania grafiku",
-      person("arranging"),
-      { role: "instructor", label: "Instruktor" },
-    ],
+    ["jeździec", person("none")],
+    ["konto osoby powiązane z nieaktywnym instruktorem", person("inactive")],
+    ["konto osoby powiązane z aktywnym instruktorem", person("teaching")],
+    ["konto osoby z uprawnieniem do układania grafiku", person("arranging")],
+  ])("%s nie ma pigułki", (_name, account) => {
+    expect(accountBadge(account)).toBeNull();
+  });
+
+  it.each([
     ["konto osoby, które byłoby właścicielem", person("owner"), { role: "instructor", label: "Ośrodek" }],
     ["konto przed założeniem ośrodka", founded("none"), { role: "instructor", label: "Ośrodek" }],
     ["właściciel", founded("owner"), { role: "instructor", label: "Ośrodek" }],
@@ -484,7 +666,7 @@ describe("powiązania z instruktorem nie udało się wczytać", () => {
   const personUnknown = accountStateOf("rider", LINK_UNKNOWN, ACCOUNT);
   const foundedUnknown = accountStateOf("instructor", LINK_UNKNOWN, ACCOUNT);
 
-  it("konto osoby zostaje z samą „Jeżdżę”: zaczyna na Starcie, ma jej zakładki i pigułkę jeźdźca", () => {
+  it("konto osoby zostaje z samą „Jeżdżę”: zaczyna na Starcie, ma jej zakładki, bez pigułki", () => {
     expect(spacesOf(personUnknown)).toEqual(["riding"]);
     expect(homeRouteOf(personUnknown)).toBe("/jezdziec");
     expect(spaceTabs(personUnknown, "riding").map((tab) => tab.label)).toEqual([
@@ -493,7 +675,7 @@ describe("powiązania z instruktorem nie udało się wczytać", () => {
       "Podsumowanie miesiąca",
     ]);
     expect(spaceTabs(personUnknown, "teaching")).toEqual([]);
-    expect(accountBadge(personUnknown)).toEqual({ role: "rider", label: "Jeździec" });
+    expect(accountBadge(personUnknown)).toBeNull();
   });
 
   it("konto osoby wchodzi na trasy „Jeżdżę” i „Powiadomienia”; z tras zależnych od powiązania trafia do logowania z komunikatem o awarii", () => {

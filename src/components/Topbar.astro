@@ -13,12 +13,13 @@ interface Props {
 }
 
 const { container = "narrow" } = Astro.props;
-const { user, account } = Astro.locals;
+const { user, account, rememberedSpace } = Astro.locals;
 
-// Górny pasek prowadzi na stronę startową konta, a nie do wspólnego panelu - adres i pigułka
-// pochodzą ze stanu konta (@/lib/auth/account), więc nie rozjadą się z regułami middleware:
-// właściciel trafia do „Ośrodka”, instruktor na „Moje sloty”, konto osoby na Start.
-const homeRoute = account ? homeRouteOf(account) : null;
+// Górny pasek to rama „Ośrodka” i ekranów konta założonego do prowadzenia ośrodka („Jeżdżę” i „Uczę” mają wspólną
+// ramę konta, `AccountLayout`). Prowadzi na stronę startową konta, a nie do wspólnego panelu - adres i pigułka
+// pochodzą ze stanu konta (@/lib/auth/account), więc nie rozjadą się z regułami middleware: właściciel trafia do
+// „Ośrodka”, konto osoby do ostatnio używanej przestrzeni. Konto osoby pigułki nie ma (#167).
+const homeRoute = account ? homeRouteOf(account, rememberedSpace) : null;
 const badge = account ? accountBadge(account) : null;
 // Właściciel ma panel w dolnym pasku sekcji (`StableTabBar`) — tam, gdzie pasek jest widoczny,
 // „Mój panel” nie powtarza się w menu.

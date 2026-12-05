@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { INSTRUCTOR_EMAIL, STABLE_NAME, hourSection, signIn } from "./helpers";
+import { INSTRUCTOR_EMAIL, STABLE_NAME, hourSection, signIn, spaceSwitcher, spaceTabs } from "./helpers";
 
 /**
  * „Moje sloty” (#72): instruktorka z kontem z seeda, która nie jest właścicielką, loguje się
@@ -17,7 +17,13 @@ test("instruktorka z kontem widzi swoje sloty z zapisanymi i nie wchodzi do prze
         { exact: true },
       ),
     ).toBeVisible();
-    await expect(page.getByRole("banner").getByText("Instruktor", { exact: true })).toBeVisible();
+    // Wspólna rama konta (#167) nie ma plakietki rodzaju konta: przestrzeń nazywają zakładki „Uczę”, a konto
+    // z jedną przestrzenią nie ma przełącznika.
+    await expect(spaceTabs(page, "Uczę").getByRole("link", { name: "Moje sloty", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(spaceSwitcher(page)).toHaveCount(0);
   });
 
   await test.step("slot o 11:00 pokazuje zajęte miejsca i zapisaną jeźdźczynię bez konia", async () => {
