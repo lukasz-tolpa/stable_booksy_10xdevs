@@ -8,6 +8,8 @@ import EmptyState from "@/components/ui/EmptyState.astro";
 import FailureState from "@/components/ui/FailureState.astro";
 import Tag from "@/components/ui/Tag.astro";
 import Layout from "@/layouts/Layout.astro";
+import Art from "../../prototyp/strona-glowna/_Art.astro";
+import { ART } from "../../prototyp/strona-glowna/_content";
 import { ROLE_HOME } from "@/lib/auth/roles";
 import { listBoardingHorses } from "@/lib/boarding/queries";
 import { getMyBookings, getSlotOccupancy } from "@/lib/bookings/queries";
@@ -119,8 +121,11 @@ const dayLabel = formatLongDateWithYear(day);
         </FailureState>
       ) : stable ? (
         <div>
-          <Card>
-            <div class="stable">
+          {/* Nagłówek ośrodka w języku strony głównej: na papierze nazwa krojem tytułów i ilustracja stajni o poranku
+              (ta sama stajnia co pod 08:00 na stronie głównej) — jeździec widzi miejsce, zanim wybierze godzinę. */}
+          <div class="stable">
+            <div class="stable__copy">
+              <p class="stable__label">Ośrodek</p>
               <h1>{stable.name}</h1>
               <p class="city">
                 <MapPin className="size-4" />
@@ -128,7 +133,8 @@ const dayLabel = formatLongDateWithYear(day);
               </p>
               {stable.description && <p class="desc">{stable.description}</p>}
             </div>
-          </Card>
+            <Art art={ART.stable} sizes="(width >= 880px) 440px, calc(100vw - 36px)" class="stable__art" />
+          </div>
 
           {success && (
             <div class="notice">
@@ -298,21 +304,58 @@ const dayLabel = formatLongDateWithYear(day);
   }
 
   /* ── Nagłówek ośrodka ─────────────────────────────────────────────────── */
+  .stable {
+    display: grid;
+    gap: 18px;
+  }
+  .stable__label {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--primary);
+  }
   .stable h1 {
-    font-size: 30px;
+    margin-top: 10px;
+    font-size: clamp(2.25rem, 1.5rem + 2.6vw, 3.5rem);
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
   }
   .stable .city {
-    margin: 10px 0 0;
+    margin: 12px 0 0;
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 14.5px;
+    font-size: 15px;
     color: var(--muted);
   }
   .stable .desc {
-    margin: 12px 0 0;
+    margin: 10px 0 0;
+    max-width: 46ch;
     color: var(--muted);
-    max-width: 62ch;
+  }
+  .stable :global(.stable__art img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  /* Na telefonie niski kadr (koń i stajenny), żeby wolne sloty — sedno strony — zaczynały się bliżej góry. */
+  @media (width < 880px) {
+    .stable :global(.stable__art img) {
+      aspect-ratio: 2 / 1;
+      object-fit: cover;
+      object-position: 40% 75%;
+    }
+  }
+  @media (width >= 880px) {
+    .stable {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 27.5rem);
+      align-items: end;
+      gap: 28px;
+    }
   }
 
   /* ── Wybór dnia ───────────────────────────────────────────────────────── */

@@ -314,6 +314,8 @@ const homeInTabBar = stableTabBarSections(instructorStanding, Astro.url.pathname
   @media (width >= 768px) {
     /* Powyżej progu menu przestaje być menu: przycisk znika, a panel wraca do
        paska jako zwykły blok w rzędzie, niezależnie od stanu przełącznika. */
+    /* Przełącznik znika razem z przyciskiem: inaczej niewidoczny checkbox bez etykiety łapałby fokus klawiatury. */
+    .menu-toggle,
     .menu-button {
       display: none;
     }
