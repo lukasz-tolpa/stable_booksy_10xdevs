@@ -699,7 +699,7 @@ const year = new Date().getFullYear();
     </div>
   </section>
 
-  <section id={SECTIONS.audiences} class="sec" aria-labelledby={hid("audiences")}>
+  <section id={SECTIONS.audiences} class="sec sec--who" aria-labelledby={hid("audiences")}>
     <div class="container-page">
       <div class="sec__head">
         <div class="sec__titles">
@@ -1083,6 +1083,10 @@ const year = new Date().getFullYear();
       from: Number(el.dataset.from),
     }));
     const sky = scene.querySelector("[data-sky]");
+    // Cięcie 8:00 → 10:15 na obrazie 10:15: podwórze 8:00 (`data-early`) stoi w kadrze, dopóki zegar nie pokaże 10:15.
+    // Ostatnia cyfra przeskakuje, gdy jej obrót minie połowę — 0,3 minuty przed pełną minutą (zob. `roll`).
+    const dawn = scene.querySelector(".step__art--dawn");
+    const dawnAt = dawn ? (times[steps.findIndex((step) => step.contains(dawn))] ?? null) : null;
     const zones = [...document.querySelectorAll("[data-zone]")];
     const cta = main.querySelector("[data-cta='primary']");
     // Pozostałe główne wezwania w treści — wezwanie z hero ma własną flagę (`data-hero`).
@@ -1239,6 +1243,7 @@ const year = new Date().getFullYear();
       const step = steps[at];
       const timed = times[at] !== null;
       paint(time);
+      if (dawn && dawnAt !== null) flag(dawn, "data-early", time <= dawnAt - 0.3);
       // Podpis dnia idzie za pokazywaną godziną: po północy to już dzień następnego kroku.
       let owner = at;
       if (timed && Math.floor(time / DAY) !== Math.floor(times[at] / DAY)) owner = time > times[at] ? at + 1 : at - 1;
@@ -2852,48 +2857,30 @@ const year = new Date().getFullYear();
       overflow: clip;
     }
   }
-  /* 8:00 przechodzi w 10:15 na obrazie 10:15, jednym cięciem: obraz wjeżdża od dołu jeszcze z podwórzem 8:00 (ten sam
-     kadr i skala; plik jest już w pamięci przeglądarki, bo krok wyżej go pokazał), a gdy stoi cały na ekranie — zegar
-     pokazuje już 10:15 — podwórze przeskakuje na 10:15 w jednej klatce, jak w ujęciu poklatkowym: stajenny z Bellą
-     i długie cienie → Anna przy osiodłanej Belli i krótkie cienie pod nogami. Zegar prowadzi, podwórze idzie za nim,
-     a cięcie pada na środku ekranu, pod kartą, którą właśnie czytasz. Krawędź przesuwana po obrazie 8:00, gdy ten
-     wychodził górą ekranu (runda 48), grała pod paskiem, w połowie sklejała dwie Belle i zostawiała cienie bez postaci;
-     przy dwóch klatkach uczciwą formą upływu czasu jest jedno cięcie. Obraz 8:00 to zwykły `<img loading="lazy">`
-     z tym samym `srcset` i `sizes` co w kroku 8:00. Poniżej 900 px, bez osi przewijania w CSS albo przy ograniczonym
-     ruchu obraz 8:00 się tu nie wyświetla (i nie pobiera): zostaje samo 10:15. */
+  /* 8:00 przechodzi w 10:15 na obrazie 10:15, jednym cięciem, w chwili, gdy zegar staje na 10:15. Obraz wjeżdża od dołu
+     jeszcze z podwórzem 8:00 (ten sam kadr i skala; plik jest już w pamięci przeglądarki, bo krok wyżej go pokazał),
+     minuty zegara dojeżdżają do „15” — i z ostatnią cyfrą podwórze przeskakuje na 10:15 w jednej klatce, jak w ujęciu
+     poklatkowym: stajenny z Bellą i długie cienie → Anna przy osiodłanej Belli i krótkie cienie pod nogami. Ostatni
+     obrót cyfry jest widoczną przyczyną cięcia, a w tej samej chwili obraz 8:00 kroku wyżej schodzi pod pasek. Cięcie
+     czekające, aż obraz stanie cały na ekranie (runda 49), padało ok. 110 px za miejscem, w którym czyta się krok,
+     i bez przyczyny na ekranie — jak spóźniony obraz. `data-early` (zegar jeszcze przed 10:15) ustawia skrypt sceny
+     tą samą godziną, którą rysuje zegar. Obraz 8:00 to zwykły `<img loading="lazy">` z tym samym `srcset` i `sizes`
+     co w kroku 8:00. Poniżej 900 px, bez JavaScriptu albo przy ograniczonym ruchu obraz 8:00 się tu nie wyświetla (i nie
+     pobiera): zostaje samo 10:15 (na telefonie stały dotąd pod nim oba obrazy, runda 49). */
   .step :global(.step__art--dawn) {
     position: relative;
-    view-timeline: --dawn block;
   }
-  .step :global(.step__art--dawn > picture) {
+  .step :global(.step__art--dawn > picture:not(.step__art-prev)) {
     display: block;
   }
   .step :global(.step__art-prev) {
     display: none;
   }
-  @media (width >= 900px) {
-    @supports (animation-timeline: view()) {
-      @media (prefers-reduced-motion: no-preference) {
-        .step :global(.step__art-prev) {
-          display: block;
-          position: absolute;
-          inset: 0 0 auto;
-        }
-        /* Cięcie, gdy obraz przejedzie jedną piątą drogi od wejścia w całości: chwilę stoi 8:00 w kadrze 10:15. */
-        .step :global(.step__art-prev img) {
-          animation: step-cut steps(1, jump-end) both;
-          animation-timeline: --dawn;
-          animation-range: contain 0% contain 20%;
-        }
-      }
-    }
-  }
-  @keyframes step-cut {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
+  @media (width >= 900px) and (prefers-reduced-motion: no-preference) {
+    .step :global(.step__art--dawn[data-early] > .step__art-prev) {
+      display: block;
+      position: absolute;
+      inset: 0 0 auto;
     }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */
@@ -3670,6 +3657,11 @@ const year = new Date().getFullYear();
 
     .sec__titles {
       grid-column: 4 / -1;
+    }
+    /* „Dla kogo”: nagłówek i wstęp na linii środkowego odbiorcy (piąta kolumna) — sekcja stoi na liniach 1, 5 i 9 swoich
+       trzech równych kolumn, zamiast nagłówka o kolumnę obok nich (runda 49). */
+    .sec--who .sec__titles {
+      grid-column: 5 / -1;
     }
 
     /* Scena dnia: zegar przyklejony w lewych pięciu kolumnach, kroki i oś godzin w prawych siedmiu. */

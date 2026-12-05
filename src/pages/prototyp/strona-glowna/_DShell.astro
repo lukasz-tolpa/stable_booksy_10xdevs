@@ -527,6 +527,12 @@ const hasVisual = Astro.slots.has("visual");
         // Pola nocy (nocne momenty linii dnia, zamknięcie, stopka, pas 404): gdy któreś sięga dolnej krawędzi paska,
         // pasek jest nocny — jak na stronie głównej; pas nocy pod jasnym paskiem czytał się jak gruba linia (runda 48).
         const zones = [...document.querySelectorAll("[data-zone='night']")];
+        // Nocny moment przed rankiem kończy się przejściem w świt (pseudo-element porannego momentu nad nim): pasek
+        // liczy noc tylko do początku przejścia — przy kotwicy 08:00 jest jasny nad skrawkiem łuny (runda 49).
+        const dawns = zones.map((zone) =>
+          zone.nextElementSibling?.matches(".dl__m--dawn") ? zone.nextElementSibling : null,
+        );
+        let fades = zones.map(() => 0);
         // Pozostałe główne wezwania w treści (przy sekcjach, w zamknięciu) — wezwanie z nagłówka ma `data-hero`.
         const pageCtas = [...document.querySelectorAll("main [data-cta='primary']")].filter((el) => el !== cta);
         // Rząd „Na tej stronie”. Bez obsługi popover rząd nie wyjeżdża — nawigacją zostaje spis w nagłówku.
@@ -567,6 +573,7 @@ const hasVisual = Astro.slots.has("visual");
         const measure = () => {
           nav = parseFloat(getComputedStyle(root).getPropertyValue("--nav-h")) || 68;
           under = nav + (hasRow ? bar.offsetHeight : 0);
+          fades = dawns.map((dawn) => (dawn ? parseFloat(getComputedStyle(dawn, "::before").height) || 0 : 0));
         };
         const frame = () => {
           queued = false;
@@ -581,9 +588,9 @@ const hasVisual = Astro.slots.has("visual");
           const box = peak?.getBoundingClientRect();
           // Kulminacja linii dnia: koń w kolorze marki stoi na ekranie, więc znak w pasku gaśnie do tuszu.
           const peakOn = box ? box.top < vh * 0.6 && box.bottom > nav : false;
-          const night = zones.some((zone) => {
+          const night = zones.some((zone, index) => {
             const rect = zone.getBoundingClientRect();
-            return rect.top <= nav && rect.bottom > nav;
+            return rect.top <= nav && rect.bottom - fades[index] > nav;
           });
           let row = null;
           if (hasRow) {
