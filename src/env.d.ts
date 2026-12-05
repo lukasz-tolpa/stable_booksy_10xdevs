@@ -9,5 +9,11 @@ declare namespace App {
      * pyta się `@/lib/auth/account`. `null` dla anonima i konta bez rozpoznanego profilu.
      */
     account: import("@/lib/auth/account").AccountState | null;
+    /**
+     * Ostatnio używana przestrzeń konta (#167) — z ciasteczka `SPACE_COOKIE`; middleware czyta je przy każdym
+     * żądaniu i zapisuje przy wejściu do przestrzeni. `null` — nic nie zapamiętano. Czy konto tę przestrzeń ma,
+     * rozstrzyga `@/lib/auth/account` (`homeRouteOf`, `frameSpaceOf`).
+     */
+    rememberedSpace: import("@/lib/auth/account").Space | null;
   }
 }

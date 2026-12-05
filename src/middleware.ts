@@ -1,7 +1,16 @@
 import type { APIContext, MiddlewareNext } from "astro";
 import { defineMiddleware } from "astro:middleware";
 import { BROKEN_SESSION_MESSAGE, OUTAGE_MESSAGE, SESSION_EXPIRED_MESSAGE } from "@/lib/auth/errors";
-import { LINK_UNKNOWN, accountStateOf, isProtectedRoute, routeRedirect } from "@/lib/auth/account";
+import {
+  LINK_UNKNOWN,
+  SPACE_COOKIE,
+  SPACE_COOKIE_MAX_AGE,
+  accountStateOf,
+  enteredSpaceOf,
+  isProtectedRoute,
+  rememberedSpaceOf,
+  routeRedirect,
+} from "@/lib/auth/account";
 import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
 import { currentUser, resolveRole, signOutUser } from "@/lib/auth/session";
 import { withSecurityHeaders } from "@/lib/http/security-headers";
@@ -19,6 +28,8 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
   context.locals.user = null;
   context.locals.profile = null;
   context.locals.account = null;
+  // Ostatnio używana przestrzeń (#167) — samo ciasteczko, bez bazy; czy konto ją ma, rozstrzyga stan konta.
+  context.locals.rememberedSpace = rememberedSpaceOf(context.cookies.get(SPACE_COOKIE)?.value);
 
   // Powód, dla którego zalogowany użytkownik jest traktowany jak anonim (wygasła sesja,
   // GoTrue nieosiągalny) albo bez stanu konta mimo profilu (awaria bazy). Trafia do ?error=
@@ -97,9 +108,24 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
     // jedyny ekran - zakładanie ośrodka albo ekran nieaktywnego konta (#73). Reguła mieszka tutaj, a nie
     // w plikach stron, bo cały routing według stanu konta jest w jednym miejscu (i bo
     // `return Astro.redirect()` we frontmatterze wywala ESLinta).
-    const target = routeRedirect(account, context.url.pathname);
+    const target = routeRedirect(account, context.url.pathname, context.locals.rememberedSpace);
     if (target) {
       return context.redirect(target);
+    }
+
+    // Wejście do przestrzeni zapamiętuje ją (#167): po zalogowaniu konto wraca tam, gdzie skończyło. Ciasteczko
+    // zapisujemy tylko przy zmianie przestrzeni, a `locals` od razu dostaje nową wartość - rama tej samej strony
+    // pyta już o bieżącą przestrzeń.
+    const entered = enteredSpaceOf(account, context.url.pathname);
+    if (entered && entered !== context.locals.rememberedSpace) {
+      context.cookies.set(SPACE_COOKIE, entered, {
+        path: "/",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: context.url.protocol === "https:",
+        maxAge: SPACE_COOKIE_MAX_AGE,
+      });
+      context.locals.rememberedSpace = entered;
     }
   }
 

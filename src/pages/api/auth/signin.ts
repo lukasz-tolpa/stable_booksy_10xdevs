@@ -1,9 +1,10 @@
 import type { APIContext, APIRoute } from "astro";
+import { LINK_UNKNOWN, accountStateOf, homeRouteOf } from "@/lib/auth/account";
 import { BROKEN_ACCOUNT_MESSAGE, OUTAGE_MESSAGE } from "@/lib/auth/errors";
-import { homeRouteForRole } from "@/lib/auth/roles";
 import { firstErrorMessage, signInSchema } from "@/lib/auth/schemas";
 import { authFailureMessage, profileRoleLoader, resolveRole, signOutUser } from "@/lib/auth/session";
 import { formValue } from "@/lib/form-data";
+import { getOwnInstructor } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
 
@@ -61,7 +62,17 @@ export const POST: APIRoute = async (context) => {
       if (!signOut.ok) logError("auth:signin", signOut.error);
       return backToForm(context, BROKEN_ACCOUNT_MESSAGE);
     }
-    case "role":
-      return context.redirect(homeRouteForRole(role.role));
+    case "role": {
+      // Strona startowa wynika ze stanu konta, tak jak w middleware: rodzaj konta i powiązanie z instruktorem.
+      // Konto po obu stronach wraca do ostatnio używanej przestrzeni (ciasteczko, #167); bez niej albo gdy
+      // konto jej już nie ma - do „Jeżdżę”, a konto bez „Jeżdżę” do przestrzeni, którą ma. Awaria odczytu
+      // powiązania zostawia konto z tym, co od powiązania nie zależy; resztę rozstrzygnie straż tras.
+      const link = await getOwnInstructor(supabase);
+      if (link.error) {
+        logError("auth:signin", link.error);
+      }
+      const account = accountStateOf(role.role, link.error ? LINK_UNKNOWN : link.instructor, data.user.id);
+      return context.redirect(homeRouteOf(account, context.locals.rememberedSpace));
+    }
   }
 };
