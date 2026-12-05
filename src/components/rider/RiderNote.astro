@@ -1,0 +1,16 @@
+---
+// Przestrzeń jeźdźca: komunikat po akcji (zapis, odwołanie, zakończenie pobytu) albo błąd
+// z `?error=`. Błąd ma role="alert", sukces role="status" — jak `Banner`.
+import { CircleAlert, CircleCheck } from "lucide-react";
+
+interface Props {
+  kind: "ok" | "error";
+}
+
+const { kind } = Astro.props;
+---
+
+<p class:list={["rider-note", `rider-note--${kind}`]} role={kind === "error" ? "alert" : "status"}>
+  {kind === "error" ? <CircleAlert size={18} aria-hidden="true" /> : <CircleCheck size={18} aria-hidden="true" />}
+  <span><slot /></span>
+</p>

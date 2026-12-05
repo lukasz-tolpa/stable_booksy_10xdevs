@@ -788,6 +788,9 @@ const year = new Date().getFullYear();
           <h3 class="sr">{plan.name}</h3>
           <p class="price__terms">{plan.tax}</p>
           <p class="price__trial"><BadgeCheck size={18} aria-hidden="true" /><span>{plan.trial}</span></p>
+          <p class="price__trial price__trial--next">
+            <BadgeCheck size={18} aria-hidden="true" /><span>{plan.riders}</span>
+          </p>
           <Link link={plan.cta} primary class="btn btn--primary price__cta">
             {plan.cta.label}
             <ArrowRight size={18} aria-hidden="true" />
@@ -3355,6 +3358,9 @@ const year = new Date().getFullYear();
     font-weight: 600;
     line-height: 1.45;
     color: var(--primary-strong);
+  }
+  .price__trial--next {
+    margin-top: 0.5rem;
   }
   .price__trial :global(svg) {
     flex: none;

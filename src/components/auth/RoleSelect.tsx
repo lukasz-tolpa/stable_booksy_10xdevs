@@ -5,38 +5,24 @@ import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types";
 
 /**
- * Wybór rodzaju konta. Zrealizowany na natywnych polach radio o wspólnej nazwie `role`,
- * więc wartość dojeżdża do serwera także przy wyłączonym JavaScripcie - stan Reacta
- * służy wyłącznie podświetleniu wybranej opcji i czyszczeniu błędu.
+ * Wybór rodzaju konta: dwie zakładki nad polami formularza rejestracji (wariant C prototypu strony rejestracji
+ * z 2026-12-05, gałąź `prototype/rejestracja-warianty`). Co znaczy każda rola, mówi kolumna „Co będzie dalej” obok
+ * formularza (`_AuthNext.astro`), więc zakładka niesie samą nazwę.
  *
- * Wygląd wg DESIGN.md §5 i `auth.html`: każda opcja to karta z pigułką roli, a
- * zaznaczenie maluje ramkę i tło kolorem roli. Pigułka jest tu powtórzona w
- * Tailwindzie, bo `RoleBadge.astro` nie da się wyrenderować wewnątrz wyspy Reacta;
- * wartości tokenów są te same.
+ * Zrealizowany na natywnych polach radio o wspólnej nazwie `role`, więc wartość dojeżdża do serwera także przy
+ * wyłączonym JavaScripcie, a zmianę słyszy kolumna obok (zdarzenie `change`). Pole radio leży niewidoczne na całej
+ * zakładce: klik trafia w samo pole, nie w etykietę. Zaznaczona zakładka ma kolor roli — ośrodek na zieleni marki,
+ * jeździec na kasztanie (DESIGN.md §2).
  */
-
-const DESCRIPTIONS: Record<UserRole, string> = {
-  instructor: "Układasz grafik jazd, wskazujesz konie i przyjmujesz zapisy.",
-  rider: "Przeglądasz ośrodki i zapisujesz się na jazdy.",
-};
 
 const ICONS: Record<UserRole, (props: { className?: string }) => React.ReactNode> = {
   instructor: StableBarn,
   rider: User,
 };
 
-/** Kolory roli: ośrodek na zieleni marki, jeździec na kasztanie (DESIGN.md §2). */
-const OPTION_STYLES: Record<UserRole, { selected: string; radio: string; pill: string }> = {
-  instructor: {
-    selected: "border-primary bg-primary-soft",
-    radio: "accent-primary",
-    pill: "bg-primary-soft text-primary-strong",
-  },
-  rider: {
-    selected: "border-chestnut bg-chestnut-soft",
-    radio: "accent-chestnut",
-    pill: "bg-chestnut-soft text-chestnut-ink",
-  },
+const SELECTED: Record<UserRole, string> = {
+  instructor: "border-primary bg-primary text-primary-foreground",
+  rider: "border-chestnut bg-chestnut text-primary-foreground",
 };
 
 interface RoleSelectProps {
@@ -49,21 +35,24 @@ export function RoleSelect({ value, onChange, error }: RoleSelectProps) {
   return (
     <fieldset className="min-w-0">
       <legend className="text-foreground mb-2 text-[13px] font-semibold">Rodzaj konta</legend>
-      <div className="flex flex-col gap-2.5">
+      <div
+        className={cn(
+          "bg-surface grid grid-cols-2 gap-1 rounded-full border p-1",
+          error && !value ? "border-danger" : "border-border-2",
+        )}
+      >
         {USER_ROLES.map((role) => {
           const Icon = ICONS[role];
           const selected = value === role;
-          const styles = OPTION_STYLES[role];
 
           return (
             <label
               key={role}
               htmlFor={`role-${role}`}
               className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-md border px-3.5 py-[13px] transition-colors",
+                "relative flex min-h-[42px] items-center justify-center gap-2 rounded-full border px-3 text-[14px] font-semibold transition-colors",
                 "has-[input:focus-visible]:outline-primary has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2",
-                selected ? styles.selected : "border-border-2 bg-surface hover:bg-surface-2",
-                error && !value ? "border-danger" : undefined,
+                selected ? SELECTED[role] : "text-muted-foreground hover:bg-surface-2 border-transparent",
               )}
             >
               <input
@@ -75,20 +64,10 @@ export function RoleSelect({ value, onChange, error }: RoleSelectProps) {
                 onChange={() => {
                   onChange(role);
                 }}
-                className={cn("mt-0.5 size-[17px] flex-none", styles.radio)}
+                className="absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-full opacity-0"
               />
-              <span className="min-w-0 flex-1">
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-[11px] py-[5px] text-[12.5px] leading-[1.35] font-semibold",
-                    styles.pill,
-                  )}
-                >
-                  <Icon className="size-3.5" />
-                  {ROLE_LABELS[role]}
-                </span>
-                <span className="text-muted-foreground mt-1.5 block text-[13px]">{DESCRIPTIONS[role]}</span>
-              </span>
+              <Icon className="size-4" />
+              {ROLE_LABELS[role]}
             </label>
           );
         })}

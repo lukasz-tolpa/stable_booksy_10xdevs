@@ -1,22 +1,24 @@
 ---
-import { ArrowLeft, CalendarX2, ChevronDown } from "lucide-react";
-import Layout from "@/layouts/Layout.astro";
-import Banner from "@/components/Banner.astro";
-import Topbar from "@/components/Topbar.astro";
-import Card from "@/components/ui/Card.astro";
-import EmptyState from "@/components/ui/EmptyState.astro";
-import FailureState from "@/components/ui/FailureState.astro";
-import Tag from "@/components/ui/Tag.astro";
+import { ArrowRight, CalendarX2, ChevronDown, History } from "lucide-react";
+import RiderBookingState from "@/components/rider/RiderBookingState.astro";
+import { dayNumber, monthShort, weekdayShort } from "@/components/rider/dates";
+import RiderEmpty from "@/components/rider/RiderEmpty.astro";
+import RiderLayout from "@/components/rider/RiderLayout.astro";
+import RiderNote from "@/components/rider/RiderNote.astro";
 import { ROLE_HOME } from "@/lib/auth/roles";
 import { getRiderBookings } from "@/lib/bookings/queries";
-import { splitRiderBookings, type RiderBookingSections } from "@/lib/bookings/rider-list";
+import { splitRiderBookings, type RiderBookingRow, type RiderBookingSections } from "@/lib/bookings/rider-list";
 import { formatClockHour } from "@/lib/format";
-import { createClient } from "@/lib/supabase";
 import { logError } from "@/lib/log";
+import { createClient } from "@/lib/supabase";
 
 // Dostęp pilnuje middleware (mapa tras w @/lib/auth/roles). Strona pokazuje
 // wyłącznie zapisy zalogowanego jeźdźca - filtr po rider_id jest jawny
-// w getRiderBookings, nie zostawiony RLS.
+// w getRiderBookings, nie zostawiony RLS. Przełącznik „Nadchodzące (n) | Historia (n)” działa bez JavaScriptu
+// (dwa pola radio przed listami), każdy zapis to karta z kafelkiem daty. „Odwołaj” (POST `/api/bookings/cancel`)
+// tylko przy `cancellable`; w historii pigułka „odwołany” i kto odwołał. Historia rośnie z każdą jazdą: ostatnie
+// dziesięć na wierzchu, starsze pod „Pokaż starsze zapisy” (lista idzie od najnowszych, więc świeże odwołanie jest
+// zawsze na wierzchu).
 const { user } = Astro.locals;
 const error = Astro.url.searchParams.get("error");
 const success = Astro.url.searchParams.get("sukces") === "1";
@@ -39,343 +41,288 @@ if (supabase && user) {
   loadFailed = true;
 }
 
-// Historia rośnie z każdą jazdą: na wierzchu ostatnie wpisy, starsze pod rozwijanym „Pokaż starsze zapisy” —
-// strona zostaje krótka, a nic nie znika (lista idzie od najnowszych, więc świeże odwołanie jest zawsze na wierzchu).
+const { upcoming, history } = sections;
 const HISTORY_VISIBLE = 10;
-const historyGroups = [sections.history.slice(0, HISTORY_VISIBLE), sections.history.slice(HISTORY_VISIBLE)].filter(
-  (rows) => rows.length > 0,
-);
+const recent = history.slice(0, HISTORY_VISIBLE);
+const older = history.slice(HISTORY_VISIBLE);
 
-// Lista jest wielodniowa, więc data w wierszu ma format krótki - pełny dayLabel
-// z dniem tygodnia byłby za długi na telefonie.
-function formatDay(day: string): string {
-  return new Date(`${day}T00:00:00`).toLocaleDateString("pl-PL", { day: "numeric", month: "long" });
-}
+const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
+  { rows: recent, older: false },
+  { rows: older, older: true },
+];
 ---
 
-<Layout title="Moje zapisy">
-  <Topbar />
-  <main class="container-narrow page">
-    <a href={ROLE_HOME.rider} class="back">
-      <ArrowLeft className="size-4" />
-      Wróć do listy ośrodków
-    </a>
+<RiderLayout title="Moje zapisy" upcomingCount={loadFailed ? undefined : upcoming.length}>
+  <header class="rider-head">
+    <p class="label rider-head__label">Zapisy</p>
+    <h1 class="rider-head__title">Moje zapisy</h1>
+    <p class="rider-head__lead">Nadchodzące jazdy możesz odwołać do momentu ich rozpoczęcia.</p>
+  </header>
 
-    <h1>Moje zapisy</h1>
-    <p class="page-lead">Nadchodzące jazdy możesz odwołać do momentu ich rozpoczęcia.</p>
+  <div class="rider-stack list">
+    {success && <RiderNote kind="ok">Zapis został odwołany. Slot wrócił do puli wolnych.</RiderNote>}
+    {error && <RiderNote kind="error">{error}</RiderNote>}
 
     {
-      success && (
-        <div class="notice">
-          <Banner variant="success">Zapis został odwołany. Slot wrócił do puli wolnych.</Banner>
-        </div>
-      )
-    }
-    {
-      error && (
-        <div class="notice">
-          <Banner variant="error">{error}</Banner>
-        </div>
-      )
-    }
+      loadFailed ? (
+        <RiderEmpty fail title="Nie udało się wczytać zapisów." text={["Odśwież stronę za chwilę."]} />
+      ) : (
+        <div class="tabs">
+          <input type="radio" name="rider-zapisy" id="rider-up" class="tabs__radio" checked />
+          <input type="radio" name="rider-zapisy" id="rider-hist" class="tabs__radio" />
+          <div class="rider-seg tabs__seg" role="presentation">
+            <label for="rider-up" class="rider-seg__item tabs__up">
+              Nadchodzące <span class="rider-seg__n">({upcoming.length})</span>
+            </label>
+            <label for="rider-hist" class="rider-seg__item tabs__hist">
+              Historia <span class="rider-seg__n">({history.length})</span>
+            </label>
+          </div>
 
-    <section class="upcoming">
-      <Card>
-        <h2>Nadchodzące</h2>
-        {
-          loadFailed ? (
-            /* Nagłówek sekcji zostaje, a w środku siada karta awarii - „nie udało się
-               wczytać" to inna sytuacja niż „nie masz zapisów" i ma to być widać. */
-            <FailureState>
-              <p>Nie udało się wczytać zapisów.</p>
-              <p>Odśwież stronę za chwilę.</p>
-            </FailureState>
-          ) : sections.upcoming.length === 0 ? (
-            <EmptyState>
-              <p>Nie masz nadchodzących zapisów.</p>
-              <a href={ROLE_HOME.rider}>Przeglądaj ośrodki i zapisz się na jazdę</a>
-            </EmptyState>
-          ) : (
-            <ul class="rows">
-              {sections.upcoming.map((row) => (
-                <li>
-                  <span class="row__when">
-                    {formatDay(row.day)}, {formatClockHour(row.hour)}
-                  </span>
-                  {/* Ośrodek i instruktor siedzą w tym samym wierszu co przycisk -
-                      scenariusz odwołania zawęża <li> po nich naraz. */}
-                  <span class="row__meta">
-                    <span class="row__sub">{row.stableName}</span>
-                    <span class="row__horse">{row.instructorName}</span>
-                    {row.horseLabel && <span class="row__sub">{row.horseLabel}</span>}
-                    {/* Zapis oczekujący (#124) i wygasły w trakcie slotu — pigułka, cały tekst elementu to sam stan;
-                        odrzucony (#125) — „Odrzucony: <powód>” tekstem (sposób pokazania daje `stateView`). */}
-                    {row.stateView &&
-                      (row.stateView.as === "text" ? (
-                        <span class="row__rejected">{row.stateView.label}</span>
-                      ) : (
-                        <Tag variant={row.stateView.variant}>{row.stateView.label}</Tag>
+          <section class="panel panel--up" aria-labelledby="rider-up-title">
+            <h2 id="rider-up-title" class="sr">
+              Nadchodzące
+            </h2>
+            {upcoming.length === 0 ? (
+              <RiderEmpty title="Nie masz nadchodzących zapisów.">
+                <a href={ROLE_HOME.rider} class="rider-link">
+                  Przeglądaj ośrodki i zapisz się na jazdę
+                  <ArrowRight size={16} aria-hidden="true" />
+                </a>
+              </RiderEmpty>
+            ) : (
+              <ul class="cards">
+                {upcoming.map((row) => (
+                  <li class="bk rider-card">
+                    <span class="rider-date">
+                      <span class="rider-date__wd">{weekdayShort(row.day)}</span>
+                      <span class="rider-date__n">{dayNumber(row.day)}</span>
+                      <span class="rider-date__m">{monthShort(row.day)}</span>
+                    </span>
+                    <div class="bk__body">
+                      <p class="bk__line">
+                        <span class="bk__time">{formatClockHour(row.hour)}</span>
+                        <span class="bk__stable">{row.stableName}</span>
+                      </p>
+                      <p class="bk__who">
+                        {row.instructorName}
+                        {row.horseLabel && <span class="bk__horse"> · {row.horseLabel}</span>}
+                      </p>
+                      <RiderBookingState row={row} />
+                    </div>
+                    {row.cancellable && (
+                      <form method="post" action="/api/bookings/cancel" class="bk__cancel">
+                        <input type="hidden" name="bookingId" value={row.id} />
+                        <button type="submit" class="rider-btn rider-btn--danger">
+                          <CalendarX2 size={16} aria-hidden="true" />
+                          Odwołaj
+                        </button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section class="panel panel--hist" aria-labelledby="rider-hist-title">
+            <h2 id="rider-hist-title" class="sr">
+              Minione i odwołane
+            </h2>
+            {history.length === 0 ? (
+              <RiderEmpty
+                title="Historia jest pusta."
+                text={["Tu pojawią się minione i odwołane zapisy."]}
+                icon={History}
+              />
+            ) : (
+              groups
+                .filter((group) => group.rows.length > 0)
+                .map((group) => {
+                  const list = (
+                    <ul class="cards">
+                      {group.rows.map((row) => (
+                        <li class="bk bk--past rider-card">
+                          <span class="rider-date rider-date--past">
+                            <span class="rider-date__wd">{weekdayShort(row.day)}</span>
+                            <span class="rider-date__n">{dayNumber(row.day)}</span>
+                            <span class="rider-date__m">{monthShort(row.day)}</span>
+                          </span>
+                          <div class="bk__body">
+                            <p class="bk__line">
+                              <span class="bk__time">{formatClockHour(row.hour)}</span>
+                              <span class="bk__stable">{row.stableName}</span>
+                            </p>
+                            <p class="bk__who">
+                              {row.instructorName}
+                              {row.horseLabel && <span class="bk__horse"> · {row.horseLabel}</span>}
+                            </p>
+                            {(row.status === "cancelled" || row.cancelledByLabel !== null) && (
+                              <p class="bk__tags">
+                                {row.status === "cancelled" && <span class="rider-pill">odwołany</span>}
+                                {row.cancelledByLabel && <span class="bk__by">{row.cancelledByLabel}</span>}
+                              </p>
+                            )}
+                            <RiderBookingState row={row} />
+                          </div>
+                        </li>
                       ))}
-                  </span>
-                  {row.cancellable && (
-                    <form method="post" action="/api/bookings/cancel" class="row__action">
-                      <input type="hidden" name="bookingId" value={row.id} />
-                      <button type="submit">
-                        <CalendarX2 className="size-4" />
-                        Odwołaj
-                      </button>
-                    </form>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </Card>
-    </section>
-
-    {
-      !loadFailed && sections.history.length > 0 && (
-        <section class="history">
-          <Card>
-            <h2>Minione i odwołane</h2>
-            {historyGroups.map((rows, group) => {
-              const list = (
-                <ul class="rows rows--history">
-                  {rows.map((row) => (
-                    <li>
-                      <span class="row__when">
-                        {formatDay(row.day)}, {formatClockHour(row.hour)}
-                      </span>
-                      <span class="row__meta">
-                        <span class="row__sub">{row.stableName}</span>
-                        <span class="row__horse">{row.instructorName}</span>
-                        {row.horseLabel && <span class="row__sub">{row.horseLabel}</span>}
-                        {/* Cały tekst tego elementu to samo słowo - scenariusz odwołania
-                        szuka wiersza po dokładnym dopasowaniu. */}
-                        {row.status === "cancelled" && <Tag>odwołany</Tag>}
-                        {row.stateView &&
-                          (row.stateView.as === "text" ? (
-                            <span class="row__rejected">{row.stateView.label}</span>
-                          ) : (
-                            <Tag variant={row.stateView.variant}>{row.stateView.label}</Tag>
-                          ))}
-                        {row.cancelledByLabel && <span class="row__sub">{row.cancelledByLabel}</span>}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              );
-              return group === 0 ? (
-                list
-              ) : (
-                <details class="older">
-                  <summary>
-                    <ChevronDown className="size-4" aria-hidden="true" />
-                    Pokaż starsze zapisy ({rows.length})
-                  </summary>
-                  {list}
-                </details>
-              );
-            })}
-          </Card>
-        </section>
+                    </ul>
+                  );
+                  return group.older ? (
+                    <details class="rider-older">
+                      <summary class="rider-link">
+                        <ChevronDown size={16} aria-hidden="true" className="rider-older__chev" />
+                        Pokaż starsze zapisy ({group.rows.length})
+                      </summary>
+                      {list}
+                    </details>
+                  ) : (
+                    list
+                  );
+                })
+            )}
+          </section>
+        </div>
       )
     }
-  </main>
-</Layout>
+  </div>
+</RiderLayout>
 
 <style>
-  .page {
-    padding-block: 24px 56px;
+  .list {
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
   }
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    margin-bottom: 12px;
-    font-size: 14.5px;
-    font-weight: 600;
-    color: var(--primary);
+
+  /* ── Przełącznik bez JavaScriptu: pola radio sterują listami obok ───── */
+  .tabs {
+    display: grid;
+    gap: 1rem;
   }
-  .back:hover {
-    color: var(--primary-strong);
-    text-decoration: underline;
+  .tabs__radio {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
   }
-  .back:focus-visible {
+  .tabs__seg {
+    justify-self: start;
+  }
+  #rider-up:checked ~ .tabs__seg .tabs__up,
+  #rider-hist:checked ~ .tabs__seg .tabs__hist {
+    background: var(--surface);
+    color: var(--fg);
+    box-shadow: var(--shadow-sm);
+  }
+  #rider-up:focus-visible ~ .tabs__seg .tabs__up,
+  #rider-hist:focus-visible ~ .tabs__seg .tabs__hist {
     outline: 2px solid var(--primary);
-    outline-offset: 3px;
-    border-radius: 8px;
+    outline-offset: 2px;
+  }
+  #rider-up:checked ~ .panel--hist,
+  #rider-hist:checked ~ .panel--up {
+    display: none;
+  }
+  .panel {
+    display: grid;
+    gap: 0.75rem;
   }
 
-  h1 {
-    font-size: 32px;
-  }
-  .page-lead {
-    margin: 10px 0 0;
-    font-size: 15.5px;
-    color: var(--muted);
-    max-width: 62ch;
-  }
-  .notice {
-    margin-top: 16px;
-  }
-
-  .upcoming {
-    display: block;
-    margin-top: 22px;
-  }
-  .history {
-    display: block;
-    margin-top: 18px;
-  }
-  h2 {
-    font-size: 22px;
-    margin: 0 0 14px;
-  }
-  .history h2 {
-    color: var(--muted);
-  }
-
-  /* ── Jeden wzorzec wiersza dla obu list ───────────────────────────────── */
-  .rows {
-    list-style: none;
+  /* ── Karta zapisu ────────────────────────────────────────────────────── */
+  .cards {
+    display: grid;
+    gap: 0.75rem;
     margin: 0;
     padding: 0;
+    list-style: none;
   }
-  .rows > li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 14px;
-    padding: 14px 0;
-    border-top: 1px solid var(--border);
+  @media (width >= 1100px) {
+    .cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
-  .rows > li:first-child {
-    border-top: 0;
-    padding-top: 0;
+  .bk {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.875rem 1rem;
   }
-  .rows > li:last-child {
-    padding-bottom: 0;
+  .bk__body {
+    display: grid;
+    justify-items: start;
+    gap: 0.25rem;
+    min-width: 0;
   }
-
-  .row__when {
-    order: 1;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 14px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  /* Do 560 px „Odwołaj" trzyma prawą krawędź pierwszej linii, a opis schodzi niżej. */
-  .row__action {
-    order: 2;
-    margin-left: auto;
-  }
-  .row__meta {
-    order: 3;
-    flex-basis: 100%;
+  .bk__line {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 2px 12px;
-    min-width: 0;
+    gap: 0 0.625rem;
+    margin: 0;
+  }
+  .bk__time {
+    font-family: var(--font-mono);
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+  }
+  .bk__stable {
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+  }
+  .bk__who {
+    margin: 0;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .bk__horse {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .bk__tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.625rem;
+    margin: 0.25rem 0 0;
+  }
+  .bk__by {
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  /* Na telefonie „Odwołaj” pod opisem, na całą szerokość karty; szerzej — przy prawej krawędzi. */
+  .bk__cancel {
+    grid-column: 1 / -1;
+  }
+  .bk__cancel button {
+    width: 100%;
   }
   @media (width >= 560px) {
-    .row__meta {
-      order: 2;
-      flex-basis: auto;
+    .bk {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
     }
-    .row__action {
-      order: 3;
+    .bk__cancel {
+      grid-column: auto;
+    }
+    .bk__cancel button {
+      width: auto;
     }
   }
-  .row__horse {
-    font-weight: 600;
+  .bk--past {
+    background: var(--surface-2);
+    box-shadow: none;
   }
-  .row__sub {
-    color: var(--muted);
-    font-size: 14.5px;
-    overflow-wrap: anywhere;
-  }
-  /* Pełne zdanie z powodem odrzucenia — łamie się w wierszu jak opis, nie jak pigułka. */
-  .row__rejected {
-    flex-basis: 100%;
-    color: var(--danger-ink);
-    font-size: 14.5px;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .rows--history .row__rejected {
+  .bk--past .bk__time,
+  .bk--past .bk__stable {
     color: var(--muted);
   }
-  .older {
-    margin-top: 14px;
-    border-top: 1px solid var(--border);
-  }
-  .older summary {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    margin-top: 6px;
-    font-weight: 600;
-    color: var(--primary);
-    cursor: pointer;
-    list-style: none;
-  }
-  .older summary::-webkit-details-marker {
-    display: none;
-  }
-  .older summary:hover {
-    color: var(--primary-strong);
-    text-decoration: underline;
-  }
-  .older summary:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
-    border-radius: 8px;
-  }
-  .older[open] summary :global(svg) {
-    rotate: 180deg;
-  }
-  .older > .rows {
-    margin-top: 8px;
-  }
-  .rows--history .row__when,
-  .rows--history .row__horse {
-    font-weight: 500;
+  .bk--past :global(.rider-reject) {
     color: var(--muted);
-  }
-
-  .row__action button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 10px 15px;
-    border-radius: 999px;
-    border: 1px solid oklch(56% 0.18 25 / 0.35);
-    background: var(--surface);
-    font-family: var(--font-display);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
-    color: var(--danger-ink);
-    cursor: pointer;
-    transition:
-      background 0.15s,
-      border-color 0.15s;
-  }
-  .row__action button:hover {
-    background: var(--danger-soft);
-    border-color: var(--danger);
-  }
-  .row__action button:focus-visible {
-    outline: 2px solid var(--danger);
-    outline-offset: 2px;
   }
 </style>

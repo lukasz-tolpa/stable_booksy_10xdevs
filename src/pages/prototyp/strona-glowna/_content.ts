@@ -49,6 +49,11 @@ export const PRICE = {
 const PRICE_LABEL = `${String(PRICE.amount)} zł`;
 const TRIAL_LABEL = `Pierwsze ${String(PRICE.trialMonths)} miesiące bezpłatnie`;
 
+/** Konto jeźdźca nic nie kosztuje — abonament opłaca ośrodek (odpowiedź właściciela z 2026-12-05). Etykieta bez kropki
+    stoi w cenniku obok okresu próbnego, zdanie z kropką — w tekście. */
+const RIDER_ACCOUNT_LABEL = "Konto jeźdźca jest darmowe";
+export const RIDER_ACCOUNT_NOTE = `${RIDER_ACCOUNT_LABEL}.`;
+
 /** Kto prowadzi serwis. Nazwa, adres strony, e-mail i telefon — ze strony devtosky.com. NIP-u i adresu siedziby
     strona nie pokazuje (decyzja właściciela). */
 export const OPERATOR = {
@@ -579,7 +584,7 @@ export const AUDIENCES = {
 
 export const PRICING = {
   heading: `Cennik: ${PRICE_LABEL} miesięcznie za ośrodek`,
-  intro: `Cena za jeden ośrodek. ${TRIAL_LABEL}.`,
+  intro: `Cena za jeden ośrodek. ${TRIAL_LABEL}. ${RIDER_ACCOUNT_NOTE}`,
   plan: {
     name: "Ośrodek",
     price: PRICE_LABEL,
@@ -588,6 +593,8 @@ export const PRICING = {
     tax: "brutto",
     unit: "za jeden ośrodek",
     trial: TRIAL_LABEL,
+    /** Pod okresem próbnym: jeźdźcy ośrodka za konto nie płacą. */
+    riders: RIDER_ACCOUNT_LABEL,
     /** Co ośrodek robi w aplikacji — lista funkcji, nie obietnica limitów. */
     includesHeading: "W aplikacji",
     includes: [
@@ -602,7 +609,8 @@ export const PRICING = {
     /** Warunki, których właściciel jeszcze nie potwierdził — widoczne, dopóki nie zostaną uzupełnione. */
     openHeading: "Warunki do potwierdzenia",
     open: [
-      `Konta jeźdźców, pensjonariuszy i instruktorów: ${todo("czy są bezpłatne")}`,
+      `Konta pensjonariuszy: ${todo("czy są bezpłatne")}`,
+      `Konta instruktorów: ${todo("czy są bezpłatne")}`,
       `Liczba koni, instruktorów i jeźdźców: ${todo("czy cena od niej zależy")}`,
       `Po ${String(PRICE.trialMonths)} bezpłatnych miesiącach: ${todo("jak wygląda płatność i czy przy rejestracji podaje się kartę")}`,
     ],
@@ -745,7 +753,7 @@ export const FAQ = {
       id: "cena",
       group: "start",
       question: `Ile kosztuje ${PRODUCT_NAME}?`,
-      answer: `Ośrodek płaci ${PRICE_LABEL} brutto miesięcznie, a pierwsze ${String(PRICE.trialMonths)} miesiące są bezpłatne. ${todo("czy konta jeźdźców i instruktorów są bezpłatne, czy cena zależy od liczby koni i co dzieje się po bezpłatnych miesiącach")}`,
+      answer: `Ośrodek płaci ${PRICE_LABEL} brutto miesięcznie, a pierwsze ${String(PRICE.trialMonths)} miesiące są bezpłatne. ${RIDER_ACCOUNT_NOTE} ${todo("czy konta instruktorów są bezpłatne, czy cena zależy od liczby koni i co dzieje się po bezpłatnych miesiącach")}`,
       targets: [
         "ile kosztuje program dla stajni",
         "aplikacja dla stajni cena",
@@ -844,6 +852,12 @@ export const ART = {
     phone: { name: "jezdziec-przed-jazda-tel", widths: [640, 1280], width: 1280, height: 842 },
     moment: "10:15",
   },
+  /** Ludzie stajni za dnia przed tą samą zieloną stajnią, od lewej: właściciel z tabletem przy otwartym boksie, Anna
+      z osiodłaną kasztanową klaczą, instruktorka przy płocie placu z uniesioną ręką — w kolejności wejść „Kim jesteś
+      w stajni?” na stronie logowania. Bez nieba: tło wycięte do przezroczystości, scena stoi na kresce listy wejść.
+      Powstała bez obrazów wzorcowych (Higgsfield Z Image), więc klacz nie ma kremowej łaty Belli, a twarze są bez
+      rysów — do podmiany przy następnej partii ilustracji. Jeden kadr na każdą szerokość. */
+  people: { name: "ludzie-stajni", widths: [640, 1280], width: 1280, height: 453 },
 } as const satisfies Record<string, Art>;
 
 // ── Zamknięcie ───────────────────────────────────────────────────────────────

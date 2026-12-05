@@ -7,10 +7,11 @@ import { INVITATION_PARAM } from "@/lib/instructors/invitations";
 import { getInvitationByToken } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
+import AuthNext from "../prototyp/strona-glowna/_AuthNext.astro";
 import AuthShell from "../prototyp/strona-glowna/_AuthShell.astro";
 
 const error = Astro.url.searchParams.get("error");
-// Strona główna prowadzi tu z `?rola=jezdziec|osrodek`; formularz dostaje rolę tylko
+// Strona główna i wejścia na stronie logowania prowadzą tu z `?rola=jezdziec|osrodek`; formularz dostaje rolę tylko
 // jako zaznaczenie początkowe, które użytkownik może zmienić.
 const initialRole = signupRoleFromParam(Astro.url.searchParams.get(SIGNUP_ROLE_PARAM));
 
@@ -42,16 +43,9 @@ if (invitationParam !== null) {
   }
 }
 
-// Pole nocy obok formularza: konto jeźdźca — 19:20, Anna zapisuje się wieczorem z domu; konto ośrodka i zaproszenie
-// instruktora — 19:00, grafik na jutro; link, który nie działa — sama stajnia nocą.
-const scene =
-  invitation?.kind === "refused" || invitationFailed
-    ? "rest"
-    : invitation?.kind === "open"
-      ? "stable"
-      : initialRole === "rider"
-        ? "rider"
-        : "stable";
+// Obok formularza: zwykła rejestracja — druga kolumna papieru „Co będzie dalej” (scena `doors`, wariant C prototypu
+// z 2026-12-05, gałąź `prototype/rejestracja-warianty`); zaproszenie instruktora — pole nocy z 19:00, grafik na jutro;
+// link, który nie działa — sama stajnia nocą.
 const aside = { lead: "Masz już konto?", href: SIGN_IN_ROUTE, label: "Zaloguj się" };
 ---
 
@@ -62,7 +56,7 @@ const aside = { lead: "Masz już konto?", href: SIGN_IN_ROUTE, label: "Zaloguj s
       label="Zaproszenie"
       heading={invitation.heading}
       lead={invitation.message}
-      scene={scene}
+      scene="rest"
     >
       <a class="btn btn--primary" href={invitation.href}>
         {invitation.linkText}
@@ -74,13 +68,13 @@ const aside = { lead: "Masz już konto?", href: SIGN_IN_ROUTE, label: "Zaloguj s
       label="Zaproszenie do ośrodka"
       heading={invitation.stableName}
       lead="Zakładasz konto instruktora. Po rejestracji od razu zobaczysz swoje sloty."
-      scene={scene}
+      scene="stable"
       aside={aside}
     >
       <SignUpForm serverError={error} invitation={{ token: invitation.token, email: invitation.email }} client:load />
     </AuthShell>
   ) : invitationFailed ? (
-    <AuthShell title="Rejestracja" label="Zaproszenie" heading="Załóż konto" scene={scene} aside={aside}>
+    <AuthShell title="Rejestracja" label="Zaproszenie" heading="Załóż konto" scene="rest" aside={aside}>
       <FailureState>
         <p>Nie udało się sprawdzić linku zaproszenia. Odśwież stronę za chwilę.</p>
       </FailureState>
@@ -88,15 +82,16 @@ const aside = { lead: "Masz już konto?", href: SIGN_IN_ROUTE, label: "Zaloguj s
   ) : (
     <AuthShell
       title="Rejestracja"
-      label="Konto"
+      label="Nowe konto"
       heading="Załóż konto"
-      lead="Zacznij od rodzaju konta — resztę ustawisz w środku."
-      scene={scene}
+      lead="Dwie minuty. Resztę ustawisz w środku."
+      scene="doors"
       aside={aside}
     >
-      {/* Prototyp ma tu „Wybierz rodzaj konta — …", ale ta fraza jest dosłownym komunikatem walidacji roli, więc każdy
-          lokator tekstowy trafiałby w dwa elementy naraz. Zdanie niesie ten sam sens innymi słowami. */}
+      {/* Lead nie mówi „Wybierz rodzaj konta”: to dosłowny komunikat walidacji roli, więc każdy lokator tekstowy
+          trafiałby w dwa elementy naraz. */}
       <SignUpForm serverError={error} initialRole={initialRole} client:load />
+      <AuthNext slot="side" role={initialRole} />
     </AuthShell>
   )
 }

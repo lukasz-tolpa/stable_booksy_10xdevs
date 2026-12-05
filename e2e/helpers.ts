@@ -199,7 +199,7 @@ export function seedDay(now: Date = new Date()): string {
  */
 export async function openStable(page: Page, name: string): Promise<OpenedStable> {
   await page.goto("/jezdziec");
-  await expect(page.getByRole("heading", { level: 1, name: "Ośrodki" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Ośrodki", exact: true })).toBeVisible();
   await page.getByLabel("Szukaj ośrodka").fill(name);
   await page.getByRole("button", { name: "Szukaj" }).click();
   await page.getByRole("link", { name }).click();

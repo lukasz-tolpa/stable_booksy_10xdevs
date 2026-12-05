@@ -1,0 +1,366 @@
+/* Wspólne klocki przestrzeni jeźdźca (rama `RiderLayout`): nagłówek strony, karta na papierze, pigułka stanu,
+   przyciski, przełącznik segmentowy, komunikaty i stany puste, kafelek daty. Stoją na tokenach i klasach strony
+   głównej (`_d-tokens.css`, `_d-system.css`); każda klasa ma przedrostek `rider-`, bo arkusz wchodzi też na wspólną
+   stronę „Powiadomienia”, gdzie inne role mają swój pasek. */
+
+/* ── Nagłówek strony ───────────────────────────────────────────────────── */
+.rider-head {
+  display: grid;
+  gap: 0.5rem;
+}
+.rider-head__label {
+  color: var(--primary);
+}
+.rider-head__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+}
+.rider-head__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.45rem + 2.2vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  word-spacing: var(--ws);
+  text-wrap: balance;
+}
+.rider-head__lead {
+  max-width: 56ch;
+  margin: 0.25rem 0 0;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ── Sekcja i karta ────────────────────────────────────────────────────── */
+/* Kolumna `minmax(0, 1fr)`: przewijany pasek dni nie rozpycha strony na telefonie. */
+.rider-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1rem, 0.75rem + 1vw, 1.5rem);
+}
+.rider-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+  margin-top: clamp(1.75rem, 1.25rem + 2vw, 3rem);
+}
+.rider-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+.rider-h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  word-spacing: var(--ws);
+}
+.rider-card {
+  min-width: 0;
+  padding: clamp(1rem, 0.8rem + 0.9vw, 1.5rem);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-sm);
+}
+.rider-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  font-weight: 700;
+  color: var(--primary-strong);
+  text-decoration: none;
+}
+.rider-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ── Pigułka stanu ─────────────────────────────────────────────────────── */
+.rider-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.rider-pill--warn {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+/* Własny zapis — jedyny kasztan na ekranie (DESIGN.md §7). */
+.rider-pill--mine {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.rider-pill--primary {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  color: var(--primary-strong);
+}
+.rider-pill--count {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+/* Zdanie odrzucenia z powodem — tekst, nie pigułka (`stateView.as === "text"`). */
+.rider-reject {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--danger-ink);
+  overflow-wrap: anywhere;
+}
+
+/* ── Przyciski ─────────────────────────────────────────────────────────── */
+.rider-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--surface);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1;
+  word-spacing: var(--ws);
+  white-space: nowrap;
+  color: var(--fg);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast),
+    border-color var(--dur-fast),
+    color var(--dur-fast);
+}
+.rider-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.rider-btn--primary {
+  min-height: 3rem;
+  background: var(--primary);
+  color: var(--color-primary-foreground);
+}
+.rider-btn--primary:hover {
+  background: var(--primary-strong);
+}
+.rider-btn--ghost {
+  border-color: var(--border-2);
+}
+.rider-btn--ghost:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+.rider-btn--danger {
+  border-color: color-mix(in oklab, var(--danger) 35%, transparent);
+  color: var(--danger-ink);
+}
+.rider-btn--danger:hover {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+.rider-btn--danger:focus-visible {
+  outline-color: var(--danger);
+}
+.rider-btn--light {
+  background: var(--on-night);
+  color: var(--night);
+}
+.rider-btn--light:hover {
+  background: var(--primary-soft);
+}
+
+/* ── Przełącznik segmentowy ────────────────────────────────────────────── */
+.rider-seg {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 0.25rem;
+  gap: 0.125rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.rider-seg__item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast),
+    color var(--dur-fast);
+}
+.rider-seg__item:hover {
+  color: var(--fg);
+}
+.rider-seg__item[aria-current="page"],
+.rider-seg__item.is-on {
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-sm);
+}
+.rider-seg__item--off {
+  color: var(--faint);
+  cursor: default;
+}
+.rider-seg__item--off:hover {
+  color: var(--faint);
+}
+.rider-seg__n {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* ── Komunikaty i stany ────────────────────────────────────────────────── */
+.rider-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border-radius: var(--r-lg);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.rider-note svg {
+  flex: none;
+  margin-top: 0.1rem;
+}
+.rider-note--ok {
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+.rider-note--error {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+.rider-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  padding: clamp(1.75rem, 1.25rem + 2vw, 2.75rem) 1rem;
+  text-align: center;
+}
+.rider-empty__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 0.375rem;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+.rider-empty--fail .rider-empty__icon {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+.rider-empty__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  word-spacing: var(--ws);
+}
+.rider-empty__text {
+  max-width: 40ch;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+.rider-empty .rider-link,
+.rider-empty .rider-btn {
+  margin-top: 0.5rem;
+}
+
+/* ── Kafelek daty (zapis, Później) ─────────────────────────────────────── */
+.rider-date {
+  display: grid;
+  flex: none;
+  align-content: center;
+  justify-items: center;
+  width: 3.75rem;
+  min-height: 4rem;
+  padding: 0.375rem 0;
+  border-radius: var(--r-lg);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  line-height: 1;
+}
+.rider-date__wd {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+}
+.rider-date__n {
+  margin-block: 0.15rem;
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.rider-date__m {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.rider-date--past {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* ── Rozwijana reszta listy („Pokaż starsze zapisy”, „Pokaż pozostałe jazdy”) ── */
+.rider-older > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.rider-older > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* ── Stany zależne od interakcji (atrybut dokłada przeglądarka) ────────── */
+.rider-acc[open] .rider-acc__chev {
+  rotate: 180deg;
+}
+.rider-older[open] .rider-older__chev {
+  rotate: 180deg;
+}

@@ -33,7 +33,9 @@ async function signUpRider(page: Page, tag: string, fullName: string): Promise<v
   await page.getByLabel("Powtórz hasło").fill(PASSWORD);
   await page.getByRole("button", { name: "Załóż konto" }).click();
   await page.waitForURL("**/jezdziec");
-  await expect(page.getByRole("heading", { level: 1, name: "Ośrodki" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Ośrodki", exact: true })).toBeVisible();
+  // Adres konta stoi w menu „Konto” górnego paska przestrzeni jeźdźca.
+  await page.getByLabel("Konto", { exact: true }).click();
   await expect(page.getByText(email)).toBeVisible();
 }
 

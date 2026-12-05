@@ -1,7 +1,18 @@
 // PROTOTYP — treść podstron „Dla ośrodków” i „Dla jeźdźców”; fakty z ../_content.ts.
 // Nowe są tylko tytuły, nagłówki i zdania łączące; funkcje, reguły, ceny i pytania są wybierane z źródła.
 import { PRODUCT_NAME } from "@/lib/brand";
-import { AUDIENCES, FAQ, FEATURES, GUARANTEES, HOW, PLANNED, PRICE, PRICING, START } from "../_content";
+import {
+  AUDIENCES,
+  FAQ,
+  FEATURES,
+  GUARANTEES,
+  HOW,
+  PLANNED,
+  PRICE,
+  PRICING,
+  RIDER_ACCOUNT_NOTE,
+  START,
+} from "../_content";
 import type { SiteLink } from "../_content";
 
 /** Pytania FAQ po id; brak id to błąd, nie cicha luka. */
@@ -199,7 +210,7 @@ export const RIDERS = {
   cost: {
     label: "Koszt",
     heading: "Ile to kosztuje jeźdźca?",
-    intro: `Abonament opłaca ośrodek: ${String(PRICE.amount)} zł brutto miesięcznie. Pierwsze ${String(PRICE.trialMonths)} miesiące są bezpłatne.`,
+    intro: `${RIDER_ACCOUNT_NOTE} Abonament opłaca ośrodek: ${String(PRICE.amount)} zł brutto miesięcznie. Pierwsze ${String(PRICE.trialMonths)} miesiące są bezpłatne.`,
     open: PRICING.plan.open[0],
   },
   faq: {

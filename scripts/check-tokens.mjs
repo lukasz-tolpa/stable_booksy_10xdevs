@@ -21,10 +21,7 @@ const TOKENS_FILE = "src/styles/global.css";
 const EXTENSIONS = new Set([".astro", ".css", ".tsx"]);
 
 /** Dozwolona liczba linii z literalem koloru na plik (stan z 2026-11-11). */
-const COLOUR_BASELINE = new Map([
-  ["src/components/ui/Card.astro", 1],
-  ["src/pages/jezdziec/zapisy.astro", 1],
-]);
+const COLOUR_BASELINE = new Map([["src/components/ui/Card.astro", 1]]);
 
 const FONT_FAMILY = /font-family\s*:\s*([^;]+)/;
 const FONT_ALLOWED = /^(var\(--font-[a-z-]+\)|inherit)$/;
