@@ -321,7 +321,14 @@ local role authenticated; set local request.jwt.claims =
   name alone; the cancelled chip's entire text is `odwołany`; the search
   field's label is `Szukaj ośrodka`; each upcoming-booking `<li>` holds the
   cancel button, the stable name, the instructor name and the horse label
-  together; the stable's day-list row holds the hour, instructor, rider and
+  together; „Moje zapisy” opens on „Nadchodzące” and keeps the history (the `h2`
+  „Minione i odwołane”, cancelled rows) under the no-JavaScript switch „Historia (n)” —
+  `display: none` until chosen, so role locators find nothing there before
+  `openBookingHistory(page)`, which clicks the label (the radio itself is invisible and
+  cannot be clicked); the notifications list is the `list` „Powiadomienia” for every role —
+  the rider's page has one per group (`region` „Nowe” above „Wcześniej”) and marks a new
+  notification by the group, the other roles by the tag `nowe` in the item;
+  the stable's day-list row holds the hour, instructor, rider and
   horse or `bez konia`; on „Moje sloty” (`/instruktor`, `instructor-slots.spec.ts`)
   each slot `<li>` holds the hour `"{h}:00"`, `"zajęte {taken} z {seats}"` and nested
   rider `<li>`s with the name, the horse or `bez konia` and the horse form — a select labelled

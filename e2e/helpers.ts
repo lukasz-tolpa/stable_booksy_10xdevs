@@ -146,7 +146,18 @@ export function upcomingRow(page: Page, stable: string, instructor: string): Loc
     .filter({ hasText: instructor });
 }
 
-/** Wiersz w „Minione i odwołane" oznaczony jako odwołany. */
+/**
+ * „Moje zapisy” jeźdźca otwierają się na „Nadchodzących”; minione i odwołane są pod przełącznikiem
+ * „Historia (n)” i dopóki nie jest wybrany, lokatory po roli ich nie widzą (`display: none`). Przełącznik to
+ * pola radio bez JavaScriptu, a samo pole jest niewidoczne — klikamy etykietę, tak jak jeździec. Wyrażenie bez
+ * kotwic `^…$`: `getByText` z wyrażeniem regularnym czyta surowy tekst, razem z białymi znakami szablonu.
+ */
+export async function openBookingHistory(page: Page): Promise<void> {
+  await page.getByText(/Historia\s*\(\d+\)/).click();
+  await expect(page.getByRole("radio", { name: /^Historia/ })).toBeChecked();
+}
+
+/** Wiersz w „Minione i odwołane" oznaczony jako odwołany — widoczny po `openBookingHistory`. */
 export function cancelledRow(page: Page, stable: string, instructor: string): Locator {
   return page
     .getByRole("listitem")
