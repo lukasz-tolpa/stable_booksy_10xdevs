@@ -1,25 +1,45 @@
 import { describe, expect, it } from "vitest";
+import * as account from "@/lib/auth/account";
+import { currentSection, instructorStandingOf, isProtectedRoute, routeRedirect } from "@/lib/auth/account";
 import {
-  homeRouteForAccount,
   homeRouteForRole,
-  instructorRedirect,
-  instructorStandingOf,
-  instructorTabs,
-  currentSection,
-  pendingBookingsRouteFor,
-  stableViewerOf,
   isLegacyHomeRoute,
   isStableSetupPath,
   isUserRole,
-  roleBadgeLabel,
-  scheduleCallerFor,
-  stableSections,
-  stableTabBarSections,
-  scheduleRouteFor,
-  routeGuardFor,
   signupRoleFromParam,
   signupRouteForRole,
 } from "@/lib/auth/roles";
+import type { UserRole } from "@/types";
+
+// Oczekiwania sprzed #164 (spec #162) zostają tu bez zmian — to dowód, że dzisiejsze konta zachowują się jak dotąd.
+// Odpowiedzi daje teraz moduł stanu konta (@/lib/auth/account), więc funkcje o dawnych nazwach są adapterami:
+// zamieniają parę „rodzaj konta + stan powiązania” na stan konta i pytają moduł. Dotąd stan `null` oznaczał
+// powiązanie niewczytane (jeździec, awaria odczytu) — w module to `unknown`. Nowe kombinacje (konto osoby
+// z powiązaniem) sprawdza `account.test.ts`.
+type Standing = Exclude<account.InstructorStanding, typeof account.LINK_UNKNOWN>;
+
+function accountOf(role: UserRole, standing: Standing | null): account.AccountState {
+  return { person: role === "rider", standing: standing ?? account.LINK_UNKNOWN };
+}
+/** Konto rodzaju `instructor` — jedyne, dla którego dotąd liczył się stan powiązania. */
+const founded = (standing: Standing | null) => accountOf("instructor", standing);
+/** Jeździec: konto osoby bez powiązania z instruktorem. */
+const RIDER = accountOf("rider", "none");
+
+const homeRouteForAccount = (role: UserRole, standing: Standing | null) =>
+  account.homeRouteOf(accountOf(role, standing));
+const instructorRedirect = (pathname: string, standing: Standing) => routeRedirect(founded(standing), pathname);
+const roleBadgeLabel = (role: UserRole, standing: Standing | null) =>
+  account.accountBadge(accountOf(role, standing)).label;
+const instructorTabs = (standing: Standing | null, pendingCount: number | null = null) =>
+  account.spaceTabs(founded(standing), "teaching", { pendingCount });
+const stableSections = (standing: Standing | null) => account.spaceTabs(founded(standing), "stable");
+const stableTabBarSections = (standing: Standing | null, pathname: string, pendingCount: number | null = null) =>
+  account.stableTabBarSections(founded(standing), pathname, pendingCount);
+const scheduleRouteFor = (standing: Standing | null) => account.scheduleRouteFor(founded(standing));
+const scheduleCallerFor = (standing: Standing | null) => account.scheduleCallerFor(founded(standing));
+const pendingBookingsRouteFor = (standing: Standing | null) => account.pendingBookingsRouteFor(founded(standing));
+const stableViewerOf = (standing: Standing | null) => account.stableViewerOf(founded(standing));
 
 describe("signupRoleFromParam", () => {
   it("zamienia „jezdziec” na rolę jeźdźca", () => {
@@ -74,36 +94,47 @@ describe("homeRouteForRole", () => {
   });
 });
 
-describe("routeGuardFor", () => {
+// Dawna tabela `routeGuardFor` przypisywała prefiksowi wymaganą rolę konta. Trasy chroni teraz przestrzeń, nie rola,
+// więc te same reguły są tu zapisane zachowaniem: trasa wymaga sesji (`isProtectedRoute`), a konto bez tej
+// przestrzeni straż tras przenosi na jego stronę startową.
+describe("trasy chronione", () => {
   it("chroni trasę dokładną", () => {
-    expect(routeGuardFor("/osrodek")).toEqual({ prefix: "/osrodek", role: "instructor" });
+    expect(isProtectedRoute("/osrodek")).toBe(true);
+    expect(routeRedirect(RIDER, "/osrodek")).toBe("/jezdziec");
   });
 
   it("chroni trasę zagnieżdżoną", () => {
-    expect(routeGuardFor("/osrodek/nowa-stadnina")).toEqual({ prefix: "/osrodek", role: "instructor" });
+    expect(isProtectedRoute("/osrodek/nowa-stadnina")).toBe(true);
+    expect(routeRedirect(RIDER, "/osrodek/nowa-stadnina")).toBe("/jezdziec");
   });
 
   it("chroni trasę zagnieżdżoną głęboko, której jeszcze nie ma", () => {
-    expect(routeGuardFor("/jezdziec/osrodki/12/rezerwacja")).toEqual({ prefix: "/jezdziec", role: "rider" });
+    expect(isProtectedRoute("/jezdziec/osrodki/12/rezerwacja")).toBe(true);
+    expect(routeRedirect(RIDER, "/jezdziec/osrodki/12/rezerwacja")).toBeNull();
+    expect(instructorRedirect("/jezdziec/osrodki/12/rezerwacja", "owner")).toBe("/osrodek");
+    expect(instructorRedirect("/jezdziec/osrodki/12/rezerwacja", "instructor")).toBe("/instruktor");
   });
 
   it("traktuje trasę z ukośnikiem na końcu jak tę samą przestrzeń", () => {
-    expect(routeGuardFor("/osrodek/")).toEqual({ prefix: "/osrodek", role: "instructor" });
+    expect(isProtectedRoute("/osrodek/")).toBe(true);
+    expect(routeRedirect(RIDER, "/osrodek/")).toBe("/jezdziec");
   });
 
   it("NIE łapie ścieżki zaczynającej się tym samym ciągiem znaków", () => {
-    expect(routeGuardFor("/osrodekxyz")).toBeNull();
-    expect(routeGuardFor("/jezdziec-cennik")).toBeNull();
+    expect(isProtectedRoute("/osrodekxyz")).toBe(false);
+    expect(isProtectedRoute("/jezdziec-cennik")).toBe(false);
   });
 
   it("przepuszcza trasy publiczne", () => {
-    expect(routeGuardFor("/")).toBeNull();
-    expect(routeGuardFor("/auth/signin")).toBeNull();
-    expect(routeGuardFor("/auth/signup")).toBeNull();
+    expect(isProtectedRoute("/")).toBe(false);
+    expect(isProtectedRoute("/auth/signin")).toBe(false);
+    expect(isProtectedRoute("/auth/signup")).toBe(false);
   });
 
   it("wymaga sesji bez konkretnej roli na starym adresie panelu", () => {
-    expect(routeGuardFor("/dashboard")).toEqual({ prefix: "/dashboard", role: null });
+    expect(isProtectedRoute("/dashboard")).toBe(true);
+    expect(routeRedirect(RIDER, "/dashboard")).toBe("/jezdziec");
+    expect(instructorRedirect("/dashboard", "owner")).toBe("/osrodek");
   });
 });
 
@@ -114,7 +145,8 @@ describe("PDF rozliczenia jeźdźca — trasa właściciela", () => {
   const PDF = "/osrodek/rozliczenia/33333333-3333-3333-3333-333333333333/pdf";
 
   it("jest chroniony przestrzenią ośrodka (rola konta instruktora)", () => {
-    expect(routeGuardFor(PDF)).toEqual({ prefix: "/osrodek", role: "instructor" });
+    expect(isProtectedRoute(PDF)).toBe(true);
+    expect(routeRedirect(RIDER, PDF)).toBe("/jezdziec");
   });
 
   it("instruktor bez roli właściciela trafia do „Moje sloty”, właściciel zostaje", () => {
@@ -191,7 +223,8 @@ describe("homeRouteForAccount", () => {
 // właściciel i instruktor z kontem na niej zostają, konto bez ośrodka i zdezaktywowany instruktor — nie.
 describe("strona „Powiadomienia” — każda rola", () => {
   it("wymaga sesji bez konkretnej roli", () => {
-    expect(routeGuardFor("/powiadomienia")).toEqual({ prefix: "/powiadomienia", role: null });
+    expect(isProtectedRoute("/powiadomienia")).toBe(true);
+    expect(routeRedirect(RIDER, "/powiadomienia")).toBeNull();
   });
 
   it("właściciel i instruktor z kontem zostają na stronie", () => {
@@ -260,13 +293,14 @@ describe("instructorRedirect — zdezaktywowany instruktor", () => {
   });
 });
 
-describe("routeGuardFor — przestrzeń instruktora", () => {
+describe("trasy chronione — przestrzeń instruktora", () => {
   it("chroni „Moje sloty” rolą instruktora", () => {
-    expect(routeGuardFor("/instruktor")).toEqual({ prefix: "/instruktor", role: "instructor" });
+    expect(isProtectedRoute("/instruktor")).toBe(true);
+    expect(routeRedirect(RIDER, "/instruktor")).toBe("/jezdziec");
   });
 
   it("NIE łapie ścieżki zaczynającej się tym samym ciągiem znaków", () => {
-    expect(routeGuardFor("/instruktorzy")).toBeNull();
+    expect(isProtectedRoute("/instruktorzy")).toBe(false);
   });
 });
 
@@ -420,7 +454,8 @@ describe("instructorRedirect — Podsumowanie miesiąca instruktora", () => {
   });
 
   it("strona wymaga konta instruktora — jeźdźca strażnik tras przenosi do jego przestrzeni", () => {
-    expect(routeGuardFor("/instruktor/podsumowanie")).toEqual({ prefix: "/instruktor", role: "instructor" });
+    expect(isProtectedRoute("/instruktor/podsumowanie")).toBe(true);
+    expect(routeRedirect(RIDER, "/instruktor/podsumowanie")).toBe("/jezdziec");
   });
 });
 
@@ -450,7 +485,8 @@ describe("instructorRedirect — Rozliczenia (#94)", () => {
   });
 
   it("strona wymaga konta instruktora — jeźdźca strażnik tras przenosi do jego przestrzeni", () => {
-    expect(routeGuardFor("/osrodek/rozliczenia")).toEqual({ prefix: "/osrodek", role: "instructor" });
+    expect(isProtectedRoute("/osrodek/rozliczenia")).toBe(true);
+    expect(routeRedirect(RIDER, "/osrodek/rozliczenia")).toBe("/jezdziec");
   });
 });
 

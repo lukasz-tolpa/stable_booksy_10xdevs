@@ -1,6 +1,6 @@
 ---
 import { Bell } from "lucide-react";
-import { NOTIFICATIONS_ROUTE, isUserRole } from "@/lib/auth/roles";
+import { NOTIFICATIONS_ROUTE } from "@/lib/auth/roles";
 import { logError } from "@/lib/log";
 import { bellBadge, bellLabel, countUnread, notificationViewerOf } from "@/lib/notifications/notifications";
 import { loadNotificationsInput } from "@/lib/notifications/queries";
@@ -9,9 +9,8 @@ import { createClient } from "@/lib/supabase";
 // Dzwonek w górnym pasku (#129, GLOSSARY „Powiadomienie”): prowadzi do strony „Powiadomienia” i pokazuje
 // liczbę nieprzeczytanych — nowszych od ostatniego otwarcia tej strony. Liczy się przy wejściu na stronę,
 // nie na żywo. Kto dostaje dzwonek — `notificationViewerOf`; awaria odczytu zostawia dzwonek bez liczby.
-const { user, profile, instructorStanding } = Astro.locals;
-const viewer =
-  user && profile && isUserRole(profile.role) ? notificationViewerOf(profile.role, instructorStanding) : null;
+const { user, profile, account } = Astro.locals;
+const viewer = user && profile ? notificationViewerOf(account) : null;
 
 let unread = 0;
 if (viewer && profile) {

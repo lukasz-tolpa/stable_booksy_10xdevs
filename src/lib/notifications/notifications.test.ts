@@ -5,12 +5,14 @@ import {
   bellLabel,
   composeNotifications,
   countUnread,
-  notificationViewerOf,
+  notificationViewerOf as notificationViewerOfAccount,
   toStoredNotificationKind,
   type NotificationsInput,
   type PendingRiderBooking,
   type StoredNotification,
 } from "@/lib/notifications/notifications";
+import { LINK_UNKNOWN, accountStateOf, type InstructorStanding } from "@/lib/auth/account";
+import type { UserRole } from "@/types";
 
 /** 2026-11-24, 12:30 w Warszawie (czas zimowy, UTC+1). */
 const NOW = new Date("2026-11-24T11:30:00Z");
@@ -213,6 +215,12 @@ describe("treść i cel powiadomienia", () => {
   });
 });
 
+// Tabela sprzed #164 zostaje bez zmian; odbiorcę wyznacza teraz stan konta, więc dawna para „rodzaj konta + stan
+// powiązania” (stan `null` — powiązanie niewczytane) jest tu zamieniana na stan konta.
+function notificationViewerOf(role: UserRole, standing: InstructorStanding | null) {
+  return notificationViewerOfAccount({ person: role === "rider", standing: standing ?? LINK_UNKNOWN });
+}
+
 describe("notificationViewerOf", () => {
   it.each([
     ["rider", null, "rider"],
@@ -224,6 +232,25 @@ describe("notificationViewerOf", () => {
     ["instructor", null, null],
   ] as const)("konto %s (%s) — %s", (role, standing, viewer) => {
     expect(notificationViewerOf(role, standing)).toBe(viewer);
+  });
+
+  // Oracle: zadanie #164 — zachowanie bez zmian dla jeźdźca; podział powiadomień na przestrzenie to #166, więc do
+  // tego czasu konto osoby dostaje powiadomienia jeźdźca także wtedy, gdy jest powiązane z instruktorem.
+  it("konto osoby dostaje powiadomienia jeźdźca niezależnie od powiązania z instruktorem", () => {
+    const account = "99999999-9999-9999-9999-999999999999";
+    const owner = "11111111-1111-1111-1111-111111111111";
+    for (const link of [
+      null,
+      { active: true, stableOwnerId: owner, arrangesSchedule: false },
+      { active: true, stableOwnerId: owner, arrangesSchedule: true },
+      { active: false, stableOwnerId: null, arrangesSchedule: false },
+    ]) {
+      expect(notificationViewerOfAccount(accountStateOf("rider", link, account))).toBe("rider");
+    }
+  });
+
+  it("bez stanu konta nie ma odbiorcy", () => {
+    expect(notificationViewerOfAccount(null)).toBeNull();
   });
 });
 

@@ -1,5 +1,6 @@
 import type { APIContext, APIRoute } from "astro";
-import { SIGN_IN_ROUTE, homeRouteForAccount, isUserRole, scheduleCallerFor, scheduleRouteFor } from "@/lib/auth/roles";
+import { scheduleCallerFor, scheduleHomeRoute, scheduleRouteFor } from "@/lib/auth/account";
+import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
 import { firstErrorMessage } from "@/lib/auth/schemas";
 import { errorCode, errorDetails } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
@@ -21,8 +22,9 @@ export const prerender = false;
  * Zapis grafiku dnia — właściciela i instruktora z uprawnieniem do układania grafiku (#79). Ośrodek
  * wybiera baza z sesji (`save_schedule_day` → `private.schedule_stable_id()`), nigdy formularz.
  * Powrót na stronę grafiku konta (`scheduleRouteFor`); konto bez niej — instruktor, któremu
- * odebrano uprawnienie przy otwartym formularzu — wraca na swoją stronę startową z odmową, bo
- * middleware i tak przeniósłby je ze strony grafiku, gubiąc komunikat.
+ * odebrano uprawnienie przy otwartym formularzu — wraca z odmową na ekran startowy przestrzeni,
+ * w której grafik układał (`scheduleHomeRoute`: „Moje sloty”), bo middleware i tak przeniósłby je
+ * ze strony grafiku, gubiąc komunikat.
  */
 function backTo(context: APIContext, route: string, day: string | null, message?: string) {
   const params = new URLSearchParams();
@@ -38,15 +40,15 @@ function backTo(context: APIContext, route: string, day: string | null, message?
 }
 
 export const POST: APIRoute = async (context) => {
-  const { profile, instructorStanding: standing } = context.locals;
-  if (!context.locals.user || !profile || !isUserRole(profile.role)) {
+  const { account } = context.locals;
+  if (!context.locals.user || !account) {
     return context.redirect(SIGN_IN_ROUTE);
   }
 
-  const home = homeRouteForAccount(profile.role, standing);
-  const scheduleRoute = scheduleRouteFor(standing);
+  const home = scheduleHomeRoute(account);
+  const scheduleRoute = scheduleRouteFor(account);
   // Instruktor (z uprawnieniem albo po jego utracie) dostaje komunikaty instruktora.
-  const caller = scheduleCallerFor(standing);
+  const caller = scheduleCallerFor(account);
   const back = (day: string | null, message?: string) =>
     scheduleRoute ? backTo(context, scheduleRoute, day, message) : backTo(context, home, null, message);
 
@@ -79,7 +81,7 @@ export const POST: APIRoute = async (context) => {
       logError("api:schedule/save", error);
     }
     const message = scheduleErrorMessage(code, errorDetails(error), caller);
-    // Uprawnienie odebrane w chwili zapisu: strona grafiku już nie wpuści, odmowa idzie na stronę startową.
+    // Uprawnienie odebrane w chwili zapisu: strona grafiku już nie wpuści, odmowa idzie na „Moje sloty”.
     return code === SCHEDULE_PERMISSION_MISSING && caller === "instructor"
       ? backTo(context, home, null, message)
       : back(parsed.data.day, message);
