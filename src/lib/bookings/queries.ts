@@ -230,9 +230,12 @@ export async function getRiderBookingForCancel(
  * stanu rozstrzyga wyścig dwóch odwołań (i odwołania z przyjęciem — oba stany wolno odwołać): drugi
  * UPDATE trafia w 0 wierszy i zwraca `false` zamiast błędu.
  *
+ * Jeźdźcem jest ten, czyj to zapis (`rider_id`), nie konto o rodzaju `rider` (#165) — także konto
+ * powiązane z instruktorem odwołuje tak swój zapis.
+ *
  * Wołać wyłącznie z sesji jeźdźca z jego własnym `riderId` — polityka UPDATE
  * jest own-OR-my-stable, więc sesja ośrodka z cudzym `riderId` też by przeszła
- * (i odmówiłby jej dopiero wyzwalacz, bo ośrodek nie jest jeźdźcem).
+ * (i odmówiłby jej dopiero wyzwalacz, bo przy cudzym zapisie wołający jest ośrodkiem).
  */
 export async function cancelBooking(client: Client, bookingId: number, riderId: string): Promise<boolean> {
   const { data, error } = await client
@@ -318,8 +321,9 @@ export async function assignHorse(client: Client, booking: StableBooking, horseI
 
 /**
  * Odwołanie zapisu przez ośrodek: status, czas i `cancelled_by = 'stable'` naraz (CHECK-i
- * spójności); wyzwalacz `bookings_cancellation` przepuszcza wyłącznie rolę ośrodka jako
- * odwołującego i czyści przydział konia. Filtr `status = 'active'` rozstrzyga wyścig z
+ * spójności); wyzwalacz `bookings_cancellation` przepuszcza ośrodek jako odwołującego tylko przy
+ * cudzym zapisie (stronę wyznacza relacja do zapisu, nie rodzaj konta, #165) i czyści przydział
+ * konia. Filtr `status = 'active'` rozstrzyga wyścig z
  * odwołaniem przez jeźdźca — drugi UPDATE trafia w 0 wierszy i zwraca `false`.
  *
  * Własność dwa razy: jawny filtr po dniu grafiku stadniny — `booking` pochodzi z
