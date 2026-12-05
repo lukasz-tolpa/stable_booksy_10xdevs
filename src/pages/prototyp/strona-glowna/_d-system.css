@@ -550,52 +550,8 @@ main.d .sec__label {
   letter-spacing: var(--track-label);
   color: var(--primary);
 }
-/* Godzina momentu dnia, w którym tę funkcję widać — link do tego momentu w linii dnia: podpis dnia
-   nad tarczą, jak na stronie głównej. */
-.feat__when {
-  display: inline-grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  justify-content: start;
-  gap: 0 0.4rem;
-  min-height: 2.75rem;
-  color: var(--fg);
-  text-decoration: none;
-}
-.feat__day {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  font-family: var(--font-mono);
-  font-size: var(--fs-label);
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--muted);
-}
-/* Godzina jest linkiem do momentu dnia: podkreślona od razu tuszem, ze strzałką w kolorze tekstu — jak każdy
-   link w tekście; zieleń zostaje nadtytułom, liczbom i przyciskom (runda 43). */
-.feat__clock {
-  grid-row: 2;
-  text-decoration-line: underline;
-  text-decoration-thickness: max(1.5px, 0.05em);
-  text-underline-offset: 0.14em;
-  text-decoration-color: currentColor;
-  font-family: var(--font-display);
-  font-size: var(--fs-h3);
-  font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  word-spacing: var(--ws);
-  transition: color var(--dur-fast);
-}
-.feat__clock::first-letter {
-  text-transform: uppercase;
-}
-.feat__when svg {
-  grid-row: 2;
-}
-.feat__when:hover .feat__clock {
-  color: var(--primary-strong);
-}
+/* Godzina momentu dnia, w którym tę funkcję widać, to link do tego momentu w linii dnia: `_Hour.astro`, forma godzin
+   z wierszy funkcji strony głównej (podpis dnia nad godziną w stopniu H3). */
 .feat__title {
   margin: 0;
   font-family: var(--font-display);
@@ -1569,44 +1525,24 @@ main.d .dl .dl__shot--phone:not(.pshot--whole)::before {
 .prose ol {
   margin: 1rem 0 0;
 }
-/* Poradnik: pod tytułem funkcji, której ekran pojawia się w dniu na stronie głównej, stoi godzina tego momentu —
-   podpis dnia i godzina, link do momentu w scenie dnia, jak godziny wierszy funkcji (runda 53). */
+/* Poradnik: nad tytułem funkcji, której ekran pojawia się w dniu na stronie głównej, stoi godzina tego momentu —
+   ta sama godzina-link co w wierszach funkcji (`_Hour.astro`), o stopień tekstu, bo tytuł funkcji ma tu ok. 24 px,
+   ze strzałką ↗, bo prowadzi na stronę główną (runda 54: stała pod tytułem, w kroju tekstu — trzecia forma tego
+   samego linku). Odstęp nad funkcją niesie godzina, tytuł stoi tuż pod nią. */
 .prose .doc__when {
-  margin-top: 0.5rem;
+  --hour-size: var(--fs-body);
+  margin: 2rem 0 0;
 }
-.prose .doc__when a {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  color: var(--fg);
-  font-weight: 600;
-  text-decoration: none;
+.prose .doc__when + h3 {
+  margin-top: 0;
 }
-.prose .doc__when svg {
-  align-self: center;
+/* Skok do funkcji (spis funkcji, link z innej strony) kończy się pod rzędem „Na tej stronie”, który w sekcji funkcji
+   zostaje widoczny (2,75rem pod paskiem), z godziną nad tytułem — w rundzie 54 tytuł i godzina stały pod rzędem. */
+main.d .prose h3[id] {
+  scroll-margin-top: calc(var(--nav-h) + 2.75rem + 1rem);
 }
-.doc__day {
-  font-family: var(--font-mono);
-  font-size: var(--fs-label);
-  font-weight: 400;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.doc__clock {
-  font-variant-numeric: tabular-nums;
-  text-decoration-line: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
-}
-.doc__clock::first-letter {
-  text-transform: uppercase;
-}
-.prose .doc__when a:hover {
-  color: var(--primary-strong);
-}
-.prose .doc__when a:hover .doc__clock {
-  text-decoration-thickness: 2px;
+main.d .prose .doc__when + h3[id] {
+  scroll-margin-top: calc(var(--nav-h) + 5.5rem + 1rem);
 }
 .prose ul,
 .prose ol {

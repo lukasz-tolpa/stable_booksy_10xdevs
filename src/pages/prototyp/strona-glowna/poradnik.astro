@@ -1,8 +1,9 @@
 ---
 // PROTOTYP — do wyrzucenia. Centrum pomocy: pierwsze kroki, funkcje i FAQ w grupach. Teksty: `./_subpages/help.ts`.
-import { ArrowRight, ArrowUpRight, Plus } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import DShell from "./_DShell.astro";
 import DocNav from "./_DocNav.astro";
+import Hour from "./_Hour.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import Shot from "./_Shot.astro";
@@ -96,17 +97,18 @@ const featureRows = GUIDE.features.items.map((f) => {
           {
             featureRows.map(({ f, when }) => (
               <>
-                <h3 id={GUIDE.features.anchor(f.id)}>{tidy(f.title)}</h3>
                 {when && (
                   <p class="doc__when">
-                    <a href={`${NAV.home.href}#${when.id}`}>
-                      {when.day && <span class="doc__day">{when.day}</span>}
-                      <span class="doc__clock">{when.face}</span>
-                      <ArrowUpRight size={14} aria-hidden="true" />
-                      <span class="sr">{tidy(when.title)}</span>
-                    </a>
+                    <Hour
+                      href={`${NAV.home.href}#${when.id}`}
+                      day={when.day}
+                      face={when.face}
+                      title={tidy(when.title)}
+                      away
+                    />
                   </p>
                 )}
+                <h3 id={GUIDE.features.anchor(f.id)}>{tidy(f.title)}</h3>
                 {f.body.map((paragraph) => (
                   <p>
                     <Marked text={tidy(paragraph)} />
