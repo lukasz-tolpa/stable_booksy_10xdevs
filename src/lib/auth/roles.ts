@@ -443,7 +443,7 @@ export function signupRoleFromParam(value: string | null | undefined): UserRole 
  * Dopasowanie po granicy segmentu, nie po samym `startsWith` — inaczej `/osrodekxyz`
  * zostałby uznany za część przestrzeni ośrodka.
  */
-function matchesPrefix(pathname: string, prefix: string): boolean {
+export function matchesPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
