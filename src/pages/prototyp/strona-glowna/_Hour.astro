@@ -1,0 +1,81 @@
+---
+// PROTOTYP — do wyrzucenia. Godzina momentu dnia jako link do tego momentu na podstronach (wiersze funkcji stron
+// odbiorców, Poradnik) — w formie godzin z wierszy funkcji strony głównej: podpis dnia nad godziną, godzina w kroju
+// nagłówków i w tuszu, podkreślona jak każdy link w tekście, strzałka mówi, dokąd prowadzi (↑ ta strona, ↗ strona
+// główna). Wielkość daje kontekst przez `--hour-size` (domyślnie stopień H3, jak na stronie głównej).
+import { ArrowUp, ArrowUpRight } from "lucide-react";
+
+interface Props {
+  href: string;
+  /** Podpis dnia („wczoraj”, „dziś”); moment bez godziny („koniec miesiąca”) go nie ma. */
+  day?: string | null;
+  /** Godzina („19:00”) albo słowa momentu bez godziny. */
+  face: string;
+  /** Tytuł momentu — nazwa linku dla czytnika ekranu. */
+  title: string;
+  /** Link prowadzi na inną stronę (strzałka ↗). */
+  away?: boolean;
+  class?: string;
+}
+
+// Reszta atrybutów (także znacznik zakresu stylów strony, która przekazuje `class`) trafia na `<a>`.
+const { href, day, face, title, away = false, class: className, ...rest } = Astro.props;
+const Arrow = away ? ArrowUpRight : ArrowUp;
+/** Nazwa linku: to, co widać (dzień i godzina), i tytuł momentu, do którego prowadzi. */
+const label = `${day ? `${day} ` : ""}${face}, ${title}`;
+---
+
+<a href={href} class:list={["hour", className]} aria-label={label} {...rest}
+  >{day && <span class="hour__day">{day}</span>}<span class="hour__face">{face}</span><Arrow aria-hidden="true" /></a
+>
+
+<style>
+  .hour {
+    --hour: var(--hour-size, var(--fs-h3));
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: start;
+    gap: 0 0.4rem;
+    min-height: 2.75rem;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .hour__day {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .hour__face {
+    grid-row: 2;
+    display: block;
+    font-family: var(--font-display);
+    font-size: var(--hour);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    word-spacing: var(--ws);
+    font-variant-numeric: tabular-nums;
+    text-decoration-line: underline;
+    text-decoration-thickness: max(1.5px, 0.05em);
+    text-underline-offset: 0.14em;
+    text-decoration-color: currentColor;
+    transition: color var(--dur-fast);
+  }
+  .hour__face::first-letter {
+    text-transform: uppercase;
+  }
+  .hour > :global(svg) {
+    grid-row: 2;
+    width: calc(var(--hour) * 0.6);
+    height: calc(var(--hour) * 0.6);
+  }
+  .hour:hover .hour__face,
+  .hour:focus-visible .hour__face {
+    color: var(--primary-strong);
+  }
+</style>

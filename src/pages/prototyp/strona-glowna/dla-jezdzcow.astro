@@ -1,8 +1,9 @@
 ---
 // PROTOTYP — do wyrzucenia. Strona docelowa „Dla jeźdźców”: dzień jeźdźca, funkcje, jeździec i pensjonariusz, koszt i FAQ. Teksty: `./_subpages/audiences.ts`.
-import { ArrowRight, ArrowUp, Plus } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import DayLine from "./_DayLine.astro";
 import DShell from "./_DShell.astro";
+import Hour from "./_Hour.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import Shot from "./_Shot.astro";
@@ -108,12 +109,13 @@ const cost = split(PAGE.cost.heading);
               <div class="feat__index">
                 <span class="feat__n">{`${pad(2)}.${String(i + 1)}`}</span>
                 {when && (
-                  <a href={`#${when.id}`} class="feat__when">
-                    <span class="feat__clock">{when.face}</span>
-                    {when.day && <span class="feat__day">{when.day}</span>}
-                    <ArrowUp size={16} aria-hidden="true" />
-                    <span class="sr">{tidy(when.title)}</span>
-                  </a>
+                  <Hour
+                    href={`#${when.id}`}
+                    day={when.day}
+                    face={when.face}
+                    title={tidy(when.title)}
+                    class="feat__when"
+                  />
                 )}
               </div>
               <h3 class="feat__title">{tidy(f.title)}</h3>
