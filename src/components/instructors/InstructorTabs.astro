@@ -1,17 +1,17 @@
 ---
-import { instructorTabs } from "@/lib/auth/roles";
+import { spaceTabs } from "@/lib/auth/account";
 import { loadPendingCount } from "@/lib/bookings/pending-count";
 import { navCounter } from "@/lib/bookings/waiting";
 
-// Zakładki przestrzeni instruktora — „Moje sloty”, „Zapisy do przyjęcia” (#126) i „Podsumowanie miesiąca” (#90)
-// u każdego instruktora z kontem, przed podsumowaniem „Grafik” u instruktora z uprawnieniem do układania grafiku
-// (#79). Pusta lista (właściciel, zdezaktywowany) — pasek się nie pokazuje; mapa stanów konta w @/lib/auth/roles
-// decyduje, nie strona.
-const standing = Astro.locals.instructorStanding;
+// Zakładki „Uczę” — „Moje sloty”, „Zapisy do przyjęcia” (#126) i „Podsumowanie miesiąca” (#90) u każdego konta
+// powiązanego z aktywnym instruktorem, przed podsumowaniem „Grafik” z uprawnieniem do układania grafiku (#79).
+// Pusta lista (konto bez „Uczę”: właściciel, zdezaktywowany) — pasek się nie pokazuje; decyduje stan konta
+// (@/lib/auth/account), nie strona.
+const { account } = Astro.locals;
 const current = Astro.url.pathname.replace(/\/$/, "");
 // Plakietka „Zapisów do przyjęcia” (#128: zapisy na swoje sloty) — jeden odczyt na żądanie, tylko gdy pasek jest.
-const pendingCount = instructorTabs(standing).length > 0 ? await loadPendingCount(Astro) : null;
-const tabs = instructorTabs(standing, pendingCount);
+const pendingCount = spaceTabs(account, "teaching").length > 0 ? await loadPendingCount(Astro) : null;
+const tabs = spaceTabs(account, "teaching", { pendingCount });
 ---
 
 {

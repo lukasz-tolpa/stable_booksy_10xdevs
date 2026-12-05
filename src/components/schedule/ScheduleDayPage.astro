@@ -7,7 +7,7 @@ import FailureState from "@/components/ui/FailureState.astro";
 import ScheduleDayForm from "@/components/schedule/ScheduleDayForm";
 import { addDays, isPastDate } from "@/lib/schedule/dates";
 import { formatLongDateWithYear } from "@/lib/format";
-import { homeRouteForAccount } from "@/lib/auth/roles";
+import { scheduleHomeRoute } from "@/lib/auth/account";
 import { SCHEDULE_PERMISSION_LOST } from "@/lib/schedule/errors";
 import {
   horseDefaults,
@@ -47,7 +47,7 @@ interface Props {
 }
 
 const { route, day, horsesRoute, error } = Astro.props;
-const { profile, instructorStanding } = Astro.locals;
+const { profile, account } = Astro.locals;
 const readOnly = isPastDate(day);
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
@@ -88,8 +88,9 @@ if (supabase && profile) {
 const horseForm = horseDefaults(scheduleDay, latestDay, horses);
 const instructorForm = instructorDefaults(scheduleDay, latestDay, instructors);
 const placeForm = placeDefaults(scheduleDay, latestDay, places);
-// Obie strony grafiku leżą w przestrzeniach chronionych rolą `instructor` (middleware).
-const home = homeRouteForAccount("instructor", instructorStanding);
+// Obie strony grafiku leżą w przestrzeniach, w których grafik się układa („Ośrodek”, „Uczę”) — konto po utracie
+// uprawnienia wraca na ekran startowy tej przestrzeni; bez stanu konta strona i tak pokazuje awarię.
+const home = account ? scheduleHomeRoute(account) : "/";
 const pastSummary = scheduleDay ? pastDaySummary(scheduleDay, horses, instructors) : null;
 
 const dayLabel = formatLongDateWithYear(day);

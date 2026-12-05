@@ -1,5 +1,6 @@
 import type { APIContext } from "astro";
-import { STABLE_DAY_BOOKINGS_ROUTE, pendingBookingsRouteFor } from "@/lib/auth/roles";
+import { pendingBookingsRouteFor } from "@/lib/auth/account";
+import { STABLE_DAY_BOOKINGS_ROUTE } from "@/lib/auth/roles";
 
 /** Wartości `sukces=` na „Zapisach do przyjęcia”: przyjęcie (#124) i odrzucenie (#125). */
 export type PendingBookingOutcome = "przyjecie" | "odrzucenie";
@@ -20,7 +21,7 @@ export function backToPendingBookings(
   outcome: { error: string } | { success: PendingBookingOutcome },
 ) {
   const params = new URLSearchParams("error" in outcome ? { error: outcome.error } : { sukces: outcome.success });
-  return context.redirect(`${pendingBookingsRouteFor(context.locals.instructorStanding)}?${params.toString()}`);
+  return context.redirect(`${pendingBookingsRouteFor(context.locals.account)}?${params.toString()}`);
 }
 
 /**

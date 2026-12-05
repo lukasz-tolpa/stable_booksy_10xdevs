@@ -43,7 +43,7 @@ describe("pendingBookingsSuccessMessage", () => {
 describe("backAfterPendingDecision", () => {
   const context = {
     redirect: (path: string) => path,
-    locals: { instructorStanding: "owner" },
+    locals: { account: { person: false, standing: "owner" } },
   } as unknown as APIContext;
 
   it("decyzja z zapisów dnia wraca na ten dzień, z „Zapisów do przyjęcia” — na nie (#128)", () => {

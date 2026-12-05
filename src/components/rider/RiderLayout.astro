@@ -1,9 +1,10 @@
 ---
 // Rama przestrzeni jeźdźca: smukły pasek u góry (znak marki, dzwonek, konto z wylogowaniem) i pasek zakładek sekcji.
 // Na telefonie zakładki stoją przy dolnej krawędzi ekranu (jak w aplikacji, z zapasem na pasek systemowy), od 900 px
-// ten sam `<nav>` wchodzi do górnego paska jako przełącznik segmentowy — przestawia go tylko CSS. Bieżąca sekcja
-// z adresu; strona ośrodka należy do „Startu” (katalog). „Konie” i „Place” ma tylko pensjonariusz (koń w pensjonacie,
-// koń stojący dziś w ośrodku); przy „Zapisach” liczba nadchodzących. Styl strony głównej (tokeny i klocki D) plus
+// ten sam `<nav>` wchodzi do górnego paska jako przełącznik segmentowy — przestawia go tylko CSS. Które zakładki ma
+// konto, mówi stan konta (`spaceTabs` w @/lib/auth/account): „Konie” i „Place” tylko pensjonariusz (koń
+// w pensjonacie, koń stojący dziś w ośrodku), przy „Zapisach” liczba nadchodzących. Rama dokłada ikony i bieżącą
+// sekcję z adresu; strona ośrodka należy do „Startu” (katalog). Styl strony głównej (tokeny i klocki D) plus
 // wspólne klocki sekcji z `rider.css`.
 import "../../pages/prototyp/strona-glowna/_d-tokens.css";
 import "../../pages/prototyp/strona-glowna/_d-system.css";
@@ -12,16 +13,14 @@ import { CalendarCheck, ChartColumn, ChevronDown, House, LayoutGrid, LogOut, typ
 import NotificationBell from "@/components/NotificationBell.astro";
 import { HorseHead } from "@/components/ui/HorseHead";
 import Layout from "@/layouts/Layout.astro";
-import { RIDER_BOOKINGS_ROUTE, RIDER_MONTH_SUMMARY_ROUTE, ROLE_HOME } from "@/lib/auth/roles";
+import { spaceHomeRoute, spaceTabs, type TabIcon } from "@/lib/auth/account";
 import { getRiderBookings } from "@/lib/bookings/queries";
 import { splitRiderBookings } from "@/lib/bookings/rider-list";
 import { listBoardingHorses } from "@/lib/boarding/queries";
-import { MY_HORSES_ROUTE } from "@/lib/boarding/redirect";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { formatCount, type PluralForms } from "@/lib/format";
 import { logError } from "@/lib/log";
 import { boarderOccupancyStables } from "@/lib/place-occupancy/occupancy";
-import { RIDER_PLACE_OCCUPANCY_ROUTE } from "@/lib/place-occupancy/routes";
 import { todayIso } from "@/lib/schedule/dates";
 import { createClient } from "@/lib/supabase";
 import BrandSprite from "../../pages/prototyp/strona-glowna/_brand.svg";
@@ -37,7 +36,7 @@ interface Props {
 }
 
 const { title, upcomingCount: knownUpcoming } = Astro.props;
-const { user, profile } = Astro.locals;
+const { user, profile, account } = Astro.locals;
 
 // Awaria odczytu chowa tylko to, co od niego zależy: zakładki pensjonariusza albo liczbę przy „Zapisach”.
 let boarder = false;
@@ -65,18 +64,6 @@ if (supabase && user) {
 const fullName = profile?.full_name ?? null;
 const email = user?.email ?? null;
 
-interface Tab {
-  href: string;
-  /** Krótki podpis widoczny w pasku na telefonie i w przełączniku do 1200 px. */
-  short: string;
-  /** Pełna nazwa sekcji — widoczna od 1200 px, zawsze nazwa linku dla czytnika ekranu. */
-  full: string;
-  icon: LucideIcon | null;
-  current: boolean;
-  /** Liczba przy zakładce — opis linku, nie część jego nazwy. */
-  badge: number | null;
-}
-
 const BADGE_ID = "rider-tab-badge";
 const UPCOMING_FORMS: PluralForms = {
   one: "nadchodzący zapis",
@@ -84,59 +71,31 @@ const UPCOMING_FORMS: PluralForms = {
   many: "nadchodzących zapisów",
 };
 
+const home = spaceHomeRoute("riding");
 const path = Astro.url.pathname.replace(/\/+$/, "") || "/";
 const under = (route: string) => path === route || path.startsWith(`${route}/`);
+// Start jest bieżący na samym Starcie i na stronach ośrodków (katalog), nie na każdej stronie pod jego adresem.
+const isCurrent = (href: string) => (href === home ? path === home || under(`${home}/osrodki`) : under(href));
 
-const tabs: Tab[] = [
-  {
-    href: ROLE_HOME.rider,
-    short: "Start",
-    full: "Start i ośrodki",
-    icon: House,
-    current: path === ROLE_HOME.rider || under(`${ROLE_HOME.rider}/osrodki`),
-    badge: null,
-  },
-  {
-    href: RIDER_BOOKINGS_ROUTE,
-    short: "Zapisy",
-    full: "Moje zapisy",
-    icon: CalendarCheck,
-    current: under(RIDER_BOOKINGS_ROUTE),
-    badge: upcomingCount > 0 ? upcomingCount : null,
-  },
-  ...(boarder
-    ? [
-        {
-          href: MY_HORSES_ROUTE,
-          short: "Konie",
-          full: "Moje konie",
-          icon: null,
-          current: under(MY_HORSES_ROUTE),
-          badge: null,
-        },
-      ]
-    : []),
-  ...(seesPlaceOccupancy
-    ? [
-        {
-          href: RIDER_PLACE_OCCUPANCY_ROUTE,
-          short: "Place",
-          full: "Zajętość placów",
-          icon: LayoutGrid,
-          current: under(RIDER_PLACE_OCCUPANCY_ROUTE),
-          badge: null,
-        },
-      ]
-    : []),
-  {
-    href: RIDER_MONTH_SUMMARY_ROUTE,
-    short: "Miesiąc",
-    full: "Podsumowanie miesiąca",
-    icon: ChartColumn,
-    current: under(RIDER_MONTH_SUMMARY_ROUTE),
-    badge: null,
-  },
-];
+// Ikony zakładek „Jeżdżę” po kluczu (`SpaceTab.icon`); „Konie” mają własną głowę konia (lucide nie ma nic końskiego).
+const ICONS: Partial<Record<TabIcon, LucideIcon>> = {
+  start: House,
+  "my-bookings": CalendarCheck,
+  places: LayoutGrid,
+  month: ChartColumn,
+};
+
+// `short` — krótki podpis widoczny w pasku na telefonie i w przełączniku do 1200 px; `full` — pełna nazwa sekcji,
+// widoczna od 1200 px i zawsze nazwa linku dla czytnika ekranu; `badge` — liczba przy zakładce (zera rama nie
+// pokazuje), opis linku, nie część jego nazwy.
+const tabs = spaceTabs(account, "riding", { boarder, seesPlaceOccupancy, upcomingCount }).map((tab) => ({
+  href: tab.href,
+  short: tab.shortLabel ?? tab.label,
+  full: tab.label,
+  icon: (tab.icon && ICONS[tab.icon]) ?? null,
+  current: isCurrent(tab.href),
+  badge: tab.badge !== undefined && tab.badge > 0 ? tab.badge : null,
+}));
 
 const initial = initialOf(fullName, email);
 ---
@@ -145,7 +104,7 @@ const initial = initialOf(fullName, email);
   <div class="d rider">
     <header class="rider-top">
       <div class="container-page rider-top__in">
-        <a href={ROLE_HOME.rider} class="rider-brand">
+        <a href={home} class="rider-brand">
           <span class="sr">{PRODUCT_NAME} — start</span>
           <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true"><use href="#goh-mark-light"></use></svg
           >

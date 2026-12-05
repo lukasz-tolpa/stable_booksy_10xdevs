@@ -8,7 +8,6 @@ import Card from "@/components/ui/Card.astro";
 import EmptyState from "@/components/ui/EmptyState.astro";
 import FailureState from "@/components/ui/FailureState.astro";
 import Tag from "@/components/ui/Tag.astro";
-import { isUserRole } from "@/lib/auth/roles";
 import { formatClockHour, formatDateTime, formatLongDate } from "@/lib/format";
 import { logError } from "@/lib/log";
 import {
@@ -22,13 +21,12 @@ import { loadNotificationsInput, markNotificationsSeen } from "@/lib/notificatio
 import { createClient } from "@/lib/supabase";
 
 // „Powiadomienia” (#129, GLOSSARY „Powiadomienie”): powiadomienia o zapisach konta, najnowsze na górze,
-// każde prowadzi do zapisu, którego dotyczy. Strona jest wspólna dla każdej roli (dostęp — middleware, mapa
-// tras w @/lib/auth/roles). Nowe = nowsze od poprzedniego otwarcia strony; otwarcie ustawia tę datę na teraz,
+// każde prowadzi do zapisu, którego dotyczy. Strona jest wspólna dla każdej przestrzeni (dostęp — middleware,
+// straż tras w @/lib/auth/account). Nowe = nowsze od poprzedniego otwarcia strony; otwarcie ustawia tę datę na teraz,
 // więc dzwonek w górnym pasku (liczony po tym frontmatterze) pokazuje już zero. Jeździec widzi stronę w ramie swojej
 // przestrzeni (zakładki, karty jak na „Moich zapisach”); pozostałe role — w górnym pasku aplikacji.
-const { profile, instructorStanding } = Astro.locals;
-const viewer: NotificationViewer | null =
-  profile && isUserRole(profile.role) ? notificationViewerOf(profile.role, instructorStanding) : null;
+const { profile, account } = Astro.locals;
+const viewer: NotificationViewer | null = profile ? notificationViewerOf(account) : null;
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 

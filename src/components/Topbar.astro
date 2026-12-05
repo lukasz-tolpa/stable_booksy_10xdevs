@@ -5,7 +5,7 @@ import Logo from "@/components/Logo.astro";
 import NotificationBell from "@/components/NotificationBell.astro";
 import RoleBadge from "@/components/ui/RoleBadge.astro";
 import StableTabBar from "@/components/stable-panel/StableTabBar.astro";
-import { homeRouteForAccount, isUserRole, roleBadgeLabel, stableTabBarSections } from "@/lib/auth/roles";
+import { accountBadge, homeRouteOf, stableTabBarSections } from "@/lib/auth/account";
 
 interface Props {
   /** Szerokość kontenera: landing ma 1200 px, ekrany aplikacji 880 px (DESIGN.md §4). */
@@ -13,17 +13,16 @@ interface Props {
 }
 
 const { container = "narrow" } = Astro.props;
-const { user, profile, instructorStanding } = Astro.locals;
+const { user, account } = Astro.locals;
 
-// Górny pasek prowadzi do przestrzeni roli, a nie do wspólnego panelu - adres i etykieta
-// pochodzą z tabeli decyzyjnej, więc nie rozjadą się z regułami middleware.
-const role = isUserRole(profile?.role) ? profile.role : null;
-// Konto instruktora prowadzi do przestrzeni ośrodka (właściciel) albo do „Moje sloty” (instruktor).
-const homeRoute = role ? homeRouteForAccount(role, instructorStanding) : null;
-const roleLabel = role ? roleBadgeLabel(role, instructorStanding) : null;
+// Górny pasek prowadzi na stronę startową konta, a nie do wspólnego panelu - adres i pigułka
+// pochodzą ze stanu konta (@/lib/auth/account), więc nie rozjadą się z regułami middleware:
+// właściciel trafia do „Ośrodka”, instruktor na „Moje sloty”, konto osoby na Start.
+const homeRoute = account ? homeRouteOf(account) : null;
+const badge = account ? accountBadge(account) : null;
 // Właściciel ma panel w dolnym pasku sekcji (`StableTabBar`) — tam, gdzie pasek jest widoczny,
 // „Mój panel” nie powtarza się w menu.
-const homeInTabBar = stableTabBarSections(instructorStanding, Astro.url.pathname).length > 0;
+const homeInTabBar = stableTabBarSections(account, Astro.url.pathname).length > 0;
 ---
 
 {
@@ -62,7 +61,7 @@ const homeInTabBar = stableTabBarSections(instructorStanding, Astro.url.pathname
           <div class="menu-body">
             <span class="nav-user">
               <span class="nav-mail">{user.email}</span>
-              {role && <RoleBadge role={role} label={roleLabel ?? undefined} />}
+              {badge && <RoleBadge role={badge.role} label={badge.label} />}
             </span>
             <div class="nav-links">
               {homeRoute && (

@@ -26,7 +26,7 @@ export const INSTRUCTOR_LABEL = "Instruktor";
 /**
  * Etykiety ról widoczne dla użytkownika — strona, po której konto stoi. Rola `instructor` to
  * w rejestracji i na stronie głównej strona ośrodka (`STABLE_LABEL`), nie „Instruktor”: konto
- * instruktora bez praw właściciela podpisuje `roleBadgeLabel`.
+ * instruktora bez praw właściciela podpisuje `accountBadge` (@/lib/auth/account).
  */
 export const ROLE_LABELS: Record<UserRole, string> = {
   instructor: STABLE_LABEL,

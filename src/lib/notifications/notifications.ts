@@ -1,17 +1,15 @@
+import { spacesOf, stableViewerOf, type AccountState } from "@/lib/auth/account";
 import {
   INSTRUCTOR_HOME_ROUTE,
   RIDER_BOOKINGS_ROUTE,
   STABLE_DAY_BOOKINGS_ROUTE,
   pendingBookingsRouteOf,
-  stableViewerOf,
-  type InstructorStanding,
   type StableViewer,
 } from "@/lib/auth/roles";
 import { UNKNOWN_RIDER } from "@/lib/bookings/pending";
 import { slotStartsAt } from "@/lib/bookings/slots";
 import { bookingStateAt } from "@/lib/bookings/status";
 import { formatBadgeCount, formatCount, type PluralForms } from "@/lib/format";
-import type { UserRole } from "@/types";
 
 /**
  * Lista powiadomień (#129, GLOSSARY „Powiadomienie”): powiadomienia zapisane w bazie
@@ -72,12 +70,13 @@ export interface PendingRiderBooking {
 export type NotificationViewer = "rider" | StableViewer;
 
 /**
- * Odbiorca powiadomień według konta, albo `null` — konto bez powiadomień (konto instruktora bez ośrodka,
- * zdezaktywowany instruktor, nieustalone powiązanie): bez dzwonka i bez strony. Stronę ośrodka rozstrzyga mapa
- * stanów konta (`stableViewerOf`).
+ * Odbiorca powiadomień według stanu konta, albo `null` — konto bez powiadomień (konto do prowadzenia ośrodka bez
+ * ośrodka, ze zdezaktywowanym instruktorem albo z nieustalonym powiązaniem): bez dzwonka i bez strony. Konto
+ * z „Jeżdżę” dostaje powiadomienia jeźdźca — także gdy ma „Uczę” (podział powiadomień na przestrzenie to #166);
+ * stronę ośrodka pozostałych kont rozstrzyga stan konta (`stableViewerOf`).
  */
-export function notificationViewerOf(role: UserRole, standing: InstructorStanding | null): NotificationViewer | null {
-  return role === "rider" ? "rider" : stableViewerOf(standing);
+export function notificationViewerOf(account: AccountState | null): NotificationViewer | null {
+  return spacesOf(account).includes("riding") ? "rider" : stableViewerOf(account);
 }
 
 const EMPTY_HINTS: Record<NotificationViewer, string> = {
