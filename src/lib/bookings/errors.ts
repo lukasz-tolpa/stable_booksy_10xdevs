@@ -5,7 +5,8 @@
  * ośrodek. Guardraile żyją w bazie (migracja `20261114090000_bookings_on_instructor_seats.sql`);
  * aplikacja ich nie powiela, tylko interpretuje kody — a tam, gdzie kilka ograniczeń dzieli
  * jeden SQLSTATE, także nazwę ograniczenia (`errorConstraint`). Odmowy rodzaju slotu SB049–SB053
- * podnosi wyzwalacz `bookings_slot_rules` (migracja `20261202090000_training_slots.sql`, #115).
+ * podnosi wyzwalacz `bookings_slot_rules` (migracja `20261202090000_training_slots.sql`, #115), zakaz własnego
+ * slotu SB087 — wyzwalacz `bookings_own_slot` (migracja `20261217090000_booking_both_sides.sql`, #165).
  */
 
 /** Brak wolnych miejsc w slocie — wyzwalacz `bookings_seat_limit` (także slot z limitem zero). */
@@ -34,8 +35,13 @@ export const NO_HORSE_ON_RIDE_DAY = "SB053";
  * ten sam próg co `hasSlotStarted` w endpoincie, który odpowiada wcześniej tym samym zdaniem.
  */
 export const SLOT_STARTED = "SB064";
+/**
+ * Zapis na slot instruktora, z którym powiązane jest konto zapisującego — także nieaktywnego (#165, ADR-0007,
+ * GLOSSARY „Jeździec”). Strona ośrodka nie pokazuje przy takim slocie „Zapisz się” (`computeSlotHours`).
+ */
+export const OWN_SLOT = "SB087";
 
-/** Odmowy rodzaju slotu i progu czasu — jeden kod, jeden komunikat. */
+/** Odmowy rodzaju slotu, progu czasu i własnego slotu — jeden kod, jeden komunikat. */
 const SLOT_KIND_MESSAGES = new Map<string, string>([
   [BOARDER_ON_RECREATION_SLOT, "Jako pensjonariusz jeździsz na swoim koniu — zapisz się na slot treningowy."],
   [
@@ -52,6 +58,7 @@ const SLOT_KIND_MESSAGES = new Map<string, string>([
     "Żaden z Twoich koni nie stoi w ośrodku w dniu jazdy, więc nie zapiszesz się na slot treningowy.",
   ],
   [SLOT_STARTED, "Ta godzina już minęła. Wybierz późniejszy slot."],
+  [OWN_SLOT, "To Twój slot — nie zapiszesz się na niego. Wybierz slot innego instruktora."],
 ]);
 
 const RIDER_HOUR_KEY = "bookings_rider_hour_key";
