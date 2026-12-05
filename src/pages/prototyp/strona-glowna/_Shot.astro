@@ -21,6 +21,9 @@ interface Props {
   shiftWide?: number;
   /** Pierwszy ekran strony: bez `loading="lazy"`, z wysokim priorytetem pobierania. */
   eager?: boolean;
+  /** Cały zrzut jest linkiem (krok dnia → wiersz „Funkcje”, który opisuje ten ekran); `label` to nazwa linku. */
+  href?: string;
+  label?: string;
   class?: string;
 }
 
@@ -36,6 +39,8 @@ const {
   shift,
   shiftWide,
   eager = false,
+  href,
+  label,
   class: className,
   ...rest
 } = Astro.props;
@@ -104,6 +109,13 @@ const crops = [
         decoding="async"
       />
     </picture>
+    {
+      href !== undefined && (
+        <a href={href} class="pshot__link">
+          <span class="pshot__sr">{label}</span>
+        </a>
+      )
+    }
   </div>
 </figure>
 
@@ -154,6 +166,31 @@ const crops = [
     display: block;
     width: 100%;
     height: auto;
+  }
+  /* Zrzut, który wygląda jak żywy ekran, jest klikalny: link rozciągnięty na cały widok (runda 43 — karty godziny
+     pokazywały „Odwołaj” i listę koni, a nic się nie klikało). Pierścień fokusu stoi na figurze, bo figura ucina to,
+     co z niej wychodzi. */
+  .pshot__view {
+    position: relative;
+  }
+  .pshot__link {
+    position: absolute;
+    inset: 0;
+  }
+  .pshot .pshot__link:focus-visible {
+    outline: none;
+  }
+  .pshot:has(.pshot__link:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+  .pshot__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   /* Zrzut w całości stoi bez ramki: margines aplikacji wokół karty (17 z 390 px) chowa się za lewą krawędzią
      figury, więc krawędź karty stoi na linii kolumny tekstu, a nie 17 px w głąb. Szerokość widoku zostaje 100%,

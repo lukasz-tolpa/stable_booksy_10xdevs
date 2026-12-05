@@ -393,6 +393,16 @@ export const FEATURES = {
   ] satisfies Feature[],
 } as const;
 
+/** Wiersz „Funkcje”, który opisuje ekran ze zrzutu kroku dnia: zrzut w kroku jest linkiem do tego wiersza, a godzina
+    przy wierszu — linkiem z powrotem do kroku. Zwykle to wiersz z tym samym zrzutem; „Moje zapisy” (10:15, jeździec
+    odwołuje swój zapis) opisuje wiersz zapisów online. */
+export const featureFor = (screen: DayShot | null) => {
+  if (screen === null) return undefined;
+  const same = (other: DayShot | null) => other?.phone.src === screen.phone.src;
+  const id = same(shot("moje-zapisy")) ? "zapisy-online" : null;
+  return FEATURES.items.find((feature) => (id === null ? same(feature.shot) : feature.id === id));
+};
+
 // ── Reguły, których pilnuje aplikacja ────────────────────────────────────────
 
 export const GUARANTEES = {
