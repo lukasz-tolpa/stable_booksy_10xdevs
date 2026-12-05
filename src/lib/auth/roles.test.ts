@@ -30,9 +30,12 @@ const homeRouteForAccount = (role: UserRole, standing: Standing | null) =>
   account.homeRouteOf(accountOf(role, standing));
 const instructorRedirect = (pathname: string, standing: Standing) => routeRedirect(founded(standing), pathname);
 const roleBadgeLabel = (role: UserRole, standing: Standing | null) =>
-  account.accountBadge(accountOf(role, standing)).label;
+  account.accountBadge(accountOf(role, standing))?.label ?? null;
+// Zakładka sprzed #167: adres, nazwa i liczba — krótki podpis i ikonę dołożyła wspólna rama konta (`account.test.ts`).
 const instructorTabs = (standing: Standing | null, pendingCount: number | null = null) =>
-  account.spaceTabs(founded(standing), "teaching", { pendingCount });
+  account
+    .spaceTabs(founded(standing), "teaching", { pendingCount })
+    .map(({ href, label, badge }) => (badge === undefined ? { href, label } : { href, label, badge }));
 const stableSections = (standing: Standing | null) => account.spaceTabs(founded(standing), "stable");
 const stableTabBarSections = (standing: Standing | null, pathname: string, pendingCount: number | null = null) =>
   account.stableTabBarSections(founded(standing), pathname, pendingCount);
@@ -342,10 +345,14 @@ describe("roleBadgeLabel", () => {
     expect(roleBadgeLabel("instructor", "inactive")).toBe("Instruktor");
   });
 
-  it("zostawia etykiety ról dla właściciela i jeźdźca", () => {
+  it("zostawia etykietę roli dla właściciela", () => {
     expect(roleBadgeLabel("instructor", "owner")).toBe("Ośrodek");
     expect(roleBadgeLabel("instructor", null)).toBe("Ośrodek");
-    expect(roleBadgeLabel("rider", null)).toBe("Jeździec");
+  });
+
+  // #167 odwróciło to oczekiwanie: plakietka rodzaju konta nie występuje u konta osoby (dotąd „Jeździec”).
+  it("konto osoby nie ma pigułki", () => {
+    expect(roleBadgeLabel("rider", null)).toBeNull();
   });
 });
 

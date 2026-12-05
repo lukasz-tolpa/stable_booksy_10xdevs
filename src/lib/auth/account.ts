@@ -1,4 +1,4 @@
-import { INSTRUCTOR_LABEL, ROLE_LABELS, STABLE_LABEL } from "@/lib/auth/constants";
+import { INSTRUCTOR_LABEL, STABLE_LABEL } from "@/lib/auth/constants";
 import { OUTAGE_MESSAGE } from "@/lib/auth/errors";
 import {
   INACTIVE_INSTRUCTOR_ROUTE,
@@ -120,6 +120,7 @@ export function accountStateOf(
 export type TabIcon =
   | "start"
   | "my-bookings"
+  | "my-slots"
   | "places"
   | "month"
   | "panel"
@@ -136,7 +137,7 @@ export interface SpaceTab {
   label: string;
   /** Krótszy podpis tam, gdzie pełny się nie mieści (pasek na telefonie). */
   shortLabel?: string;
-  /** Ikona zakładki; zakładki „Uczę” jej nie mają. */
+  /** Ikona zakładki. */
   icon?: TabIcon;
   /**
    * Liczba przy zakładce: nadchodzące zapisy przy „Moich zapisach”, zapisy czekające na decyzję konta przy
@@ -198,10 +199,20 @@ function arrangesInTeaching(account: AccountState): boolean {
  */
 function teachingTabs(account: AccountState, facts: SpaceFacts): readonly SpaceTab[] {
   return [
-    { href: INSTRUCTOR_HOME_ROUTE, label: "Moje sloty" },
-    withBadge({ href: INSTRUCTOR_PENDING_BOOKINGS_ROUTE, label: "Zapisy do przyjęcia" }, facts.pendingCount),
-    ...(arrangesInTeaching(account) ? [{ href: INSTRUCTOR_SCHEDULE_ROUTE, label: "Grafik" }] : []),
-    { href: INSTRUCTOR_MONTH_SUMMARY_ROUTE, label: "Podsumowanie miesiąca" },
+    { href: INSTRUCTOR_HOME_ROUTE, label: "Moje sloty", shortLabel: "Sloty", icon: "my-slots" },
+    withBadge(
+      {
+        href: INSTRUCTOR_PENDING_BOOKINGS_ROUTE,
+        label: "Zapisy do przyjęcia",
+        shortLabel: "Przyjęcia",
+        icon: "pending-bookings",
+      },
+      facts.pendingCount,
+    ),
+    ...(arrangesInTeaching(account)
+      ? [{ href: INSTRUCTOR_SCHEDULE_ROUTE, label: "Grafik", icon: "schedule" } satisfies SpaceTab]
+      : []),
+    { href: INSTRUCTOR_MONTH_SUMMARY_ROUTE, label: "Podsumowanie miesiąca", shortLabel: "Miesiąc", icon: "month" },
   ];
 }
 
@@ -225,8 +236,8 @@ function stableTabs(facts: SpaceFacts): readonly SpaceTab[] {
 }
 
 /**
- * Jedna tabela przestrzeni: ekran startowy (`home` — pod nim leżą wszystkie trasy przestrzeni), kiedy konto ją ma
- * (`has`), na które jej trasy wchodzi (`admits`) i jakie ma w niej zakładki (`tabs`).
+ * Jedna tabela przestrzeni: nazwa w przełączniku (`label`), ekran startowy (`home` — pod nim leżą wszystkie trasy
+ * przestrzeni), kiedy konto ją ma (`has`), na które jej trasy wchodzi (`admits`) i jakie ma w niej zakładki (`tabs`).
  * „Jeżdżę” ma konto osoby; „Uczę” — konto powiązane z aktywnym instruktorem, niezależnie od rodzaju konta, a grafik
  * w niej tylko z uprawnieniem do układania grafiku (#79); „Ośrodek” — właściciel, bez ekranu zakładania ośrodka.
  * Ekran nieaktywnego konta (#73) leży pod adresem „Uczę”, ale do niej nie należy.
@@ -234,6 +245,7 @@ function stableTabs(facts: SpaceFacts): readonly SpaceTab[] {
 const SPACES: Record<
   Space,
   {
+    label: string;
     home: string;
     has: (account: AccountState) => boolean;
     admits: (account: AccountState, pathname: string) => boolean;
@@ -241,12 +253,14 @@ const SPACES: Record<
   }
 > = {
   riding: {
+    label: "Jeżdżę",
     home: ROLE_HOME.rider,
     has: (account) => account.person,
     admits: () => true,
     tabs: (_account, facts) => ridingTabs(facts),
   },
   teaching: {
+    label: "Uczę",
     home: INSTRUCTOR_HOME_ROUTE,
     has: (account) => account.standing === "instructor" || account.standing === "arranging-instructor",
     admits: (account, pathname) =>
@@ -255,6 +269,7 @@ const SPACES: Record<
     tabs: teachingTabs,
   },
   stable: {
+    label: "Ośrodek",
     home: ROLE_HOME.instructor,
     has: (account) => account.standing === "owner",
     admits: (_account, pathname) => !isStableSetupPath(pathname),
@@ -277,6 +292,50 @@ export function spacesOf(account: AccountState | null): readonly Space[] {
 /** Ekran startowy przestrzeni: Start w „Jeżdżę”, „Moje sloty” w „Uczę”, panel w „Ośrodku”. */
 export function spaceHomeRoute(space: Space): string {
   return SPACES[space].home;
+}
+
+/** Nazwa przestrzeni w interfejsie: „Jeżdżę”, „Uczę”, „Ośrodek”. */
+export function spaceLabel(space: Space): string {
+  return SPACES[space].label;
+}
+
+/** Segment przełącznika przestrzeni: nazwa, ekran startowy przestrzeni i czy konto właśnie w niej jest. */
+export interface SpaceSwitch {
+  space: Space;
+  label: string;
+  href: string;
+  current: boolean;
+}
+
+/**
+ * Przełącznik przestrzeni w górnym pasku ramy konta (#167): segment na każdą przestrzeń konta, bieżąca (`current`)
+ * zaznaczona. Pusta lista — konto z jedną przestrzenią albo bez żadnej przełącznika nie ma.
+ */
+export function spaceSwitcherOf(account: AccountState | null, current: Space): readonly SpaceSwitch[] {
+  const spaces = spacesOf(account);
+  return spaces.length < 2
+    ? []
+    : spaces.map((space) => ({
+        space,
+        label: SPACES[space].label,
+        href: SPACES[space].home,
+        current: space === current,
+      }));
+}
+
+/**
+ * Ciasteczko z ostatnio używaną przestrzenią (#167) — zapisuje je middleware przy wejściu do przestrzeni
+ * (`enteredSpaceOf`), czytają logowanie, „Mój panel” i rama konta. Przeżywa wylogowanie: po ponownym zalogowaniu
+ * konto wraca tam, gdzie skończyło.
+ */
+export const SPACE_COOKIE = "przestrzen";
+
+/** Jak długo przeglądarka pamięta przestrzeń — rok, w sekundach. */
+export const SPACE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+/** Zapamiętana przestrzeń z wartości ciasteczka; cokolwiek innego niż zapisała aplikacja daje `null`. */
+export function rememberedSpaceOf(value: string | null | undefined): Space | null {
+  return SPACE_ORDER.find((space) => space === value) ?? null;
 }
 
 /** Jedyny ekran konta bez żadnej przestrzeni: jego adres i trasy, na których konto zostaje. */
@@ -305,12 +364,22 @@ function onlyScreenOf(account: AccountState): OnlyScreen {
 }
 
 /**
- * Strona startowa konta: ekran startowy pierwszej przestrzeni — konto po obu stronach zaczyna w „Jeżdżę”.
- * Konto bez żadnej przestrzeni ma jeden ekran (`onlyScreenOf`).
+ * Przestrzeń, w której konto zaczyna (#167): zapamiętana (`remembered` — ostatnio używana, z ciasteczka), jeśli
+ * konto nadal ją ma; inaczej pierwsza z jego przestrzeni — „Jeżdżę”, a gdy konto jej nie ma, ta, którą ma.
+ * `null` — konto bez żadnej przestrzeni.
  */
-export function homeRouteOf(account: AccountState): string {
-  const first = spacesOf(account).at(0);
-  return first ? SPACES[first].home : onlyScreenOf(account).route;
+function startSpaceOf(account: AccountState, remembered: Space | null): Space | null {
+  const spaces = spacesOf(account);
+  return remembered !== null && spaces.includes(remembered) ? remembered : (spaces.at(0) ?? null);
+}
+
+/**
+ * Strona startowa konta — tam prowadzi logowanie, „Mój panel” i straż tras: ekran startowy przestrzeni, w której
+ * konto zaczyna (`startSpaceOf`). Konto bez żadnej przestrzeni ma jeden ekran (`onlyScreenOf`).
+ */
+export function homeRouteOf(account: AccountState, remembered: Space | null = null): string {
+  const space = startSpaceOf(account, remembered);
+  return space ? SPACES[space].home : onlyScreenOf(account).route;
 }
 
 /** Trasy wspólne dla wszystkich przestrzeni — wymagają sesji, ale do żadnej przestrzeni nie należą. */
@@ -319,6 +388,27 @@ const SHARED_ROUTES: readonly string[] = [NOTIFICATIONS_ROUTE];
 /** Przestrzeń, do której należy trasa, albo `null` — trasa wspólna albo publiczna. */
 function spaceOfPath(pathname: string): Space | null {
   return SPACE_ORDER.find((space) => matchesPrefix(pathname, SPACES[space].home)) ?? null;
+}
+
+/**
+ * Przestrzeń, do której konto weszło trasą `pathname` — tę zapamiętuje ciasteczko (`SPACE_COOKIE`). `null`, gdy
+ * trasa nie należy do żadnej przestrzeni (wspólna, publiczna) albo konto tej przestrzeni nie ma.
+ */
+export function enteredSpaceOf(account: AccountState | null, pathname: string): Space | null {
+  const space = spaceOfPath(pathname);
+  return space !== null && spacesOf(account).includes(space) ? space : null;
+}
+
+/**
+ * Przestrzeń, w której ramie stoi strona `pathname` — jej zakładki i segment przełącznika rama zaznacza. Strona
+ * przestrzeni stoi w jej ramie; strona wspólna („Powiadomienia”) — w ramie przestrzeni, w której konto zaczyna
+ * (ostatnio używana `remembered`, inaczej pierwsza). `null` — konto bez żadnej przestrzeni.
+ */
+export function frameSpaceOf(account: AccountState | null, pathname: string, remembered: Space | null): Space | null {
+  if (!account) {
+    return null;
+  }
+  return enteredSpaceOf(account, pathname) ?? startSpaceOf(account, remembered);
 }
 
 /**
@@ -337,8 +427,8 @@ export function isProtectedRoute(pathname: string): boolean {
 const LINK_OUTAGE_ROUTE = `${SIGN_IN_ROUTE}?error=${encodeURIComponent(OUTAGE_MESSAGE)}`;
 
 /** Straż tras bez wiedzy o awarii odczytu powiązania — patrz `routeRedirect`. */
-function settledRedirect(account: AccountState, pathname: string): string | null {
-  const home = homeRouteOf(account);
+function settledRedirect(account: AccountState, pathname: string, remembered: Space | null): string | null {
+  const home = homeRouteOf(account, remembered);
   if (isLegacyHomeRoute(pathname)) {
     return home;
   }
@@ -366,9 +456,11 @@ function settledRedirect(account: AccountState, pathname: string): string | null
  * wchodzą (grafik bez uprawnienia, zakładanie ośrodka przy istniejącym), na ekran startowy tej przestrzeni.
  * Gdy powiązania nie udało się wczytać, konto zostaje tam, gdzie zostałoby bez powiązania, a z każdej innej trasy
  * trafia do logowania z komunikatem o awarii — zamiast cichego przeniesienia, które zależałoby od nieznanych danych.
+ * Strona startowa uwzględnia ostatnio używaną przestrzeń (`remembered`, #167); samej straży ona nie zmienia —
+ * zapamiętana przestrzeń, której konto nie ma, niczego nie otwiera.
  */
-export function routeRedirect(account: AccountState, pathname: string): string | null {
-  const target = settledRedirect(account, pathname);
+export function routeRedirect(account: AccountState, pathname: string, remembered: Space | null = null): string | null {
+  const target = settledRedirect(account, pathname, remembered);
   return target !== null && account.standing === LINK_UNKNOWN ? LINK_OUTAGE_ROUTE : target;
 }
 
@@ -474,13 +566,12 @@ export function pendingBookingsRouteFor(account: AccountState | null): string {
 
 /**
  * Pigułka konta w górnym pasku aplikacji (`RoleBadge`: `role` — wygląd, `label` — podpis). Górny pasek jest ramą
- * „Uczę” i „Ośrodka” oraz ekranów konta założonego do prowadzenia ośrodka, więc pigułka mówi, po której stronie
- * ośrodka konto stoi (#72): „Ośrodek” albo „Instruktor”. Konto osoby, które do tych przestrzeni nie wchodzi, widzi
- * górny pasek tylko na stronach logowania i rejestracji — z pigułką jeźdźca.
+ * „Ośrodka” i ekranów konta założonego do prowadzenia ośrodka, więc pigułka mówi, po której stronie ośrodka konto
+ * stoi (#72): „Ośrodek” albo „Instruktor”. Konto osoby pigułki nie ma (`null`, #167): jego „Jeżdżę” i „Uczę” stoją
+ * we wspólnej ramie konta, gdzie przestrzeń nazywa przełącznik — rodzaju konta interfejs nie nazywa.
  */
-export function accountBadge(account: AccountState): { role: UserRole; label: string } {
-  const spaces = spacesOf(account);
-  return account.person && !spaces.includes("teaching") && !spaces.includes("stable")
-    ? { role: "rider", label: ROLE_LABELS.rider }
+export function accountBadge(account: AccountState): { role: UserRole; label: string } | null {
+  return account.person && !spacesOf(account).includes("stable")
+    ? null
     : { role: "instructor", label: STANDINGS[account.standing].label };
 }
