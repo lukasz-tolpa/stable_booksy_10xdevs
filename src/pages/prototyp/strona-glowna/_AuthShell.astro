@@ -2,9 +2,9 @@
 // Rama stron konta (logowanie, rejestracja, potwierdzenie e-maila) w stylu strony głównej: `<head>` z produkcyjnego
 // `Layout.astro` (zakaz indeksowania, bez adresu kanonicznego i podglądu linku), nad treścią sam znak marki i powrót
 // na stronę główną — bez menu, bo jedynym zadaniem strony jest formularz. Po lewej formularz na papierze, po prawej
-// pole nocy jak w pierwszym kadrze strony głównej: godzina momentu dnia i jego ekran albo stajnia nocą. Logowanie ma po
-// prawej drugą kolumnę papieru (scena `doors`, slot `side`): nowe konto według roli. Na telefonie najpierw formularz,
-// pole nocy albo druga kolumna pod nim.
+// pole nocy jak w pierwszym kadrze strony głównej: godzina momentu dnia i jego ekran albo stajnia nocą. Logowanie
+// i rejestracja mają po prawej drugą kolumnę papieru (scena `doors`, slot `side`): nowe konto według roli albo co
+// będzie dalej po założeniu konta. Na telefonie najpierw formularz, pole nocy albo druga kolumna pod nim.
 import "./_d-tokens.css";
 import "./_d-system.css";
 import { ArrowLeft } from "lucide-react";
@@ -16,7 +16,7 @@ import Shot from "./_Shot.astro";
 import { ART, HERO, HOW, MAIN_ID, NAV } from "./_content";
 import { BRAND, tidy } from "./_subpages/shell";
 
-type Scene = "stable" | "rider" | "rest" | "doors";
+type Scene = "stable" | "rest" | "doors";
 
 interface Props {
   /** Nazwa strony do `<title>` — układ dopisuje markę. */
@@ -26,9 +26,9 @@ interface Props {
   /** Jedyne H1 strony. */
   heading: string;
   lead?: string;
-  /** Co stoi na polu nocy: `stable` — 19:00, ośrodek układa grafik (jak pierwszy kadr strony głównej); `rider` — 19:20,
-      Anna zapisuje się wieczorem z domu, stajnia śpi; `rest` — sama stajnia; `doors` — bez pola nocy:
-      druga kolumna papieru z treścią slotu `side` (logowanie: nowe konto według roli). */
+  /** Co stoi na polu nocy: `stable` — 19:00, ośrodek układa grafik (jak pierwszy kadr strony głównej); `rest` — sama
+      stajnia; `doors` — bez pola nocy: druga kolumna papieru z treścią slotu `side` (logowanie: nowe konto według
+      roli; rejestracja: co będzie dalej). */
   scene: Scene;
   /** Wiersz pod formularzem: przejście między logowaniem a rejestracją. */
   aside?: { lead: string; href: string; label: string };
@@ -39,7 +39,7 @@ interface Props {
 
 const { title, label, heading, lead, scene, aside, account = false } = Astro.props;
 
-const TIMES: Record<Scene, string | null> = { stable: "wczoraj, 19:00", rider: "19:20", rest: null, doors: null };
+const TIMES: Record<Scene, string | null> = { stable: "wczoraj, 19:00", rest: null, doors: null };
 const time = TIMES[scene];
 const moment = time ? HOW.moments.find((item) => item.time === time) : undefined;
 const comma = time?.indexOf(", ") ?? -1;
@@ -120,9 +120,7 @@ const stamp =
                 class="auth__window"
               />
             )}
-            {(scene === "rider" || scene === "rest") && (
-              <Art art={ART.night} sizes="(width >= 900px) 42vw, 100vw" class="auth__art" />
-            )}
+            {scene === "rest" && <Art art={ART.night} sizes="(width >= 900px) 42vw, 100vw" class="auth__art" />}
           </div>
         )
       }
@@ -280,7 +278,7 @@ const stamp =
     height: auto;
   }
 
-  /* Druga kolumna papieru (logowanie): na telefonie pod formularzem, oddzielona kreską atramentu; na komputerze obok
+  /* Druga kolumna papieru (logowanie, rejestracja): na telefonie pod formularzem, oddzielona kreską atramentu; na komputerze obok
      niego, za pionową kreską. Obie kolumny zaczynają się na tej samej wysokości: etykiety i tytuły stoją w jednym
      rzędzie. */
   .auth__side {

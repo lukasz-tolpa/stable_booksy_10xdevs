@@ -1,0 +1,211 @@
+---
+// Strona rejestracji, druga kolumna obok formularza: co będzie dalej po założeniu konta (wariant C prototypu z 2026-12-05,
+// gałąź `prototype/rejestracja-warianty`). Cztery kroki wybranej roli — od tej chwili do pierwszej jazdy, z godzinami
+// dnia ze strony głównej (19:00 grafik, 19:40 zapisy, 19:20 zapis Anny). Zakładka rodzaju konta w formularzu przełącza
+// kroki bez przeładowania; bez wybranej roli stoją ludzie stajni i zdanie, że kroki pojawią się po wyborze. Instruktor
+// nie zakłada konta sam, więc dostaje zdanie o linku z zaproszeniem.
+import { PRODUCT_NAME } from "@/lib/brand";
+import { USER_ROLES } from "@/lib/auth/constants";
+import type { UserRole } from "@/types";
+import Art from "./_Art.astro";
+import { ART, HERO } from "./_content";
+import { tidy } from "./_subpages/shell";
+
+interface Props {
+  /** Rola zaznaczona w formularzu na starcie (z adresu rejestracji); `null` — bez zaznaczenia. */
+  role: UserRole | null;
+}
+
+const { role } = Astro.props;
+
+interface Step {
+  when: string;
+  title: string;
+  text: string;
+}
+
+const NEXT: Record<UserRole, { steps: Step[]; note: string }> = {
+  instructor: {
+    steps: [
+      { when: "Teraz", title: "Konto właściciela.", text: "Imię, e-mail i hasło — formularz obok." },
+      {
+        when: "Zaraz potem",
+        title: "Stadnina na liście ośrodków.",
+        text: "Podajesz nazwę stadniny i miejscowość. Bez tego jeźdźcy nie znajdą Cię na liście.",
+      },
+      {
+        when: "Wieczorem, 19:00",
+        title: "Grafik na jutro.",
+        text: "Godziny pracy, konie, instruktorzy i limit miejsc w każdej godzinie.",
+      },
+      {
+        when: "19:40",
+        title: "Pierwsze zapisy.",
+        text: "Jeźdźcy zapisują się sami, a ich zapisy czekają na Ciebie na stronie „Zapisy do przyjęcia”.",
+      },
+    ],
+    note: HERO.priceNote,
+  },
+  rider: {
+    steps: [
+      { when: "Teraz", title: "Jedno konto.", text: `Na każdy ośrodek, który korzysta z ${PRODUCT_NAME}.` },
+      {
+        when: "Zaraz potem",
+        title: "Ośrodek i dzień.",
+        text: "Widzisz wolne miejsca u instruktorów — bez dzwonienia do stajni.",
+      },
+      { when: "19:20", title: "Zapis na jazdę.", text: "Zapis czeka na przyjęcie przez ośrodek." },
+      {
+        when: "Przed jazdą",
+        title: "Godzina, instruktor i koń.",
+        text: "Widzisz, na kim jedziesz. Gdyby coś wypadło, odwołujesz zapis sam.",
+      },
+    ],
+    note: "Konto jeźdźca jest darmowe.",
+  },
+};
+---
+
+<section class="next" aria-labelledby="next-title">
+  <p class="label next__label">Po rejestracji</p>
+  <h2 class="next__title" id="next-title">Co będzie dalej</h2>
+
+  <div data-next-panel="none" hidden={role !== null}>
+    <Art art={ART.people} sizes="(width >= 900px) 50vw, 100vw" class="next__art" />
+    <p class="next__hint">
+      Wybierz rodzaj konta — tu zobaczysz swoje pierwsze kroki, od tej chwili do pierwszej jazdy.
+    </p>
+  </div>
+
+  {
+    USER_ROLES.map((key) => (
+      <div class:list={["next__panel", `next__panel--${key}`]} data-next-panel={key} hidden={role !== key}>
+        <ol class="next__steps">
+          {NEXT[key].steps.map((step, index) => (
+            <li class:list={["next__step", index === 0 && "next__step--now"]}>
+              <span class="next__when">{step.when}</span>
+              <span class="next__what">
+                <span class="next__step-title">{tidy(step.title)}</span>
+                <span class="next__step-text">{tidy(step.text)}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p class="next__note">{tidy(NEXT[key].note)}</p>
+      </div>
+    ))
+  }
+
+  <p class="next__quiet">
+    {tidy("Uczysz jazdy? Konto instruktora zakładasz z linku z zaproszeniem, który przekazuje Ci właściciel ośrodka.")}
+  </p>
+</section>
+
+<script>
+  // Zakładka rodzaju konta to natywne pole radio w wyspie Reacta (`RoleSelect`) — jej zmiana przełącza kroki obok.
+  document.addEventListener("change", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || target.name !== "role") return;
+    for (const panel of document.querySelectorAll<HTMLElement>("[data-next-panel]")) {
+      panel.hidden = panel.dataset.nextPanel !== target.value;
+    }
+  });
+</script>
+
+<style>
+  .next__label {
+    color: var(--primary);
+  }
+  /* Ten sam stopień co H1 obok, jak „Kim jesteś w stajni?” na logowaniu. */
+  .next__title {
+    margin: 0.75rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 1.6rem + 2.6vw, 4rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  .next [hidden] {
+    display: none;
+  }
+  /* Ludzie stajni stoją na kresce atramentu. */
+  .next :global(.next__art) {
+    display: block;
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+    border-bottom: 1px solid var(--fg);
+  }
+  .next :global(.next__art img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .next__hint {
+    margin: 1.25rem 0 0;
+    font-size: var(--fs-body);
+    color: var(--muted);
+  }
+
+  /* Kroki: kiedy po lewej, co się dzieje po prawej — jak oś dnia na stronie głównej. */
+  .next__steps {
+    margin: clamp(1.5rem, 1rem + 2vw, 2.5rem) 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--fg);
+  }
+  .next__step {
+    display: grid;
+    grid-template-columns: minmax(7.5rem, 2fr) minmax(0, 5fr);
+    gap: 0.25rem 1.5rem;
+    padding: 1.25rem 0;
+    border-bottom: 1px solid var(--border-2);
+  }
+  .next__when {
+    padding-top: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .next__what {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .next__step-title {
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+  }
+  .next__step-text {
+    max-width: 34rem;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  /* „Teraz” w kolorze roli, jak zaznaczona zakładka w formularzu. */
+  .next__step--now .next__when {
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .next__panel--rider .next__step--now .next__when {
+    color: var(--accent-ink);
+  }
+  .next__note {
+    margin: 1.25rem 0 0;
+    font-weight: 700;
+  }
+  .next__quiet {
+    margin: 2.5rem 0 0;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  @media (width < 560px) {
+    .next__step {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

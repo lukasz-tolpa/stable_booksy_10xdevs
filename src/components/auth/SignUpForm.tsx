@@ -177,7 +177,12 @@ export default function SignUpForm({ serverError, initialRole, invitation }: Pro
 
       <ServerError message={serverError} />
 
-      <SubmitButton pendingText="Zakładanie konta..." icon={<UserPlus className="size-4" />}>
+      {/* Przycisk w kolorze wybranej roli, jak zaznaczona zakładka: jeździec — kasztan. */}
+      <SubmitButton
+        pendingText="Zakładanie konta..."
+        icon={<UserPlus className="size-4" />}
+        variant={role === "rider" ? "accent" : "default"}
+      >
         Załóż konto
       </SubmitButton>
     </form>
