@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { INSTRUCTOR_EMAIL, STABLE_STATE, signIn } from "./helpers";
+import { INSTRUCTOR_EMAIL, STABLE_STATE, signIn, spaceTabs } from "./helpers";
 
 /**
  * Podsumowanie miesiąca instruktorki z kontem (`/instruktor/podsumowanie`, #90) na minionej historii
@@ -39,7 +39,7 @@ test("instruktorka z kontem widzi w zakładce „Podsumowanie miesiąca” tylko
 
   await test.step("zakładka „Podsumowanie miesiąca” obok „Moje sloty” prowadzi do podsumowania", async () => {
     await signIn(page, INSTRUCTOR_EMAIL, "/instruktor");
-    const tabs = page.getByRole("navigation", { name: "Przestrzeń instruktora", exact: true });
+    const tabs = spaceTabs(page, "Uczę");
     await expect(tabs.getByRole("link", { name: "Moje sloty", exact: true })).toBeVisible();
     // Bez uprawnienia do układania grafiku — bez zakładki „Grafik”.
     await expect(tabs.getByRole("link", { name: "Grafik", exact: true })).toHaveCount(0);

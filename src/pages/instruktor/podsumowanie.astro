@@ -1,7 +1,5 @@
 ---
-import Layout from "@/layouts/Layout.astro";
-import Topbar from "@/components/Topbar.astro";
-import InstructorTabs from "@/components/instructors/InstructorTabs.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
 import MonthSummaryBody from "@/components/month-summary/MonthSummaryBody.astro";
 import { getOwnInstructor } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
@@ -13,8 +11,8 @@ import { getMyMonthBookings } from "@/lib/my-slots/queries";
 import { todayIso } from "@/lib/schedule/dates";
 import { createClient } from "@/lib/supabase";
 
-// Podsumowanie miesiąca instruktora z kontem (#90): jazdy wyłącznie z jego slotów. Dostęp pilnuje
-// middleware (mapa stanów konta w @/lib/auth/roles): właściciela przenosi do przestrzeni ośrodka,
+// Podsumowanie miesiąca w „Uczę” (#90) we wspólnej ramie konta (#167) — jazdy wyłącznie ze slotów instruktora.
+// Dostęp pilnuje middleware (straż tras w @/lib/auth/account): właściciela przenosi do przestrzeni ośrodka,
 // zdezaktywowanego — na ekran nieaktywnego konta. Liczy `@/lib/month-summary/instructor`; tu tylko
 // odczyt i render. Miesiąc żyje w adresie (`?miesiac=RRRR-MM`), więc odświeżenie go nie gubi.
 const { profile } = Astro.locals;
@@ -52,16 +50,6 @@ if (supabase && profile) {
 const nav = view?.nav ?? composeMonthNav(month, instructorMonthHref);
 ---
 
-<Layout title={texts.heading}>
-  <Topbar />
-  <main class="container-narrow page">
-    <InstructorTabs />
-    <MonthSummaryBody lead={texts.instructor.lead} nav={nav} view={view} riders={view ?? undefined} />
-  </main>
-</Layout>
-
-<style>
-  .page {
-    padding-block: 24px 56px;
-  }
-</style>
+<AccountLayout title={texts.heading} narrow>
+  <MonthSummaryBody lead={texts.instructor.lead} nav={nav} view={view} riders={view ?? undefined} />
+</AccountLayout>

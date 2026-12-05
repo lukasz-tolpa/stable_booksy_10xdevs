@@ -1,13 +1,14 @@
 ---
 import { ChevronRight } from "lucide-react";
 import Layout from "@/layouts/Layout.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
 import Topbar from "@/components/Topbar.astro";
-import RiderLayout from "@/components/rider/RiderLayout.astro";
 import RiderNotifications from "@/components/rider/RiderNotifications.astro";
 import Card from "@/components/ui/Card.astro";
 import EmptyState from "@/components/ui/EmptyState.astro";
 import FailureState from "@/components/ui/FailureState.astro";
 import Tag from "@/components/ui/Tag.astro";
+import { frameSpaceOf } from "@/lib/auth/account";
 import { formatClockHour, formatDateTime, formatLongDate } from "@/lib/format";
 import { logError } from "@/lib/log";
 import {
@@ -23,10 +24,13 @@ import { createClient } from "@/lib/supabase";
 // „Powiadomienia” (#129, GLOSSARY „Powiadomienie”): powiadomienia o zapisach konta, najnowsze na górze,
 // każde prowadzi do zapisu, którego dotyczy. Strona jest wspólna dla każdej przestrzeni (dostęp — middleware,
 // straż tras w @/lib/auth/account). Nowe = nowsze od poprzedniego otwarcia strony; otwarcie ustawia tę datę na teraz,
-// więc dzwonek w górnym pasku (liczony po tym frontmatterze) pokazuje już zero. Jeździec widzi stronę w ramie swojej
-// przestrzeni (zakładki, karty jak na „Moich zapisach”); pozostałe role — w górnym pasku aplikacji.
-const { profile, account } = Astro.locals;
+// więc dzwonek w górnym pasku (liczony po tym frontmatterze) pokazuje już zero. Konto z „Jeżdżę” albo „Uczę” widzi
+// stronę we wspólnej ramie konta (#167): zakładki przestrzeni używanej ostatnio, karty jak na „Moich zapisach”;
+// właściciel — w górnym pasku „Ośrodka”, bez zmian.
+const { profile, account, rememberedSpace } = Astro.locals;
 const viewer: NotificationViewer | null = profile ? notificationViewerOf(account) : null;
+const frame = frameSpaceOf(account, Astro.url.pathname, rememberedSpace);
+const inAccountFrame = frame === "riding" || frame === "teaching";
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 
@@ -54,10 +58,14 @@ if (supabase && profile && viewer) {
 ---
 
 {
-  viewer === "rider" ? (
-    <RiderLayout title="Powiadomienia">
-      <RiderNotifications items={items} loadFailed={loadFailed} emptyHint={emptyNotificationsHint(viewer)} />
-    </RiderLayout>
+  inAccountFrame ? (
+    <AccountLayout title="Powiadomienia">
+      <RiderNotifications
+        items={items}
+        loadFailed={loadFailed}
+        emptyHint={viewer ? emptyNotificationsHint(viewer) : null}
+      />
+    </AccountLayout>
   ) : (
     <Layout title="Powiadomienia">
       <Topbar />

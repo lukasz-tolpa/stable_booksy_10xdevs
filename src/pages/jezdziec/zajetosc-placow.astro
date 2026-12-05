@@ -2,7 +2,7 @@
 import { Fence } from "lucide-react";
 import PlaceOccupancyGrid from "@/components/place-occupancy/PlaceOccupancyGrid.astro";
 import RiderEmpty from "@/components/rider/RiderEmpty.astro";
-import RiderLayout from "@/components/rider/RiderLayout.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
 import { loadPlaceOccupancy, type PlaceOccupancyState } from "@/lib/place-occupancy/load";
 import { boarderOccupancyStables } from "@/lib/place-occupancy/occupancy";
 import { listBoardingHorses } from "@/lib/boarding/queries";
@@ -48,7 +48,7 @@ if (supabase && profile) {
 const current = stable;
 ---
 
-<RiderLayout title={texts.title}>
+<AccountLayout title={texts.title}>
   <header class="rider-head">
     <p class="label rider-head__label">Pensjonat</p>
     <h1 class="rider-head__title">{texts.title}</h1>
@@ -86,7 +86,7 @@ const current = stable;
       )
     }
   </div>
-</RiderLayout>
+</AccountLayout>
 
 <style>
   .occ {

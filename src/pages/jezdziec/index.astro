@@ -3,7 +3,7 @@ import { ArrowRight, MapPin, Search, Store } from "lucide-react";
 import RiderBookingState from "@/components/rider/RiderBookingState.astro";
 import { dayNumber, dayPhrase, firstName, monthShort, weekdayShort } from "@/components/rider/dates";
 import RiderEmpty from "@/components/rider/RiderEmpty.astro";
-import RiderLayout from "@/components/rider/RiderLayout.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
 import Art from "../prototyp/strona-glowna/_Art.astro";
 import { ART } from "../prototyp/strona-glowna/_content";
 import { tidy } from "../prototyp/strona-glowna/_subpages/shell";
@@ -68,7 +68,7 @@ const later = upcoming.slice(1, 4);
 const more = upcoming.length - 1 - later.length;
 ---
 
-<RiderLayout title="Ośrodki" upcomingCount={upcomingFailed ? undefined : upcoming.length}>
+<AccountLayout title="Ośrodki" upcomingCount={upcomingFailed ? undefined : upcoming.length}>
   <header class="rider-head">
     <p class="label rider-head__label">Start</p>
     <h1 class="rider-head__title">{name ? `Cześć, ${name}.` : "Cześć."}</h1>
@@ -236,7 +236,7 @@ const more = upcoming.length - 1 - later.length;
       )
     }
   </section>
-</RiderLayout>
+</AccountLayout>
 
 <style>
   .dash {

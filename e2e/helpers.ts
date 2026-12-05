@@ -68,6 +68,20 @@ export async function signIn(page: Page, email: string, home: string): Promise<v
 }
 
 /**
+ * Zakładki bieżącej przestrzeni we wspólnej ramie konta (#167): `navigation` „Sekcje: Jeżdżę” albo „Sekcje: Uczę”.
+ * Dokładna nazwa — na stronach właściciela jest osobny pasek „Sekcje ośrodka”. Link zakładki nazywa się pełną
+ * nazwą sekcji („Moje sloty”, „Zapisy do przyjęcia”); liczba przy zakładce jest jego opisem, nie częścią nazwy.
+ */
+export function spaceTabs(page: Page, space: "Jeżdżę" | "Uczę"): Locator {
+  return page.getByRole("navigation", { name: `Sekcje: ${space}`, exact: true });
+}
+
+/** Przełącznik przestrzeni „Jeżdżę | Uczę” w górnym pasku ramy konta — ma go tylko konto z dwiema przestrzeniami. */
+export function spaceSwitcher(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Przestrzeń", exact: true });
+}
+
+/**
  * Sekcja godziny na stronie ośrodka (lista „Wolne sloty") albo wiersz godziny na
  * liście „Zapisy dnia" ośrodka. Godzina siedzi we własnym elemencie, więc zawężamy do
  * `<li>` z dokładnym tekstem godziny („1:00" jest podciągiem „11:00" — stąd `exact`).

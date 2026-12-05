@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { INSTRUCTOR_EMAIL, STABLE_STATE, asError, seedDay, signIn, waitForIslands } from "./helpers";
+import { INSTRUCTOR_EMAIL, STABLE_STATE, asError, seedDay, signIn, spaceTabs, waitForIslands } from "./helpers";
 
 /**
  * Uprawnienie do układania grafiku (#78, US 1–6): właściciel Stadniny Pod Dębem włącza i wyłącza
@@ -60,9 +60,9 @@ async function setActive(page: Page, active: boolean): Promise<void> {
   ).toBeVisible();
 }
 
-/** Pasek zakładek przestrzeni instruktora — „Grafik” jest w nim tylko u instruktora z uprawnieniem. */
+/** Zakładki „Uczę” we wspólnej ramie konta — „Grafik” jest w nich tylko u instruktora z uprawnieniem. */
 function instructorTabs(page: Page) {
-  return page.getByRole("navigation", { name: "Przestrzeń instruktora", exact: true });
+  return spaceTabs(page, "Uczę");
 }
 
 function scheduleTab(page: Page) {

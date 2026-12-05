@@ -3,7 +3,7 @@ import { ArrowRight, CalendarX2, ChevronDown, History } from "lucide-react";
 import RiderBookingState from "@/components/rider/RiderBookingState.astro";
 import { dayNumber, monthShort, weekdayShort } from "@/components/rider/dates";
 import RiderEmpty from "@/components/rider/RiderEmpty.astro";
-import RiderLayout from "@/components/rider/RiderLayout.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
 import RiderNote from "@/components/rider/RiderNote.astro";
 import { ROLE_HOME } from "@/lib/auth/roles";
 import { getRiderBookings } from "@/lib/bookings/queries";
@@ -52,7 +52,7 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
 ];
 ---
 
-<RiderLayout title="Moje zapisy" upcomingCount={loadFailed ? undefined : upcoming.length}>
+<AccountLayout title="Moje zapisy" upcomingCount={loadFailed ? undefined : upcoming.length}>
   <header class="rider-head">
     <p class="label rider-head__label">Zapisy</p>
     <h1 class="rider-head__title">Moje zapisy</h1>
@@ -187,7 +187,7 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
       )
     }
   </div>
-</RiderLayout>
+</AccountLayout>
 
 <style>
   .list {
