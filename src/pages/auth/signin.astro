@@ -1,6 +1,6 @@
 ---
 import SignInForm from "@/components/auth/SignInForm";
-import { SIGN_UP_ROUTE } from "@/lib/auth/roles";
+import AuthDoors from "../prototyp/strona-glowna/_AuthDoors.astro";
 import AuthShell from "../prototyp/strona-glowna/_AuthShell.astro";
 
 const error = Astro.url.searchParams.get("error");
@@ -8,11 +8,11 @@ const error = Astro.url.searchParams.get("error");
 
 <AuthShell
   title="Logowanie"
-  label="Konto"
+  label="Mam konto"
   heading="Zaloguj się"
   lead="Wróć do swojego grafiku albo zapisów."
-  scene="signin"
-  aside={{ lead: "Nie masz jeszcze konta?", href: SIGN_UP_ROUTE, label: "Załóż konto" }}
+  scene="doors"
 >
   <SignInForm serverError={error} client:load />
+  <AuthDoors slot="side" />
 </AuthShell>

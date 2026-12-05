@@ -1,0 +1,156 @@
+---
+// Strona logowania, druga kolumna obok formularza: nowe konto według roli (wariant C prototypu z 2026-12-05, gałąź
+// `prototype/logowanie-warianty`). Pytanie „Kim jesteś w stajni?”, pod nim ludzie stajni w kolejności wejść i same
+// wejścia: ośrodek i jeździec prowadzą do rejestracji z zaznaczoną rolą, instruktor dostaje zdanie zamiast linku, bo
+// konta nie zakłada sam — dostaje link z zaproszeniem. Kto trafił na logowanie bez konta, od razu widzi swoją drogę.
+import { ArrowRight } from "lucide-react";
+import { PRODUCT_NAME } from "@/lib/brand";
+import Art from "./_Art.astro";
+import { ART, CTA, HERO, type SiteLink } from "./_content";
+import { tidy } from "./_subpages/shell";
+
+interface Door {
+  who: string;
+  text: string;
+  link: SiteLink | null;
+}
+
+/** W kolejności postaci na ilustracji: właściciel, Anna z klaczą, instruktorka przy placu. */
+const DOORS: Door[] = [
+  {
+    who: "Prowadzę ośrodek",
+    text: `Układasz grafik, przyjmujesz zapisy i przydzielasz konie. ${HERO.priceNote}`,
+    link: CTA.primary,
+  },
+  {
+    who: "Jeżdżę konno",
+    text: `Jedno konto na każdy ośrodek, który korzysta z ${PRODUCT_NAME}. Widzisz wolne miejsca i zapisujesz się na jazdę bez telefonu.`,
+    link: CTA.rider,
+  },
+  {
+    who: "Uczę jazdy",
+    text: "Konto instruktora zakładasz z linku z zaproszeniem, który przekazuje Ci właściciel ośrodka.",
+    link: null,
+  },
+];
+---
+
+<section class="doors" aria-labelledby="doors-title">
+  <p class="label doors__label">Nie mam konta</p>
+  <h2 class="doors__title" id="doors-title">Kim jesteś w stajni?</h2>
+  <Art art={ART.people} sizes="(width >= 900px) 50vw, 100vw" class="doors__art" />
+  <ul class="doors__list">
+    {
+      DOORS.map((door) => (
+        <li class="doors__item">
+          {door.link ? (
+            <a href={door.link.href} class="doors__door">
+              <span class="doors__who">{door.who}</span>
+              <span class="doors__go">
+                {door.link.label}
+                <ArrowRight size={18} aria-hidden="true" />
+              </span>
+              <span class="doors__text">{tidy(door.text)}</span>
+            </a>
+          ) : (
+            <div class="doors__door doors__door--quiet">
+              <span class="doors__who">{door.who}</span>
+              <span class="doors__text">{tidy(door.text)}</span>
+            </div>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .doors__label {
+    color: var(--primary);
+  }
+  /* Ten sam stopień co H1 obok: logowanie i nowe konto mają równą wagę. */
+  .doors__title {
+    margin: 0.75rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 1.6rem + 2.6vw, 4rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  /* Ludzie stajni stoją na kresce atramentu, która otwiera listę wejść. */
+  .doors :global(.doors__art) {
+    display: block;
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
+  .doors :global(.doors__art img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .doors__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--fg);
+  }
+  .doors__item {
+    border-bottom: 1px solid var(--border-2);
+  }
+  .doors__door {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 1.5rem;
+    padding: 1.4rem 0;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .doors__who {
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+  }
+  .doors__go {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    align-self: center;
+    font-size: var(--fs-small);
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .doors__text {
+    grid-column: 1 / -1;
+    max-width: 38rem;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .doors__door--quiet .doors__who {
+    color: var(--muted);
+  }
+  a.doors__door:hover .doors__who {
+    color: var(--primary-strong);
+  }
+  a.doors__door:hover .doors__go {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  a.doors__door:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+  /* Na telefonie etykieta linku schodzi pod opis: tytuł roli dostaje całą szerokość. */
+  @media (width < 560px) {
+    .doors__door {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .doors__go {
+      order: 3;
+    }
+  }
+</style>
