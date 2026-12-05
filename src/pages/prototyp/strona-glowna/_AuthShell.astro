@@ -1,0 +1,346 @@
+---
+// Rama stron konta (logowanie, rejestracja, potwierdzenie e-maila) w stylu strony głównej: `<head>` z produkcyjnego
+// `Layout.astro` (zakaz indeksowania, bez adresu kanonicznego i podglądu linku), nad treścią sam znak marki i powrót
+// na stronę główną — bez menu, bo jedynym zadaniem strony jest formularz. Po lewej formularz na papierze, po prawej
+// pole nocy jak w pierwszym kadrze strony głównej: godzina momentu dnia, który czeka po zalogowaniu, i jego ekran.
+// Na telefonie najpierw formularz, pole nocy pod nim.
+import "./_d-tokens.css";
+import "./_d-system.css";
+import { ArrowLeft } from "lucide-react";
+import Topbar from "@/components/Topbar.astro";
+import Layout from "@/layouts/Layout.astro";
+import BrandSprite from "./_brand.svg";
+import Art from "./_Art.astro";
+import Shot from "./_Shot.astro";
+import { ART, HERO, HOW, MAIN_ID, NAV } from "./_content";
+import { BRAND, tidy } from "./_subpages/shell";
+
+type Scene = "stable" | "rider" | "signin" | "rest";
+
+interface Props {
+  /** Nazwa strony do `<title>` — układ dopisuje markę. */
+  title: string;
+  /** Krótki napis nad H1 (mono, wersaliki). */
+  label: string;
+  /** Jedyne H1 strony. */
+  heading: string;
+  lead?: string;
+  /** Co stoi na polu nocy: `stable` — 19:00, ośrodek układa grafik (jak pierwszy kadr strony głównej); `rider` — 19:20,
+      Anna zapisuje się wieczorem z domu, stajnia śpi; `signin` — 19:40, ośrodek przyjmuje zapis; `rest` — sama stajnia. */
+  scene: Scene;
+  /** Wiersz pod formularzem: przejście między logowaniem a rejestracją. */
+  aside?: { lead: string; href: string; label: string };
+  /** Strona zalogowanego konta (zakładanie stadniny po rejestracji): nad treścią pasek aplikacji z kontem i wylogowaniem
+      zamiast samego znaku marki. */
+  account?: boolean;
+}
+
+const { title, label, heading, lead, scene, aside, account = false } = Astro.props;
+
+const TIMES: Record<Scene, string | null> = { stable: "wczoraj, 19:00", rider: "19:20", signin: "19:40", rest: null };
+const time = TIMES[scene];
+const moment = time ? HOW.moments.find((item) => item.time === time) : undefined;
+const comma = time?.indexOf(", ") ?? -1;
+const stamp =
+  moment && time
+    ? {
+        day: comma >= 0 ? time.slice(0, comma) : null,
+        face: comma >= 0 ? time.slice(comma + 2) : time,
+        title: moment.title,
+      }
+    : null;
+---
+
+<Layout title={title} noindex>
+  {
+    account ? (
+      <Topbar container="page" />
+    ) : (
+      <>
+        <header class="abar">
+          <div class="container-page abar__in">
+            <a href={NAV.home.href} class="abar__brand">
+              <span class="sr">{NAV.home.label}</span>
+              <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true">
+                <use href="#goh-mark-light" />
+              </svg>
+              <svg class="brand brand--word" viewBox={BRAND.word} aria-hidden="true">
+                <use href="#goh-word-light" />
+              </svg>
+            </a>
+            <a href={NAV.home.href} class="ulink abar__home">
+              <ArrowLeft size={16} aria-hidden="true" />
+              Strona główna
+            </a>
+          </div>
+        </header>
+        <BrandSprite class="brand-sprite" width="0" height="0" aria-hidden="true" />
+      </>
+    )
+  }
+
+  <main id={MAIN_ID} class:list={["d", "auth", `auth--${scene}`]} tabindex="-1">
+    <div class="container-page auth__grid">
+      <div class="auth__copy">
+        <p class="label auth__label">{label}</p>
+        <h1 class="auth__title">{heading}</h1>
+        {lead && <p class="auth__lead">{tidy(lead)}</p>}
+        <div class="auth__body"><slot /></div>
+        {
+          aside && (
+            <p class="auth__aside">
+              {aside.lead} <a href={aside.href}>{aside.label}</a>
+            </p>
+          )
+        }
+      </div>
+      <div class="auth__night">
+        {
+          stamp && (
+            <p class="auth__stamp">
+              {stamp.day && <span class="auth__day">{stamp.day}</span>}
+              <span class="auth__face">{stamp.face}</span>
+              <span class="auth__moment">{tidy(stamp.title)}</span>
+            </p>
+          )
+        }
+        {
+          scene === "stable" && (
+            <Shot
+              shot={HERO.preview.stable}
+              crop={1.1}
+              shift={0.475}
+              cropWide={0.415}
+              shiftWide={0.21}
+              class="auth__window"
+            />
+          )
+        }
+        {
+          scene === "signin" && (
+            <Shot
+              shot={HERO.preview.rider}
+              source="phone"
+              frame="phone"
+              crop={1.1}
+              shiftWide={0.17}
+              cropWide={0.85}
+              class="auth__phone"
+            />
+          )
+        }
+        {
+          (scene === "rider" || scene === "rest") && (
+            <Art art={ART.night} sizes="(width >= 900px) 42vw, 100vw" class="auth__art" />
+          )
+        }
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<style>
+  /* ── Pasek: znak marki i powrót ─────────────────────────────────────── */
+  .abar__in {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: var(--nav-h);
+  }
+  .abar__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    color: inherit;
+  }
+  .abar__home {
+    font-size: var(--fs-small, 0.9375rem);
+    color: var(--fg);
+  }
+  .abar__home::after {
+    inset: auto 0 0.55rem 1.4rem;
+  }
+  .abar__brand:focus-visible,
+  .abar__home:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  /* ── Strona: formularz na papierze, pole nocy obok ──────────────────── */
+  /* Krótka strona (potwierdzenie e-maila, zły link) nie kończy się pasem papieru pod polem nocy: pole sięga dołu ekranu. */
+  .auth__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    min-height: calc(100svh - var(--nav-h));
+  }
+  .auth__copy {
+    width: 100%;
+    max-width: 28rem;
+    padding-block: clamp(1.5rem, 1rem + 2vw, 3rem) clamp(3rem, 2rem + 3vw, 4.5rem);
+  }
+  .auth__label {
+    color: var(--primary);
+  }
+  .auth__title {
+    margin: 0.75rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 1.6rem + 2.6vw, 4rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  .auth__lead {
+    margin: 1rem 0 0;
+    font-size: var(--fs-body);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .auth__body {
+    margin-top: clamp(1.5rem, 1.2rem + 1vw, 2.25rem);
+  }
+  .auth__aside {
+    margin: 1.75rem 0 0;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--fg);
+    font-size: var(--fs-small, 0.9375rem);
+    color: var(--muted);
+  }
+  .auth__aside a {
+    font-weight: 700;
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.2em;
+  }
+  .auth__aside a:hover {
+    color: var(--primary-strong);
+  }
+
+  /* Pole nocy: na telefonie pas pod formularzem od krawędzi do krawędzi ekranu. */
+  .auth__night {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-top: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
+    background: var(--night);
+    box-shadow: 0 0 0 100vmax var(--night);
+    clip-path: inset(0 -100vmax);
+    color: var(--on-night);
+  }
+  .auth__stamp {
+    display: grid;
+    margin: 0 0 clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    color: var(--on-night-muted);
+  }
+  .auth__day {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+  }
+  .auth__face {
+    font-family: var(--font-display);
+    font-size: clamp(4.5rem, 1rem + 14vw, 7rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    color: var(--on-night);
+  }
+  .auth__moment {
+    margin-top: 0.5rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.05rem, 0.55rem + 0.8vw, 1.375rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+    color: var(--on-night);
+  }
+  /* Ekran wychodzi spod dolnej krawędzi pola — bez dolnej ramy, jak okno w pierwszym kadrze strony głównej. */
+  .auth__night :global(.pshot) {
+    flex: none;
+    margin: auto 0 0;
+    border-bottom-width: 0;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  .auth__night :global(.auth__phone) {
+    width: min(22rem, 100%);
+    border-radius: 30px 30px 0 0;
+  }
+  .auth__night :global(.auth__art) {
+    display: block;
+    margin-top: auto;
+    /* Na telefonie stajnia od krawędzi do krawędzi ekranu: wcięcie kontenera strony (18 px, od 640 px 24 px). */
+    margin-inline: -18px;
+  }
+  @media (width >= 640px) {
+    .auth__night :global(.auth__art) {
+      margin-inline: -24px;
+    }
+  }
+  .auth__night :global(.auth__art img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* Okno grafiku i stajnia wychodzą za prawą krawędź ekranu — bez poziomego przewijania strony. */
+  .auth {
+    overflow-x: clip;
+  }
+  @media (width >= 900px) {
+    .auth {
+      min-height: calc(100svh - var(--nav-h));
+    }
+    .auth__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: minmax(0, 1fr);
+      column-gap: var(--gap);
+      min-height: calc(100svh - var(--nav-h));
+    }
+    .auth__copy {
+      grid-column: 1 / span 6;
+      align-self: center;
+      padding-block: clamp(2rem, 1rem + 3vw, 4rem);
+    }
+    /* Pole nocy od siódmej kolumny za prawą krawędź ekranu, od paska do dołu strony: tło ma sam element, cień przycięty
+       `clip-path` przedłuża je w prawo. */
+    .auth__night {
+      grid-column: 8 / -1;
+      padding: clamp(2.5rem, 1.5rem + 3vw, 4.5rem) 0 0 clamp(1.5rem, 0.25rem + 2.25vw, 2.75rem);
+      overflow: visible;
+      clip-path: inset(0 -100vmax 0 0);
+    }
+    .auth__face {
+      font-size: var(--fs-face);
+    }
+    .auth__stamp {
+      position: sticky;
+      top: 2.5rem;
+    }
+    /* Okno grafiku w skali 1:1 wychodzi za prawą krawędź ekranu, jak w pierwszym kadrze strony głównej. */
+    .auth__night :global(.auth__window) {
+      width: 55.125rem;
+      max-width: none;
+      margin-top: auto;
+    }
+    .auth__night :global(.auth__phone) {
+      width: min(24.375rem, 100%);
+      margin-top: auto;
+    }
+    /* Stajnia nocą stoi na dolnej krawędzi pola i wychodzi za prawą krawędź ekranu. */
+    .auth__night :global(.auth__art) {
+      width: calc(100% + 30vw);
+      margin: auto 0 0;
+    }
+  }
+</style>

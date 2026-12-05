@@ -1,71 +1,18 @@
 ---
 import SignInForm from "@/components/auth/SignInForm";
-import Topbar from "@/components/Topbar.astro";
-import Card from "@/components/ui/Card.astro";
-import Layout from "@/layouts/Layout.astro";
+import { SIGN_UP_ROUTE } from "@/lib/auth/roles";
+import AuthShell from "../prototyp/strona-glowna/_AuthShell.astro";
 
 const error = Astro.url.searchParams.get("error");
 ---
 
-<Layout title="Logowanie" noindex>
-  <Topbar />
-  <div class="container-narrow authwrap">
-    <Card class="w-full max-w-[420px]" padding={28}>
-      <p class="eyebrow">Konto</p>
-      <h1>Zaloguj się</h1>
-      <p class="lead">Wróć do swojego grafiku albo zapisów.</p>
-      <SignInForm serverError={error} client:load />
-      <p class="switch">
-        Nie masz jeszcze konta? <a href="/auth/signup">Załóż konto</a>
-      </p>
-    </Card>
-  </div>
-</Layout>
-
-<style>
-  /* Karta auth wg auth.html: wyśrodkowana, 420 px, na tle strony. */
-  .authwrap {
-    display: flex;
-    justify-content: center;
-    padding-block: 36px 56px;
-  }
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--primary);
-    font-weight: 500;
-    margin: 0;
-  }
-  h1 {
-    font-size: 26px;
-    margin: 0 0 4px;
-  }
-  .lead {
-    font-size: 14.5px;
-    color: var(--muted);
-    margin: 0 0 22px;
-  }
-  .switch {
-    margin: 20px 0 0;
-    padding-top: 18px;
-    border-top: 1px solid var(--border);
-    text-align: center;
-    font-size: 14.5px;
-    color: var(--muted);
-  }
-  .switch a {
-    color: var(--primary);
-    font-weight: 600;
-  }
-  .switch a:hover {
-    color: var(--primary-strong);
-    text-decoration: underline;
-  }
-  .switch a:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
-    border-radius: 6px;
-  }
-</style>
+<AuthShell
+  title="Logowanie"
+  label="Konto"
+  heading="Zaloguj się"
+  lead="Wróć do swojego grafiku albo zapisów."
+  scene="signin"
+  aside={{ lead: "Nie masz jeszcze konta?", href: SIGN_UP_ROUTE, label: "Załóż konto" }}
+>
+  <SignInForm serverError={error} client:load />
+</AuthShell>

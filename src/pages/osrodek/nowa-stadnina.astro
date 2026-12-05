@@ -1,52 +1,21 @@
 ---
-import Layout from "@/layouts/Layout.astro";
-import Topbar from "@/components/Topbar.astro";
 import NewStableForm from "@/components/stable/NewStableForm";
-import Card from "@/components/ui/Card.astro";
+import AuthShell from "../prototyp/strona-glowna/_AuthShell.astro";
 
 // Middleware kieruje tutaj każde konto instruktora, które nie należy jeszcze do ośrodka,
 // i zawraca stąd te, które już należą. Nazwa instruktora właściciela domyślnie z konta.
+// Drugi krok rejestracji ośrodka, więc ta sama rama co rejestracja: obok formularza wczoraj 19:00 i okno grafiku.
 const error = Astro.url.searchParams.get("error");
 const defaultInstructorName = Astro.locals.profile?.full_name ?? null;
 ---
 
-<Layout title="Załóż stadninę">
-  <Topbar />
-  <div class="container-narrow wrap">
-    <Card class="w-full max-w-[460px]" padding={28}>
-      <p class="eyebrow">Stadnina</p>
-      <h1>Załóż stadninę</h1>
-      <p class="lead">
-        Zanim ułożysz grafik i przyjmiesz pierwsze zapisy, powiedz nam, jak nazywa się Twoja stadnina i gdzie się
-        znajduje. Bez tego jeźdźcy nie znajdą Cię na liście ośrodków.
-      </p>
-      <NewStableForm serverError={error} defaultInstructorName={defaultInstructorName} client:load />
-    </Card>
-  </div>
-</Layout>
-
-<style>
-  .wrap {
-    display: flex;
-    justify-content: center;
-    padding-block: 36px 56px;
-  }
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--primary);
-    font-weight: 500;
-    margin: 0;
-  }
-  h1 {
-    font-size: 26px;
-    margin: 0 0 4px;
-  }
-  .lead {
-    font-size: 14.5px;
-    color: var(--muted);
-    margin: 0 0 22px;
-  }
-</style>
+<AuthShell
+  title="Załóż stadninę"
+  label="Stadnina"
+  heading="Załóż stadninę"
+  lead="Zanim ułożysz grafik i przyjmiesz pierwsze zapisy, powiedz nam, jak nazywa się Twoja stadnina i gdzie się znajduje. Bez tego jeźdźcy nie znajdą Cię na liście ośrodków."
+  scene="stable"
+  account
+>
+  <NewStableForm serverError={error} defaultInstructorName={defaultInstructorName} client:load />
+</AuthShell>

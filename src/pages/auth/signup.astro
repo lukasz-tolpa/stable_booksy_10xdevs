@@ -1,17 +1,13 @@
 ---
 import SignUpForm from "@/components/auth/SignUpForm";
-import Topbar from "@/components/Topbar.astro";
-import Card from "@/components/ui/Card.astro";
 import FailureState from "@/components/ui/FailureState.astro";
-import NoticeCard from "@/components/ui/NoticeCard.astro";
-import Layout from "@/layouts/Layout.astro";
-
 import { isInvitationToken, signupInvitation, type SignupInvitation } from "@/lib/auth/invitation";
 import { SIGN_IN_ROUTE, SIGNUP_ROLE_PARAM, signupRoleFromParam } from "@/lib/auth/roles";
 import { INVITATION_PARAM } from "@/lib/instructors/invitations";
 import { getInvitationByToken } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
+import AuthShell from "../prototyp/strona-glowna/_AuthShell.astro";
 
 const error = Astro.url.searchParams.get("error");
 // Strona główna prowadzi tu z `?rola=jezdziec|osrodek`; formularz dostaje rolę tylko
@@ -45,104 +41,62 @@ if (invitationParam !== null) {
     }
   }
 }
+
+// Pole nocy obok formularza: konto jeźdźca — 19:20, Anna zapisuje się wieczorem z domu; konto ośrodka i zaproszenie
+// instruktora — 19:00, grafik na jutro; link, który nie działa — sama stajnia nocą.
+const scene =
+  invitation?.kind === "refused" || invitationFailed
+    ? "rest"
+    : invitation?.kind === "open"
+      ? "stable"
+      : initialRole === "rider"
+        ? "rider"
+        : "stable";
+const aside = { lead: "Masz już konto?", href: SIGN_IN_ROUTE, label: "Zaloguj się" };
 ---
 
-<Layout title="Rejestracja" noindex>
-  <Topbar />
-  {
-    invitation?.kind === "refused" ? (
-      <NoticeCard
-        heading={invitation.heading}
-        lead={invitation.message}
-        href={invitation.href}
-        linkText={invitation.linkText}
-      />
-    ) : (
-      <div class="container-narrow authwrap">
-        <Card class="w-full max-w-[420px]" padding={28}>
-          {invitation?.kind === "open" ? (
-            <>
-              <p class="eyebrow">Zaproszenie do ośrodka</p>
-              <h1>{invitation.stableName}</h1>
-              <p class="lead">Zakładasz konto instruktora. Po rejestracji od razu zobaczysz swoje sloty.</p>
-              <SignUpForm
-                serverError={error}
-                invitation={{ token: invitation.token, email: invitation.email }}
-                client:load
-              />
-            </>
-          ) : invitationFailed ? (
-            <>
-              <p class="eyebrow">Zaproszenie</p>
-              <h1>Załóż konto</h1>
-              <FailureState>
-                <p>Nie udało się sprawdzić linku zaproszenia. Odśwież stronę za chwilę.</p>
-              </FailureState>
-            </>
-          ) : (
-            <>
-              <p class="eyebrow">Konto</p>
-              <h1>Załóż konto</h1>
-              {/* Prototyp ma tu „Wybierz rodzaj konta — …", ale ta fraza jest dosłownym
-                  komunikatem walidacji roli, więc każdy lokator tekstowy trafiałby w dwa
-                  elementy naraz. Zdanie niesie ten sam sens innymi słowami. */}
-              <p class="lead">Zacznij od rodzaju konta — resztę ustawisz w środku.</p>
-              <SignUpForm serverError={error} initialRole={initialRole} client:load />
-            </>
-          )}
-          <p class="switch">
-            Masz już konto? <a href={SIGN_IN_ROUTE}>Zaloguj się</a>
-          </p>
-        </Card>
-      </div>
-    )
-  }
-</Layout>
-
-<style>
-  /* Karta auth wg auth.html: wyśrodkowana, 420 px, na tle strony. */
-  .authwrap {
-    display: flex;
-    justify-content: center;
-    padding-block: 36px 56px;
-  }
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--primary);
-    font-weight: 500;
-    margin: 0;
-  }
-  h1 {
-    font-size: 26px;
-    margin: 0 0 4px;
-  }
-  .lead {
-    font-size: 14.5px;
-    color: var(--muted);
-    margin: 0 0 22px;
-  }
-  .switch {
-    margin: 20px 0 0;
-    padding-top: 18px;
-    border-top: 1px solid var(--border);
-    text-align: center;
-    font-size: 14.5px;
-    color: var(--muted);
-  }
-  .switch a {
-    color: var(--primary);
-    font-weight: 600;
-  }
-  .switch a:hover {
-    color: var(--primary-strong);
-    text-decoration: underline;
-  }
-  .switch a:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
-    border-radius: 6px;
-  }
-</style>
+{
+  invitation?.kind === "refused" ? (
+    <AuthShell
+      title="Rejestracja"
+      label="Zaproszenie"
+      heading={invitation.heading}
+      lead={invitation.message}
+      scene={scene}
+    >
+      <a class="btn btn--primary" href={invitation.href}>
+        {invitation.linkText}
+      </a>
+    </AuthShell>
+  ) : invitation?.kind === "open" ? (
+    <AuthShell
+      title="Rejestracja"
+      label="Zaproszenie do ośrodka"
+      heading={invitation.stableName}
+      lead="Zakładasz konto instruktora. Po rejestracji od razu zobaczysz swoje sloty."
+      scene={scene}
+      aside={aside}
+    >
+      <SignUpForm serverError={error} invitation={{ token: invitation.token, email: invitation.email }} client:load />
+    </AuthShell>
+  ) : invitationFailed ? (
+    <AuthShell title="Rejestracja" label="Zaproszenie" heading="Załóż konto" scene={scene} aside={aside}>
+      <FailureState>
+        <p>Nie udało się sprawdzić linku zaproszenia. Odśwież stronę za chwilę.</p>
+      </FailureState>
+    </AuthShell>
+  ) : (
+    <AuthShell
+      title="Rejestracja"
+      label="Konto"
+      heading="Załóż konto"
+      lead="Zacznij od rodzaju konta — resztę ustawisz w środku."
+      scene={scene}
+      aside={aside}
+    >
+      {/* Prototyp ma tu „Wybierz rodzaj konta — …", ale ta fraza jest dosłownym komunikatem walidacji roli, więc każdy
+          lokator tekstowy trafiałby w dwa elementy naraz. Zdanie niesie ten sam sens innymi słowami. */}
+      <SignUpForm serverError={error} initialRole={initialRole} client:load />
+    </AuthShell>
+  )
+}
