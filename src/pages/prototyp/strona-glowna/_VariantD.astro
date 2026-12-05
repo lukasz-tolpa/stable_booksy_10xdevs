@@ -251,6 +251,8 @@ const otherAudiences = audiences.filter((item) => item !== leadAudience);
 const audienceStep = (audience: Audience | undefined): Step | undefined =>
   audience?.moment ? steps.find((step) => step.moment.time === audience.moment) : undefined;
 const leadWhen = audienceStep(leadAudience);
+/** Godzina odbiorcy w kroju zegara („19:00”, „08:00”) albo słowa momentu bez godziny („Koniec miesiąca”). */
+const faceOf = (step: Step): string => (step.digits ? `${step.digits.slice(0, 2)}:${step.digits.slice(2)}` : step.day);
 
 const plan = PRICING.plan;
 /** Nagłówek cennika: kwota z nagłówka staje się liczbą na tarczy, reszta zdania stoi pod nią — cena pada raz. */
@@ -729,12 +731,9 @@ const year = new Date().getFullYear();
             <div id={leadAudience.id} class="who__lead">
               {leadWhen && (
                 <Link link={leadWhen.link} class="who__when">
-                  <span class="who__clock">
-                    {leadWhen.face && leadWhen.day
-                      ? `${leadWhen.day}, ${leadWhen.face}`
-                      : leadWhen.face || leadWhen.moment.time}
-                  </span>
-                  <ArrowUp size={14} aria-hidden="true" />
+                  <span class="who__day">{leadWhen.face ? leadWhen.day : ""}</span>{" "}
+                  <span class:list={["who__face", !leadWhen.face && "who__face--words"]}>{faceOf(leadWhen)}</span>
+                  <ArrowUp size={20} aria-hidden="true" />
                   <span class="sr">{tidy(leadWhen.moment.title)}</span>
                 </Link>
               )}
@@ -758,12 +757,9 @@ const year = new Date().getFullYear();
                   <div class="who__head">
                     {itemWhen && (
                       <Link link={itemWhen.link} class="who__when">
-                        <span class="who__clock">
-                          {itemWhen.face && itemWhen.day
-                            ? `${itemWhen.day}, ${itemWhen.face}`
-                            : itemWhen.face || itemWhen.moment.time}
-                        </span>
-                        <ArrowUp size={14} aria-hidden="true" />
+                        <span class="who__day">{itemWhen.face ? itemWhen.day : ""}</span>{" "}
+                        <span class:list={["who__face", !itemWhen.face && "who__face--words"]}>{faceOf(itemWhen)}</span>
+                        <ArrowUp size={20} aria-hidden="true" />
                         <span class="sr">{tidy(itemWhen.moment.title)}</span>
                       </Link>
                     )}
@@ -3253,8 +3249,7 @@ const year = new Date().getFullYear();
       border-top-color: var(--border-2);
     }
   }
-  /* Godzina i tytuł odbiorcy w siatce, jak w wierszu właściciela: pole dotyku godziny chowa dopełnienie ujemnym
-     marginesem, więc godzina wisi w tym samym odstępie pod linią (w wierszu tekstu stała 9 px niżej). */
+  /* Godzina i tytuł odbiorcy w siatce, jak w wierszu właściciela. */
   .who__head {
     display: grid;
     justify-items: start;
@@ -3277,26 +3272,52 @@ const year = new Date().getFullYear();
   .who__item-title {
     text-wrap: balance;
   }
-  /* Godzina roli nad tytułem odbiorcy: kotwica do jej momentu w scenie dnia, jak godzina przy wierszu funkcji.
-     Pole dotyku ma 44 px, a etykieta stoi na górnej linii wiersza (ujemny margines zjada dopełnienie pola). */
+  /* Godzina roli nad tytułem odbiorcy, w kroju zegara sceny: każdy odbiorca to chwila dnia, a link wraca do niej
+     w scenie. Podpis dnia stoi nad cyframi jak nad tarczą zegara; moment bez godziny („Koniec miesiąca”) to dwa
+     wiersze o wysokości cyfr, jak na zegarze pod koniec sceny. Wiersz podpisu ma stałą wysokość, więc cyfry i tytuły
+     odbiorców stoją na jednej linii także pod momentem bez dnia. Cyfry są stopień pod tytułem sekcji. */
   .who :global(.who__when) {
-    display: inline-flex;
+    display: inline-grid;
+    grid-template-columns: auto auto;
     align-items: center;
-    gap: 0.35rem;
-    min-height: 2.75rem;
-    margin: -0.85rem 0 -0.35rem;
-    font-family: var(--font-mono);
-    font-size: var(--fs-label);
-    letter-spacing: var(--track-label);
-    text-transform: uppercase;
+    column-gap: 0.6rem;
+    margin-bottom: 1rem;
     color: var(--fg);
     text-decoration: none;
   }
-  .who__clock {
-    text-decoration-line: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.3em;
-    text-decoration-color: currentColor;
+  .who__day {
+    grid-column: 1 / -1;
+    min-height: 1.5em;
+    margin-bottom: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    line-height: 1.5;
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .who__face {
+    --who-face: calc(var(--fs-face) * 0.4);
+    font-family: var(--font-display);
+    font-size: var(--who-face);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .who__face--words {
+    width: min-content;
+    font-size: calc(var(--who-face) * 0.5);
+    letter-spacing: -0.045em;
+    word-spacing: var(--ws);
+  }
+  .who__face--words::first-letter {
+    text-transform: uppercase;
+  }
+  @media (width < 900px) {
+    .who__face {
+      --who-face: calc(var(--fs-face) * 0.34);
+    }
   }
   .who :global(.who__when:hover) {
     color: var(--primary-strong);
@@ -4009,18 +4030,22 @@ const year = new Date().getFullYear();
       justify-self: start;
       align-self: start;
     }
-    /* Od 1280 px tytuł właściciela stoi w kolumnach 1–4, a jego tekst od 5. kolumny — na linii nagłówka i wstępu
-       „Dla kogo” nad nim i środkowego odbiorcy pod nim; wezwanie zostaje pod tytułem. Tekst od 9. kolumny zostawiał
-       ok. 350 px pustego papieru między tytułem a tekstem (runda 50). */
+    /* Od 1280 px wiersz właściciela stoi na liniach 1, 5 i 9, jak trzej odbiorcy pod nim: godzina i tytuł
+       w kolumnach 1–4, tekst od 5. kolumny (linia nagłówka i wstępu „Dla kogo”), wezwanie od 9. kolumny na wysokości
+       pierwszego wiersza tekstu — trzecia kolumna nie stoi pusta nad trzecim odbiorcą. */
     @media (width >= 1280px) {
       .who__title,
-      .who__lead > :global(.who__when),
-      .who__lead:has(> .who__when) > :global(.who__cta) {
+      .who__lead > :global(.who__when) {
         grid-column: 1 / span 4;
       }
-      .who__text,
-      .who__lead > :global(.who__cta) {
+      .who__text {
         grid-column: 5 / span 4;
+      }
+      .who__lead > :global(.who__cta),
+      .who__lead:has(> .who__when) > :global(.who__cta) {
+        grid-column: 9 / -1;
+        grid-row: 1 / span 3;
+        align-self: start;
       }
     }
 

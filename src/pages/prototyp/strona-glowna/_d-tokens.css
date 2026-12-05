@@ -1,7 +1,8 @@
 /* PROTOTYP — do wyrzucenia. Tokeny wariantu D: jedna kopia dla strony głównej (_VariantD.astro) i podstron
    (_DShell.astro). Same deklaracje właściwości `--*` — reguły zostają w swoich arkuszach, więc ten plik nie zmienia
-   kaskady żadnej reguły. Stopień H2 jest jeden na wszystkich stronach: H1 podstron (`--fs-hero`) i tak stoi o stopień
-   wyżej. */
+   kaskady żadnej reguły. Stopień H2 jest jeden na wszystkich stronach i stoi wyraźny stopień pod tytułem strony
+   (`--fs-hero`, ok. 1,5× przy 1440 px i 1,3× na telefonie): przy 1,25× tytuł strony i pierwszy tytuł sekcji czytały
+   się jak dwa tytuły. */
 /* Dwie powierzchnie: papier (`--bg`) i noc. Zieleń należy do ośrodka; terakota do konia ze znaku, do zapisu
    i do nieba o zmierzchu i świcie. Na `:root`, bo noc przejmuje też wspólny pasek nawigacji. */
 :root:has(main.d) {
@@ -43,7 +44,7 @@
   --fs-body: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
   --fs-lead: clamp(1.15rem, 1.04rem + 0.5vw, 1.5rem);
   --fs-h3: clamp(1.35rem, 1.2rem + 0.7vw, 1.875rem);
-  --fs-h2: clamp(2.1rem, 1.3rem + 3.4vw, 4.75rem);
+  --fs-h2: clamp(1.9rem, 1.1rem + 2.8vw, 3.75rem);
   --fs-hero: clamp(2.5rem, 0.6rem + 5.4vw, 6.5rem);
   --fs-display: clamp(2.75rem, 0.9rem + 7.6vw, 8rem);
   --fs-giant: clamp(4.75rem, 1.5rem + 13.5vw, 14rem);
