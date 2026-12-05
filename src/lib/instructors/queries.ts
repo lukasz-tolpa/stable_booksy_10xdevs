@@ -173,3 +173,18 @@ export async function getOwnInstructor(client: Client) {
     : null;
   return { instructor, error };
 }
+
+/**
+ * Id instruktora powiązanego z zalogowanym kontem — także nieaktywnego; `null` — konto bez instruktora. Strona
+ * ośrodka oznacza nim własne sloty konta (#165: nikt nie zapisuje się na slot instruktora, z którym powiązane jest
+ * jego konto). Błąd odczytu rzuca, jak pozostałe odczyty stron.
+ */
+export async function getOwnInstructorId(client: Client): Promise<number | null> {
+  const { instructor, error } = await getOwnInstructor(client);
+
+  if (error) {
+    throw error;
+  }
+
+  return instructor?.id ?? null;
+}

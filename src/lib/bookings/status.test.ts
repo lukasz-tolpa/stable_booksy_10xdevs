@@ -82,10 +82,12 @@ describe("toCancelledBy", () => {
   });
 });
 
+// Oracle: spec #162 („Kto działa na zapisie”), AC #165 — oglądającego wyznacza relacja do zapisu, nie rodzaj konta:
+// ta sama osoba ogląda swój zapis jako jeździec („Moje zapisy”), a zapis na slocie ośrodka — po stronie ośrodka.
 describe("cancelledByLabel", () => {
-  it("właściciel ośrodka widzi, czy odwołał jeździec, czy ośrodek", () => {
-    expect(cancelledByLabel("rider", "instructor")).toBe("przez jeźdźca");
-    expect(cancelledByLabel("stable", "instructor")).toBe("przez ośrodek");
+  it("po stronie ośrodka widać, czy odwołał jeździec, czy ośrodek", () => {
+    expect(cancelledByLabel("rider", "stable")).toBe("przez jeźdźca");
+    expect(cancelledByLabel("stable", "stable")).toBe("przez ośrodek");
   });
 
   it("jeździec widzi własne odwołanie jako „przez Ciebie”", () => {
