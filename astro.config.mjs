@@ -1,6 +1,7 @@
 // @ts-check
 import { fileURLToPath } from "node:url";
 import { defineConfig, envField } from "astro/config";
+import { transformWithEsbuild } from "vite";
 
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
@@ -8,16 +9,65 @@ import tailwindcss from "@tailwindcss/vite";
 import cloudflare from "@astrojs/cloudflare";
 import { isInSitemap, sitemapUrl } from "./src/lib/seo/robots.ts";
 
-// Skrypty `is:inline` prototypu strony głównej idą do HTML-a bez przetwarzania, razem z komentarzami dla opiekunów.
-// W gotowym kodzie serwera taki skrypt to napis JS z sekwencją `\n` w miejscu końców linii: wtyczka usuwa z niego
-// całe linie komentarzy `//` — kod skryptu i jego kolejność zostają, komentarze zostają w źródle.
-const stripInlineComments = () => ({
-  name: "strip-inline-script-comments",
-  apply: /** @type {const} */ ("build"),
-  /** @param {string} code @param {{ moduleIds: string[] }} chunk */
-  renderChunk(code, chunk) {
+// Skrypty `is:inline` prototypu strony głównej idą do HTML-a bez przetwarzania. W gotowym kodzie serwera każdy taki
+// skrypt stoi w napisie szablonu Astro: wtyczka znajduje te napisy parserem Rollupa i minifikuje treść każdego
+// `<script>` bez atrybutów przez esbuild. Komentarze i wcięcia zostają w źródle, a skrypt zostaje w tym samym miejscu
+// dokumentu, więc wykonuje się w tej samej chwili przed pierwszym malowaniem. JSON-LD ma atrybut `type` — bez zmian.
+// Surowa kopia szablonu (drugi argument `__template`, z ukośnikami przed `\``) nie parsuje się jako skrypt i zostaje
+// bez zmian: do HTML-a idzie kopia przetworzona.
+/** @returns {import("vite").Plugin} */
+const minifyInlineScripts = () => ({
+  name: "minify-inline-scripts",
+  apply: "build",
+  async renderChunk(code, chunk) {
     if (!chunk.moduleIds.some((id) => id.includes("/prototyp/strona-glowna/") && id.endsWith(".astro"))) return null;
-    const next = code.replace(/\\n[ \t]*\/\/(?:[^\\\n'"`]|\\[^n])*(?=\\n)/g, "");
+    /** @type {{ start: number; end: number; value: string; raw: string | null }[]} */
+    const found = [];
+    /** @param {unknown} node */
+    const walk = (node) => {
+      if (!node || typeof node !== "object") return;
+      const { type, value, start, end } = /** @type {Record<string, unknown>} */ (node);
+      if (typeof start === "number" && typeof end === "number") {
+        if (type === "Literal" && typeof value === "string" && value.includes("</script>")) {
+          found.push({ start, end, value, raw: null });
+        } else if (type === "TemplateElement" && value && typeof value === "object") {
+          const { cooked, raw } = /** @type {Record<string, unknown>} */ (value);
+          if (typeof cooked === "string" && typeof raw === "string" && cooked.includes("</script>")) {
+            found.push({ start, end, value: cooked, raw });
+          }
+        }
+      }
+      for (const child of Object.values(node)) {
+        if (Array.isArray(child)) for (const item of /** @type {unknown[]} */ (child)) walk(item);
+        else walk(child);
+      }
+    };
+    walk(this.parse(code));
+    const SCRIPT = /<script>([\s\S]*?)<\/script>/g;
+    let next = code;
+    for (const part of found.sort((a, b) => b.start - a.start)) {
+      const source = next.slice(part.start, part.end);
+      // Tylko napisy, których granice parser podał dokładnie: literał w cudzysłowie albo surowy fragment szablonu.
+      if (part.raw === null ? !/^["']/.test(source) : source !== part.raw) continue;
+      const bodies = [...part.value.matchAll(SCRIPT)].map((match) => match[1]);
+      if (bodies.length === 0) continue;
+      /** @type {string[]} */
+      let small;
+      try {
+        small = await Promise.all(
+          bodies.map(async (body) => (await transformWithEsbuild(body, "inline.js", { minify: true })).code.trim()),
+        );
+      } catch {
+        continue;
+      }
+      let index = 0;
+      const value = part.value.replace(SCRIPT, () => `<script>${small[index++]}</script>`);
+      const text =
+        part.raw === null
+          ? JSON.stringify(value)
+          : value.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
+      next = next.slice(0, part.start) + text + next.slice(part.end);
+    }
     return next === code ? null : { code: next, map: null };
   },
 });
@@ -32,7 +82,7 @@ export default defineConfig({
     sitemap({ filter: isInSitemap, serialize: (item) => ({ ...item, url: sitemapUrl(item.url) }) }),
   ],
   vite: {
-    plugins: [tailwindcss(), stripInlineComments()],
+    plugins: [tailwindcss(), minifyInlineScripts()],
     server: {
       // Worktree agentów podpinają node_modules głównego checkoutu (scripts/agent-worktree.mjs) —
       // bez tego wykluczenia serwer obserwuje kolejne kopie zależności i pada na EMFILE.
