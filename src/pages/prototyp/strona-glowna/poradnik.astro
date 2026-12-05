@@ -1,13 +1,13 @@
 ---
 // PROTOTYP — do wyrzucenia. Centrum pomocy: pierwsze kroki, funkcje i FAQ w grupach. Teksty: `./_subpages/help.ts`.
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Plus } from "lucide-react";
 import DShell from "./_DShell.astro";
 import DocNav from "./_DocNav.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import Shot from "./_Shot.astro";
-import { CTA, PLANNED, SITE_URL } from "./_content";
-import { pad, split, stops, tidy } from "./_subpages/shell";
+import { CTA, HOW, NAV, PLANNED, SITE_URL } from "./_content";
+import { momentWhen, pad, split, stops, tidy } from "./_subpages/shell";
 import { GUIDE } from "./_subpages/help";
 
 const canonical = new URL(PLANNED.guide.href, SITE_URL).href;
@@ -25,6 +25,12 @@ const faqNode = {
 const startTitle = split(GUIDE.start.heading);
 const featuresTitle = split(GUIDE.features.heading);
 const featureLinks = GUIDE.features.items.map((f) => ({ label: f.title, href: `#${GUIDE.features.anchor(f.id)}` }));
+// Funkcja, której ekran pojawia się w dniu na stronie głównej, linkuje do tego momentu — jak wiersze funkcji na stronie
+// głównej i na stronach odbiorców, więc poradnik czyta się jak instrukcja tego jednego dnia (runda 53).
+const featureRows = GUIDE.features.items.map((f) => {
+  const moment = f.shot && HOW.moments.find((m) => m.shot?.desktop.src === f.shot.desktop.src);
+  return { f, when: moment ? { ...momentWhen(moment), title: moment.title } : null };
+});
 ---
 
 <DShell
@@ -88,9 +94,19 @@ const featureLinks = GUIDE.features.items.map((f) => ({ label: f.title, href: `#
         <DocNav id="spis-funkcji" label={GUIDE.features.navLabel} links={featureLinks} prefix={pad(2)} />
         <div class="prose doc__body">
           {
-            GUIDE.features.items.map((f) => (
+            featureRows.map(({ f, when }) => (
               <>
                 <h3 id={GUIDE.features.anchor(f.id)}>{tidy(f.title)}</h3>
+                {when && (
+                  <p class="doc__when">
+                    <a href={`${NAV.home.href}#${when.id}`}>
+                      {when.day && <span class="doc__day">{when.day}</span>}
+                      <span class="doc__clock">{when.face}</span>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                      <span class="sr">{tidy(when.title)}</span>
+                    </a>
+                  </p>
+                )}
                 {f.body.map((paragraph) => (
                   <p>
                     <Marked text={tidy(paragraph)} />

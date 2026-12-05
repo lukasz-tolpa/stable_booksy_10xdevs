@@ -2005,8 +2005,9 @@ const year = new Date().getFullYear();
       padding: 0;
     }
   }
-  @media (width < 372px) {
-    /* Wąski telefon: wezwanie zostaje w pasku, tylko ciaśniejsze. */
+  @media (width < 390px) {
+    /* Wąski telefon: wezwanie zostaje w pasku, tylko ciaśniejsze. Próg 390 px, bo znak ze słowem (114 px), zwykłe
+       wezwanie i menu potrzebują całych 390 px — przy 375 px menu spadało do drugiego wiersza (runda 53). */
     :global(:where(html:has(main.d)) .pnav.pnav--cta-bar .pnav__cta.pnav__cta.pnav__cta) {
       display: inline-flex;
       padding-inline: 0.6rem;
@@ -2318,7 +2319,8 @@ const year = new Date().getFullYear();
     /* Pas nocy między podpisem a oknem jest pusty: to samo nocne pole co pod godziną, a rozliniowanie grafiku zaczyna
        się dopiero w oknie. Pas mieści 26–106 px przy każdym ekranie od 900 × 800 do 2560 × 1440 (zmierzone), czyli
        najwyżej jedną linię wiersza tabeli (56 px) — jedna linia nie niesie rytmu i czytała się jak przypadkowy
-       separator między podpisem a oknem (runda 45); wcześniej jasna kreska przed nią — jak pasek postępu (runda 44). */
+       separator między podpisem a oknem (runda 45); wcześniej jasna kreska przed nią — jak pasek postępu (runda 44).
+       Łuna zmierzchu w tym pasie (runda 53) wyszła oliwkowym nalotem przy każdej sile — zostaje sama noc. */
     .hero__frame--window::before {
       content: "";
       order: 1;
@@ -2457,8 +2459,6 @@ const year = new Date().getFullYear();
     --hour: clamp(3.75rem, 7svh, 5.25rem);
     /* Małe etykiety w dzień: ciemniejsze niż zwykły tekst pomocniczy, bo trafiają na łunę świtu. */
     --label-day: color-mix(in oklab, var(--muted) 55%, var(--fg));
-    /* Łuna zmierzchu i świtu. */
-    --glow: color-mix(in oklab, var(--accent-on-dark) 58%, var(--bg));
     position: relative;
     isolation: isolate;
     padding-block: var(--sp-section);
@@ -3272,17 +3272,18 @@ const year = new Date().getFullYear();
   .who__item-title {
     text-wrap: balance;
   }
-  /* Godzina roli nad tytułem odbiorcy, w kroju zegara sceny: każdy odbiorca to chwila dnia, a link wraca do niej
-     w scenie. Podpis dnia stoi nad cyframi jak nad tarczą zegara; moment bez godziny („Koniec miesiąca”) to dwa
-     wiersze o wysokości cyfr, jak na zegarze pod koniec sceny. Wiersz podpisu ma stałą wysokość, więc cyfry i tytuły
-     odbiorców stoją na jednej linii także pod momentem bez dnia. Cyfry są stopień pod tytułem sekcji. */
+  /* Godzina roli nad tytułem odbiorcy: każdy odbiorca to chwila dnia, a link wraca do niej w scenie. Ta sama forma
+     co godziny w wierszach funkcji — podpis dnia nad godziną w kroju nagłówków, podkreśloną od razu jak każdy link —
+     ale w szarości wstępów, bo tu godzina jest stopień pod tytułem odbiorcy, a nie nagłówkiem wiersza (runda 53:
+     cyfry na 0,4 tarczy stały w randze tytułu sekcji). Wiersz podpisu ma stałą wysokość, więc godziny i tytuły
+     odbiorców stoją na jednej linii także pod momentem bez dnia („Koniec miesiąca”). */
   .who :global(.who__when) {
     display: inline-grid;
     grid-template-columns: auto auto;
     align-items: center;
-    column-gap: 0.6rem;
-    margin-bottom: 1rem;
-    color: var(--fg);
+    column-gap: 0.4rem;
+    margin-bottom: 0.6rem;
+    color: var(--muted);
     text-decoration: none;
   }
   .who__day {
@@ -3297,27 +3298,24 @@ const year = new Date().getFullYear();
     color: var(--muted);
   }
   .who__face {
-    --who-face: calc(var(--fs-face) * 0.4);
     font-family: var(--font-display);
-    font-size: var(--who-face);
+    font-size: var(--fs-h3);
     font-weight: 800;
-    line-height: 1;
-    letter-spacing: 0;
-    font-variant-numeric: tabular-nums;
-  }
-  .who__face--words {
-    width: min-content;
-    font-size: calc(var(--who-face) * 0.5);
-    letter-spacing: -0.045em;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
     word-spacing: var(--ws);
+    font-variant-numeric: tabular-nums;
+    text-decoration-line: underline;
+    text-decoration-thickness: max(1.5px, 0.05em);
+    text-underline-offset: 0.14em;
+    text-decoration-color: currentColor;
   }
   .who__face--words::first-letter {
     text-transform: uppercase;
   }
-  @media (width < 900px) {
-    .who__face {
-      --who-face: calc(var(--fs-face) * 0.34);
-    }
+  .who :global(.who__when svg) {
+    width: calc(var(--fs-h3) * 0.6);
+    height: calc(var(--fs-h3) * 0.6);
   }
   .who :global(.who__when:hover) {
     color: var(--primary-strong);
@@ -4168,13 +4166,20 @@ const year = new Date().getFullYear();
     max-width: 100%;
   }
   @media (width < 640px) {
+    /* Na telefonie znak w pasku ma jeden rozmiar i kształt w każdym stanie — koń z napisem także obok
+       przycisku rejestracji, więc logo nie zmienia się przy przewijaniu, a nazwa produktu stoi w pasku każdej podstrony
+       (runda 53). Dopiero poniżej 360 px, gdzie znak z napisem i przycisk się nie mieszczą, zostaje sam koń. */
     .brand--mark {
-      height: 2.75rem;
+      height: 2rem;
     }
     .brand--word {
-      height: 2.125rem;
+      height: 1.5rem;
     }
-    /* Gdy w pasku stoi przycisk rejestracji, ze znaku zostaje sam koń. */
+    :global(:where(html:has(main.d)) .pnav .pnav__brand) {
+      gap: 0.375rem;
+    }
+  }
+  @media (width < 360px) {
     :global(html:not([data-hero]):not([data-cta-near]) .pnav) .brand--word,
     :global(.pnav[data-open]) .brand--word {
       display: none;
