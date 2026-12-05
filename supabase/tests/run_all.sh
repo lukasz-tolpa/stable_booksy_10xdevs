@@ -101,6 +101,7 @@ run_one "booking_notifications.sql" run_sql booking_notifications.sql
 run_one "instructor_booking_decisions.sql" run_sql instructor_booking_decisions.sql
 run_one "schedule_change_rejection.sql" run_sql schedule_change_rejection.sql
 run_one "waiting_counts.sql" run_sql waiting_counts.sql
+run_one "person_account_instructor_link.sql" run_sql person_account_instructor_link.sql
 run_one "concurrent_seat_booking.sh" bash "$SCRIPT_DIR/concurrent_seat_booking.sh"
 
 echo
