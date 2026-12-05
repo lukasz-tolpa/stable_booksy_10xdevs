@@ -7,6 +7,7 @@
 import "./_d-tokens.css";
 import "./_d-system.css";
 import { ArrowLeft } from "lucide-react";
+import Topbar from "@/components/Topbar.astro";
 import Layout from "@/layouts/Layout.astro";
 import BrandSprite from "./_brand.svg";
 import Art from "./_Art.astro";
@@ -29,9 +30,12 @@ interface Props {
   scene: Scene;
   /** Wiersz pod formularzem: przejście między logowaniem a rejestracją. */
   aside?: { lead: string; href: string; label: string };
+  /** Strona zalogowanego konta (zakładanie stadniny po rejestracji): nad treścią pasek aplikacji z kontem i wylogowaniem
+      zamiast samego znaku marki. */
+  account?: boolean;
 }
 
-const { title, label, heading, lead, scene, aside } = Astro.props;
+const { title, label, heading, lead, scene, aside, account = false } = Astro.props;
 
 const TIMES: Record<Scene, string | null> = { stable: "wczoraj, 19:00", rider: "19:20", signin: "19:40", rest: null };
 const time = TIMES[scene];
@@ -48,17 +52,32 @@ const stamp =
 ---
 
 <Layout title={title} noindex>
-  <header class="abar">
-    <div class="container-page abar__in">
-      <a href={NAV.home.href} class="abar__brand">
-        <span class="sr">{NAV.home.label}</span>
-        <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true"><use href="#goh-mark-light"></use></svg>
-        <svg class="brand brand--word" viewBox={BRAND.word} aria-hidden="true"><use href="#goh-word-light"></use></svg>
-      </a>
-      <a href={NAV.home.href} class="ulink abar__home"><ArrowLeft size={16} aria-hidden="true" />Strona główna</a>
-    </div>
-  </header>
-  <BrandSprite class="brand-sprite" width="0" height="0" aria-hidden="true" />
+  {
+    account ? (
+      <Topbar container="page" />
+    ) : (
+      <>
+        <header class="abar">
+          <div class="container-page abar__in">
+            <a href={NAV.home.href} class="abar__brand">
+              <span class="sr">{NAV.home.label}</span>
+              <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true">
+                <use href="#goh-mark-light" />
+              </svg>
+              <svg class="brand brand--word" viewBox={BRAND.word} aria-hidden="true">
+                <use href="#goh-word-light" />
+              </svg>
+            </a>
+            <a href={NAV.home.href} class="ulink abar__home">
+              <ArrowLeft size={16} aria-hidden="true" />
+              Strona główna
+            </a>
+          </div>
+        </header>
+        <BrandSprite class="brand-sprite" width="0" height="0" aria-hidden="true" />
+      </>
+    )
+  }
 
   <main id={MAIN_ID} class:list={["d", "auth", `auth--${scene}`]} tabindex="-1">
     <div class="container-page auth__grid">
