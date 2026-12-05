@@ -538,7 +538,9 @@ const hasVisual = Astro.slots.has("visual");
         const time = bar?.querySelector("[data-where-time]");
         const moments = [...document.querySelectorAll(".dl__m:not(.dl__m--peak)")].map((moment) => ({
           moment,
-          face: moment.querySelector(".dl__face:not(.dl__face--words)")?.textContent?.trim() ?? "",
+          // Godzina z atrybutu, nie z tekstu: tarcza ma tekst dla czytnika i osobne okienka cyfr, więc `textContent`
+          // dawał „08:0008:00” (runda 46).
+          face: moment.querySelector(".dl__face:not(.dl__face--words)")?.dataset.face ?? "",
         }));
         // Od 900 px linia dnia ma własną przyklejoną godzinę i spis momentów, które same mówią, gdzie jesteś: rząd
         // chowa się nad nią (jak rząd zegara strony głównej w kulminacji), a godzina stoi tak wysoko jak tam.

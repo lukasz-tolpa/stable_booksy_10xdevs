@@ -277,6 +277,8 @@ export interface Feature {
 
 export const FEATURES = {
   heading: "Co potrafi aplikacja: grafik jazd, zapisy online, konie i rozliczenia",
+  /** Słowo przed tytułem wiersza w podpisie pod zrzutem kroku dnia („Funkcja: Grafik jazd na każdy dzień”). */
+  linkLabel: "Funkcja",
   intro: `Sześć rzeczy, które ${PRODUCT_NAME} robi dla ośrodka jeździeckiego — od grafiku dnia po rozliczenie miesiąca.`,
   items: [
     {
@@ -401,6 +403,26 @@ export const featureFor = (screen: DayShot | null) => {
   const same = (other: DayShot | null) => other?.phone.src === screen.phone.src;
   const id = same(shot("moje-zapisy")) ? "zapisy-online" : null;
   return FEATURES.items.find((feature) => (id === null ? same(feature.shot) : feature.id === id));
+};
+
+/** Wiersz funkcji strony: `id` wiersza i `retells` — id wiersza „Funkcje” strony głównej, który opowiada (bez
+    `retells` wiersz jest tym samym wierszem co na stronie głównej). */
+export interface FeatureRow {
+  id: string;
+  retells?: string;
+}
+
+/** Zrzut w kroku dnia prowadzi do wiersza funkcji, który opisuje ten ekran, a podpis pod zrzutem nazywa ten wiersz:
+    do wiersza na tej samej stronie, gdy strona go ma (`rows`), a do „Funkcji” strony głównej tylko wtedy, gdy nie ma.
+    Domyślnie wiersze strony głównej. */
+export const featureLink = (screen: DayShot | null, rows: readonly FeatureRow[] = FEATURES.items) => {
+  const feature = featureFor(screen);
+  if (!feature) return {};
+  const local = rows.find((row) => (row.retells ?? row.id) === feature.id);
+  return {
+    href: local ? `#${local.id}` : `/#${feature.id}`,
+    label: `${FEATURES.linkLabel}: ${feature.title}`,
+  };
 };
 
 // ── Reguły, których pilnuje aplikacja ────────────────────────────────────────

@@ -1438,6 +1438,14 @@ main.d .dl .dl__shot.pshot--whole {
     margin-inline-start: calc(-16 / 357 * 100cqw);
   }
 }
+/* Na telefonie podpis też stoi tuż pod widoczną kartą (ok. 14 px), a nie w połowie drogi do dachu — jak na stronie
+   głównej (runda 46). */
+@media (width < 640px) {
+  main.d .dl .dl__shot.pshot--whole + .pshot__to {
+    --card: min(100%, 24.375rem);
+    margin: calc(0.5rem - var(--card) * 16 / 357) 0 calc(0.5rem + var(--card) * 16 / 357);
+  }
+}
 /* Od 900 px karta godziny stoi przy prawej krawędzi treści, nad dachem obrazu, z wyraźnym odstępem (ok. 50–59 px
    do grzbietu) — jak na stronie głównej, tam też uzasadnienie (spad obrazu do krawędzi ekranu ustawia
    `_DayLine.astro`). */
@@ -1489,7 +1497,8 @@ main.d .dl .dl__shot.pshot--whole {
      pusty papier pod cieniem (36 z 576 px). Jak na stronie głównej (runda 45). Poniżej 900 px zostaje bliski kadr. */
   main.d .dl .dl__art--close {
     aspect-ratio: 1280 / 540;
-    overflow: hidden;
+    min-height: 0;
+    overflow: clip;
   }
 }
 /* Fokus na nocnym momencie linii dnia: terakota na nocnej zieleni, jak w nocnych krokach strony głównej — zieleń

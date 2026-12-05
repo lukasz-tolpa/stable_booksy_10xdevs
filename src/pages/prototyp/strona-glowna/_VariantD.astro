@@ -58,7 +58,7 @@ import {
   PRICING,
   SECTIONS,
   START,
-  featureFor,
+  featureLink,
   isCard,
   type Audience,
   type Moment,
@@ -144,12 +144,6 @@ interface Step {
   /** Ilustracja tej godziny (`ART.*.moment`): stoi w kroku pod jego ekranem. */
   art: (typeof ART)["stable" | "rider"] | null;
 }
-
-/** Zrzut w kroku prowadzi do wiersza „Funkcje”, który opisuje ten ekran; podpis pod zrzutem nazywa ten wiersz. */
-const featureLink = (screen: DayShot | null) => {
-  const feature = featureFor(screen);
-  return feature ? { href: `#${feature.id}`, label: `Funkcja: ${feature.title}` } : {};
-};
 
 const CLOCK_TIME = /(\d{1,2}):(\d{2})/;
 const moments: readonly Moment[] = HOW.moments;
@@ -563,6 +557,7 @@ const year = new Date().getFullYear();
                         <Art
                           art={step.art}
                           close={step.art === ART.rider}
+                          under={step.art === ART.rider ? ART.stable : undefined}
                           sizes="(width >= 900px) 58vw, 100vw"
                           class:list={["step__art", step.art === ART.rider && "step__art--close"]}
                         />
@@ -2778,6 +2773,15 @@ const year = new Date().getFullYear();
       margin-inline-start: calc(-16 / 357 * 100cqw);
     }
   }
+  /* Na telefonie podpis też stoi tuż pod widoczną kartą (ok. 14 px), a nie w połowie drogi do dachu: margines
+     aplikacji pod kartą (16 z 357 px szerokości karty, karta ma szerokość figury) przechodzi pod podpis, więc obraz
+     stoi tam, gdzie stał (runda 46). */
+  @media (width < 640px) {
+    .step :global(.step__shot.pshot--whole + .pshot__to) {
+      --card: min(100%, 24.375rem);
+      margin: calc(0.5rem - var(--card) * 16 / 357) 0 calc(0.5rem + var(--card) * 16 / 357);
+    }
+  }
   /* Od 900 px karta godziny (zrzut w całości) stoi przy prawej krawędzi treści, nad dachem obrazu: ekran nad
      podwórzem — o 10:15 karta „Nadchodzące” stoi nad telefonem Anny, o 8:00 nad stajennym z Bellą — a szczyt, który
      niesie światło godziny, zostaje wolny. Między kartą a dachem jest wyraźny odstęp: grzbiet dachu pod lewą
@@ -2838,9 +2842,38 @@ const year = new Date().getFullYear();
        czasu (runda 45). Pod cieniem na ziemi rysunek 10:15 ma 54 z 576 px pustego papieru (8:00: 15): pudełko ucina
        36 z nich, więc dół obrazu stoi jak o 8:00, a krok jest o ok. 23 px niższy niż 8:00. Poniżej 900 px zostaje
        bliski kadr z pliku telefonu (szczyt i dwa boksy, ok. 1,5×) — tam to prawdziwa zmiana planu. */
+    /* `clip`, nie `hidden`: `hidden` robi z pudełka kontener przewijania, a oś `view()` obrazu liczyłaby się wtedy
+       względem pudełka, nie strony. */
     .step :global(.step__art--close) {
       aspect-ratio: 1280 / 540;
-      overflow: hidden;
+      /* Przy `clip` minimalna wysokość z `aspect-ratio` rosłaby do wysokości obrazu. */
+      min-height: 0;
+      overflow: clip;
+    }
+    /* Gdy obraz 10:15 wjeżdża na ekran, pod nim leży 8:00 w tym samym kadrze i skali, a 10:15 wyłania się z niego
+       (tylko krycie, ok. 340 px przewijania, do chwili, gdy cały obraz stoi na ekranie): stajenny z cieniem znika,
+       pojawiają się Anna i osiodłana Bella, szczyt blednie. Upływ czasu widać w samym miejscu, nie tylko w cyfrach —
+       8:00 i 10:15 stały ekran od siebie i trzeba było porównywać światło z pamięci (runda 46). Plik 8:00 jest już
+       w pamięci przeglądarki z kroku wyżej. Bez osi przewijania w CSS albo przy ograniczonym ruchu — sam obraz 10:15. */
+    @supports (animation-timeline: view()) {
+      @media (prefers-reduced-motion: no-preference) {
+        .step :global(.step__art--close) {
+          background: var(--under) top / 100% auto no-repeat;
+        }
+        .step :global(.step__art--close img) {
+          animation: step-dawn linear both;
+          animation-timeline: view();
+          animation-range: entry 0% entry 100%;
+        }
+      }
+    }
+  }
+  @keyframes step-dawn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
     }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */

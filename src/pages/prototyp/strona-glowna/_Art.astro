@@ -10,10 +10,13 @@ interface Props {
   /** Bliski kadr (o 10:15 kamera podjeżdża do Anny i Belli): plik telefonu (szczyt i dwa pierwsze boksy) aż do 900 px,
       a nie tylko do 640 px; od 900 px szeroki plik, który strona powiększa w swoim pudełku. */
   close?: boolean;
+  /** Poprzednia godzina w tym samym kadrze (szeroki plik): leży pod obrazem jako tło pudełka — strona może pokazać,
+      jak jedna godzina przechodzi w drugą. */
+  under?: Art;
   class?: string;
 }
 
-const { art, sizes, close = false, class: className } = Astro.props;
+const { art, sizes, close = false, under, class: className } = Astro.props;
 const path = (file: ArtFile, width: number, ext: string) => `/prototyp/ilustracje/${file.name}-${String(width)}.${ext}`;
 const set = (file: ArtFile, ext: string) =>
   file.widths.map((width) => `${path(file, width, ext)} ${String(width)}w`).join(", ");
@@ -21,9 +24,13 @@ const phone = art.phone;
 const phoneMedia = close ? "(width < 900px)" : "(width < 640px)";
 const main: ArtFile = art;
 const largest = main.widths[main.widths.length - 1] ?? main.width;
+const underLargest = under ? (under.widths[under.widths.length - 1] ?? under.width) : 0;
+const underImage = under
+  ? `--under:image-set(url(${path(under, underLargest, "avif")}) type("image/avif"), url(${path(under, underLargest, "webp")}) type("image/webp"))`
+  : undefined;
 ---
 
-<picture class:list={[className]}>
+<picture class:list={[className]} style={underImage}>
   {
     phone && (
       <>
