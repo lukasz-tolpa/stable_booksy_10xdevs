@@ -1,0 +1,22 @@
+---
+// Przestrzeń jeźdźca: stan zapisu jeźdźca tak, jak każe `stateView` — pigułka („Czeka na
+// przyjęcie”, „Wygasł…”) albo zdanie z powodem odrzucenia. Aktywny i odwołany nie mają tu nic (odwołany ma swoją
+// pigułkę w historii).
+import type { RiderBookingRow } from "@/lib/bookings/rider-list";
+
+interface Props {
+  row: RiderBookingRow;
+}
+
+const { row } = Astro.props;
+const view = row.stateView;
+---
+
+{
+  view &&
+    (view.as === "text" ? (
+      <p class="rider-reject">{view.label}</p>
+    ) : (
+      <span class:list={["rider-pill", view.variant === "warn" && "rider-pill--warn"]}>{view.label}</span>
+    ))
+}

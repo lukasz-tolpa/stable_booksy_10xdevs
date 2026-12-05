@@ -1,0 +1,239 @@
+---
+// „Powiadomienia” jeźdźca (`/powiadomienia`, #129) w ramie przestrzeni jeźdźca: nagłówek jak w innych sekcjach, potem karty jak na „Moich zapisach”. Nowe (nowsze od poprzedniego wejścia) stoją
+// osobno na górze na białej karcie, przeczytane niżej na szarej — tak jak nadchodzące i historia zapisów. Ikona
+// w kółku mówi rodzaj od razu: przyjęty, odrzucony, odwołany przez ośrodek, wygasły. Cała karta prowadzi do zapisu.
+import { Bell, CalendarX2, ChevronRight, CircleCheck, CircleX, Hourglass, type LucideIcon } from "lucide-react";
+import { formatClockHour, formatDateTime, formatLongDate } from "@/lib/format";
+import type { NotificationItem, NotificationKind } from "@/lib/notifications/notifications";
+import { addDays, formatIsoDate, todayIso } from "@/lib/schedule/dates";
+import RiderEmpty from "./RiderEmpty.astro";
+
+interface Props {
+  /** Lista wczytana, zanim strona oznaczyła ją jako przeczytaną — `unread` mówi, co było nowe przy tym wejściu. */
+  items: NotificationItem[];
+  loadFailed: boolean;
+  /** Dopowiedzenie pustej listy — `emptyNotificationsHint`. */
+  emptyHint: string | null;
+}
+
+const { items, loadFailed, emptyHint } = Astro.props;
+
+const KIND: Record<NotificationKind, { icon: LucideIcon; tone: "ok" | "bad" | "off" | "info" }> = {
+  booking_accepted: { icon: CircleCheck, tone: "ok" },
+  booking_rejected: { icon: CircleX, tone: "bad" },
+  booking_cancelled_by_stable: { icon: CalendarX2, tone: "bad" },
+  booking_expired: { icon: Hourglass, tone: "off" },
+  booking_pending: { icon: Bell, tone: "info" },
+  booking_cancelled_by_rider: { icon: CalendarX2, tone: "info" },
+};
+
+const today = todayIso();
+const yesterday = addDays(today, -1);
+
+/** Kiedy przyszło: „dziś, 12:10”, „wczoraj, 17:42” albo „24.11.2026, 12:43”. */
+function cameAt(at: Date): string {
+  const stamp = formatDateTime(at);
+  const day = formatIsoDate(at);
+  const clock = stamp.slice(stamp.indexOf(", ") + 2);
+  if (day === today) return `dziś, ${clock}`;
+  if (day === yesterday) return `wczoraj, ${clock}`;
+  return stamp;
+}
+
+const fresh = items.filter((item) => item.unread);
+const seen = items.filter((item) => !item.unread);
+const groups: { title: string | null; items: NotificationItem[]; fresh: boolean }[] =
+  fresh.length === 0
+    ? [{ title: null, items: seen, fresh: false }]
+    : [
+        { title: "Nowe", items: fresh, fresh: true },
+        { title: "Wcześniej", items: seen, fresh: false },
+      ];
+---
+
+<header class="rider-head">
+  <p class="label rider-head__label">Konto</p>
+  <div class="rider-head__row">
+    <h1 class="rider-head__title">Powiadomienia</h1>
+    {fresh.length > 0 && <span class="rider-pill rider-pill--count">{fresh.length} nowe</span>}
+  </div>
+  <p class="rider-head__lead">Najnowsze na górze. Każde prowadzi do zapisu, którego dotyczy.</p>
+</header>
+
+<div class="rider-stack list">
+  {
+    loadFailed ? (
+      <RiderEmpty fail title="Nie udało się wczytać powiadomień." text={["Odśwież stronę za chwilę."]} />
+    ) : items.length === 0 ? (
+      <RiderEmpty title="Nie masz jeszcze powiadomień." text={emptyHint ? [emptyHint] : []} icon={Bell} />
+    ) : (
+      groups
+        .filter((group) => group.items.length > 0)
+        .map((group) => (
+          <section class="group" aria-label={group.title ?? "Powiadomienia"}>
+            {group.title && (
+              <h2 class="group__title">
+                {group.title}
+                <span class="rider-seg__n">({group.items.length})</span>
+              </h2>
+            )}
+            <ul class="cards">
+              {group.items.map((item) => {
+                const kind = KIND[item.kind];
+                const Icon = kind.icon;
+                return (
+                  <li>
+                    <a href={item.href} class:list={["nt rider-card", !group.fresh && "nt--seen"]}>
+                      <span class:list={["nt__icon", `nt__icon--${kind.tone}`]}>
+                        <Icon size={20} aria-hidden="true" />
+                      </span>
+                      <span class="nt__body">
+                        <span class="nt__top">
+                          <span class="nt__title">{item.title}</span>
+                          <time class="nt__at" datetime={item.at.toISOString()}>
+                            {cameAt(item.at)}
+                          </time>
+                        </span>
+                        <span class="nt__stable">{item.subject}</span>
+                        <span class="nt__slot">
+                          {formatLongDate(item.day)}, <span class="nt__hour">{formatClockHour(item.hour)}</span>
+                          {item.instructorName && <> · {item.instructorName}</>}
+                        </span>
+                        {item.reason && <span class="rider-reject nt__reason">Powód: {item.reason}</span>}
+                      </span>
+                      <ChevronRight size={18} aria-hidden="true" className="nt__go" />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
+    )
+  }
+</div>
+
+<style>
+  .list {
+    max-width: 48rem;
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
+  .group {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .group + .group {
+    margin-top: 0.75rem;
+  }
+  .group__title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .cards {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* ── Karta powiadomienia ─────────────────────────────────────────────── */
+  .nt {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.875rem;
+    color: inherit;
+    text-decoration: none;
+    transition:
+      border-color var(--dur-fast),
+      background-color var(--dur-fast);
+  }
+  .nt:hover {
+    border-color: var(--primary);
+  }
+  .nt:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .nt--seen {
+    background: var(--surface-2);
+    box-shadow: none;
+  }
+  .nt__icon {
+    display: inline-grid;
+    align-self: start;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+  }
+  .nt__icon--ok {
+    background: var(--success-soft);
+    color: var(--success-ink);
+  }
+  .nt__icon--bad {
+    background: var(--danger-soft);
+    color: var(--danger-ink);
+  }
+  .nt__icon--off {
+    background: var(--surface-3);
+    color: var(--muted);
+  }
+  .nt__icon--info {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .nt__body {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+  .nt__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.125rem 0.75rem;
+  }
+  .nt__title {
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+  }
+  .nt__at {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .nt__stable {
+    font-weight: 700;
+  }
+  .nt__slot {
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .nt__hour {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+  }
+  .nt__reason {
+    margin-top: 0.25rem;
+  }
+  .nt :global(.nt__go) {
+    color: var(--faint);
+  }
+  .nt:hover :global(.nt__go) {
+    color: var(--primary);
+  }
+</style>

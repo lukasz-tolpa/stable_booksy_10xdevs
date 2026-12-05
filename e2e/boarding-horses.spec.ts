@@ -154,7 +154,7 @@ test("jeździec bez konia pensjonatowego nie ma „Moich koni” w nawigacji", a
   const page = await context.newPage();
   try {
     await page.goto("/jezdziec");
-    await expect(page.getByRole("heading", { level: 1, name: "Ośrodki" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Ośrodki", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Moje zapisy", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Moje konie", exact: true })).toHaveCount(0);
   } finally {

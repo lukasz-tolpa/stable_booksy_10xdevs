@@ -1,26 +1,27 @@
 ---
-import Layout from "@/layouts/Layout.astro";
-import Topbar from "@/components/Topbar.astro";
-import Banner from "@/components/Banner.astro";
+import { Fence } from "lucide-react";
 import BoardingHorse from "@/components/boarding/BoardingHorse.astro";
-import Card from "@/components/ui/Card.astro";
-import EmptyState from "@/components/ui/EmptyState.astro";
-import FailureState from "@/components/ui/FailureState.astro";
+import RiderEmpty from "@/components/rider/RiderEmpty.astro";
+import RiderLayout from "@/components/rider/RiderLayout.astro";
+import RiderNote from "@/components/rider/RiderNote.astro";
 import { listBoardingHorses } from "@/lib/boarding/queries";
 import { SUCCESS_PARAM } from "@/lib/boarding/redirect";
 import { BOARDING_PAGE_TEXTS } from "@/lib/boarding/texts";
 import { boardingNotice, composeMyBoardingHorses, type MyBoardingHorseView } from "@/lib/boarding/view";
+import { formatCount, type PluralForms } from "@/lib/format";
+import { logError } from "@/lib/log";
 import { todayIso } from "@/lib/schedule/dates";
 import { createClient } from "@/lib/supabase";
-import { logError } from "@/lib/log";
 
 // „Moje konie” pensjonariusza (#114): jego konie pensjonatowe, ich pobyty, kto ostatnio wpisał dzień
 // wyjazdu, i zakończenie pobytu. Dane konia prowadzi ośrodek — tu nie ma ich edycji. Dostęp pilnuje
-// middleware (przestrzeń jeźdźca); wiersze właściciela konia i pobytów zawęża RLS do konta.
+// middleware (przestrzeń jeźdźca); wiersze właściciela konia i pobytów zawęża RLS do konta. Każdy koń
+// w karcie na papierze, w środku wspólny `BoardingHorse` (pobyty, opłata, zakończenie pobytu).
 const { profile } = Astro.locals;
 const error = Astro.url.searchParams.get("error");
 const notice = error ? null : boardingNotice(Astro.url.searchParams.get(SUCCESS_PARAM));
 const texts = BOARDING_PAGE_TEXTS.rider;
+const HORSE_FORMS: PluralForms = { one: "koń", few: "konie", many: "koni" };
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 
@@ -37,71 +38,67 @@ if (supabase && profile) {
 }
 ---
 
-<Layout title={texts.title}>
-  <Topbar />
-  <main class="container-narrow page">
-    <h1>{texts.title}</h1>
-    <p class="page-lead">{texts.lead}</p>
-
-    {
-      error && (
-        <div class="notice">
-          <Banner variant="error">{error}</Banner>
-        </div>
-      )
-    }
-    {
-      notice && (
-        <div class="notice">
-          <Banner variant="success">{notice}</Banner>
-        </div>
-      )
-    }
-
-    <div class="horses">
+<RiderLayout title={texts.title}>
+  <header class="rider-head">
+    <p class="label rider-head__label">Pensjonat</p>
+    <div class="rider-head__row">
+      <h1 class="rider-head__title">{texts.title}</h1>
       {
-        loadFailed ? (
-          <FailureState>
-            <p>{texts.failure}</p>
-            <p>{BOARDING_PAGE_TEXTS.retry}</p>
-          </FailureState>
-        ) : horses.length === 0 ? (
-          <Card>
-            <EmptyState>
-              <p>{texts.empty}</p>
-            </EmptyState>
-          </Card>
-        ) : (
-          horses.map((horse) => (
-            <Card padding={18}>
-              <BoardingHorse horse={horse} side="rider" stableName={horse.stableName} />
-            </Card>
-          ))
+        !loadFailed && horses.length > 0 && (
+          <span class="rider-pill rider-pill--count">{formatCount(horses.length, HORSE_FORMS)}</span>
         )
       }
     </div>
-  </main>
-</Layout>
+    <p class="rider-head__lead">{texts.lead}</p>
+  </header>
+
+  <div class="rider-stack horses">
+    {error && <RiderNote kind="error">{error}</RiderNote>}
+    {notice && <RiderNote kind="ok">{notice}</RiderNote>}
+
+    {
+      loadFailed ? (
+        <RiderEmpty fail title={texts.failure} text={[BOARDING_PAGE_TEXTS.retry]} />
+      ) : horses.length === 0 ? (
+        <RiderEmpty title={texts.empty} icon={Fence} />
+      ) : (
+        <ul class="horses__list">
+          {horses.map((horse) => (
+            <li class="rider-card horse">
+              <BoardingHorse horse={horse} side="rider" stableName={horse.stableName} />
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</RiderLayout>
 
 <style>
-  .page {
-    padding-block: 24px 56px;
-  }
-  h1 {
-    font-size: 32px;
-  }
-  .page-lead {
-    margin: 10px 0 0 0;
-    font-size: 15.5px;
-    color: var(--muted);
-    max-width: 62ch;
-  }
-  .notice {
-    margin-top: 18px;
-  }
   .horses {
-    margin-top: 24px;
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
+  .horses__list {
     display: grid;
-    gap: 12px;
+    gap: clamp(0.75rem, 0.5rem + 1vw, 1.25rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (width >= 1100px) {
+    .horses__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+  .horse {
+    padding: clamp(1.125rem, 0.9rem + 1vw, 1.75rem);
+  }
+  /* Imię konia krojem tytułów strony głównej — reszta karty zostaje jak we wspólnym komponencie. */
+  .horse :global(h3) {
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    letter-spacing: -0.03em;
   }
 </style>

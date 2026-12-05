@@ -1,10 +1,8 @@
 ---
-import Layout from "@/layouts/Layout.astro";
-import Topbar from "@/components/Topbar.astro";
+import { Fence } from "lucide-react";
 import PlaceOccupancyGrid from "@/components/place-occupancy/PlaceOccupancyGrid.astro";
-import Card from "@/components/ui/Card.astro";
-import EmptyState from "@/components/ui/EmptyState.astro";
-import FailureState from "@/components/ui/FailureState.astro";
+import RiderEmpty from "@/components/rider/RiderEmpty.astro";
+import RiderLayout from "@/components/rider/RiderLayout.astro";
 import { loadPlaceOccupancy, type PlaceOccupancyState } from "@/lib/place-occupancy/load";
 import { boarderOccupancyStables } from "@/lib/place-occupancy/occupancy";
 import { listBoardingHorses } from "@/lib/boarding/queries";
@@ -17,7 +15,8 @@ import { logError } from "@/lib/log";
 
 // Zajętość placów pensjonariusza (#116): tylko ośrodki, w których jego koń stoi dziś; dzień dowolny (także
 // miniony), ale dostęp do dnia rozstrzyga baza (`get_place_occupancy`, SB054 poza pobytem). Dostęp do
-// przestrzeni jeźdźca pilnuje middleware; jeździec rekreacyjny dostaje tu tylko stan pusty.
+// przestrzeni jeźdźca pilnuje middleware; jeździec rekreacyjny dostaje tu tylko stan pusty. Ośrodki jako przełącznik
+// segmentowy, pod nim wspólna siatka `PlaceOccupancyGrid` (dni, wybór dnia, godzina × plac) w jednej karcie.
 const { profile } = Astro.locals;
 const texts = PLACE_OCCUPANCY_TEXTS;
 const today = todayIso();
@@ -49,112 +48,58 @@ if (supabase && profile) {
 const current = stable;
 ---
 
-<Layout title={texts.title}>
-  <Topbar />
-  <main class="container-narrow page">
-    <h1>{texts.title}</h1>
-    <p class="page-lead">{texts.riderLead}</p>
+<RiderLayout title={texts.title}>
+  <header class="rider-head">
+    <p class="label rider-head__label">Pensjonat</p>
+    <h1 class="rider-head__title">{texts.title}</h1>
+    <p class="rider-head__lead">{texts.riderLead}</p>
+  </header>
 
+  <div class="rider-stack occ">
     {
       loadFailed ? (
-        <div class="block">
-          <FailureState>
-            <p>{texts.failure}</p>
-            <p>{texts.retry}</p>
-          </FailureState>
-        </div>
+        <RiderEmpty fail title={texts.failure} text={[texts.retry]} />
       ) : current === null || state === null ? (
-        <div class="block">
-          <Card>
-            <EmptyState>
-              {texts.noStables.map((line) => (
-                <p>{line}</p>
-              ))}
-            </EmptyState>
-          </Card>
-        </div>
+        <RiderEmpty title={texts.noStables[0]} text={texts.noStables.slice(1)} icon={Fence} />
       ) : (
         <>
-          {stables.length > 1 ? (
-            <nav class="stables" aria-label={texts.stables}>
-              <ul>
-                {stables.map((entry) => (
-                  <li>
-                    <a
-                      href={placeOccupancyHref(RIDER_PLACE_OCCUPANCY_ROUTE, day, entry.id)}
-                      aria-current={entry.id === current.id ? "page" : undefined}
-                    >
-                      {entry.name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ) : (
-            <p class="stable">{current.name}</p>
-          )}
-          <PlaceOccupancyGrid
-            state={state}
-            day={day}
-            dayHref={(target: string) => placeOccupancyHref(RIDER_PLACE_OCCUPANCY_ROUTE, target, current.id)}
-            stableId={current.id}
-          />
+          <nav class="rider-seg occ__stables" aria-label={texts.stables}>
+            {stables.map((entry) => (
+              <a
+                href={placeOccupancyHref(RIDER_PLACE_OCCUPANCY_ROUTE, day, entry.id)}
+                class="rider-seg__item"
+                aria-current={entry.id === current.id ? "page" : undefined}
+              >
+                {entry.name}
+              </a>
+            ))}
+          </nav>
+          <div class="rider-card occ__grid">
+            <PlaceOccupancyGrid
+              state={state}
+              day={day}
+              dayHref={(target: string) => placeOccupancyHref(RIDER_PLACE_OCCUPANCY_ROUTE, target, current.id)}
+              stableId={current.id}
+            />
+          </div>
         </>
       )
     }
-  </main>
-</Layout>
+  </div>
+</RiderLayout>
 
 <style>
-  .page {
-    padding-block: 24px 56px;
+  .occ {
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
   }
-  h1 {
-    font-size: 32px;
+  .occ__stables {
+    justify-self: start;
   }
-  .page-lead {
-    margin: 10px 0 0;
-    font-size: 15.5px;
-    color: var(--muted);
-    max-width: 62ch;
-  }
-  .block {
-    margin-top: 24px;
-  }
-  .stable {
-    margin: 16px 0 0;
-    font-weight: 600;
-  }
-  .stables ul {
-    list-style: none;
-    margin: 16px 0 0;
+  /* Siatka stoi w jednej karcie — wewnętrzne karty wspólnego komponentu tracą ramę i cień. */
+  .occ__grid :global(.card) {
     padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .stables a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 16px;
-    border-radius: 999px;
-    border: 1px solid var(--border-2);
-    background: var(--surface);
-    font-size: 14.5px;
-    font-weight: 600;
-    color: var(--fg);
-  }
-  .stables a:hover {
-    background: var(--primary-soft);
-  }
-  .stables a[aria-current="page"] {
-    background: var(--primary-soft);
-    border-color: var(--primary);
-    color: var(--primary-strong);
-  }
-  .stables a:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
+    border: 0;
+    box-shadow: none;
+    background: none;
   }
 </style>

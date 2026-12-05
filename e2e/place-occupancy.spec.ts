@@ -142,7 +142,7 @@ test.describe("jeździec rekreacyjny", () => {
 
   test("jeździec rekreacyjny nie ma zajętości placów w nawigacji ani na stronie", async ({ page }) => {
     await page.goto("/jezdziec");
-    await expect(page.getByRole("heading", { level: 1, name: "Ośrodki" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Ośrodki", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: TITLE, exact: true })).toHaveCount(0);
 
     await page.goto("/jezdziec/zajetosc-placow");
