@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase";
 // Dostęp pilnuje middleware (mapa tras w @/lib/auth/roles). Strona pokazuje
 // wyłącznie zapisy zalogowanego jeźdźca - filtr po rider_id jest jawny
 // w getRiderBookings, nie zostawiony RLS. Przełącznik „Nadchodzące (n) | Historia (n)” działa bez JavaScriptu
-// (dwa pola radio przed listami), każdy zapis to karta z kafelkiem daty. „Odwołaj” (POST `/api/bookings/cancel`)
+// (dwa pola radio w grupie „Pokaż zapisy” nad listami), każdy zapis to karta z kafelkiem daty. „Odwołaj” (POST `/api/bookings/cancel`)
 // tylko przy `cancellable`; w historii pigułka „odwołany” i kto odwołał. Historia rośnie z każdą jazdą: ostatnie
 // dziesięć na wierzchu, starsze pod „Pokaż starsze zapisy” (lista idzie od najnowszych, więc świeże odwołanie jest
 // zawsze na wierzchu).
@@ -68,13 +68,13 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
         <RiderEmpty fail title="Nie udało się wczytać zapisów." text={["Odśwież stronę za chwilę."]} />
       ) : (
         <div class="tabs">
-          <input type="radio" name="rider-zapisy" id="rider-up" class="tabs__radio" checked />
-          <input type="radio" name="rider-zapisy" id="rider-hist" class="tabs__radio" />
-          <div class="rider-seg tabs__seg" role="presentation">
-            <label for="rider-up" class="rider-seg__item tabs__up">
+          <div class="rider-seg tabs__seg" role="radiogroup" aria-label="Pokaż zapisy">
+            <input type="radio" name="rider-zapisy" id="rider-up" class="tabs__radio" checked />
+            <label for="rider-up" class="rider-seg__item">
               Nadchodzące <span class="rider-seg__n">({upcoming.length})</span>
             </label>
-            <label for="rider-hist" class="rider-seg__item tabs__hist">
+            <input type="radio" name="rider-zapisy" id="rider-hist" class="tabs__radio" />
+            <label for="rider-hist" class="rider-seg__item">
               Historia <span class="rider-seg__n">({history.length})</span>
             </label>
           </div>
@@ -194,7 +194,8 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
     margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
   }
 
-  /* ── Przełącznik bez JavaScriptu: pola radio sterują listami obok ───── */
+  /* ── Przełącznik bez JavaScriptu: pola radio sterują listami obok. Pola stoją w grupie o nazwie „Pokaż zapisy”
+     (czytnik ekranu), więc listy poniżej chowa `:has()` na wspólnym rodzicu, nie selektor rodzeństwa. ───── */
   .tabs {
     display: grid;
     gap: 1rem;
@@ -209,19 +210,17 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
   .tabs__seg {
     justify-self: start;
   }
-  #rider-up:checked ~ .tabs__seg .tabs__up,
-  #rider-hist:checked ~ .tabs__seg .tabs__hist {
+  .tabs__radio:checked + .rider-seg__item {
     background: var(--surface);
     color: var(--fg);
     box-shadow: var(--shadow-sm);
   }
-  #rider-up:focus-visible ~ .tabs__seg .tabs__up,
-  #rider-hist:focus-visible ~ .tabs__seg .tabs__hist {
+  .tabs__radio:focus-visible + .rider-seg__item {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
-  #rider-up:checked ~ .panel--hist,
-  #rider-hist:checked ~ .panel--up {
+  .tabs:has(#rider-up:checked) .panel--hist,
+  .tabs:has(#rider-hist:checked) .panel--up {
     display: none;
   }
   .panel {
