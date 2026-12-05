@@ -1,0 +1,247 @@
+---
+// PROTOTYP — do wyrzucenia. Pływający pasek prototypu: wariant (‹ › i strzałki ←/→), osoba, „Zaloguj” (pokazuje,
+// dokąd wariant prowadzi po zalogowaniu) i panel „?” z odpowiedziami wariantu na pięć pytań z notatki.
+// Ciemna pigułka, żeby nie udawała części ocenianej ramy.
+import { QUESTIONS, VARIANTS, type Variant } from "./_data";
+
+interface Props {
+  variant: Variant;
+  /** Adres tego samego ekranu w innym wariancie. */
+  hrefFor: (variant: string) => string;
+  /** Adresy wyboru osoby — wartość `<option>` to gotowy adres. */
+  people: { label: string; href: string; current: boolean }[];
+  /** Adres bez ekranu: strona sama wybiera, dokąd prowadzi po zalogowaniu. */
+  login: string;
+  /** Strona właśnie przekierowała „po zalogowaniu”. */
+  landed: boolean;
+}
+
+const { variant, hrefFor, people, login, landed } = Astro.props;
+const index = Math.max(
+  0,
+  VARIANTS.findIndex((entry) => entry.key === variant.key),
+);
+const at = (step: number): string => VARIANTS[(index + step + VARIANTS.length) % VARIANTS.length]?.key ?? variant.key;
+---
+
+<div class="pp" data-pp-root>
+  <div class="pp-panel" id="pp-answers" data-pp-panel hidden>
+    <p class="pp-panel__title">Wariant {variant.key}: {variant.name}</p>
+    <ol class="pp-panel__list">
+      {
+        QUESTIONS.map((question, i) => (
+          <li>
+            <b>{question}</b>
+            <span>{variant.answers[i]}</span>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+  <div class="pp-bar" role="group" aria-label="Prototyp: przestrzenie konta">
+    <a href={hrefFor(at(-1))} data-pp="prev" aria-label="Poprzedni wariant (strzałka w lewo)">‹</a>
+    <span class="pp-label">
+      <b>{variant.key}</b>
+      <span class="pp-name">{variant.name}</span>
+      <span class="pp-count">{index + 1}/{VARIANTS.length}</span>
+    </span>
+    <a href={hrefFor(at(1))} data-pp="next" aria-label="Następny wariant (strzałka w prawo)">›</a>
+    <label class="pp-who">
+      <span class="sr">Osoba</span>
+      <select data-pp="who">
+        {
+          people.map((person) => (
+            <option value={person.href} selected={person.current}>
+              {person.label}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+    <a
+      href={login}
+      class:list={["pp-text", landed && "pp-text--landed"]}
+      title="Pokaż, dokąd ten wariant prowadzi po zalogowaniu">Zaloguj</a
+    >
+    {landed && <span class="pp-landed">po zalogowaniu</span>}
+    <button type="button" data-pp="help" aria-expanded="false" aria-controls="pp-answers">?</button>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-pp-root]");
+    if (!root) return;
+
+    // ← i → przełączają wariant; nie przechwytujemy ich w polach formularzy.
+    document.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      )
+        return;
+      const key = event.key === "ArrowLeft" ? "prev" : event.key === "ArrowRight" ? "next" : null;
+      const link = key && root.querySelector(`[data-pp="${key}"]`);
+      if (link) link.click();
+    });
+
+    root.querySelector('[data-pp="who"]')?.addEventListener("change", (event) => {
+      window.location.href = event.target.value;
+    });
+
+    const panel = root.querySelector("[data-pp-panel]");
+    const toggle = root.querySelector('[data-pp="help"]');
+    toggle?.addEventListener("click", () => {
+      const open = panel.hasAttribute("hidden");
+      panel.toggleAttribute("hidden", !open);
+      toggle.setAttribute("aria-expanded", String(open));
+    });
+  })();
+</script>
+
+<style is:global>
+  .pp {
+    position: fixed;
+    left: 50%;
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 1000;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  @media (width >= 1000px) {
+    .pp {
+      bottom: 16px;
+    }
+  }
+  .pp-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 5px 6px;
+    border-radius: 999px;
+    background: var(--fg);
+    color: var(--surface);
+    box-shadow: var(--shadow-md);
+    white-space: nowrap;
+  }
+  .pp-bar a,
+  .pp-bar button {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 17px;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .pp-bar .pp-text {
+    font-size: 12px;
+    border: 1px solid var(--muted);
+  }
+  .pp-bar button {
+    font-size: 13px;
+    border: 1px solid var(--muted);
+  }
+  .pp-bar a:hover,
+  .pp-bar button:hover,
+  .pp-bar button[aria-expanded="true"] {
+    background: var(--muted);
+  }
+  .pp-bar a:focus-visible,
+  .pp-bar button:focus-visible,
+  .pp-who select:focus-visible {
+    outline: 2px solid var(--accent-on-dark);
+    outline-offset: 2px;
+  }
+  .pp-label {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    padding-inline: 4px;
+  }
+  .pp-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pp-count {
+    color: var(--border-2);
+  }
+  .pp-who select {
+    max-width: 15rem;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--muted);
+    border-radius: 999px;
+    background: var(--fg);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+  }
+  .pp-landed {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-on-dark);
+    color: var(--fg);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .pp-bar .pp-text--landed {
+    border-color: var(--accent-on-dark);
+  }
+  @media (width < 760px) {
+    .pp-name,
+    .pp-count,
+    .pp-landed {
+      display: none;
+    }
+    .pp-who select {
+      max-width: 8.5rem;
+    }
+  }
+  .pp-panel {
+    width: min(640px, calc(100vw - 16px));
+    max-height: min(60vh, 560px);
+    overflow: auto;
+    padding: 14px 16px;
+    border-radius: var(--r-lg);
+    background: var(--fg);
+    color: var(--surface);
+    box-shadow: var(--shadow-md);
+    font-size: 12.5px;
+  }
+  .pp-panel__title {
+    margin: 0 0 10px;
+    font-weight: 700;
+  }
+  .pp-panel__list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+  .pp-panel__list li {
+    display: grid;
+    gap: 2px;
+  }
+  .pp-panel__list b {
+    color: var(--accent-on-dark);
+  }
+</style>

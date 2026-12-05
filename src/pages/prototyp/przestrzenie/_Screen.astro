@@ -1,0 +1,1124 @@
+---
+// PROTOTYP — do wyrzucenia. Treść ekranów wspólna dla wariantów: prototyp ocenia ramę (przełącznik, zakładki,
+// dzwonek, konto), nie same strony. Warianty różnią się tu tylko tym, o co pyta notatka: jak wygląda lista
+// powiadomień (`notes`) i gdzie stoi „Przestań uczyć w tym ośrodku” (`account`). Klocki z `rider.css` i tokeny
+// strony głównej; własne klasy mają przedrostek `ps-`.
+import {
+  ArrowRight,
+  Bell,
+  CalendarX2,
+  ChevronRight,
+  CircleCheck,
+  CircleX,
+  Hourglass,
+  Info,
+  LogOut,
+  MapPin,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  SPACE_LABEL,
+  tabsOf,
+  unreadIn,
+  type Go,
+  type Note,
+  type Persona,
+  type ScreenKey,
+  type SpaceKey,
+  type Tone,
+} from "./_data";
+
+interface Props {
+  persona: Persona;
+  screen: ScreenKey;
+  space: SpaceKey;
+  go: Go;
+  /**
+   * Lista powiadomień: `tagged` — jedna lista z plakietką przestrzeni i filtrem (A), `space` — tylko bieżąca
+   * przestrzeń (B), `grouped` — jedna lista w grupach przestrzeni (C).
+   */
+  notes: "tagged" | "space" | "grouped";
+  /** Filtr listy `tagged` z adresu (`?filtr=`). */
+  filter: SpaceKey | null;
+  /**
+   * Gdzie konto ma „Przestań uczyć”: `card` — karta „Uczysz” na stronie Konto (A), `pointer` — odsyłacz do „O ośrodku”
+   * w przestrzeni Uczę (B), `places` — „Twoje ośrodki” (C).
+   */
+  account: "card" | "pointer" | "places";
+  /** Dokąd wraca „Anuluj” z potwierdzenia. */
+  cancel: string;
+}
+
+const { persona, screen, space, go, notes, filter, account, cancel } = Astro.props;
+
+const CATALOGUE = [
+  {
+    name: "Stadnina Pod Dębem",
+    city: "Kraków",
+    text: "Kameralny ośrodek na obrzeżach miasta, jazdy rekreacyjne i nauka od podstaw.",
+  },
+  {
+    name: "Stajnia Nad Rzeką",
+    city: "Wieliczka",
+    text: "Ośrodek z krytą ujeżdżalnią, zajęcia także przy złej pogodzie.",
+  },
+];
+
+const TONE_ICON: Record<Tone, LucideIcon> = { ok: CircleCheck, bad: CircleX, off: Hourglass, info: Bell };
+
+const multi = persona.spaces.length > 1;
+const sub = persona.sub[space];
+const spaceTitle = sub ? `${SPACE_LABEL[space]} · ${sub}` : SPACE_LABEL[space];
+const teaching = persona.teaches;
+const next = persona.rides.at(0) ?? null;
+const later = persona.rides.slice(1);
+
+/** Dokąd prowadzi karta powiadomienia — do zapisu w przestrzeni, której dotyczy (także z drugiej przestrzeni). */
+function noteHref(note: Note): string {
+  if (note.space === "jezdze") return go("zapisy", "jezdze");
+  if (note.space === "osrodek") return go("o-przyjecia", "osrodek");
+  return note.title.startsWith("Nowy zapis") ? go("przyjecia", "ucze") : go("sloty", "ucze");
+}
+
+const others = persona.spaces.filter((key) => key !== space);
+const listed =
+  notes === "space"
+    ? persona.notes.filter((note) => note.space === space)
+    : filter
+      ? persona.notes.filter((note) => note.space === filter)
+      : persona.notes;
+const fresh = listed.filter((note) => note.unread);
+const seen = listed.filter((note) => !note.unread);
+const noteGroups =
+  notes === "grouped"
+    ? [space, ...others].map((key) => ({
+        title: persona.sub[key] ? `${SPACE_LABEL[key]} · ${persona.sub[key] ?? ""}` : SPACE_LABEL[key],
+        items: [
+          ...persona.notes.filter((n) => n.space === key && n.unread),
+          ...persona.notes.filter((n) => n.space === key && !n.unread),
+        ],
+        tag: false,
+      }))
+    : fresh.length === 0
+      ? [{ title: null, items: seen, tag: notes === "tagged" && multi }]
+      : [
+          { title: "Nowe", items: fresh, tag: notes === "tagged" && multi },
+          { title: "Wcześniej", items: seen, tag: notes === "tagged" && multi },
+        ];
+const placeholder = tabsOf(persona, space).find((tab) => tab.screen === screen);
+---
+
+{
+  screen === "start" && (
+    <>
+      <header class="rider-head">
+        <p class="label rider-head__label">Start</p>
+        <h1 class="rider-head__title">Cześć, {persona.first}.</h1>
+      </header>
+      {persona.formerNote && (
+        <p class="ps-info ps-gap">
+          <Info size={18} aria-hidden="true" />
+          <span>{persona.formerNote}</span>
+        </p>
+      )}
+      <div class:list={["ps-dash", later.length > 0 && "ps-dash--two"]}>
+        {next ? (
+          <section class="ps-next" aria-labelledby="ps-next">
+            <div class="ps-next__top">
+              <h2 class="label ps-next__label" id="ps-next">
+                Najbliższa jazda
+              </h2>
+              <span class:list={["rider-pill", next.waiting ? "rider-pill--warn" : "rider-pill--primary"]}>
+                {next.waiting ? "Czeka na przyjęcie" : "Przyjęty"}
+              </span>
+            </div>
+            <p class="ps-next__day">{next.phrase}</p>
+            <p class="ps-next__time">{next.time}</p>
+            <dl class="ps-next__facts">
+              <div>
+                <dt>Ośrodek</dt>
+                <dd>{next.stable}</dd>
+              </div>
+              <div>
+                <dt>Instruktor</dt>
+                <dd>{next.instructor}</dd>
+              </div>
+              {next.horse && (
+                <div>
+                  <dt>Koń</dt>
+                  <dd>{next.horse}</dd>
+                </div>
+              )}
+            </dl>
+            <a href={go("zapisy", "jezdze")} class="rider-btn rider-btn--light ps-next__cta">
+              Wszystkie zapisy
+              <ArrowRight size={18} aria-hidden="true" />
+            </a>
+          </section>
+        ) : (
+          <section class="rider-card ps-invite" aria-labelledby="ps-invite">
+            <h2 class="rider-h2" id="ps-invite">
+              Nie masz zaplanowanych jazd
+            </h2>
+            <p class="ps-muted">
+              Wybierz ośrodek i dzień — wolne miejsca u instruktorów zobaczysz od razu, bez dzwonienia do ośrodka.
+            </p>
+            <a href="#ps-stables" class="rider-btn rider-btn--primary">
+              Wybierz ośrodek
+              <ArrowRight size={18} aria-hidden="true" />
+            </a>
+          </section>
+        )}
+        {later.length > 0 && (
+          <section class="rider-card ps-later" aria-labelledby="ps-later">
+            <h2 class="rider-h2" id="ps-later">
+              Później
+            </h2>
+            <ul class="ps-later__list">
+              {later.map((ride) => (
+                <li class="ps-later__row">
+                  <span class="rider-date">
+                    <span class="rider-date__wd">{ride.wd}</span>
+                    <span class="rider-date__n">{ride.n}</span>
+                    <span class="rider-date__m">{ride.m}</span>
+                  </span>
+                  <span class="ps-later__what">
+                    <span class="ps-later__when">
+                      <span class="ps-mono">{ride.time}</span>
+                      <b>{ride.stable}</b>
+                    </span>
+                    <span class="ps-muted">{ride.instructor}</span>
+                    {ride.waiting && <span class="rider-pill rider-pill--warn">Czeka na przyjęcie</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      <section class="rider-section" aria-labelledby="ps-stables-h" id="ps-stables">
+        <div class="rider-section__head">
+          <h2 class="rider-h2" id="ps-stables-h">
+            Ośrodki
+          </h2>
+          <span class="rider-pill rider-pill--count">{CATALOGUE.length}</span>
+        </div>
+        <ul class="ps-tiles">
+          {CATALOGUE.map((stable) => (
+            <li>
+              <a href={go("start", "jezdze")} class="ps-tile">
+                <span class="ps-tile__name">{stable.name}</span>
+                <span class="ps-muted ps-tile__city">
+                  <MapPin size={15} aria-hidden="true" />
+                  {stable.city}
+                </span>
+                <span class="ps-muted">{stable.text}</span>
+                <span class="ps-tile__go">
+                  Wolne sloty <ArrowRight size={16} aria-hidden="true" />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  )
+}
+
+{
+  screen === "sloty" && persona.slotDay && (
+    <>
+      <header class="rider-head">
+        <p class="label rider-head__label">{spaceTitle}</p>
+        <h1 class="rider-head__title">Moje sloty</h1>
+        <p class="rider-head__lead">Twoje godziny od dziś. Przy każdym zapisie przydzielasz konia.</p>
+      </header>
+      <section class="rider-card ps-day ps-gap" aria-labelledby="ps-day">
+        <h2 class="rider-h2 ps-day__title" id="ps-day">
+          {persona.slotDay.title}
+        </h2>
+        <ul class="ps-slots">
+          {persona.slotDay.slots.map((slot) => (
+            <li class="ps-slot">
+              <div class="ps-slot__head">
+                <span class="ps-mono ps-slot__time">{slot.time}</span>
+                <b>{slot.place}</b>
+                {slot.training && <span class="rider-pill">treningowy</span>}
+                <span class="ps-muted">
+                  zajęte {slot.taken} z {slot.seats}
+                </span>
+              </div>
+              {slot.riders.length === 0 ? (
+                <p class="ps-muted ps-slot__empty">Nikt jeszcze się nie zapisał.</p>
+              ) : (
+                <ul class="ps-riders">
+                  {slot.riders.map((rider) => (
+                    <li>
+                      <b>{rider.name}</b>
+                      {rider.horse ? (
+                        <span class="ps-muted">{rider.horse}</span>
+                      ) : (
+                        <span class="rider-pill rider-pill--warn">bez konia</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  )
+}
+
+{
+  (screen === "przyjecia" || screen === "o-przyjecia") && (
+    <>
+      <header class="rider-head">
+        <p class="label rider-head__label">{spaceTitle}</p>
+        <h1 class="rider-head__title">Zapisy do przyjęcia</h1>
+        <p class="rider-head__lead">
+          {space === "ucze" ? "Zapisy oczekujące na Twoje sloty." : "Zapisy oczekujące na sloty całego ośrodka."}
+        </p>
+      </header>
+      <ul class="ps-list ps-gap">
+        {persona.pending.map((row) => (
+          <li class="rider-card ps-pend">
+            <div>
+              <p class="ps-pend__name">{row.rider}</p>
+              <p class="ps-muted ps-pend__when">
+                {row.when} · {row.place}
+              </p>
+            </div>
+            <div class="ps-pend__acts">
+              <button type="button" class="rider-btn rider-btn--primary">
+                Przyjmij
+              </button>
+              <button type="button" class="rider-btn rider-btn--ghost">
+                Odrzuć
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+{
+  screen === "panel" && (
+    <>
+      <header class="rider-head">
+        <p class="label rider-head__label">Ośrodek</p>
+        <h1 class="rider-head__title">{persona.owns}</h1>
+        <p class="rider-head__lead">Jutro, niedziela 6 grudnia: 7 slotów u trzech instruktorów.</p>
+      </header>
+      <ul class="ps-stats ps-gap">
+        <li class="rider-card">
+          <span class="ps-stat__n">7</span>
+          <span class="ps-muted">slotów jutro</span>
+        </li>
+        <li class="rider-card">
+          <span class="ps-stat__n">9</span>
+          <span class="ps-muted">zapisów jutro</span>
+        </li>
+        <li class="rider-card">
+          <span class="ps-stat__n">{persona.pending.length}</span>
+          <a href={go("o-przyjecia", "osrodek")} class="rider-link">
+            do przyjęcia <ArrowRight size={16} aria-hidden="true" />
+          </a>
+        </li>
+        <li class="rider-card">
+          <span class="ps-stat__n">3</span>
+          <span class="ps-muted">konie pracują</span>
+        </li>
+      </ul>
+      <section class="rider-section" aria-labelledby="ps-short">
+        <h2 class="rider-h2" id="ps-short">
+          Na skróty
+        </h2>
+        <ul class="ps-tiles">
+          {["Grafik dnia", "Rozliczenia", "Podsumowanie miesiąca"].map((label) => (
+            <li>
+              <a href={go("o-grafik", "osrodek")} class="ps-tile">
+                <span class="ps-tile__name">{label}</span>
+                <span class="ps-tile__go">
+                  Otwórz <ArrowRight size={16} aria-hidden="true" />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  )
+}
+
+{
+  screen === "powiadomienia" && (
+    <>
+      <header class="rider-head">
+        <p class="label rider-head__label">
+          {notes === "space" ? spaceTitle : multi ? "Wszystkie przestrzenie" : SPACE_LABEL[space]}
+        </p>
+        <div class="rider-head__row">
+          <h1 class="rider-head__title">Powiadomienia</h1>
+          {fresh.length > 0 && notes !== "grouped" && (
+            <span class="rider-pill rider-pill--count">{fresh.length} nowe</span>
+          )}
+        </div>
+        <p class="rider-head__lead">
+          {notes === "tagged"
+            ? multi
+              ? "Najnowsze na górze, z obu przestrzeni. Każde prowadzi do zapisu, którego dotyczy."
+              : "Najnowsze na górze. Każde prowadzi do zapisu, którego dotyczy."
+            : notes === "space"
+              ? `Tylko przestrzeń ${SPACE_LABEL[space]}. Każde prowadzi do zapisu, którego dotyczy.`
+              : "Osobno dla każdej przestrzeni, najnowsze na górze."}
+        </p>
+      </header>
+
+      {notes === "tagged" && multi && (
+        <nav class="rider-seg ps-gap" aria-label="Pokaż powiadomienia">
+          <a href={go("powiadomienia", space)} class="rider-seg__item" aria-current={filter ? undefined : "page"}>
+            Wszystkie
+          </a>
+          {persona.spaces.map((key) => (
+            <a
+              href={go("powiadomienia", space, { filtr: key })}
+              class="rider-seg__item"
+              aria-current={filter === key ? "page" : undefined}
+            >
+              {SPACE_LABEL[key]} <span class="rider-seg__n">{persona.notes.filter((n) => n.space === key).length}</span>
+            </a>
+          ))}
+        </nav>
+      )}
+
+      {notes === "space" &&
+        others
+          .filter((key) => unreadIn(persona, key) > 0)
+          .map((key) => (
+            <p class="ps-info ps-gap">
+              <Bell size={18} aria-hidden="true" />
+              <span>
+                W przestrzeni {SPACE_LABEL[key]}: {unreadIn(persona, key)} nowe.{" "}
+                <a href={go("powiadomienia", key)} class="ps-inline">
+                  Pokaż
+                </a>
+              </span>
+            </p>
+          ))}
+
+      <div class="ps-notes ps-gap">
+        {noteGroups.map((group) => (
+          <section class="ps-notes__group" aria-label={group.title ?? "Powiadomienia"}>
+            {group.title && <h2 class="ps-notes__title">{group.title}</h2>}
+            {group.items.length === 0 ? (
+              <p class="ps-muted">Brak powiadomień.</p>
+            ) : (
+              <ul class="ps-list">
+                {group.items.map((note) => {
+                  const Icon = note.title.includes("odwołał") ? CalendarX2 : TONE_ICON[note.tone];
+                  return (
+                    <li>
+                      <a href={noteHref(note)} class:list={["rider-card ps-nt", !note.unread && "ps-nt--seen"]}>
+                        <span class:list={["ps-nt__icon", `ps-nt__icon--${note.tone}`]}>
+                          <Icon size={20} aria-hidden="true" />
+                        </span>
+                        <span class="ps-nt__body">
+                          <span class="ps-nt__top">
+                            <span class="ps-nt__title">{note.title}</span>
+                            <span class="ps-nt__at">{note.at}</span>
+                          </span>
+                          <b>{note.who}</b>
+                          <span class="ps-muted">{note.slot}</span>
+                          {note.reason && <span class="rider-reject">Powód: {note.reason}</span>}
+                          {group.tag && (
+                            <span class:list={["ps-tag", `ps-tag--${note.space}`]}>{SPACE_LABEL[note.space]}</span>
+                          )}
+                        </span>
+                        <ChevronRight size={18} aria-hidden="true" className="ps-nt__go" />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
+    </>
+  )
+}
+
+{
+  screen === "konto" && (
+    <>
+      <header class="rider-head">
+        <p class="label rider-head__label">Konto</p>
+        <h1 class="rider-head__title">{persona.name}</h1>
+        <p class="rider-head__lead">{persona.email}</p>
+      </header>
+      <div class="ps-stack ps-gap">
+        {account === "card" && teaching && (
+          <section class="rider-card ps-acct" aria-labelledby="ps-teach">
+            <h2 class="rider-h2" id="ps-teach">
+              Uczysz
+            </h2>
+            <p>
+              <b>{teaching.stable}</b> — instruktor {teaching.instructor}
+              {teaching.arranges && ", z uprawnieniem do układania grafiku"}.
+            </p>
+            <p class="ps-muted">
+              Możesz przestać uczyć w tym ośrodku: konto odłączy się od instruktora, a jazdy
+              {persona.horses.length > 0 && " i konie w pensjonacie"} zostaną przy Tobie.
+            </p>
+            <a href={go("przestan", space)} class="rider-btn rider-btn--danger">
+              Przestań uczyć w tym ośrodku
+            </a>
+          </section>
+        )}
+        {account === "card" && persona.owns && (
+          <section class="rider-card ps-acct" aria-labelledby="ps-own">
+            <h2 class="rider-h2" id="ps-own">
+              Prowadzisz ośrodek
+            </h2>
+            <p>
+              <b>{persona.owns}</b>
+            </p>
+            <p class="ps-muted">Ośrodek ma dokładnie jednego właściciela — konta nie da się od niego odłączyć.</p>
+          </section>
+        )}
+        {account === "pointer" && teaching && (
+          <p class="ps-info">
+            <Info size={18} aria-hidden="true" />
+            <span>
+              Ośrodek, w którym uczysz, ma swoją stronę w przestrzeni Uczę:{" "}
+              <a href={go("o-osrodku", "ucze")} class="ps-inline">
+                {teaching.stable}
+              </a>
+              .
+            </span>
+          </p>
+        )}
+        {account === "places" && (
+          <section class="ps-stack" aria-labelledby="ps-places">
+            <h2 class="rider-h2" id="ps-places">
+              Twoje ośrodki
+            </h2>
+            <ul class="ps-list">
+              {persona.places.map((place) => (
+                <li class="rider-card ps-place">
+                  <p class="ps-place__name">{place.stable}</p>
+                  <p class="ps-muted ps-place__city">{place.city}</p>
+                  <ul class="ps-place__lines">
+                    {place.lines.map((line) => (
+                      <li>{line}</li>
+                    ))}
+                  </ul>
+                  {place.canStop && (
+                    <a href={go("przestan", space)} class="rider-btn rider-btn--danger">
+                      Przestań uczyć w tym ośrodku
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <section class="rider-card ps-acct" aria-labelledby="ps-session">
+          <h2 class="rider-h2" id="ps-session">
+            Sesja
+          </h2>
+          <button type="button" class="rider-btn rider-btn--ghost">
+            <LogOut size={18} aria-hidden="true" />
+            Wyloguj się
+          </button>
+        </section>
+      </div>
+    </>
+  )
+}
+
+{
+  screen === "o-osrodku" && teaching && (
+    <>
+      <header class="rider-head">
+        <p class="label rider-head__label">Uczę</p>
+        <h1 class="rider-head__title">{teaching.stable}</h1>
+        <p class="rider-head__lead">Ośrodek, w którym uczysz.</p>
+      </header>
+      <div class="ps-stack ps-gap">
+        <section class="rider-card" aria-label="Powiązanie z ośrodkiem">
+          <dl class="ps-facts">
+            <div>
+              <dt>Instruktor</dt>
+              <dd>{teaching.instructor}</dd>
+            </div>
+            <div>
+              <dt>Uprawnienie do układania grafiku</dt>
+              <dd>{teaching.arranges ? "Tak — nadał je właściciel" : "Nie"}</dd>
+            </div>
+            <div>
+              <dt>Właściciel</dt>
+              <dd>{teaching.owner}</dd>
+            </div>
+          </dl>
+        </section>
+        <section class="rider-card ps-acct" aria-labelledby="ps-stop">
+          <h2 class="rider-h2" id="ps-stop">
+            Przestań uczyć w tym ośrodku
+          </h2>
+          <p class="ps-muted">
+            Konto odłączy się od instruktora w tym ośrodku. Zostaną Ci jazdy i zapisy
+            {persona.horses.length > 0 && " oraz pensjonat"}.
+          </p>
+          <a href={go("przestan", "ucze")} class="rider-btn rider-btn--danger">
+            Przestań uczyć w tym ośrodku
+          </a>
+        </section>
+      </div>
+    </>
+  )
+}
+
+{
+  screen === "przestan" && teaching && (
+    <>
+      <header class="rider-head">
+        <p class="label rider-head__label">Konto</p>
+        <h1 class="rider-head__title">Przestać uczyć w ośrodku {teaching.stable}?</h1>
+      </header>
+      <section class="rider-card ps-confirm ps-gap" aria-label="Co się zmieni">
+        <div class="ps-confirm__cols">
+          <div>
+            <h2 class="ps-h3">Znika z konta</h2>
+            <ul>
+              <li>przestrzeń Uczę: Moje sloty, Zapisy do przyjęcia{teaching.arranges && ", Grafik"}, Podsumowanie</li>
+              {teaching.arranges && <li>uprawnienie do układania grafiku</li>}
+              <li>powiadomienia ośrodka o Twoich slotach</li>
+            </ul>
+          </div>
+          <div>
+            <h2 class="ps-h3">Zostaje</h2>
+            <ul>
+              <li>konto i logowanie</li>
+              <li>Twoje zapisy i jazdy</li>
+              {persona.horses.length > 0 && <li>{persona.horses.join(", ")} w pensjonacie</li>}
+              <li>podsumowania i rozliczenia jazd</li>
+            </ul>
+          </div>
+        </div>
+        <p class="ps-muted">
+          Instruktor {teaching.instructor} zostaje w ośrodku — aktywny, bez konta; jego grafik układa ośrodek. O
+          dezaktywacji decyduje właściciel. Do uczenia wraca się tylko z nowego zaproszenia.
+        </p>
+        <div class="ps-confirm__acts">
+          <a href={go("start", "jezdze", { stan: "odlaczenie" })} class="rider-btn rider-btn--danger">
+            Przestań uczyć
+          </a>
+          <a href={cancel} class="rider-btn rider-btn--ghost">
+            Anuluj
+          </a>
+        </div>
+      </section>
+    </>
+  )
+}
+
+{
+  placeholder && !["start", "sloty", "przyjecia", "o-przyjecia", "panel"].includes(screen) && (
+    <>
+      <header class="rider-head">
+        <p class="label rider-head__label">{spaceTitle}</p>
+        <h1 class="rider-head__title">{placeholder.full}</h1>
+      </header>
+      <div class="rider-card ps-gap">
+        <p class="ps-muted ps-ph">
+          Ta zakładka wygląda jak dziś. Prototyp sprawdza ramę: przełącznik przestrzeni, zakładki, dzwonek i konto.
+        </p>
+      </div>
+    </>
+  )
+}
+
+<style is:global>
+  .ps-gap {
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
+  .ps-muted {
+    margin: 0;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .ps-mono {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .ps-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    max-width: 48rem;
+  }
+  .ps-list {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ps-inline {
+    font-weight: 700;
+    color: var(--primary-strong);
+  }
+  /* Baner podpowiedzi (DESIGN.md §5): miękka zieleń, lewy pasek, tekst `--fg`. */
+  .ps-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    max-width: 48rem;
+    padding: 0.875rem 1rem;
+    border-left: 3px solid var(--primary);
+    border-radius: var(--r-lg);
+    background: var(--primary-soft);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .ps-info svg {
+    flex: none;
+    margin-top: 0.1rem;
+    color: var(--primary-strong);
+  }
+  .ps-h3 {
+    margin: 0 0 0.375rem;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  /* ── Start ─────────────────────────────────────────────────────────── */
+  .ps-dash {
+    display: grid;
+    gap: clamp(1rem, 0.75rem + 1vw, 1.5rem);
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
+  @media (width >= 1000px) {
+    .ps-dash--two {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      align-items: start;
+    }
+  }
+  .ps-next {
+    padding: clamp(1.25rem, 1rem + 1.5vw, 2rem);
+    border-radius: var(--r-xl);
+    background: var(--night);
+    color: var(--on-night);
+  }
+  .ps-next__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+  .ps-next__label {
+    color: var(--on-night-muted);
+  }
+  .ps-next__day {
+    margin: 1rem 0 0;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--on-night-muted);
+  }
+  .ps-next__time {
+    margin: 0.25rem 0 0;
+    font-family: var(--font-mono);
+    font-size: clamp(3.5rem, 2.25rem + 6vw, 6rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: -0.06em;
+  }
+  .ps-next__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.875rem 1.5rem;
+    margin: 1.25rem 0 0;
+    padding-top: 1rem;
+    border-top: 1px solid var(--night-line);
+  }
+  .ps-next__facts dt {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--on-night-muted);
+  }
+  .ps-next__facts dd {
+    margin: 0.2rem 0 0;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 800;
+  }
+  .ps-next__cta {
+    margin-top: 1.5rem;
+  }
+  .ps-invite {
+    display: grid;
+    justify-items: start;
+    gap: 0.75rem;
+  }
+  .ps-later {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .ps-later__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ps-later__row {
+    display: flex;
+    gap: 0.875rem;
+    padding: 0.875rem 0 0;
+    border-top: 1px solid var(--border);
+  }
+  .ps-later__what {
+    display: grid;
+    justify-items: start;
+    gap: 0.2rem;
+  }
+  .ps-later__when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+  }
+  .ps-tiles {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (width >= 620px) {
+    .ps-tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 1100px) {
+    .ps-tiles {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ps-tiles li {
+    display: flex;
+  }
+  .ps-tile {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1.25rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-xl);
+    box-shadow: var(--shadow-sm);
+    color: inherit;
+    text-decoration: none;
+  }
+  .ps-tile:hover {
+    border-color: var(--border-2);
+    box-shadow: var(--shadow-md);
+  }
+  .ps-tile__name {
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+  .ps-tile__city {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .ps-tile__go {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: auto;
+    padding-top: 0.75rem;
+    font-weight: 700;
+    color: var(--primary-strong);
+  }
+
+  /* ── Moje sloty, zapisy do przyjęcia, panel ────────────────────────── */
+  .ps-day {
+    max-width: 48rem;
+  }
+  .ps-day__title::first-letter {
+    text-transform: uppercase;
+  }
+  .ps-slots,
+  .ps-riders {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ps-slot {
+    padding: 0.875rem 0;
+    border-top: 1px solid var(--border);
+  }
+  .ps-slot:first-child {
+    margin-top: 0.75rem;
+  }
+  .ps-slot:last-child {
+    padding-bottom: 0;
+  }
+  .ps-slot__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.875rem;
+  }
+  .ps-slot__empty {
+    margin-top: 0.5rem;
+  }
+  .ps-riders {
+    display: grid;
+    gap: 0.375rem;
+    margin-top: 0.5rem;
+  }
+  .ps-riders li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+  .ps-pend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    max-width: 48rem;
+  }
+  .ps-pend__name {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .ps-pend__when::first-letter {
+    text-transform: uppercase;
+  }
+  .ps-pend__acts {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .ps-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: clamp(1.25rem, 1rem + 1vw, 2rem) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (width >= 800px) {
+    .ps-stats {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .ps-stats li {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .ps-stat__n {
+    font-family: var(--font-display);
+    font-size: 2.25rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Powiadomienia ─────────────────────────────────────────────────── */
+  .ps-notes {
+    display: grid;
+    gap: 1.5rem;
+    max-width: 48rem;
+  }
+  .ps-notes__group {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .ps-notes__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .ps-nt {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.875rem;
+    color: inherit;
+    text-decoration: none;
+  }
+  .ps-nt:hover {
+    border-color: var(--primary);
+  }
+  .ps-nt--seen {
+    background: var(--surface-2);
+    box-shadow: none;
+  }
+  .ps-nt__icon {
+    display: inline-grid;
+    align-self: start;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+  }
+  .ps-nt__icon--ok {
+    background: var(--success-soft);
+    color: var(--success-ink);
+  }
+  .ps-nt__icon--bad {
+    background: var(--danger-soft);
+    color: var(--danger-ink);
+  }
+  .ps-nt__icon--off {
+    background: var(--surface-3);
+    color: var(--muted);
+  }
+  .ps-nt__icon--info {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .ps-nt__body {
+    display: grid;
+    justify-items: start;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+  .ps-nt__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.125rem 0.75rem;
+    width: 100%;
+  }
+  .ps-nt__title {
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .ps-nt__at {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .ps-nt__go {
+    color: var(--faint);
+  }
+  .ps-tag {
+    margin-top: 0.25rem;
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .ps-tag--jezdze {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+  .ps-tag--ucze,
+  .ps-tag--osrodek {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+
+  /* ── Konto, „O ośrodku”, potwierdzenie ─────────────────────────────── */
+  .ps-acct {
+    display: grid;
+    justify-items: start;
+    gap: 0.625rem;
+  }
+  .ps-acct p {
+    margin: 0;
+  }
+  .ps-place {
+    display: grid;
+    justify-items: start;
+    gap: 0.25rem;
+  }
+  .ps-place__name {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .ps-place__lines {
+    display: grid;
+    gap: 0.125rem;
+    margin: 0.25rem 0 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+  .ps-facts {
+    display: grid;
+    gap: 0.875rem;
+    margin: 0;
+  }
+  .ps-facts dt {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ps-facts dd {
+    margin: 0.15rem 0 0;
+    font-weight: 700;
+  }
+  .ps-confirm {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 48rem;
+  }
+  .ps-confirm__cols {
+    display: grid;
+    gap: 1rem 2rem;
+  }
+  @media (width >= 700px) {
+    .ps-confirm__cols {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .ps-confirm ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    list-style: disc;
+  }
+  .ps-confirm__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .ps-ph {
+    max-width: 52ch;
+  }
+</style>

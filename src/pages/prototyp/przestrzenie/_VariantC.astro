@@ -1,0 +1,617 @@
+---
+// PROTOTYP — wariant C „Dziś: wspólny start”. Kto jest po obu stronach, po zalogowaniu widzi „Dziś”: drzwi do
+// każdej przestrzeni jak połowy strony głównej, ze skrótem dnia i liczbą nowych powiadomień. W przestrzeni widać
+// tylko jej zakładki (telefon: u dołu, komputer: przełącznik segmentowy w pasku), a na drugą stronę przechodzi się
+// przez „‹ Dziś”. Jeden dzwonek, lista w grupach przestrzeni. „Przestań uczyć” — „Konto” → „Twoje ośrodki”.
+import { ArrowRight, Bell, ChevronDown, ChevronLeft, LogOut, UserRound } from "lucide-react";
+import { formatCount, type PluralForms } from "@/lib/format";
+import { BRAND } from "../strona-glowna/_subpages/shell";
+import Screen from "./_Screen.astro";
+import TabIcon from "./_TabIcon.astro";
+import {
+  SPACE_HOME,
+  SPACE_LABEL,
+  SPACE_MOTTO,
+  initialOf,
+  tabsOf,
+  unreadAll,
+  unreadIn,
+  type Go,
+  type Persona,
+  type ScreenKey,
+  type SpaceKey,
+} from "./_data";
+
+interface Props {
+  persona: Persona;
+  screen: ScreenKey;
+  space: SpaceKey;
+  go: Go;
+}
+
+const { persona, screen, space, go } = Astro.props;
+const multi = persona.spaces.length > 1;
+const onHub = multi && screen === "dzis";
+const tabs = tabsOf(persona, space);
+const sub = persona.sub[space];
+const unread = unreadAll(persona);
+
+const SLOTS: PluralForms = { one: "slot", few: "sloty", many: "slotów" };
+const RIDERS: PluralForms = { one: "zapisany jeździec", few: "zapisanych jeźdźców", many: "zapisanych jeźdźców" };
+const WAITING: PluralForms = {
+  one: "zapis czeka na przyjęcie",
+  few: "zapisy czekają na przyjęcie",
+  many: "zapisów czeka na przyjęcie",
+};
+const NEW: PluralForms = { one: "nowe powiadomienie", few: "nowe powiadomienia", many: "nowych powiadomień" };
+
+/** Skrót dnia na drzwiach przestrzeni. */
+function doorFacts(key: SpaceKey): string[] {
+  if (key === "jezdze") {
+    const ride = persona.rides.at(0);
+    if (!ride) return ["Nie masz zaplanowanych jazd.", "Wybierz ośrodek i dzień."];
+    return [
+      `${ride.phrase}, ${ride.time}`,
+      `${ride.stable} · ${ride.instructor}${ride.horse ? ` · ${ride.horse}` : ""}`,
+    ];
+  }
+  const waiting = persona.pending.length > 0 ? [formatCount(persona.pending.length, WAITING)] : [];
+  if (key === "ucze") {
+    const slots = persona.slotDay?.slots ?? [];
+    const riders = slots.reduce((sum, slot) => sum + slot.taken, 0);
+    return [`Jutro: ${formatCount(slots.length, SLOTS)}, ${formatCount(riders, RIDERS)}`, ...waiting];
+  }
+  return ["Jutro: 7 slotów, 9 zapisów", ...waiting];
+}
+---
+
+<div class="d pc" data-space={space}>
+  <header class:list={["pc-top", tabs.length > 5 && "pc-top--many"]}>
+    <div class="container-page pc-top__in">
+      {
+        multi && !onHub ? (
+          <a href={go("dzis", space)} class="pc-back">
+            <ChevronLeft size={20} aria-hidden="true" />
+            Dziś
+          </a>
+        ) : (
+          <a href={go(multi ? "dzis" : SPACE_HOME[space], space)} class="pc-brand">
+            <span class="sr">getona.horse — start</span>
+            <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true">
+              <use href="#goh-mark-light" />
+            </svg>
+            <svg class="brand brand--word" viewBox={BRAND.word} aria-hidden="true">
+              <use href="#goh-word-light" />
+            </svg>
+          </a>
+        )
+      }
+      {
+        multi && !onHub && (
+          <p class="pc-where">
+            <span class:list={["pc-where__dot", `pc-where__dot--${space}`]} aria-hidden="true" />
+            <b>{SPACE_LABEL[space]}</b>
+            {sub && <span class="pc-where__sub">{sub}</span>}
+          </p>
+        )
+      }
+
+      {
+        !onHub && (
+          <nav class="pc-tabs" aria-label={`Sekcje: ${SPACE_LABEL[space]}`}>
+            <ul>
+              {tabs.map((tab) => (
+                <li>
+                  <a
+                    href={go(tab.screen, space)}
+                    class="pc-tab"
+                    aria-current={tab.screen === screen ? "page" : undefined}
+                    aria-label={tab.full}
+                  >
+                    <span class="pc-tab__icon" aria-hidden="true">
+                      <TabIcon icon={tab.icon} />
+                    </span>
+                    <span class="pc-tab__label" aria-hidden="true">
+                      {tab.short}
+                    </span>
+                    {tab.badge !== null && (
+                      <span class="pc-tab__badge" aria-hidden="true">
+                        {tab.badge}
+                      </span>
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
+
+      <div class="pc-end">
+        <a
+          href={go("powiadomienia", space)}
+          class="pc-bell"
+          aria-label={unread > 0 ? `Powiadomienia (${unread} nowe)` : "Powiadomienia"}
+          aria-current={screen === "powiadomienia" ? "page" : undefined}
+        >
+          <Bell size={20} aria-hidden="true" />
+          {unread > 0 && <span class="pc-bell__n">{unread}</span>}
+        </a>
+        <details class="pc-acc">
+          <summary aria-label="Konto">
+            <span class="pc-avatar" aria-hidden="true">{initialOf(persona)}</span>
+            <ChevronDown size={16} aria-hidden="true" />
+          </summary>
+          <div class="pc-acc__panel">
+            <p class="label">Zalogowano jako</p>
+            <p class="pc-acc__name">{persona.name}</p>
+            <p class="pc-acc__mail">{persona.email}</p>
+            <a href={go("konto", space)} class="rider-btn rider-btn--ghost pc-acc__btn">
+              <UserRound size={18} aria-hidden="true" />
+              Konto
+            </a>
+            <button type="button" class="rider-btn rider-btn--ghost pc-acc__btn">
+              <LogOut size={18} aria-hidden="true" />
+              Wyloguj się
+            </button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <main id="tresc" class:list={["d pc-main", onHub && "pc-main--hub"]} tabindex="-1">
+    <div class="container-page">
+      {
+        onHub ? (
+          <>
+            <header class="rider-head">
+              <p class="label rider-head__label">Dziś · sobota, 5 grudnia</p>
+              <h1 class="rider-head__title">Cześć, {persona.first}.</h1>
+            </header>
+            <ul class="pc-doors">
+              {persona.spaces.map((key) => {
+                const fresh = unreadIn(persona, key);
+                const [line, ...rest] = doorFacts(key);
+                return (
+                  <li>
+                    <a href={go(SPACE_HOME[key], key)} class:list={["pc-door", `pc-door--${key}`]}>
+                      <span class="pc-door__label">
+                        {SPACE_LABEL[key]}
+                        {persona.sub[key] && ` · ${persona.sub[key] ?? ""}`}
+                      </span>
+                      <span class="pc-door__title">{SPACE_MOTTO[key]}</span>
+                      <span class="pc-door__line">{line}</span>
+                      {rest.map((text) => (
+                        <span class="pc-door__extra">{text}</span>
+                      ))}
+                      <span class="pc-door__foot">
+                        {fresh > 0 && (
+                          <span class="pc-door__new">
+                            <Bell size={16} aria-hidden="true" />
+                            {formatCount(fresh, NEW)}
+                          </span>
+                        )}
+                        <span class="pc-door__go">
+                          Wejdź <ArrowRight size={18} aria-hidden="true" />
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ) : (
+          <Screen
+            persona={persona}
+            screen={screen}
+            space={space}
+            go={go}
+            notes="grouped"
+            filter={null}
+            account="places"
+            cancel={go("konto", space)}
+          />
+        )
+      }
+    </div>
+  </main>
+</div>
+
+<style is:global>
+  .pc-top {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .pc-top__in {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.75rem;
+  }
+  .pc-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    color: inherit;
+  }
+  .pc-brand .brand--mark {
+    height: 2rem;
+  }
+  .pc-brand .brand--word {
+    height: 1.5rem;
+  }
+  .pc-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    min-height: 2.75rem;
+    padding: 0 0.75rem 0 0.375rem;
+    border: 1px solid var(--border-2);
+    border-radius: 999px;
+    background: var(--surface);
+    font-family: var(--font-display);
+    font-weight: 800;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .pc-back:hover {
+    border-color: var(--primary);
+    color: var(--primary-strong);
+  }
+  .pc-where {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+  }
+  .pc-where__dot {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 999px;
+  }
+  .pc-where__dot--jezdze {
+    background: var(--accent);
+  }
+  .pc-where__dot--ucze,
+  .pc-where__dot--osrodek {
+    background: var(--primary);
+  }
+  .pc-where__sub {
+    display: none;
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .pc-end {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    margin-left: auto;
+  }
+  .pc-bell {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    color: var(--fg);
+  }
+  .pc-bell:hover,
+  .pc-bell[aria-current="page"] {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .pc-bell__n {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.125rem;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--color-primary-foreground);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.125rem;
+    text-align: center;
+  }
+  .pc-acc {
+    position: relative;
+  }
+  .pc-acc summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    list-style: none;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .pc-acc summary::-webkit-details-marker {
+    display: none;
+  }
+  .pc-avatar {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 999px;
+    background: var(--night);
+    color: var(--on-night);
+    font-family: var(--font-display);
+    font-weight: 800;
+  }
+  .pc-acc__panel {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    z-index: 60;
+    display: grid;
+    gap: 0.25rem;
+    width: min(18rem, calc(100vw - 2rem));
+    padding: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-md);
+  }
+  .pc-acc__name {
+    margin: 0.25rem 0 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+  }
+  .pc-acc__mail {
+    margin: 0 0 0.5rem;
+    font-size: var(--fs-small);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .pc-acc__btn {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  /* ── Zakładki przestrzeni: telefon u dołu, komputer w pasku ─────────── */
+  .pc-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 45;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .pc-tabs ul {
+    display: flex;
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 0 0.25rem;
+    list-style: none;
+  }
+  .pc-tabs li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .pc-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 4rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.1;
+    text-decoration: none;
+  }
+  .pc-tab__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 2rem;
+    border-radius: 999px;
+  }
+  .pc-tab__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pc-tab[aria-current="page"] {
+    color: var(--primary-strong);
+  }
+  .pc-tab[aria-current="page"] .pc-tab__icon {
+    background: var(--primary-soft);
+  }
+  .pc-tab__badge {
+    position: absolute;
+    top: 0.25rem;
+    left: calc(50% + 0.5rem);
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--warn-ink);
+    color: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.125rem;
+    text-align: center;
+  }
+  .pc-main {
+    padding-block: clamp(1.25rem, 1rem + 1.5vw, 2.5rem) calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .pc-main--hub {
+    padding-bottom: 6rem;
+  }
+
+  /* ── „Dziś”: drzwi przestrzeni ──────────────────────────────────────── */
+  .pc-doors {
+    display: grid;
+    gap: 1rem;
+    margin: clamp(1.25rem, 1rem + 1vw, 2rem) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (width >= 800px) {
+    .pc-doors {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .pc-doors li {
+    display: flex;
+  }
+  .pc-door {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-height: 17rem;
+    padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem);
+    border-radius: var(--r-xl);
+    color: var(--fg);
+    text-decoration: none;
+    transition: box-shadow var(--dur-fast);
+  }
+  .pc-door:hover {
+    box-shadow: var(--shadow-md);
+  }
+  .pc-door--jezdze {
+    background: var(--accent-soft);
+  }
+  .pc-door--ucze,
+  .pc-door--osrodek {
+    background: var(--primary-soft);
+  }
+  .pc-door__label {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .pc-door__title {
+    margin-bottom: 0.75rem;
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.05em;
+  }
+  .pc-door--jezdze .pc-door__title {
+    color: var(--accent-ink);
+  }
+  .pc-door--ucze .pc-door__title,
+  .pc-door--osrodek .pc-door__title {
+    color: var(--primary-strong);
+  }
+  .pc-door__line {
+    font-family: var(--font-display);
+    font-size: 1.1875rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .pc-door__extra {
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .pc-door__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 1.25rem;
+  }
+  .pc-door__new {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  .pc-door__go {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-left: auto;
+    font-family: var(--font-display);
+    font-weight: 800;
+  }
+
+  /* Komputer: zakładki jako przełącznik segmentowy w pasku, sam tekst — siedem sekcji Ośrodka musi się zmieścić
+     obok „‹ Dziś” i dzwonka. */
+  @media (width >= 1000px) {
+    .pc-top__in {
+      min-height: 4.5rem;
+      gap: 1rem;
+    }
+    .pc-brand .brand--mark {
+      height: 2.5rem;
+    }
+    .pc-brand .brand--word {
+      height: 1.875rem;
+    }
+    .pc-tabs {
+      position: static;
+      margin-inline: auto;
+      padding: 0.25rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+    .pc-tabs ul {
+      max-width: none;
+      gap: 0.125rem;
+      padding: 0;
+    }
+    .pc-tabs li {
+      flex: none;
+    }
+    .pc-tab {
+      flex-direction: row;
+      gap: 0.4rem;
+      min-height: 2.75rem;
+      padding: 0 0.75rem;
+      border-radius: 999px;
+      font-size: 0.9375rem;
+    }
+    .pc-tab__icon {
+      display: none;
+    }
+    .pc-tab[aria-current="page"] {
+      background: var(--surface);
+      color: var(--fg);
+      box-shadow: var(--shadow-sm);
+    }
+    .pc-tab__badge {
+      position: static;
+    }
+    .pc-main {
+      padding-bottom: 4rem;
+    }
+  }
+  @media (width >= 1280px) {
+    .pc-top:not(.pc-top--many) .pc-where__sub {
+      display: inline;
+    }
+  }
+</style>

@@ -1,0 +1,14 @@
+---
+// PROTOTYP — do wyrzucenia. Ikona zakładki: lucide po kluczu albo głowa konia.
+import { HorseHead } from "@/components/ui/HorseHead";
+import type { IconKey } from "./_data";
+import { TAB_ICONS } from "./_icons";
+
+interface Props {
+  icon: IconKey;
+}
+
+const Icon = TAB_ICONS[Astro.props.icon];
+---
+
+{Icon ? <Icon size={20} aria-hidden="true" /> : <HorseHead className="size-5" />}

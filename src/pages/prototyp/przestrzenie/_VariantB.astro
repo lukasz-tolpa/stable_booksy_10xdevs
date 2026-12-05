@@ -1,0 +1,647 @@
+---
+// PROTOTYP — wariant B „Kolumna i arkusz przestrzeni”. Komputer: boczna kolumna bez górnego paska — każda
+// przestrzeń to grupa z własnymi sekcjami i własnymi powiadomieniami. Telefon: nazwa bieżącej przestrzeni jest
+// przyciskiem w górnym pasku („Uczę ▾”), otwiera arkusz z przestrzeniami; zakładki bieżącej u dołu. Dzwonek liczy
+// tylko bieżącą przestrzeń, nowe z drugiej — kropka na przycisku przestrzeni. „Przestań uczyć” — w przestrzeni Uczę,
+// na stronie „O ośrodku”.
+import { Bell, ChevronDown, ChevronRight, LogOut, UserRound } from "lucide-react";
+import { BRAND } from "../strona-glowna/_subpages/shell";
+import Screen from "./_Screen.astro";
+import TabIcon from "./_TabIcon.astro";
+import {
+  SPACE_HOME,
+  SPACE_LABEL,
+  initialOf,
+  tabsOf,
+  unreadIn,
+  type Go,
+  type Persona,
+  type ScreenKey,
+  type SpaceKey,
+} from "./_data";
+
+interface Props {
+  persona: Persona;
+  screen: ScreenKey;
+  space: SpaceKey;
+  go: Go;
+}
+
+const { persona, screen, space, go } = Astro.props;
+const multi = persona.spaces.length > 1;
+const tabs = tabsOf(persona, space);
+const sub = persona.sub[space];
+const unreadHere = unreadIn(persona, space);
+const unreadElsewhere = persona.spaces
+  .filter((key) => key !== space)
+  .reduce((sum, key) => sum + unreadIn(persona, key), 0);
+---
+
+<div class="d pb" data-space={space}>
+  <aside class="pb-side" aria-label="Przestrzenie">
+    <a href={go(SPACE_HOME[space])} class="pb-brand">
+      <span class="sr">getona.horse — start</span>
+      <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true"><use href="#goh-mark-light"></use></svg>
+      <svg class="brand brand--word" viewBox={BRAND.word} aria-hidden="true"><use href="#goh-word-light"></use></svg>
+    </a>
+
+    {
+      persona.spaces.map((key) => {
+        const keySub = persona.sub[key];
+        const keyUnread = unreadIn(persona, key);
+        return (
+          <section class:list={["pb-group", key === space && "pb-group--on"]} aria-label={SPACE_LABEL[key]}>
+            {multi && (
+              <div class="pb-group__head">
+                <p class="pb-group__title">{SPACE_LABEL[key]}</p>
+                {keySub &&
+                  (key === "ucze" ? (
+                    <a
+                      href={go("o-osrodku", "ucze")}
+                      class="pb-group__sub"
+                      aria-current={screen === "o-osrodku" ? "page" : undefined}
+                    >
+                      {keySub}
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <span class="pb-group__sub">{keySub}</span>
+                  ))}
+              </div>
+            )}
+            <ul class="pb-links">
+              {tabsOf(persona, key).map((tab) => (
+                <li>
+                  <a
+                    href={go(tab.screen, key)}
+                    class="pb-link"
+                    aria-current={key === space && tab.screen === screen ? "page" : undefined}
+                  >
+                    <TabIcon icon={tab.icon} />
+                    <span class="pb-link__label">{tab.full}</span>
+                    {tab.badge !== null && <span class="pb-count">{tab.badge}</span>}
+                  </a>
+                </li>
+              ))}
+              <li>
+                <a
+                  href={go("powiadomienia", key)}
+                  class="pb-link"
+                  aria-current={key === space && screen === "powiadomienia" ? "page" : undefined}
+                >
+                  <Bell size={20} aria-hidden="true" />
+                  <span class="pb-link__label">Powiadomienia</span>
+                  {keyUnread > 0 && <span class="pb-count pb-count--new">{keyUnread}</span>}
+                </a>
+              </li>
+            </ul>
+          </section>
+        );
+      })
+    }
+
+    <div class="pb-side__end">
+      <a href={go("konto", space)} class="pb-link" aria-current={screen === "konto" ? "page" : undefined}>
+        <span class="pb-avatar" aria-hidden="true">{initialOf(persona)}</span>
+        <span class="pb-link__label">
+          {persona.name}
+          <span class="pb-link__mail">{persona.email}</span>
+        </span>
+      </a>
+      <button type="button" class="pb-link">
+        <LogOut size={20} aria-hidden="true" />
+        <span class="pb-link__label">Wyloguj się</span>
+      </button>
+    </div>
+  </aside>
+
+  <header class="pb-top">
+    {
+      multi ? (
+        <details class="pb-spaces">
+          <summary aria-label={`Przestrzeń ${SPACE_LABEL[space]} — zmień przestrzeń`}>
+            <span class="pb-spaces__name">
+              {SPACE_LABEL[space]}
+              <ChevronDown size={18} aria-hidden="true" />
+              {unreadElsewhere > 0 && <span class="pb-dot" aria-hidden="true" />}
+            </span>
+            {sub && <span class="pb-spaces__sub">{sub}</span>}
+          </summary>
+          <div class="pb-sheet">
+            <p class="label">Przestrzeń</p>
+            <ul class="pb-sheet__list">
+              {persona.spaces.map((key) => {
+                const keyUnread = unreadIn(persona, key);
+                return (
+                  <li>
+                    <a
+                      href={go(SPACE_HOME[key], key)}
+                      class="pb-sheet__space"
+                      aria-current={key === space ? "page" : undefined}
+                    >
+                      <span class="pb-sheet__name">{SPACE_LABEL[key]}</span>
+                      {persona.sub[key] && <span class="pb-sheet__sub">{persona.sub[key]}</span>}
+                      {keyUnread > 0 && <span class="pb-count pb-count--new">{keyUnread} nowe</span>}
+                    </a>
+                    {key === "ucze" && persona.teaches && (
+                      <a href={go("o-osrodku", "ucze")} class="pb-sheet__more">
+                        O ośrodku {persona.teaches.stable}
+                        <ChevronRight size={16} aria-hidden="true" />
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <div class="pb-sheet__acc">
+              <p class="pb-sheet__who">
+                {persona.name}
+                <span class="pb-link__mail">{persona.email}</span>
+              </p>
+              <a href={go("konto", space)} class="rider-btn rider-btn--ghost">
+                <UserRound size={18} aria-hidden="true" />
+                Konto
+              </a>
+              <button type="button" class="rider-btn rider-btn--ghost">
+                <LogOut size={18} aria-hidden="true" />
+                Wyloguj się
+              </button>
+            </div>
+          </div>
+        </details>
+      ) : (
+        <a href={go(SPACE_HOME[space])} class="pb-brand pb-brand--top">
+          <span class="sr">getona.horse — start</span>
+          <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true">
+            <use href="#goh-mark-light" />
+          </svg>
+          <svg class="brand brand--word" viewBox={BRAND.word} aria-hidden="true">
+            <use href="#goh-word-light" />
+          </svg>
+        </a>
+      )
+    }
+    <div class="pb-top__end">
+      <a
+        href={go("powiadomienia", space)}
+        class="pb-bell"
+        aria-label={unreadHere > 0
+          ? `Powiadomienia: ${SPACE_LABEL[space]} (${unreadHere} nowe)`
+          : `Powiadomienia: ${SPACE_LABEL[space]}`}
+        aria-current={screen === "powiadomienia" ? "page" : undefined}
+      >
+        <Bell size={20} aria-hidden="true" />
+        {unreadHere > 0 && <span class="pb-bell__n">{unreadHere}</span>}
+      </a>
+      {
+        !multi && (
+          <a href={go("konto", space)} class="pb-bell" aria-label="Konto">
+            <span class="pb-avatar" aria-hidden="true">
+              {initialOf(persona)}
+            </span>
+          </a>
+        )
+      }
+    </div>
+  </header>
+
+  <main id="tresc" class="d pb-main" tabindex="-1">
+    <div class="pb-content">
+      <Screen
+        persona={persona}
+        screen={screen}
+        space={space}
+        go={go}
+        notes="space"
+        filter={null}
+        account="pointer"
+        cancel={go("o-osrodku", "ucze")}
+      />
+    </div>
+  </main>
+
+  <nav class="pb-tabs" aria-label={`Sekcje: ${SPACE_LABEL[space]}`}>
+    <ul>
+      {
+        tabs.map((tab) => (
+          <li>
+            <a href={go(tab.screen, space)} class="pb-tab" aria-current={tab.screen === screen ? "page" : undefined}>
+              <span class="pb-tab__icon">
+                <TabIcon icon={tab.icon} />
+                {tab.badge !== null && <span class="pb-tab__badge">{tab.badge}</span>}
+              </span>
+              <span class="pb-tab__label">{tab.short}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</div>
+
+<style is:global>
+  .pb-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    color: inherit;
+  }
+  .pb-brand .brand--mark {
+    height: 2.25rem;
+  }
+  .pb-brand .brand--word {
+    height: 1.625rem;
+  }
+  .pb-avatar {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 999px;
+    background: var(--night);
+    color: var(--on-night);
+    font-family: var(--font-display);
+    font-weight: 800;
+  }
+  .pb-count {
+    min-width: 1.375rem;
+    margin-left: auto;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: var(--warn-ink);
+    color: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: center;
+  }
+  .pb-count--new {
+    background: var(--primary);
+  }
+
+  /* ── Boczna kolumna (komputer) ──────────────────────────────────────── */
+  .pb-side {
+    display: none;
+  }
+  .pb-group {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--border);
+  }
+  .pb-group__head {
+    display: grid;
+    padding: 0 0.75rem 0.25rem;
+  }
+  .pb-group__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--muted);
+  }
+  .pb-group--on .pb-group__title {
+    color: var(--fg);
+  }
+  .pb-group__sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  a.pb-group__sub:hover,
+  a.pb-group__sub[aria-current="page"] {
+    color: var(--primary-strong);
+    text-decoration: underline;
+  }
+  .pb-links {
+    display: grid;
+    gap: 0.125rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pb-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-radius: var(--r-lg);
+    background: none;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: left;
+    color: var(--muted);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .pb-link:hover {
+    background: var(--surface-2);
+    color: var(--fg);
+  }
+  .pb-link[aria-current="page"] {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .pb-link__label {
+    display: grid;
+    min-width: 0;
+  }
+  .pb-link__mail {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  /* ── Górny pasek z przyciskiem przestrzeni (telefon) ────────────────── */
+  .pb-top {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 3.75rem;
+    padding: 0.25rem clamp(0.75rem, 4vw, 1.5rem);
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .pb-top__end {
+    display: flex;
+    align-items: center;
+  }
+  .pb-spaces {
+    position: relative;
+  }
+  .pb-spaces summary {
+    display: grid;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+    border-radius: var(--r-lg);
+    list-style: none;
+    cursor: pointer;
+  }
+  .pb-spaces summary::-webkit-details-marker {
+    display: none;
+  }
+  .pb-spaces summary:hover {
+    background: var(--surface-2);
+  }
+  .pb-spaces__name {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+  .pb-spaces__sub {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .pb-dot {
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-left: 0.125rem;
+    border-radius: 999px;
+    background: var(--primary);
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  .pb-sheet {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    z-index: 60;
+    display: grid;
+    gap: 0.5rem;
+    width: min(22rem, calc(100vw - 1.5rem));
+    padding: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-xl);
+    box-shadow: var(--shadow-md);
+  }
+  .pb-sheet__list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pb-sheet__space {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 0.5rem;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    color: inherit;
+    text-decoration: none;
+  }
+  .pb-sheet__space[aria-current="page"] {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .pb-sheet__name {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 800;
+  }
+  .pb-sheet__sub {
+    grid-column: 1;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .pb-sheet__space .pb-count {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .pb-sheet__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
+    font-size: var(--fs-small);
+    font-weight: 700;
+    color: var(--primary-strong);
+    text-decoration: none;
+  }
+  .pb-sheet__acc {
+    display: grid;
+    gap: 0.375rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+  .pb-sheet__who {
+    display: grid;
+    margin: 0 0 0.25rem;
+    font-weight: 700;
+  }
+  .pb-bell {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    color: var(--fg);
+  }
+  .pb-bell:hover,
+  .pb-bell[aria-current="page"] {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .pb-bell__n {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.125rem;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--color-primary-foreground);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.125rem;
+    text-align: center;
+  }
+
+  /* ── Zakładki bieżącej przestrzeni u dołu (telefon) ─────────────────── */
+  .pb-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 45;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .pb-tabs ul {
+    display: flex;
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 0 0.25rem;
+    list-style: none;
+  }
+  .pb-tabs li {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .pb-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 4rem;
+    color: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.1;
+    text-decoration: none;
+  }
+  .pb-tab__icon {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 3rem;
+    height: 2rem;
+    border-radius: 999px;
+  }
+  .pb-tab[aria-current="page"] {
+    color: var(--primary-strong);
+  }
+  .pb-tab[aria-current="page"] .pb-tab__icon {
+    background: var(--primary-soft);
+  }
+  .pb-tab__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pb-tab__badge {
+    position: absolute;
+    top: -0.25rem;
+    right: 0;
+    min-width: 1.0625rem;
+    height: 1.0625rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: var(--warn-ink);
+    color: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1.0625rem;
+    text-align: center;
+  }
+  .pb-main {
+    padding: clamp(1.25rem, 1rem + 1.5vw, 2.5rem) clamp(0.75rem, 4vw, 1.5rem)
+      calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .pb-content {
+    max-width: 72rem;
+    margin: 0 auto;
+  }
+
+  /* ── Komputer: kolumna zamiast paska ────────────────────────────────── */
+  @media (width >= 1000px) {
+    .pb {
+      display: grid;
+      grid-template-columns: 17.5rem minmax(0, 1fr);
+      align-items: start;
+    }
+    .pb-side {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      height: 100dvh;
+      overflow-y: auto;
+      padding: 1.25rem 0.75rem;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+    }
+    .pb-side .pb-brand {
+      padding: 0 0.5rem 0.75rem;
+    }
+    .pb-side .pb-link {
+      min-height: 2.5rem;
+    }
+    .pb-side__end {
+      display: grid;
+      gap: 0.125rem;
+      margin-top: auto;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+    }
+    .pb-top,
+    .pb-tabs {
+      display: none;
+    }
+    .pb-main {
+      padding: clamp(1.5rem, 1rem + 2vw, 3rem) clamp(1.5rem, 1rem + 2vw, 3rem) 4rem;
+    }
+  }
+</style>

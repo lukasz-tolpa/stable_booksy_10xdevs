@@ -1,0 +1,157 @@
+---
+/* eslint @typescript-eslint/no-misused-promises: "off" -- reguła wywraca się (bez raportu) na `return` we frontmatterze, patrz `src/middleware.ts`. */
+// PROTOTYP — do wyrzucenia (gałąź `prototype/przestrzenie-konta`), tylko w trybie dev.
+// Pytanie: jak osoba z jednym kontem (ADR-0007) przechodzi między przestrzenią do jazd a przestrzenią do uczenia?
+// Trzy ramy na jednej trasie: `?variant=A|B|C`, osoba `?osoba=anna|joanna|tomasz|marek`, stan konta
+// `?stan=dezaktywacja|odlaczenie`, ekran `?ekran=` (dla ekranów wspólnych przestrzeń w `?p=`).
+// Bez `ekran` strona robi to, co wariant robi po zalogowaniu, i przekierowuje z `po=1`.
+// Dane na sztywno (`_data.ts`) — żadnych zapytań, migracji ani zmian w uprawnieniach i prawdziwych trasach.
+import "../strona-glowna/_d-tokens.css";
+import "../strona-glowna/_d-system.css";
+import "@/components/rider/rider.css";
+import Layout from "@/layouts/Layout.astro";
+import BrandSprite from "../strona-glowna/_brand.svg";
+import ProtoBar from "./_ProtoBar.astro";
+import VariantA from "./_VariantA.astro";
+import VariantB from "./_VariantB.astro";
+import VariantC from "./_VariantC.astro";
+import {
+  PERSONAS,
+  PROTO_ROUTE,
+  SPACE_HOME,
+  VARIANTS,
+  afterTeaching,
+  isFormer,
+  isScreen,
+  isSpace,
+  spaceOfScreen,
+  tabsOf,
+  type Former,
+  type Go,
+  type ScreenKey,
+  type SpaceKey,
+} from "./_data";
+
+if (!import.meta.env.DEV) return new Response(null, { status: 404 });
+
+const params = Astro.url.searchParams;
+const variant =
+  VARIANTS.find((entry) => entry.key === (params.get("variant") ?? "A").toUpperCase()) ??
+  VARIANTS.find((entry) => entry.key === "A");
+const base =
+  PERSONAS.find((entry) => entry.key === params.get("osoba")) ?? PERSONAS.find((entry) => entry.key === "joanna");
+if (!variant || !base) return new Response(null, { status: 404 });
+
+const rawFormer = params.get("stan");
+const former: Former | null = isFormer(rawFormer) ? rawFormer : null;
+const persona = former ? afterTeaching(base, former) : base;
+const multi = persona.spaces.length > 1;
+const COOKIE = `proto-przestrzen-${base.key}`;
+
+/** Adres prototypu; bez ekranu — „zaloguj się” w danym wariancie. */
+function protoHref(opts: {
+  variant?: string;
+  osoba?: string;
+  stan?: Former | null;
+  screen?: ScreenKey | null;
+  space?: SpaceKey;
+  extra?: Record<string, string>;
+}): string {
+  const query = new URLSearchParams({
+    variant: opts.variant ?? variant?.key ?? "A",
+    osoba: opts.osoba ?? base?.key ?? "joanna",
+  });
+  const stan = opts.stan === undefined ? former : opts.stan;
+  if (stan) query.set("stan", stan);
+  if (opts.screen) {
+    query.set("ekran", opts.screen);
+    if (spaceOfScreen(opts.screen) === null && opts.space) query.set("p", opts.space);
+  }
+  for (const [key, value] of Object.entries(opts.extra ?? {})) query.set(key, value);
+  return `${PROTO_ROUTE}?${query.toString()}`;
+}
+
+/** Dokąd wariant prowadzi zaraz po zalogowaniu (pytanie 4). */
+function landing(): { screen: ScreenKey; space: SpaceKey } {
+  const first = persona.spaces[0] ?? "jezdze";
+  if (variant?.key === "A") {
+    const remembered = Astro.cookies.get(COOKIE)?.value ?? null;
+    const space = isSpace(remembered) && persona.spaces.includes(remembered) ? remembered : first;
+    return { screen: SPACE_HOME[space], space };
+  }
+  if (variant?.key === "B") {
+    if (persona.pending.length > 0 && persona.spaces.includes("ucze")) return { screen: "przyjecia", space: "ucze" };
+    if (persona.pending.length > 0 && persona.spaces.includes("osrodek"))
+      return { screen: "o-przyjecia", space: "osrodek" };
+    return { screen: "start", space: "jezdze" };
+  }
+  if (multi) return { screen: "dzis", space: first };
+  return { screen: SPACE_HOME[first], space: first };
+}
+
+function allowed(screen: ScreenKey, space: SpaceKey): boolean {
+  if (!persona.spaces.includes(space)) return false;
+  if (screen === "dzis") return variant?.key === "C" && multi;
+  if (screen === "przestan" || screen === "o-osrodku") return persona.teaches !== null;
+  const own = spaceOfScreen(screen);
+  return own === null || tabsOf(persona, own).some((tab) => tab.screen === screen);
+}
+
+const rawScreen = params.get("ekran");
+const rawSpace = params.get("p");
+const requested = isScreen(rawScreen) ? rawScreen : null;
+const ownSpace = requested ? spaceOfScreen(requested) : null;
+const space: SpaceKey = ownSpace ?? (isSpace(rawSpace) ? rawSpace : (persona.spaces[0] ?? "jezdze"));
+
+if (!requested || !allowed(requested, space)) {
+  const land = landing();
+  return Astro.redirect(protoHref({ screen: land.screen, space: land.space, extra: { po: "1" } }));
+}
+const screen: ScreenKey = requested;
+
+// Ostatnio używana przestrzeń — wariant A po zalogowaniu wraca do niej. Liczą się tylko wizyty w A.
+if (ownSpace && variant.key === "A")
+  Astro.cookies.set(COOKIE, ownSpace, { path: PROTO_ROUTE, sameSite: "lax", httpOnly: true });
+
+const rawFilter = params.get("filtr");
+const filter = isSpace(rawFilter) && persona.spaces.includes(rawFilter) ? rawFilter : null;
+
+const go: Go = (target, targetSpace, extra) =>
+  protoHref({ screen: target, space: targetSpace ?? spaceOfScreen(target) ?? space, extra });
+
+const PEOPLE: { label: string; osoba: string; stan: Former | null }[] = [
+  { label: "Anna — tylko jeździ", osoba: "anna", stan: null },
+  { label: "Joanna — jeździ i uczy", osoba: "joanna", stan: null },
+  { label: "Tomasz — uczy, bez jazd", osoba: "tomasz", stan: null },
+  { label: "Marek — prowadzi ośrodek, jeździ gdzie indziej", osoba: "marek", stan: null },
+  { label: "Joanna — po dezaktywacji instruktora", osoba: "joanna", stan: "dezaktywacja" },
+  { label: "Joanna — po „Przestań uczyć”", osoba: "joanna", stan: "odlaczenie" },
+];
+const people = PEOPLE.map((entry) => ({
+  label: entry.label,
+  href: protoHref({ osoba: entry.osoba, stan: entry.stan }),
+  current: entry.osoba === base.key && entry.stan === former,
+}));
+// Ten sam ekran w innym wariancie; „Dziś” jest tylko w C — w A i B zostaje start bieżącej przestrzeni.
+const hrefFor = (key: string): string =>
+  protoHref({
+    variant: key,
+    screen: screen === "dzis" && key !== "C" ? SPACE_HOME[space] : screen,
+    space,
+    extra: filter ? { filtr: filter } : {},
+  });
+---
+
+<Layout title={`Prototyp ${variant.key}: przestrzenie konta`} noindex>
+  <BrandSprite class="brand-sprite" width="0" height="0" aria-hidden="true" />
+  {variant.key === "A" && <VariantA persona={persona} screen={screen} space={space} go={go} filter={filter} />}
+  {variant.key === "B" && <VariantB persona={persona} screen={screen} space={space} go={go} />}
+  {variant.key === "C" && <VariantC persona={persona} screen={screen} space={space} go={go} />}
+  <ProtoBar
+    variant={variant}
+    hrefFor={hrefFor}
+    people={people}
+    login={protoHref({})}
+    landed={params.get("po") === "1"}
+  />
+</Layout>
