@@ -806,7 +806,8 @@ export const ART = {
   /** Stajnia nocą (cztery boksy, trzy konie, każdy inaczej, czwarty boks pusty) — zamknięcie strony głównej
       i stron dla odbiorców, stoi na linii stopki. Na stronie głównej też w scenie dnia pod 19:20 (Anna zapisuje się
       wieczorem z domu, a ośrodek śpi): ta sama stajnia z tego samego miejsca co o 8:00 i 10:15, więc dzień otwiera
-      i zamyka ten sam obraz. Na telefonie dwa pierwsze boksy. Rysunek kończy się na 2245 z 2400 px szerokości
+      i zamyka ten sam obraz. Pod 19:20 na każdej szerokości bliski kadr (szczyt i dwa pierwsze boksy, konie
+      w oknach), a cała oświetlona stajnia zostaje na zamknięcie. Na telefonie dwa pierwsze boksy. Rysunek kończy się na 2245 z 2400 px szerokości
       pliku — dalej tylko pole nocy. */
   night: {
     name: "stajnia-noc",

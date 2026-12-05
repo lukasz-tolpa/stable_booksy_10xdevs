@@ -553,20 +553,15 @@ const year = new Date().getFullYear();
                             class="step__shot"
                           />
                         ))}
-                      {step.art === ART.stable ? (
-                        <div class="step__art step__art--dawn">
-                          <Art art={ART.stable} sizes="(width >= 900px) 58vw, 100vw" />
-                          <Art art={ART.rider} sizes="(width >= 900px) 58vw, 100vw" class="step__art-next" />
+                      {step.art === ART.rider ? (
+                        <div class="step__art step__art--close step__art--dawn">
+                          <Art art={ART.rider} close sizes="(width >= 900px) 58vw, 100vw" />
+                          <Art art={ART.stable} sizes="(width >= 900px) 58vw, 100vw" class="step__art-prev" />
                         </div>
+                      ) : step.art === ART.night ? (
+                        <Art art={ART.night.phone} sizes="(width >= 900px) 58vw, 100vw" class="step__art" />
                       ) : (
-                        step.art && (
-                          <Art
-                            art={step.art}
-                            close={step.art === ART.rider}
-                            sizes="(width >= 900px) 58vw, 100vw"
-                            class:list={["step__art", step.art === ART.rider && "step__art--close"]}
-                          />
-                        )
+                        step.art && <Art art={step.art} sizes="(width >= 900px) 58vw, 100vw" class="step__art" />
                       )}
                     </li>
                   ))}
@@ -2738,10 +2733,11 @@ const year = new Date().getFullYear();
   }
   /* Od 1280 px zrzut z komputera stoi w skali 1:1 (880 px), jeśli się mieści; gdy nie, maleje tak, że prawa
      krawędź ramki staje na krawędzi ekranu (przy 1440 px ok. 0,91×) — ekran ucinał komórki i przyciski w pół słowa
-     („Koni zajęt…”, „Zapisz si…”, runda 47), a teraz kończy się na marginesie aplikacji. */
+     („Koni zajęt…”, „Zapisz si…”, runda 47), a teraz kończy się na marginesie aplikacji. `--vw` to szerokość okna bez
+     paska przewijania (`100vw` go wlicza, więc przy pasku Windows ramka wychodziła ok. 8 px za ekran, runda 48). */
   @media (width >= 1280px) {
     :global(.js) .step :global(.step__shot:not(.step__shot--phone)) {
-      width: min(55.125rem, calc(100% + max(24px, (100vw - var(--maxw)) / 2 + 24px)));
+      width: min(55.125rem, calc(100% + max(24px, (var(--vw, 100vw) - var(--maxw)) / 2 + 24px)));
       max-width: none;
     }
   }
@@ -2761,7 +2757,7 @@ const year = new Date().getFullYear();
      papieru; od 900 px wychodzi poza kolumnę kroków jak zrzut 1:1 (sekcja dnia przycina nadmiar). */
   .step :global(.step__art) {
     --pad: 18px;
-    width: calc(100% + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad)));
+    width: calc(100% + max(var(--pad), (var(--vw, 100vw) - var(--maxw)) / 2 + var(--pad)));
     max-width: none;
   }
   @media (width >= 640px) {
@@ -2856,45 +2852,48 @@ const year = new Date().getFullYear();
       overflow: clip;
     }
   }
-  /* 8:00 przechodzi w 10:15 na tym samym obrazie: gdy obraz 8:00 wychodzi górą ekranu, a zegar przewija się od 8:00
-     do 10:15, nad nim przesuwa się od lewej do prawej twarda krawędź, za którą stoi 10:15 w tym samym kadrze i skali —
-     najpierw szczyt, na którym leży światło godziny, potem stajenny z Bellą zmienia się w Annę przy osiodłanej Belli,
-     na końcu boksy. Ta sama gramatyka co linia świtu, która tnie cyfry zegara: czas przechodzi krawędzią, nie
-     przenikaniem. Przenikanie na dole ekranu (runda 47) dawało w połowie dwie półprzezroczyste Belle i grało tam,
-     gdzie nikt nie patrzy, a 8:00 nie było nigdy widać w całości. Obraz 10:15 to zwykły `<img loading="lazy">` z tym
-     samym `srcset` i `sizes` co w kroku 10:15 — krok niżej bierze go z pamięci przeglądarki. Poniżej 900 px, bez osi
-     przewijania w CSS albo przy ograniczonym ruchu obraz 10:15 się nie wyświetla (i nie pobiera): zostaje samo 8:00. */
+  /* 8:00 przechodzi w 10:15 na obrazie 10:15, jednym cięciem: obraz wjeżdża od dołu jeszcze z podwórzem 8:00 (ten sam
+     kadr i skala; plik jest już w pamięci przeglądarki, bo krok wyżej go pokazał), a gdy stoi cały na ekranie — zegar
+     pokazuje już 10:15 — podwórze przeskakuje na 10:15 w jednej klatce, jak w ujęciu poklatkowym: stajenny z Bellą
+     i długie cienie → Anna przy osiodłanej Belli i krótkie cienie pod nogami. Zegar prowadzi, podwórze idzie za nim,
+     a cięcie pada na środku ekranu, pod kartą, którą właśnie czytasz. Krawędź przesuwana po obrazie 8:00, gdy ten
+     wychodził górą ekranu (runda 48), grała pod paskiem, w połowie sklejała dwie Belle i zostawiała cienie bez postaci;
+     przy dwóch klatkach uczciwą formą upływu czasu jest jedno cięcie. Obraz 8:00 to zwykły `<img loading="lazy">`
+     z tym samym `srcset` i `sizes` co w kroku 8:00. Poniżej 900 px, bez osi przewijania w CSS albo przy ograniczonym
+     ruchu obraz 8:00 się tu nie wyświetla (i nie pobiera): zostaje samo 10:15. */
   .step :global(.step__art--dawn) {
     position: relative;
+    view-timeline: --dawn block;
   }
   .step :global(.step__art--dawn > picture) {
     display: block;
   }
-  .step :global(.step__art-next) {
+  .step :global(.step__art-prev) {
     display: none;
   }
   @media (width >= 900px) {
     @supports (animation-timeline: view()) {
       @media (prefers-reduced-motion: no-preference) {
-        .step :global(.step__art-next) {
+        .step :global(.step__art-prev) {
           display: block;
           position: absolute;
           inset: 0 0 auto;
         }
-        .step :global(.step__art-next img) {
-          animation: step-dawn linear both;
-          animation-timeline: view();
-          animation-range: exit 0% exit 70%;
+        /* Cięcie, gdy obraz przejedzie jedną piątą drogi od wejścia w całości: chwilę stoi 8:00 w kadrze 10:15. */
+        .step :global(.step__art-prev img) {
+          animation: step-cut steps(1, jump-end) both;
+          animation-timeline: --dawn;
+          animation-range: contain 0% contain 20%;
         }
       }
     }
   }
-  @keyframes step-dawn {
+  @keyframes step-cut {
     from {
-      clip-path: inset(0 100% 0 0);
+      opacity: 1;
     }
     to {
-      clip-path: inset(0 0 0 0);
+      opacity: 0;
     }
   }
   /* Tablet: obraz pod dwiema kolumnami kroku (tekst i telefon), na całą szerokość. */

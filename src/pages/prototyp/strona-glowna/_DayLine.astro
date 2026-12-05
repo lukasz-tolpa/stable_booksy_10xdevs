@@ -73,6 +73,7 @@ const cells = (face: string) => {
     items.map((item, index) => (
       <li
         id={item.id}
+        data-zone={item.night ? "night" : undefined}
         class:list={[
           "dl__m",
           item.night ? "dl__m--night" : "dl__m--day",
@@ -343,7 +344,7 @@ const cells = (face: string) => {
   /* Obraz dochodzi do prawej krawędzi ekranu: ucięcie dachu leży na krawędzi, nie w pół papieru. */
   .dl :global(.dl__art) {
     --pad: 18px;
-    width: calc(100% + max(var(--pad), (100vw - var(--maxw)) / 2 + var(--pad)));
+    width: calc(100% + max(var(--pad), (var(--vw, 100vw) - var(--maxw)) / 2 + var(--pad)));
     max-width: none;
     margin-top: 2rem;
   }
@@ -423,7 +424,7 @@ const cells = (face: string) => {
      („Koni zajęt…”, „Zapisz si…”, runda 47), a teraz kończy się na marginesie aplikacji. */
   @media (width >= 1280px) {
     .dl :global(.dl__shot:not(.dl__shot--phone)) {
-      width: min(55.125rem, calc(100% + max(24px, (100vw - var(--maxw)) / 2 + 24px)));
+      width: min(55.125rem, calc(100% + max(24px, (var(--vw, 100vw) - var(--maxw)) / 2 + 24px)));
       max-width: none;
     }
   }
