@@ -40,6 +40,7 @@ import Marked from "./_Marked.astro";
 import Navbar from "./_Navbar.astro";
 import Shot from "./_Shot.astro";
 import Art from "./_Art.astro";
+import "./_d-tokens.css";
 import { GALLOP_BANDS } from "./_gallop";
 import {
   ART,
@@ -1130,19 +1131,23 @@ const year = new Date().getFullYear();
     let shown = null;
     let lastY = null;
     let lastTime = 0;
-    // Zatrzymany ekran nie stoi na minucie pomiędzy krokami: gdy przewijanie stoi 180 ms, zegar dojeżdża do bliższej
-    // z dwóch godzin (na osi nocy — do pełnej godziny), tak jak przy ograniczonym ruchu. Strona się nie przesuwa;
-    // rusza się sam zegar, a lista godzin idzie za nim (runda 50: przy tytule 19:20 w pół ekranu stało „19:19”).
+    // Zatrzymany ekran nie stoi na minucie pomiędzy krokami: gdy przewijanie stoi 180 ms, zegar dojeżdża do jednej
+    // z dwóch godzin (na osi nocy — do pełnej godziny), a lista godzin idzie za nim. Strona się nie przesuwa. Wybór
+    // idzie za kierunkiem przewijania: po ruchu w dół zegar jedzie naprzód, gdy przejście minęło 1/4 drogi, po ruchu
+    // w górę — wstecz, gdy nie minęło 3/4. Zegar nigdy nie kręci się pod prąd: powrót przeciw kierunkowi to cięcie
+    // cyfr, jak cięcie podwórza o 10:15. Przy ograniczonym ruchu — zwykła bliższa godzina.
     const SETTLE = 180;
     let lastScroll = 0;
     let idleTimer = 0;
+    let heading = 0;
+    let scrolledY = null;
     let active = "";
     let day = null;
     let current = null;
 
     // Godzina dla linii odczytu `p`: tor to punkty (pozycja, godzina); między sąsiednimi czas idzie
     // liniowo (oś godzin) albo łagodnie (przejście między krokami), a między równymi godzinami stoi.
-    const timeAt = (p, snap = still.matches) => {
+    const timeAt = (p, snap = still.matches, dir = 0) => {
       const track = geo.track;
       if (track.length === 0) return times.find((time) => time !== null) ?? 0;
       if (p <= track[0].p) return track[0].t;
@@ -1152,7 +1157,12 @@ const year = new Date().getFullYear();
         const from = track[index - 1];
         if (from.t === to.t) return from.t;
         const x = (p - from.p) / (to.p - from.p);
-        if (snap) return to.axis ? Math.round((from.t + (to.t - from.t) * x) / 60) * 60 : x < 0.5 ? from.t : to.t;
+        if (snap) {
+          const mid = dir > 0 ? 0.25 : dir < 0 ? 0.75 : 0.5;
+          if (!to.axis) return x < mid ? from.t : to.t;
+          const hour = (from.t + (to.t - from.t) * x) / 60;
+          return (hour - Math.floor(hour) < mid ? Math.floor(hour) : Math.ceil(hour)) * 60;
+        }
         return from.t + (to.t - from.t) * (to.ease ? smooth(x) : x);
       }
       return track[track.length - 1].t;
@@ -1354,11 +1364,13 @@ const year = new Date().getFullYear();
       if (!geo) return;
       const y = window.scrollY;
       const p = y + geo.read;
-      const target = timeAt(p, still.matches || performance.now() - lastScroll > SETTLE);
+      const settled = !still.matches && performance.now() - lastScroll > SETTLE;
+      const target = timeAt(p, still.matches || settled, settled ? heading : 0);
       // Skok (kotwica, End, powrót przeglądarki) ustawia zegar od razu — bez kręcenia przez pół dnia.
       const jumped = lastY === null || Math.abs(y - lastY) > geo.height;
       lastY = y;
-      if (shown === null || jumped || still.matches || Math.abs(target - shown) < 0.02) {
+      const against = settled && shown !== null && (target - shown) * heading < 0;
+      if (shown === null || jumped || against || still.matches || Math.abs(target - shown) < 0.02) {
         shown = target;
       } else {
         // Zegar ma masę: dogania godzinę z przewijania tak samo szybko przy 60 i przy 120 klatkach.
@@ -1621,6 +1633,9 @@ const year = new Date().getFullYear();
     window.addEventListener(
       "scroll",
       () => {
+        const y = window.scrollY;
+        if (scrolledY !== null && y !== scrolledY) heading = y > scrolledY ? 1 : -1;
+        scrolledY = y;
         lastScroll = performance.now();
         clearTimeout(idleTimer);
         idleTimer = setTimeout(request, SETTLE + 20);
@@ -1644,68 +1659,13 @@ const year = new Date().getFullYear();
 
 <style>
   /* ── System: role kroju, rytm, ruch, kolory z tokenów ─────────────────── */
-  /* Dwie powierzchnie: papier (`--bg`) i noc. Zieleń należy do ośrodka; terakota do konia ze znaku, do zapisu
-     i do nieba o zmierzchu i świcie. Na `:root`, bo noc przejmuje też wspólny pasek nawigacji. */
-  :global(:root:has(main.d)) {
-    --night: color-mix(in oklab, var(--primary-strong) 82%, var(--fg));
-    --on-night: var(--color-primary-foreground);
-    --on-night-muted: color-mix(in oklab, var(--color-primary-foreground) 76%, var(--primary));
-    /* Znak marki: cynober to token --brand (kolor z logo), a neutralne role biorą barwy strony — cień konia
-       to atrament, jasne partie to papier (nocą biel), napis „get on a” to kolor tekstu. Kremu i beżu z pliku
-       nie używamy: ciepłe biele gryzły się z chłodnym papierem i z bielą paska. */
-    --goh-body: var(--brand);
-    --goh-body-night: var(--brand);
-    --goh-ink: var(--fg);
-    --goh-hi: var(--bg);
-    --goh-word: var(--fg);
-    --goh-ink-night: var(--fg);
-    --goh-hi-night: var(--on-night);
-    --goh-word-night: var(--on-night);
-    --night-line: color-mix(in oklab, var(--color-primary-foreground) 22%, transparent);
-    /* Kroje z dopasowanym zapasowym Arialem (global.css): podmiana na Google Fonts nie łamie tekstu inaczej,
-       więc nie przesuwa układu. */
-    --font-display: var(--font-display-fit);
-    --font-body: var(--font-body-fit);
-    --font-sans: var(--font-body-fit);
-  }
-  /* Na szerokich ekranach strona rośnie, zamiast stać wąską kolumną pośrodku. */
-  @media (width >= 1680px) {
-    :global(:root:has(main.d)) {
-      --maxw: 1400px;
-    }
-  }
+  /* Tokeny (noc, znak, kroje, stopnie, rytm, ruch) są w `_d-tokens.css`, wspólnym z podstronami. */
   /* <main> przyjmuje fokus z linku „Przejdź do treści” (tabindex="-1"), ale nie obrysowuje całej strony. */
   .d:focus {
     outline: none;
   }
 
   .d {
-    --fs-small: 0.9375rem;
-    /* Etykiety w kroju mono (godziny przy momentach, nagłówki kolumn, podpisy celów, numery spisów): jeden stopień
-       i jedno rozstrzelenie zamiast 12 i 13 px przy 0,08 i 0,1em. Godziny w liście przy zegarze mają stopień tekstu
-       obok (`--fs-small`): godzina i moment czytają się w jednym stopniu, godzina w kroju mono (runda 50). */
-    --fs-label: 0.8125rem;
-    --track-label: 0.06em;
-    --fs-body: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
-    --fs-lead: clamp(1.15rem, 1.04rem + 0.5vw, 1.5rem);
-    --fs-h3: clamp(1.35rem, 1.2rem + 0.7vw, 1.875rem);
-    --fs-h2: clamp(2.1rem, 1.3rem + 3.4vw, 4.75rem);
-    --fs-hero: clamp(2.5rem, 0.6rem + 5.4vw, 6.5rem);
-    --fs-display: clamp(2.75rem, 0.9rem + 7.6vw, 8rem);
-    --fs-giant: clamp(4.75rem, 1.5rem + 13.5vw, 14rem);
-    /* Tarcza zegara: jedna skala dla każdej godziny w kroju zegara — scena, hero, linia dnia na podstronach;
-       „25:00” na stronie 404 to półtorej tej skali. */
-    --fs-face: clamp(5.5rem, 0.5rem + 9vw, 11rem);
-    --sp-section: clamp(5rem, 3rem + 8vw, 10.5rem);
-    --sp-block: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
-    --gap: clamp(1rem, 0.5rem + 1.6vw, 2rem);
-    /* Spacja kroju nagłówkowego ma 0,18 em — w ciasnym składzie słowa się zlewają, więc każdy element
-       w tym kroju dostaje ten sam dodatek do odstępu słów. */
-    --ws: 0.1em;
-    --ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --dur-fast: 0.18s;
-    --dur-base: 0.4s;
-    --dur-slow: 0.9s;
     font-family: var(--font-body);
     font-size: var(--fs-body);
     line-height: 1.6;
@@ -2399,8 +2359,10 @@ const year = new Date().getFullYear();
     .hero__title {
       font-size: min(var(--fs-hero), 9.2svh);
     }
+    /* Slogan stoi pod tytułem z tym samym oddechem co tytuł pod nadtytułem i przyciski pod opisem (ok. 30 px), nie
+       ok. 18 px — wtedy czytał się jak czwarta, mała linia tytułu. */
     .hero__deck {
-      margin-top: 1rem;
+      margin-top: 1.75rem;
     }
     .hero__actions {
       margin-top: 1.25rem;
@@ -2712,12 +2674,14 @@ const year = new Date().getFullYear();
     text-transform: uppercase;
     color: var(--soft);
   }
+  /* Rola (ośrodek / jeździec) to etykieta jak każda inna: krój mono, jeden stopień, bez obwódki — pigułka czytała się
+     jak przycisk obok obrysowanego przycisku w pasku. Kolor nadal mówi, czyj to moment. */
   .step__role {
-    padding: 0.1rem 0.65rem;
-    border: 1px solid currentColor;
-    border-radius: 999px;
-    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
     font-weight: 600;
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
     color: var(--inst);
   }
   .step--rider .step__role {

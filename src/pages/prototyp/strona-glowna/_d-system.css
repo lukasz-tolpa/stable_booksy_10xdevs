@@ -1,73 +1,14 @@
 /* PROTOTYP — do wyrzucenia. System wizualny wariantu D dla podstron prototypu.
    KOPIA reguł z _VariantD.astro (bez sceny dnia, zegara i hero), wygenerowana skryptem:
-   zmiana na stronie głównej D nie przeniesie się tu sama. Arkusz importuje tylko _DShell.astro,
+   zmiana reguły na stronie głównej D nie przeniesie się tu sama. Tokeny (`--*`) są w jednym pliku, `_d-tokens.css`,
+   wspólnym z _VariantD.astro — także stopień H2, ten sam na wszystkich stronach. Arkusz importuje tylko _DShell.astro,
    więc nie trafia na trasę strony głównej i nie zmienia wariantów A–C. */
-/* Dwie powierzchnie: papier (`--bg`) i noc. Zieleń należy do ośrodka; terakota do konia ze znaku, do zapisu
-   i do nieba o zmierzchu i świcie. Na `:root`, bo noc przejmuje też wspólny pasek nawigacji. */
-:root:has(main.d) {
-  --night: color-mix(in oklab, var(--primary-strong) 82%, var(--fg));
-  --on-night: var(--color-primary-foreground);
-  --on-night-muted: color-mix(in oklab, var(--color-primary-foreground) 76%, var(--primary));
-  /* Znak marki: cynober to token --brand (kolor z logo), a neutralne role biorą barwy strony — cień konia
-     to atrament, jasne partie to papier (nocą biel), napis „get on a” to kolor tekstu. Kremu i beżu z pliku
-     nie używamy: ciepłe biele gryzły się z chłodnym papierem i z bielą paska. */
-  --goh-body: var(--brand);
-  --goh-body-night: var(--brand);
-  --goh-ink: var(--fg);
-  --goh-hi: var(--bg);
-  --goh-word: var(--fg);
-  --goh-ink-night: var(--fg);
-  --goh-hi-night: var(--on-night);
-  --goh-word-night: var(--on-night);
-  --night-line: color-mix(in oklab, var(--color-primary-foreground) 22%, transparent);
-  /* Kroje z dopasowanym zapasowym Arialem (global.css): podmiana na Google Fonts nie łamie tekstu inaczej,
-     więc nie przesuwa układu. */
-  --font-display: var(--font-display-fit);
-  --font-body: var(--font-body-fit);
-  --font-sans: var(--font-body-fit);
-}
-/* Na szerokich ekranach strona rośnie, zamiast stać wąską kolumną pośrodku. */
-@media (width >= 1680px) {
-  :root:has(main.d) {
-    --maxw: 1400px;
-  }
-}
-/* Na podstronach H1 strony stoi o stopień wyżej niż nagłówki sekcji, jak na stronie głównej. */
-.d.d--sub {
-  --fs-h2: clamp(2.1rem, 1.3rem + 2.6vw, 3.75rem);
-}
 /* <main> przyjmuje fokus z linku „Przejdź do treści” (tabindex="-1"), ale nie obrysowuje całej strony. */
 main.d:focus {
   outline: none;
 }
 
 .d {
-  --fs-small: 0.9375rem;
-  /* Etykiety w kroju mono (godziny przy momentach, nagłówki kolumn, podpisy celów, numery spisów): jeden stopień
-     i jedno rozstrzelenie zamiast 12 i 13 px przy 0,08 i 0,1em. Godziny w liście przy zegarze mają stopień tekstu
-     obok (`--fs-small`): godzina i moment czytają się w jednym stopniu, godzina w kroju mono (runda 50). */
-  --fs-label: 0.8125rem;
-  --track-label: 0.06em;
-  --fs-body: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
-  --fs-lead: clamp(1.15rem, 1.04rem + 0.5vw, 1.5rem);
-  --fs-h3: clamp(1.35rem, 1.2rem + 0.7vw, 1.875rem);
-  --fs-h2: clamp(2.1rem, 1.3rem + 3.4vw, 4.75rem);
-  --fs-hero: clamp(2.5rem, 0.6rem + 5.4vw, 6.5rem);
-  --fs-display: clamp(2.75rem, 0.9rem + 7.6vw, 8rem);
-  --fs-giant: clamp(4.75rem, 1.5rem + 13.5vw, 14rem);
-  /* Tarcza zegara: jedna skala dla każdej godziny w kroju zegara — scena, hero, linia dnia na podstronach;
-     „25:00” na stronie 404 to półtorej tej skali. */
-  --fs-face: clamp(5.5rem, 0.5rem + 9vw, 11rem);
-  --sp-section: clamp(5rem, 3rem + 8vw, 10.5rem);
-  --sp-block: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
-  --gap: clamp(1rem, 0.5rem + 1.6vw, 2rem);
-  /* Spacja kroju nagłówkowego ma 0,18 em — w ciasnym składzie słowa się zlewają, więc każdy element
-     w tym kroju dostaje ten sam dodatek do odstępu słów. */
-  --ws: 0.1em;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 0.18s;
-  --dur-base: 0.4s;
-  --dur-slow: 0.9s;
   font-family: var(--font-body);
   font-size: var(--fs-body);
   line-height: 1.6;

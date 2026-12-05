@@ -314,13 +314,15 @@ const cells = (face: string) => {
   .dl__body {
     min-width: 0;
   }
+  /* Rola (ośrodek / jeździec) to etykieta jak każda inna: krój mono, jeden stopień, bez obwódki — pigułka czytała się
+     jak przycisk obok obrysowanego przycisku w pasku. Kolor nadal mówi, czyj to moment. */
   .dl__role {
     display: inline-block;
-    padding: 0.1rem 0.65rem;
-    border: 1px solid currentColor;
-    border-radius: 999px;
-    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
     font-weight: 600;
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
     color: var(--inst);
   }
   .dl__m--rider .dl__role {
