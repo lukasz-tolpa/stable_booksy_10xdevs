@@ -5,6 +5,7 @@ import {
   accountCardsOf,
   detachErrorMessage,
   detachLists,
+  detachScreenOf,
   detachedCookieValue,
   detachedNamesOf,
   detachedNotice,
@@ -97,6 +98,32 @@ describe("detachLists — co znika z konta, a co zostaje", () => {
     expect(detachLists(person("inactive"), { boarder: false }).gone).toEqual([
       "powiązanie z instruktorem, którego ośrodek dezaktywował",
     ]);
+  });
+});
+
+// Oracle: zadanie #173 (wariant A prototypu, stan `odlaczenie`) — ekran potwierdzenia ma tylko konto z kartą
+// „Uczysz”; tytuł nazywa ośrodek, pensjonariuszowi zostaje też pensjonat.
+describe("detachScreenOf — ekran potwierdzenia", () => {
+  it("konto osoby powiązane z instruktorem: tytuł z nazwą ośrodka i listy", () => {
+    expect(detachScreenOf(person("instructor"), link(), [])).toEqual({
+      link: link(),
+      title: "Przestać uczyć w ośrodku Stadnina Pod Dębem?",
+      gone: [
+        "przestrzeń Uczę: Moje sloty, Zapisy do przyjęcia, Podsumowanie miesiąca",
+        "powiadomienia ośrodka o Twoich slotach",
+      ],
+      stays: ["konto i logowanie", "Twoje zapisy i jazdy", "podsumowania i rozliczenia jazd"],
+    });
+  });
+
+  it("pensjonariusz — konto z końmi w pensjonacie — zachowuje też pensjonat", () => {
+    expect(detachScreenOf(person("instructor"), link(), [{ id: 1 }])?.stays).toContain("konie w pensjonacie");
+  });
+
+  it("bez karty „Uczysz” ekranu nie ma: właściciel, konto bez powiązania, powiązanie niewczytane", () => {
+    expect(detachScreenOf(founded("owner"), link(), [])).toBeNull();
+    expect(detachScreenOf(person("none"), null, [])).toBeNull();
+    expect(detachScreenOf(null, link(), [])).toBeNull();
   });
 });
 

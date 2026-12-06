@@ -1,6 +1,9 @@
 import type { APIContext, APIRoute } from "astro";
+import { OUTAGE_MESSAGE } from "@/lib/auth/errors";
 import { ACCOUNT_ROUTE, ROLE_HOME, SIGN_IN_ROUTE } from "@/lib/auth/roles";
+import { asSessionClient, currentUser } from "@/lib/auth/session";
 import { errorCode } from "@/lib/db-errors";
+import { siteCookieOptions } from "@/lib/http/cookies";
 import {
   DETACHED_COOKIE,
   DETACHED_COOKIE_MAX_AGE,
@@ -13,6 +16,8 @@ import { logError } from "@/lib/log";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
 
 export const prerender = false;
+
+const SCOPE = "api:instructors/detach";
 
 function backToAccount(context: APIContext, error: string) {
   return context.redirect(`${ACCOUNT_ROUTE}?error=${encodeURIComponent(error)}`);
@@ -30,26 +35,29 @@ export const POST: APIRoute = async (context) => {
     return backToAccount(context, SUPABASE_NOT_CONFIGURED);
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return context.redirect(SIGN_IN_ROUTE);
+  const session = await currentUser(asSessionClient(supabase));
+  switch (session.kind) {
+    case "user":
+      break;
+    case "anonymous":
+    case "expired":
+      return context.redirect(SIGN_IN_ROUTE);
+    case "outage":
+      logError(SCOPE, session.error);
+      return backToAccount(context, OUTAGE_MESSAGE);
   }
 
   try {
     const names = await detachMyInstructor(supabase);
-    context.cookies.set(DETACHED_COOKIE, detachedCookieValue(names), {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-      secure: context.url.protocol === "https:",
-      maxAge: DETACHED_COOKIE_MAX_AGE,
-    });
+    context.cookies.set(
+      DETACHED_COOKIE,
+      detachedCookieValue(names),
+      siteCookieOptions(context.url, DETACHED_COOKIE_MAX_AGE),
+    );
   } catch (error) {
     const code = errorCode(error);
     if (!isExpectedDetachRefusal(code)) {
-      logError("api:instructors/detach", error);
+      logError(SCOPE, error);
     }
     return backToAccount(context, detachErrorMessage(code));
   }

@@ -242,6 +242,8 @@ export interface NotificationList {
   filter: NotificationFilterOption[] | null;
   /** O czym konto dostaje powiadomienia w tym, co lista pokazuje — zdanie na przestrzeń; do pustej listy. */
   emptyHints: string[];
+  /** Czy lista pokazuje powiadomienia z więcej niż jednej przestrzeni („Wszystkie”) — po zawężeniu filtrem już nie. */
+  bothSpaces: boolean;
 }
 
 const EMPTY_HINTS: Record<Space, string> = {
@@ -250,26 +252,50 @@ const EMPTY_HINTS: Record<Space, string> = {
   stable: "Gdy jeździec zapisze się na jazdę albo odwoła przyjęty zapis, zobaczysz to tutaj.",
 };
 
-function filterHref(space: Space | null): string {
-  if (space === null) return NOTIFICATIONS_ROUTE;
-  return `${NOTIFICATIONS_ROUTE}?${new URLSearchParams({ [NOTIFICATIONS_FILTER_PARAM]: FILTER_VALUES[space] }).toString()}`;
+/**
+ * Parametr adresu z początkiem wizyty: data ostatniego otwarcia sprzed tej wizyty (pusta — strona nie była
+ * otwierana). Niosą go linki filtra, bo otwarcie strony ustawia datę ostatniego otwarcia na teraz, a powiadomienia
+ * nowe na początku wizyty mają zostać w „Nowych”, gdy konto filtruje listę (historyjka 57 spec #162).
+ */
+export const NOTIFICATIONS_SEEN_PARAM = "widziane";
+
+/**
+ * Od kiedy liczyć nowe: od początku wizyty z adresu, ale nigdy później niż od ostatniego otwarcia — adres może
+ * tylko zatrzymać powiadomienia w „Nowych”, nie ukryć ich. Wartość, która nie jest datą, nic nie zmienia.
+ */
+function visitSeenAt(stored: string | null, carried: string | null): string | null {
+  if (carried === null || stored === null) return stored;
+  if (carried === "") return null;
+  const at = new Date(carried).getTime();
+  if (Number.isNaN(at)) return stored;
+  return at < new Date(stored).getTime() ? carried : stored;
+}
+
+function filterHref(space: Space | null, seenAt: string | null): string {
+  const params = new URLSearchParams(space === null ? {} : { [NOTIFICATIONS_FILTER_PARAM]: FILTER_VALUES[space] });
+  params.set(NOTIFICATIONS_SEEN_PARAM, seenAt ?? "");
+  return `${NOTIFICATIONS_ROUTE}?${params.toString()}`;
 }
 
 /**
  * Lista strony „Powiadomienia” (#166). Konto z więcej niż jedną przestrzenią dostaje filtr — „Wszystkie” i opcja na
  * każdą jego przestrzeń, z liczbą powiadomień — a `selected` (wartość parametru `NOTIFICATIONS_FILTER_PARAM`)
  * zawęża listę do przestrzeni; wartość nieznana albo przestrzeni, której konto nie ma, niczego nie zawęża. Konto
- * z jedną przestrzenią filtra nie ma i widzi całą listę, cokolwiek niesie adres.
+ * z jedną przestrzenią filtra nie ma i widzi całą listę, cokolwiek niesie adres. `address` — parametry adresu
+ * strony: filtr (`NOTIFICATIONS_FILTER_PARAM`) i początek wizyty (`NOTIFICATIONS_SEEN_PARAM`), który linki filtra
+ * niosą dalej, żeby nowe z początku wizyty zostały w „Nowych”.
  */
 export function composeNotificationList(
-  input: NotificationsInput,
-  selected: string | null,
+  stored: NotificationsInput,
+  address: URLSearchParams,
   now: Date = new Date(),
 ): NotificationList {
+  const input = { ...stored, seenAt: visitSeenAt(stored.seenAt, address.get(NOTIFICATIONS_SEEN_PARAM)) };
+  const selected = address.get(NOTIFICATIONS_FILTER_PARAM);
   const spaces = spacesOf(input.account);
   const all = composeNotifications(input, now);
   if (spaces.length < 2) {
-    return { items: all, filter: null, emptyHints: spaces.map((space) => EMPTY_HINTS[space]) };
+    return { items: all, filter: null, emptyHints: spaces.map((space) => EMPTY_HINTS[space]), bothSpaces: false };
   }
 
   const chosen = spaces.find((space) => FILTER_VALUES[space] === selected) ?? null;
@@ -281,10 +307,11 @@ export function composeNotificationList(
       space,
       label: space === null ? "Wszystkie" : spaceLabel(space),
       count: shown(space).length,
-      href: filterHref(space),
+      href: filterHref(space, input.seenAt),
       current: space === chosen,
     })),
     emptyHints: (chosen === null ? spaces : [chosen]).map((space) => EMPTY_HINTS[space]),
+    bothSpaces: chosen === null,
   };
 }
 

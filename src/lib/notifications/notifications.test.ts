@@ -5,6 +5,8 @@ import {
   composeNotificationList,
   composeNotifications,
   countUnread,
+  NOTIFICATIONS_FILTER_PARAM,
+  NOTIFICATIONS_SEEN_PARAM,
   receivesNotifications,
   toStoredNotificationKind,
   type NotificationsInput,
@@ -59,6 +61,11 @@ function pendingBooking(overrides: Partial<PendingRiderBooking>): PendingRiderBo
 
 function input(overrides: Partial<NotificationsInput>): NotificationsInput {
   return { account: RIDER, stored: [], pendingBookings: [], seenAt: null, ...overrides };
+}
+
+/** Adres strony „Powiadomienia” z wybraną opcją filtra (`null` — bez parametru). */
+function address(filter: string | null): URLSearchParams {
+  return new URLSearchParams(filter === null ? {} : { [NOTIFICATIONS_FILTER_PARAM]: filter });
 }
 
 // Oracle: zadanie #166 (spec #162 „Powiadomienia”) — przestrzeń powiadomienia wynika z jego rodzaju, nie z konta:
@@ -369,23 +376,25 @@ describe("konto po obu stronach", () => {
   });
 
   it("filtr „Wszystkie | Jeżdżę | Uczę” z liczbami powiadomień; bez wyboru lista pokazuje wszystkie", () => {
-    const list = composeNotificationList(input(mixed), null, NOW);
+    const list = composeNotificationList(input(mixed), address(null), NOW);
 
     expect(list.filter).toEqual([
-      { space: null, label: "Wszystkie", count: 4, href: "/powiadomienia", current: true },
-      { space: "riding", label: "Jeżdżę", count: 2, href: "/powiadomienia?filtr=jezdze", current: false },
-      { space: "teaching", label: "Uczę", count: 2, href: "/powiadomienia?filtr=ucze", current: false },
+      { space: null, label: "Wszystkie", count: 4, href: "/powiadomienia?widziane=", current: true },
+      { space: "riding", label: "Jeżdżę", count: 2, href: "/powiadomienia?filtr=jezdze&widziane=", current: false },
+      { space: "teaching", label: "Uczę", count: 2, href: "/powiadomienia?filtr=ucze&widziane=", current: false },
     ]);
     expect(list.items.map((item) => item.key)).toEqual(["n1", "e20", "n2", "n3"]);
+    expect(list.bothSpaces).toBe(true);
   });
 
   it.each([
     ["jezdze", "riding", ["e20", "n2"]],
     ["ucze", "teaching", ["n1", "n3"]],
   ] as const)("filtr %s zawęża listę do przestrzeni, liczby zostają", (selected, space, keys) => {
-    const list = composeNotificationList(input(mixed), selected, NOW);
+    const list = composeNotificationList(input(mixed), address(selected), NOW);
 
     expect(list.items.map((item) => item.key)).toEqual(keys);
+    expect(list.bothSpaces).toBe(false);
     expect(list.filter?.map((option) => [option.space, option.count, option.current])).toEqual([
       [null, 4, false],
       ["riding", 2, space === "riding"],
@@ -394,7 +403,7 @@ describe("konto po obu stronach", () => {
   });
 
   it.each(["osrodek", "teaching", "", "cokolwiek"])("wartość filtra „%s” nie zawęża listy", (selected) => {
-    const list = composeNotificationList(input(mixed), selected, NOW);
+    const list = composeNotificationList(input(mixed), address(selected), NOW);
 
     expect(list.items).toHaveLength(4);
     expect(list.filter?.find((option) => option.current)?.space).toBeNull();
@@ -403,7 +412,7 @@ describe("konto po obu stronach", () => {
   it("przestrzeń bez powiadomień zostaje w filtrze z zerem, a jej pusta lista mówi, co tu trafi", () => {
     const onlyOwn = input({ account: BOTH_SIDES, stored: [stored({ kind: "booking_accepted" })] });
 
-    const list = composeNotificationList(onlyOwn, "ucze", NOW);
+    const list = composeNotificationList(onlyOwn, address("ucze"), NOW);
 
     expect(list.filter?.map((option) => [option.label, option.count])).toEqual([
       ["Wszystkie", 1],
@@ -416,8 +425,70 @@ describe("konto po obu stronach", () => {
     ]);
   });
 
+  // Oracle: historyjka 57 spec #162 i przegląd po spec — powiadomienia nowe na początku wizyty zostają w „Nowych”,
+  // gdy konto filtruje listę w tej samej wizycie, choć otwarcie strony ustawiło datę ostatniego otwarcia na teraz.
+  describe("filtrowanie w jednej wizycie", () => {
+    /** Pierwsze wejście: ostatnio otwierana o 09:30, więc nowe są dwa (11:00 i wygaśnięcie z 10:00). */
+    const firstVisit = input({ ...mixed, seenAt: "2026-11-24T09:30:00Z" });
+    /** To samo konto po kliknięciu opcji filtra: strona już zapisała otwarcie z pierwszego wejścia. */
+    const afterOpening = { ...firstVisit, seenAt: "2026-11-24T11:30:00Z" };
+
+    /** Adres, pod który prowadzi opcja filtra z pierwszego wejścia. */
+    function clicked(label: string): URLSearchParams {
+      const option = composeNotificationList(firstVisit, address(null), NOW).filter?.find((o) => o.label === label);
+      if (option === undefined) throw new Error(`Brak opcji filtra ${label}`);
+      return new URL(option.href, "https://getona.horse").searchParams;
+    }
+
+    it.each([
+      ["Uczę", ["n1"]],
+      ["Jeżdżę", ["e20"]],
+      ["Wszystkie", ["n1", "e20"]],
+    ])("po wyborze „%s” nowe z początku wizyty zostają nowe", (label, fresh) => {
+      const list = composeNotificationList(afterOpening, clicked(label), NOW);
+
+      expect(list.items.filter((item) => item.unread).map((item) => item.key)).toEqual(fresh);
+    });
+
+    it("kolejny wybór w tej samej wizycie dalej niesie jej początek", () => {
+      const second = composeNotificationList(afterOpening, clicked("Uczę"), NOW).filter?.find(
+        (o) => o.label === "Jeżdżę",
+      );
+      const list = composeNotificationList(afterOpening, new URL(second?.href ?? "", "https://x").searchParams, NOW);
+
+      expect(list.items.filter((item) => item.unread).map((item) => item.key)).toEqual(["e20"]);
+    });
+
+    it("konto, które otwiera stronę pierwszy raz, ma wszystko w „Nowych” także po wyborze filtra", () => {
+      const never = input({ ...mixed, seenAt: null });
+      const option = composeNotificationList(never, address(null), NOW).filter?.find((o) => o.label === "Uczę");
+      const params = new URL(option?.href ?? "", "https://x").searchParams;
+
+      const list = composeNotificationList({ ...never, seenAt: "2026-11-24T11:30:00Z" }, params, NOW);
+
+      expect(list.items.every((item) => item.unread)).toBe(true);
+    });
+
+    it("nowe wejście na stronę (adres bez początku wizyty) liczy od ostatniego otwarcia", () => {
+      const list = composeNotificationList(afterOpening, address("ucze"), NOW);
+
+      expect(list.items.filter((item) => item.unread)).toEqual([]);
+    });
+
+    it.each(["2026-11-24T23:00:00Z", "wczoraj"])(
+      "początek wizyty „%s” — późniejszy niż ostatnie otwarcie albo nie data — nie ukrywa nowych",
+      (carried) => {
+        const params = new URLSearchParams({ filtr: "ucze", [NOTIFICATIONS_SEEN_PARAM]: carried });
+
+        const list = composeNotificationList(firstVisit, params, NOW);
+
+        expect(list.items.filter((item) => item.unread).map((item) => item.key)).toEqual(["n1"]);
+      },
+    );
+  });
+
   it("pusta lista bez filtra mówi o obu przestrzeniach", () => {
-    expect(composeNotificationList(input({ account: BOTH_SIDES }), null, NOW).emptyHints).toEqual([
+    expect(composeNotificationList(input({ account: BOTH_SIDES }), address(null), NOW).emptyHints).toEqual([
       "Gdy ośrodek przyjmie, odrzuci albo odwoła Twój zapis, zobaczysz to tutaj.",
       "Gdy jeździec zapisze się na Twój slot albo odwoła przyjęty zapis, zobaczysz to tutaj.",
     ]);
@@ -435,9 +506,10 @@ describe("konto z jedną przestrzenią", () => {
     ["właściciel", OWNER, ["n1"]],
   ])("%s nie ma filtra ani plakietek — także gdy adres niesie filtr", (_name, account, keys) => {
     for (const selected of [null, "ucze", "jezdze"]) {
-      const list = composeNotificationList(input({ account, ...notifications }), selected, NOW);
+      const list = composeNotificationList(input({ account, ...notifications }), address(selected), NOW);
 
       expect(list.filter).toBeNull();
+      expect(list.bothSpaces).toBe(false);
       expect(list.items.map((item) => item.key)).toEqual(keys);
       expect(list.items.map((item) => item.spaceBadge)).toEqual([null]);
     }
@@ -448,7 +520,7 @@ describe("konto z jedną przestrzenią", () => {
     ["właściciel", OWNER, "Gdy jeździec zapisze się na jazdę albo odwoła przyjęty zapis, zobaczysz to tutaj."],
     ["instruktor", INSTRUCTOR, "Gdy jeździec zapisze się na Twój slot albo odwoła przyjęty zapis, zobaczysz to tutaj."],
   ])("pusta lista mówi, o czym %s dostaje powiadomienia", (_name, account, hint) => {
-    expect(composeNotificationList(input({ account }), null, NOW).emptyHints).toEqual([hint]);
+    expect(composeNotificationList(input({ account }), address(null), NOW).emptyHints).toEqual([hint]);
   });
 });
 
@@ -459,14 +531,14 @@ it("konto z „Jeżdżę” i „Ośrodkiem” ma filtr „Wszystkie | Jeżdżę
 
   const list = composeNotificationList(
     input({ account, stored: [stored({ kind: "booking_pending" })] }),
-    "osrodek",
+    address("osrodek"),
     NOW,
   );
 
   expect(list.filter?.map((option) => [option.label, option.count, option.href, option.current])).toEqual([
-    ["Wszystkie", 1, "/powiadomienia", false],
-    ["Jeżdżę", 0, "/powiadomienia?filtr=jezdze", false],
-    ["Ośrodek", 1, "/powiadomienia?filtr=osrodek", true],
+    ["Wszystkie", 1, "/powiadomienia?widziane=", false],
+    ["Jeżdżę", 0, "/powiadomienia?filtr=jezdze&widziane=", false],
+    ["Ośrodek", 1, "/powiadomienia?filtr=osrodek&widziane=", true],
   ]);
   expect(list.items.map((item) => [item.space, item.spaceBadge])).toEqual([["stable", "Ośrodek"]]);
 });

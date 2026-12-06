@@ -37,9 +37,6 @@ export function accountCardsOf(account: AccountState | null, link: OwnInstructor
   if (account.standing === "owner") {
     return { teaching: null, owns: link.stableName };
   }
-  if (!account.person) {
-    return { teaching: null, owns: null };
-  }
   return {
     teaching: { stableName: link.stableName, instructorName: link.name, arrangesSchedule: link.arrangesSchedule },
     owns: null,
@@ -75,6 +72,32 @@ export function detachLists(account: AccountState, facts: { boarder: boolean }):
       ...(facts.boarder ? ["konie w pensjonacie"] : []),
       "podsumowania i rozliczenia jazd",
     ],
+  };
+}
+
+/** Ekran potwierdzenia: tytuł, listy i powiązanie do dopisku o instruktorze. */
+export interface DetachScreen extends DetachLists {
+  link: OwnInstructor;
+  title: string;
+}
+
+/**
+ * Ekran potwierdzenia „Przestać uczyć w ośrodku …?” — tylko dla konta z kartą „Uczysz” (`accountCardsOf`); `null`
+ * — konta nie ma od czego odłączyć (bez powiązania, właściciel, powiązanie niewczytane), więc strona wraca na
+ * „Konto”. `boardingHorses` — konie konta w pensjonacie: pensjonariuszowi lista „Zostaje” wymienia też pensjonat
+ * (pusta, gdy listy nie udało się wczytać — odłączenie i tak pensjonatu nie rusza).
+ */
+export function detachScreenOf(
+  account: AccountState | null,
+  link: OwnInstructor | null,
+  boardingHorses: readonly unknown[],
+): DetachScreen | null {
+  const { teaching } = accountCardsOf(account, link);
+  if (!account || !link || !teaching) return null;
+  return {
+    link,
+    title: `Przestać uczyć w ośrodku ${teaching.stableName}?`,
+    ...detachLists(account, { boarder: boardingHorses.length > 0 }),
   };
 }
 

@@ -2,7 +2,6 @@ import type { APIContext, MiddlewareNext } from "astro";
 import { defineMiddleware } from "astro:middleware";
 import { BROKEN_SESSION_MESSAGE, OUTAGE_MESSAGE, SESSION_EXPIRED_MESSAGE } from "@/lib/auth/errors";
 import {
-  LINK_UNKNOWN,
   SPACE_COOKIE,
   SPACE_COOKIE_MAX_AGE,
   accountStateOf,
@@ -12,9 +11,9 @@ import {
   routeRedirect,
 } from "@/lib/auth/account";
 import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
-import { currentUser, resolveRole, signOutUser } from "@/lib/auth/session";
+import { currentUser, loadAccountLink, resolveRole, signOutUser } from "@/lib/auth/session";
+import { siteCookieOptions } from "@/lib/http/cookies";
 import { withSecurityHeaders } from "@/lib/http/security-headers";
-import { getOwnInstructor } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
 
@@ -51,7 +50,7 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
       // go `active`; właściciela jego ośrodka - tylko gdy instruktor jest aktywny.
       const [loaded, link] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", session.user.id).maybeSingle(),
-        getOwnInstructor(supabase),
+        loadAccountLink(supabase, "auth:session"),
       ]);
       const role = await resolveRole(() => Promise.resolve(loaded), session.user.id);
 
@@ -59,14 +58,7 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
         context.locals.profile = loaded.data;
         // Stan konta - z danych w bazie, nie z samego rodzaju konta (ADR-0004, ADR-0007). Awaria odczytu
         // powiązania zostawia konto z tym, co od powiązania nie zależy (`LINK_UNKNOWN`).
-        if (link.error) {
-          logError("auth:session", link.error);
-        }
-        context.locals.account = accountStateOf(
-          role.role,
-          link.error ? LINK_UNKNOWN : link.instructor,
-          session.user.id,
-        );
+        context.locals.account = accountStateOf(role.role, link, session.user.id);
       } else if (role.kind === "outage") {
         logError("auth:session", role.error);
         sessionProblem = OUTAGE_MESSAGE;
@@ -118,13 +110,7 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
     // pyta już o bieżącą przestrzeń.
     const entered = enteredSpaceOf(account, context.url.pathname);
     if (entered && entered !== context.locals.rememberedSpace) {
-      context.cookies.set(SPACE_COOKIE, entered, {
-        path: "/",
-        httpOnly: true,
-        sameSite: "lax",
-        secure: context.url.protocol === "https:",
-        maxAge: SPACE_COOKIE_MAX_AGE,
-      });
+      context.cookies.set(SPACE_COOKIE, entered, siteCookieOptions(context.url, SPACE_COOKIE_MAX_AGE));
       context.locals.rememberedSpace = entered;
     }
   }

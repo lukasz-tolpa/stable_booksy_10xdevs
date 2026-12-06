@@ -6,7 +6,7 @@ import RiderNote from "@/components/rider/RiderNote.astro";
 import Topbar from "@/components/Topbar.astro";
 import Card from "@/components/ui/Card.astro";
 import Layout from "@/layouts/Layout.astro";
-import { frameSpaceOf } from "@/lib/auth/account";
+import { inAccountFrame } from "@/lib/auth/account";
 import { STOP_TEACHING_ROUTE } from "@/lib/auth/roles";
 import { accountCardsOf } from "@/lib/instructors/detach";
 import { getOwnInstructor, type OwnInstructor } from "@/lib/instructors/queries";
@@ -19,8 +19,7 @@ import { createClient } from "@/lib/supabase";
 // Strona jest wspólna (straż tras w @/lib/auth/account): konto osoby widzi ją w ramie konta, właściciel — w górnym
 // pasku „Ośrodka”. Powiązanie czytamy tylko, gdy stan konta mówi, że jakieś jest.
 const { user, profile, account, rememberedSpace } = Astro.locals;
-const frame = frameSpaceOf(account, Astro.url.pathname, rememberedSpace);
-const inAccountFrame = frame === "riding" || frame === "teaching";
+const accountFrame = inAccountFrame(account, Astro.url.pathname, rememberedSpace);
 const error = Astro.url.searchParams.get("error");
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
@@ -48,7 +47,7 @@ const failedText = "Nie udało się wczytać, z którym ośrodkiem jest powiąza
 ---
 
 {
-  inAccountFrame ? (
+  accountFrame ? (
     <AccountLayout title="Konto">
       <header class="rider-head">
         <p class="label rider-head__label">Konto</p>

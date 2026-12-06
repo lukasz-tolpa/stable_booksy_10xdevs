@@ -2,7 +2,7 @@
 import AccountLayout from "@/components/account/AccountLayout.astro";
 import { ACCOUNT_ROUTE, STOP_TEACHING_ENDPOINT } from "@/lib/auth/roles";
 import { listBoardingHorses } from "@/lib/boarding/queries";
-import { accountCardsOf, detachLists, stayingInstructorNote } from "@/lib/instructors/detach";
+import { detachScreenOf, stayingInstructorNote } from "@/lib/instructors/detach";
 import { getOwnInstructor } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
@@ -25,15 +25,11 @@ async function loadScreen() {
     logError("page:konto/przestan-uczyc", read.status === "rejected" ? read.reason : read.value.error);
     return null;
   }
-  const link = read.value.instructor;
-  const { teaching } = accountCardsOf(account, link);
-  if (!link || !teaching) return null;
   if (horses.status === "rejected") {
     // Bez listy koni ekran nie wspomina pensjonatu — odłączenie i tak go nie rusza.
     logError("page:konto/przestan-uczyc", horses.reason);
   }
-  const boarder = horses.status === "fulfilled" && horses.value.length > 0;
-  return { link, title: `Przestać uczyć w ośrodku ${teaching.stableName}?`, ...detachLists(account, { boarder }) };
+  return detachScreenOf(account, read.value.instructor, horses.status === "fulfilled" ? horses.value : []);
 }
 
 const screen = await loadScreen();
