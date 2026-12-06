@@ -1,9 +1,17 @@
 import type { APIContext, APIRoute } from "astro";
 import { OUTAGE_MESSAGE, SIGNUP_CONFIRM_MESSAGE, USER_ALREADY_EXISTS } from "@/lib/auth/errors";
 import { signInRouteForInvitation, signupInvitation } from "@/lib/auth/invitation";
-import { INSTRUCTOR_HOME_ROUTE, SIGN_IN_ROUTE, SIGN_UP_ROUTE, homeRouteForRole } from "@/lib/auth/roles";
+import { INSTRUCTOR_HOME_ROUTE, SIGN_IN_ROUTE, SIGN_UP_ROUTE } from "@/lib/auth/roles";
 import { firstErrorMessage, invitedSignUpSchema, signUpSchema } from "@/lib/auth/schemas";
 import { authFailureMessage, signUpOutcome, type SignUpResult } from "@/lib/auth/session";
+import {
+  SIGNUP_DOOR_PARAM,
+  accountRoleOfDoor,
+  homeAfterSignUp,
+  signupDoorValue,
+  signupRoute,
+  type SignupDoor,
+} from "@/lib/auth/signup-doors";
 import { errorCode } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
 import { INVITATION_PARAM } from "@/lib/instructors/invitations";
@@ -18,6 +26,13 @@ type Client = NonNullable<ReturnType<typeof createClient>>;
 function backToForm(context: APIContext, message: string, token?: string) {
   const invitation = token === undefined ? "" : `${INVITATION_PARAM}=${encodeURIComponent(token)}&`;
   return context.redirect(`${SIGN_UP_ROUTE}?${invitation}error=${encodeURIComponent(message)}`);
+}
+
+/** Zwykła rejestracja wraca z błędem na to wejście, z którego przyszła („Załóż konto” albo „Załóż ośrodek”). */
+function backToDoor(context: APIContext, door: SignupDoor, message: string) {
+  const route = signupRoute(door);
+  const glue = route.includes("?") ? "&" : "?";
+  return context.redirect(`${route}${glue}error=${encodeURIComponent(message)}`);
 }
 
 /** Strona rejestracji z tokenem sama pokazuje powód, dla którego link nie działa. */
@@ -117,30 +132,38 @@ export const POST: APIRoute = async (context) => {
     return signUpWithInvitation(context, form, supabase);
   }
 
+  // Wejście, na które wraca formularz z błędem: to z ukrytego pola, a gdy jest nieznane — „Załóż konto”.
+  const door: SignupDoor = formValue(form, SIGNUP_DOOR_PARAM) === signupDoorValue("stable") ? "stable" : "account";
+
   const parsed = signUpSchema.safeParse({
     fullName: formValue(form, "fullName"),
     email: formValue(form, "email"),
     password: formValue(form, "password"),
     confirmPassword: formValue(form, "confirmPassword"),
-    role: formValue(form, "role"),
+    door: formValue(form, SIGNUP_DOOR_PARAM),
   });
 
   if (!parsed.success) {
-    return backToForm(context, firstErrorMessage(parsed.error));
+    return backToDoor(context, door, firstErrorMessage(parsed.error));
   }
 
-  const { fullName, email, password, role } = parsed.data;
+  const { fullName, email, password } = parsed.data;
 
   if (!supabase) {
-    return backToForm(context, SUPABASE_NOT_CONFIGURED);
+    return backToDoor(context, door, SUPABASE_NOT_CONFIGURED);
   }
 
-  // Rola jedzie w metadanych użytkownika; profil zakłada trigger bazy z F-01,
-  // który mapuje ją twardo na dozwoloną wartość.
-  const outcome = await signUpOutcome(supabase, { email, password, role, fullName });
+  // Rodzaj konta wynika z wejścia, nie z pytania w formularzu: „Załóż konto” zakłada konto osoby, „Załóż ośrodek”
+  // konto do prowadzenia ośrodka. Jedzie w metadanych użytkownika; profil zakłada trigger bazy.
+  const outcome = await signUpOutcome(supabase, {
+    email,
+    password,
+    role: accountRoleOfDoor(parsed.data.door),
+    fullName,
+  });
 
   if (outcome.kind === "error") {
-    return backToForm(context, authFailureMessage("auth:signup", outcome.error, "signup"));
+    return backToDoor(context, door, authFailureMessage("auth:signup", outcome.error, "signup"));
   }
-  return afterSignUp(context, outcome, homeRouteForRole(role));
+  return afterSignUp(context, outcome, homeAfterSignUp(parsed.data.door));
 };

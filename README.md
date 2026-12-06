@@ -24,8 +24,9 @@ wynika z jej zapisów i powiązań, nie z rodzaju konta.
 | **Jeździec**   | Przegląda ośrodki, zapisuje się na miejsce u instruktora o danej godzinie i odwołuje                                     |
 | **Instruktor** | Osoba z kontem zaproszona przez właściciela: w „Uczę” ma swoje sloty z zapisanymi, w „Jeżdżę” sama zapisuje się na jazdy |
 
-Przy rejestracji wybiera się konto osoby albo konto do prowadzenia ośrodka, a rodzaj konta zapisuje
-w profilu trigger bazy. Instruktor nie rejestruje się osobno: zakłada konto osoby z linku zaproszenia.
+Rejestracja ma dwa wejścia: „Załóż konto” dla każdej osoby i „Załóż ośrodek” dla tego, kto prowadzi
+ośrodek; formularz nie pyta o rodzaj konta, a rodzaj wynikający z wejścia zapisuje w profilu trigger bazy.
+Instruktor nie rejestruje się osobno: zakłada zwykłe konto, a „Uczę” dostaje z zaproszenia właściciela.
 Pośrednik (`src/middleware.ts`) pilnuje tras według stanu konta: konto ośrodka nie wejdzie na ekrany
 jeźdźca, a osoba bez powiązania z instruktorem — na ekrany instruktora i ośrodka.
 

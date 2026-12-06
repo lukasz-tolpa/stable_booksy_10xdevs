@@ -38,3 +38,9 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * zapisane szesnastkowo małymi literami — tak, jak zwraca je `issue_instructor_invitation`.
  */
 export const INVITATION_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
+
+/**
+ * Parametr adresu rejestracji z wejściem („Załóż konto” / „Załóż ośrodek”, #174); tą samą nazwą wejście jedzie
+ * ukrytym polem formularza. Tu, nie w `signup-doors.ts`, bo czyta go też wyspa formularza.
+ */
+export const SIGNUP_DOOR_PARAM = "wejscie";

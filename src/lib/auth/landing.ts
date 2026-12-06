@@ -1,10 +1,5 @@
-import {
-  SIGN_IN_ROUTE,
-  STABLE_DAY_BOOKINGS_ROUTE,
-  homeRouteForRole,
-  isUserRole,
-  signupRouteForRole,
-} from "@/lib/auth/roles";
+import { SIGN_IN_ROUTE, STABLE_DAY_BOOKINGS_ROUTE, homeRouteForRole, isUserRole } from "@/lib/auth/roles";
+import { signupDoorLabel, signupRoute, type SignupDoor } from "@/lib/auth/signup-doors";
 import type { UserRole } from "@/types";
 
 /** Przycisk połowy strony głównej: napis i adres. */
@@ -43,10 +38,16 @@ const BOOK_ROUTES: Record<UserRole, string> = {
 /** Kolejność połów na stronie - w tej samej stoją przyciski zamknięcia. */
 const HALVES = ["rider", "instructor"] as const satisfies readonly UserRole[];
 
-const SIGNUP_LABELS: Record<UserRole, string> = {
-  rider: "Załóż konto jeźdźca",
-  instructor: "Załóż konto ośrodka",
+/** Wejście rejestracji każdej połowy: jeździec zakłada konto, ośrodek — ośrodek (#174). */
+const SIGNUP_DOORS_OF_HALVES: Record<UserRole, SignupDoor> = {
+  rider: "account",
+  instructor: "stable",
 };
+
+const signupAction = (half: UserRole): LandingAction => ({
+  label: signupDoorLabel(SIGNUP_DOORS_OF_HALVES[half]),
+  href: signupRoute(SIGNUP_DOORS_OF_HALVES[half]),
+});
 
 const HOME_LABEL = "Mój panel";
 
@@ -57,8 +58,8 @@ const HOME_LABEL = "Mój panel";
 export type LandingVisitor = { profileRole: string | null | undefined } | null;
 
 /**
- * Co strona główna proponuje odwiedzającemu. Gość dostaje w każdej połowie rejestrację
- * jej roli i linię o logowaniu. Zalogowany dostaje „Mój panel” w połowie swojej roli,
+ * Co strona główna proponuje odwiedzającemu. Gość dostaje w każdej połowie wejście
+ * rejestracji i linię o logowaniu. Zalogowany dostaje „Mój panel” w połowie swojej roli,
  * pod adresem z tej samej tabeli ról co górny pasek; profil bez rozpoznanej roli nie
  * dostaje żadnego przycisku. Zamknięcie sekcji „Jeden dzień” powtarza przyciski połów:
  * połowa bez przycisku nie ma go też tam.
@@ -85,8 +86,8 @@ function bookRoute(visitor: LandingVisitor): string | null {
 function halfActions(visitor: LandingVisitor): Record<UserRole, LandingAction | null> {
   if (visitor === null) {
     return {
-      rider: { label: SIGNUP_LABELS.rider, href: signupRouteForRole("rider") },
-      instructor: { label: SIGNUP_LABELS.instructor, href: signupRouteForRole("instructor") },
+      rider: signupAction("rider"),
+      instructor: signupAction("instructor"),
     };
   }
 

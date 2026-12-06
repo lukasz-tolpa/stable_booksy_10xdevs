@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as account from "@/lib/auth/account";
 import { currentSection, instructorStandingOf, isProtectedRoute, routeRedirect } from "@/lib/auth/account";
-import {
-  homeRouteForRole,
-  isLegacyHomeRoute,
-  isStableSetupPath,
-  isUserRole,
-  signupRoleFromParam,
-  signupRouteForRole,
-} from "@/lib/auth/roles";
+import { homeRouteForRole, isLegacyHomeRoute, isStableSetupPath, isUserRole } from "@/lib/auth/roles";
 import type { UserRole } from "@/types";
 
 // Oczekiwania sprzed #164 (spec #162) zostają tu bez zmian — to dowód, że dzisiejsze konta zachowują się jak dotąd.
@@ -46,49 +39,6 @@ const scheduleRouteFor = (standing: Standing | null) => account.scheduleRouteFor
 const scheduleCallerFor = (standing: Standing | null) => account.scheduleCallerFor(founded(standing));
 const pendingBookingsRouteFor = (standing: Standing | null) => account.pendingBookingsRouteFor(founded(standing));
 const stableViewerOf = (standing: Standing | null) => account.stableViewerOf(founded(standing));
-
-describe("signupRoleFromParam", () => {
-  it("zamienia „jezdziec” na rolę jeźdźca", () => {
-    expect(signupRoleFromParam("jezdziec")).toBe("rider");
-  });
-
-  it("zamienia „osrodek” na rolę instruktora (zakładającego ośrodek)", () => {
-    expect(signupRoleFromParam("osrodek")).toBe("instructor");
-  });
-
-  it("nie zaznacza niczego bez parametru", () => {
-    expect(signupRoleFromParam(null)).toBeNull();
-    expect(signupRoleFromParam(undefined)).toBeNull();
-  });
-
-  it("nie zaznacza niczego przy pustej wartości", () => {
-    expect(signupRoleFromParam("")).toBeNull();
-  });
-
-  it("nie zaznacza niczego przy nieznanej wartości", () => {
-    expect(signupRoleFromParam("admin")).toBeNull();
-    expect(signupRoleFromParam("rider")).toBeNull();
-    expect(signupRoleFromParam("stable")).toBeNull();
-    expect(signupRoleFromParam("instructor")).toBeNull();
-    expect(signupRoleFromParam(" osrodek ")).toBeNull();
-    expect(signupRoleFromParam("constructor")).toBeNull();
-  });
-
-  it("nie zaznacza niczego przy innej wielkości liter", () => {
-    expect(signupRoleFromParam("Osrodek")).toBeNull();
-    expect(signupRoleFromParam("JEZDZIEC")).toBeNull();
-  });
-});
-
-describe("signupRouteForRole", () => {
-  it("daje adres rejestracji z parametrem roli jeźdźca", () => {
-    expect(signupRouteForRole("rider")).toBe("/auth/signup?rola=jezdziec");
-  });
-
-  it("daje adres rejestracji z parametrem „osrodek” dla roli instruktora", () => {
-    expect(signupRouteForRole("instructor")).toBe("/auth/signup?rola=osrodek");
-  });
-});
 
 describe("homeRouteForRole", () => {
   it("kieruje instruktora (właściciela) do przestrzeni ośrodka", () => {

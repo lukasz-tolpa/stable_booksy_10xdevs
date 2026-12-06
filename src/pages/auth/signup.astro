@@ -2,6 +2,7 @@
 import { ServerError } from "@/components/auth/ServerError";
 import SignInForm from "@/components/auth/SignInForm";
 import SignUpForm from "@/components/auth/SignUpForm";
+import SignupDoorSwitch from "@/components/auth/SignupDoorSwitch.astro";
 import FailureState from "@/components/ui/FailureState.astro";
 import { homeRouteOf } from "@/lib/auth/account";
 import {
@@ -15,7 +16,8 @@ import {
   type SessionInvitation,
   type SignupInvitation,
 } from "@/lib/auth/invitation";
-import { SIGN_IN_ROUTE, SIGNUP_ROLE_PARAM, signupRoleFromParam } from "@/lib/auth/roles";
+import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
+import { TEACHING_DOOR_NOTE, signupDoorLabel, signupDoorValue, signupEntryFromParams } from "@/lib/auth/signup-doors";
 import {
   CHANGE_OF_STABLE_CONFIRMED,
   CHANGE_OF_STABLE_FIELD,
@@ -29,9 +31,10 @@ import AuthNext from "../prototyp/strona-glowna/_AuthNext.astro";
 import AuthShell from "../prototyp/strona-glowna/_AuthShell.astro";
 
 const error = Astro.url.searchParams.get("error");
-// Strona główna i wejścia na stronie logowania prowadzą tu z `?rola=jezdziec|osrodek`; formularz dostaje rolę tylko
-// jako zaznaczenie początkowe, które użytkownik może zmienić.
-const initialRole = signupRoleFromParam(Astro.url.searchParams.get(SIGNUP_ROLE_PARAM));
+// Dwa wejścia (#174): „Załóż konto” (bez parametru) i „Załóż ośrodek” (`?wejscie=osrodek`); „Uczę jazdy” ze strony
+// logowania to „Załóż konto” z dopiskiem o zaproszeniu (`?wejscie=ucze`). Dawne `?rola=jezdziec|osrodek` prowadzą do
+// właściwego wejścia. Formularz nie pyta o rodzaj konta — niesie wejście ukrytym polem.
+const entry = signupEntryFromParams(Astro.url.searchParams);
 
 // Link zaproszenia (#75): `?zaproszenie=<token>` przełącza stronę w tryb zaproszenia. Token o złej postaci nie idzie
 // do bazy. Osoba bez sesji (`guest`) dostaje formularz zakładania konta na adres zaproszenia, logowanie — gdy ten
@@ -207,7 +210,7 @@ const aside = { lead: "Masz już konto?", href: SIGN_IN_ROUTE, label: "Zaloguj s
       title="Rejestracja"
       label="Zaproszenie do ośrodka"
       heading={guest.stableName}
-      lead="Zakładasz konto instruktora. Po rejestracji od razu zobaczysz swoje sloty."
+      lead="Zakładasz konto na adres zaproszenia. Po rejestracji od razu zobaczysz swoje sloty."
       scene="stable"
       aside={{ ...aside, href: signInRouteForInvitation(guest.token) }}
     >
@@ -230,15 +233,18 @@ const aside = { lead: "Masz już konto?", href: SIGN_IN_ROUTE, label: "Zaloguj s
     <AuthShell
       title="Rejestracja"
       label="Nowe konto"
-      heading="Załóż konto"
-      lead="Dwie minuty. Resztę ustawisz w środku."
+      heading={signupDoorLabel(entry.door)}
+      lead={entry.teaching ? TEACHING_DOOR_NOTE : "Dwie minuty. Resztę ustawisz w środku."}
       scene="doors"
       aside={aside}
     >
-      {/* Lead nie mówi „Wybierz rodzaj konta”: to dosłowny komunikat walidacji roli, więc każdy lokator tekstowy
-          trafiałby w dwa elementy naraz. */}
-      <SignUpForm serverError={error} initialRole={initialRole} client:load />
-      <AuthNext slot="side" role={initialRole} />
+      <SignupDoorSwitch current={entry.door} />
+      <SignUpForm
+        serverError={error}
+        door={{ value: signupDoorValue(entry.door), accent: entry.door === "account" }}
+        client:load
+      />
+      <AuthNext slot="side" door={entry.door} teaching={entry.teaching} />
     </AuthShell>
   )
 }

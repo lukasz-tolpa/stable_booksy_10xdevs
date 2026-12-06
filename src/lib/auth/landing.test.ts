@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { landingEntries } from "@/lib/auth/landing";
 
 describe("landingEntries", () => {
-  it("gościowi daje w każdej połowie rejestrację jej roli, linię o logowaniu, oba przyciski w zamknięciu sekcji i „Zapisz się” prowadzące do logowania", () => {
+  it("gościowi daje w połowie jeźdźca „Załóż konto”, w połowie ośrodka „Załóż ośrodek”, linię o logowaniu, oba przyciski w zamknięciu sekcji i „Zapisz się” prowadzące do logowania", () => {
     expect(landingEntries(null)).toEqual({
-      rider: { label: "Załóż konto jeźdźca", href: "/auth/signup?rola=jezdziec" },
-      instructor: { label: "Załóż konto ośrodka", href: "/auth/signup?rola=osrodek" },
+      rider: { label: "Załóż konto", href: "/auth/signup" },
+      instructor: { label: "Załóż ośrodek", href: "/auth/signup?wejscie=osrodek" },
       signInRoute: "/auth/signin",
       closing: [
-        { role: "rider", label: "Załóż konto jeźdźca", href: "/auth/signup?rola=jezdziec" },
-        { role: "instructor", label: "Załóż konto ośrodka", href: "/auth/signup?rola=osrodek" },
+        { role: "rider", label: "Załóż konto", href: "/auth/signup" },
+        { role: "instructor", label: "Załóż ośrodek", href: "/auth/signup?wejscie=osrodek" },
       ],
       bookRoute: "/auth/signin",
     });
