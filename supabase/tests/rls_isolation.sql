@@ -245,7 +245,11 @@ do $$
 declare
   v int;
 begin
-  select count(*) into v from public.bookings;
+  -- Zapisy jutrzejszego dnia; zapis Wiktora Sowy na slot treningowy Nad Rzeką za piec dni (seed #173) tez jest
+  -- wlasny osrodka B, ale nie nalezy do tego dowodu.
+  select count(*) into v from public.bookings b
+  join public.schedule_days sd on sd.id = b.schedule_day_id
+  where sd.day = current_date + 1;
   if v <> 1 then
     raise exception 'FAIL: osrodek B widzi % zapisow zamiast 1 (wlasnego)', v;
   end if;

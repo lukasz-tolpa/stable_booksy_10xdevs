@@ -1,86 +1,230 @@
 ---
+import { ServerError } from "@/components/auth/ServerError";
+import SignInForm from "@/components/auth/SignInForm";
 import SignUpForm from "@/components/auth/SignUpForm";
+import SignupDoorSwitch from "@/components/auth/SignupDoorSwitch.astro";
 import FailureState from "@/components/ui/FailureState.astro";
-import { isInvitationToken, signupInvitation, type SignupInvitation } from "@/lib/auth/invitation";
-import { SIGN_IN_ROUTE, SIGNUP_ROLE_PARAM, signupRoleFromParam } from "@/lib/auth/roles";
-import { INVITATION_PARAM } from "@/lib/instructors/invitations";
-import { getInvitationByToken } from "@/lib/instructors/queries";
+import { homeRouteOf } from "@/lib/auth/account";
+import {
+  isInvitationToken,
+  isLinkedPerson,
+  sessionInvitation,
+  signInRouteForInvitation,
+  signupInvitation,
+  type CurrentLink,
+  type InvitationRow,
+  type SessionInvitation,
+  type SignupInvitation,
+} from "@/lib/auth/invitation";
+import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
+import { TEACHING_DOOR_NOTE, signupDoorLabel, signupDoorValue, signupEntryFromParams } from "@/lib/auth/signup-doors";
+import {
+  CHANGE_OF_STABLE_CONFIRMED,
+  CHANGE_OF_STABLE_FIELD,
+  INVITATION_PARAM,
+  invitationRoute,
+} from "@/lib/instructors/invitations";
+import { getInvitationByToken, getOwnInstructor } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
+import AuthNext from "../prototyp/strona-glowna/_AuthNext.astro";
 import AuthShell from "../prototyp/strona-glowna/_AuthShell.astro";
 
 const error = Astro.url.searchParams.get("error");
-// Strona główna prowadzi tu z `?rola=jezdziec|osrodek`; formularz dostaje rolę tylko
-// jako zaznaczenie początkowe, które użytkownik może zmienić.
-const initialRole = signupRoleFromParam(Astro.url.searchParams.get(SIGNUP_ROLE_PARAM));
+// Dwa wejścia (#174): „Załóż konto” (bez parametru) i „Załóż ośrodek” (`?wejscie=osrodek`); „Uczę jazdy” ze strony
+// logowania to „Załóż konto” z dopiskiem o zaproszeniu (`?wejscie=ucze`). Dawne `?rola=jezdziec|osrodek` prowadzą do
+// właściwego wejścia. Formularz nie pyta o rodzaj konta — niesie wejście ukrytym polem.
+const entry = signupEntryFromParams(Astro.url.searchParams);
 
-// Link zaproszenia (#75): `?zaproszenie=<token>` przełącza stronę w tryb zaproszenia — formularz
-// bez wyboru rodzaju konta, z adresem zaproszenia i nazwą ośrodka, albo powód, dla którego link
-// nie działa. Token o złej postaci nie idzie do bazy.
+// Link zaproszenia (#75): `?zaproszenie=<token>` przełącza stronę w tryb zaproszenia. Token o złej postaci nie idzie
+// do bazy. Osoba bez sesji (`guest`) dostaje formularz zakładania konta na adres zaproszenia, logowanie — gdy ten
+// adres ma już konto — albo powód, dla którego link nie działa. Zalogowane konto (`member`) nie zakłada drugiego:
+// przyjmuje zaproszenie jednym przyciskiem („Dołącz do ośrodka”), czyta, że zaproszenie wystawiono na inny adres,
+// albo czyta powód odmowy.
 const invitationParam = Astro.url.searchParams.get(INVITATION_PARAM);
-let invitation: SignupInvitation | null = null;
+const { user, account, rememberedSpace } = Astro.locals;
+let guest: SignupInvitation | null = null;
+let member: SessionInvitation | null = null;
 let invitationFailed = false;
 
 if (invitationParam !== null) {
-  if (!isInvitationToken(invitationParam)) {
-    invitation = signupInvitation(invitationParam, null);
+  if (user && !account) {
+    // Sesja bez stanu konta (awaria odczytu profilu, już zalogowana przez middleware): bez niego nie wiadomo, czy
+    // konto może przyjąć zaproszenie, a formularz zakładania konta byłby dla zalogowanego fałszywą drogą.
+    invitationFailed = true;
   } else {
-    try {
-      const supabase = createClient(Astro.request.headers, Astro.cookies);
-      if (!supabase) {
-        throw new Error(SUPABASE_NOT_CONFIGURED);
+    let row: InvitationRow | null = null;
+    if (isInvitationToken(invitationParam)) {
+      try {
+        const supabase = createClient(Astro.request.headers, Astro.cookies);
+        if (!supabase) {
+          throw new Error(SUPABASE_NOT_CONFIGURED);
+        }
+        const result = await getInvitationByToken(supabase, invitationParam);
+        if (result.error) {
+          throw result.error;
+        }
+        row = result.invitation;
+      } catch (cause) {
+        logError("page:auth/signup", cause);
+        invitationFailed = true;
       }
-      const result = await getInvitationByToken(supabase, invitationParam);
-      if (result.error) {
-        throw result.error;
+    }
+    // Konto powiązane już z instruktorem (#172): ekran zmiany ośrodka potrzebuje nazwy dawnego ośrodka i instruktora.
+    // Czytamy je tylko wtedy, gdy zaproszenie jest żywe, a stan konta mówi o powiązaniu.
+    let link: CurrentLink | null = null;
+    if (!invitationFailed && user && account && row?.state === "live" && isLinkedPerson(account)) {
+      try {
+        const supabase = createClient(Astro.request.headers, Astro.cookies);
+        if (!supabase) {
+          throw new Error(SUPABASE_NOT_CONFIGURED);
+        }
+        const { instructor, error: linkError } = await getOwnInstructor(supabase);
+        if (linkError) {
+          throw linkError;
+        }
+        link = instructor;
+      } catch (cause) {
+        logError("page:auth/signup", cause);
+        invitationFailed = true;
       }
-      invitation = signupInvitation(invitationParam, result.invitation);
-    } catch (cause) {
-      logError("page:auth/signup", cause);
-      invitationFailed = true;
+    }
+    if (!invitationFailed) {
+      if (user && account) {
+        member = sessionInvitation(invitationParam, row, {
+          email: user.email ?? "",
+          account,
+          home: homeRouteOf(account, rememberedSpace),
+          link,
+        });
+      } else {
+        guest = signupInvitation(invitationParam, row);
+      }
     }
   }
 }
 
-// Pole nocy obok formularza: konto jeźdźca — 19:20, Anna zapisuje się wieczorem z domu; konto ośrodka i zaproszenie
-// instruktora — 19:00, grafik na jutro; link, który nie działa — sama stajnia nocą.
-const scene =
-  invitation?.kind === "refused" || invitationFailed
-    ? "rest"
-    : invitation?.kind === "open"
-      ? "stable"
-      : initialRole === "rider"
-        ? "rider"
-        : "stable";
+// Obok formularza: zwykła rejestracja — druga kolumna papieru „Co będzie dalej” (scena `doors`, wariant C prototypu
+// z 2026-12-05, gałąź `prototype/rejestracja-warianty`); zaproszenie instruktora — pole nocy z 19:00, grafik na jutro;
+// link, który nie działa — sama stajnia nocą.
 const aside = { lead: "Masz już konto?", href: SIGN_IN_ROUTE, label: "Zaloguj się" };
 ---
 
 {
-  invitation?.kind === "refused" ? (
+  member?.kind === "join" ? (
     <AuthShell
-      title="Rejestracja"
-      label="Zaproszenie"
-      heading={invitation.heading}
-      lead={invitation.message}
-      scene={scene}
+      title="Zaproszenie"
+      label="Dołącz do ośrodka"
+      heading={member.stableName}
+      lead={`Ośrodek zaprasza Cię jako instruktora. Zaproszenie przyjmujesz na konto ${member.email} — Twoje zapisy, konie i podsumowania zostają, a obok nich zobaczysz swoje sloty.`}
+      scene="stable"
+      account
     >
-      <a class="btn btn--primary" href={invitation.href}>
-        {invitation.linkText}
+      <form method="POST" action="/api/instructors/accept-invite" class="space-y-4">
+        <input type="hidden" name={INVITATION_PARAM} value={member.token} />
+        <ServerError message={error} />
+        <button type="submit" class="btn btn--primary">
+          Przyjmij zaproszenie
+        </button>
+      </form>
+    </AuthShell>
+  ) : member?.kind === "change" ? (
+    <AuthShell
+      title="Zaproszenie"
+      label="Zmiana ośrodka"
+      heading={member.stableName}
+      lead={member.lead}
+      scene="stable"
+      account
+    >
+      <form method="POST" action="/api/instructors/accept-invite" class="space-y-4">
+        <input type="hidden" name={INVITATION_PARAM} value={member.token} />
+        <input type="hidden" name={CHANGE_OF_STABLE_FIELD} value={CHANGE_OF_STABLE_CONFIRMED} />
+        <p>{member.note}</p>
+        <ServerError message={error} />
+        <p class="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <button type="submit" class="btn btn--primary">
+            Zmień ośrodek
+          </button>
+          <a class="ulink" href={member.homeHref}>
+            Anuluj
+          </a>
+        </p>
+      </form>
+    </AuthShell>
+  ) : member?.kind === "other-address" ? (
+    <AuthShell
+      title="Zaproszenie"
+      label="Zaproszenie do ośrodka"
+      heading="Zaproszenie na inny adres"
+      lead={`Zaproszenie do ośrodka ${member.stableName} wystawiono na adres ${member.invitationEmail}, a Ty korzystasz z konta ${member.accountEmail}.`}
+      scene="rest"
+      account
+    >
+      <div class="space-y-4">
+        <p>
+          Jeśli masz konto z adresem zaproszenia, zaloguj się na nie. Jeśli chcesz uczyć z tego konta, poproś
+          właściciela ośrodka o zaproszenie na jego adres.
+        </p>
+        <p class="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <a class="btn btn--primary" href={member.signInHref}>
+            Zaloguj się na inne konto
+          </a>
+          <a class="ulink" href={member.homeHref}>
+            Wróć do swojego konta
+          </a>
+        </p>
+      </div>
+    </AuthShell>
+  ) : member?.kind === "refused" ? (
+    <AuthShell
+      title="Zaproszenie"
+      label="Zaproszenie"
+      heading={member.heading}
+      lead={member.message}
+      scene="rest"
+      account
+    >
+      <a class="btn btn--primary" href={member.href}>
+        {member.linkText}
       </a>
     </AuthShell>
-  ) : invitation?.kind === "open" ? (
+  ) : guest?.kind === "refused" ? (
+    <AuthShell title="Rejestracja" label="Zaproszenie" heading={guest.heading} lead={guest.message} scene="rest">
+      <a class="btn btn--primary" href={guest.href}>
+        {guest.linkText}
+      </a>
+    </AuthShell>
+  ) : guest?.kind === "sign-in" ? (
+    <AuthShell
+      title="Logowanie"
+      label="Zaproszenie do ośrodka"
+      heading={guest.stableName}
+      lead={`Adres ${guest.email} ma już konto. Zaloguj się na nie, żeby dołączyć do ośrodka — drugiego konta nie zakładasz.`}
+      scene="stable"
+    >
+      <SignInForm serverError={error} initialEmail={guest.email} returnTo={invitationRoute(guest.token)} client:load />
+    </AuthShell>
+  ) : guest?.kind === "open" ? (
     <AuthShell
       title="Rejestracja"
       label="Zaproszenie do ośrodka"
-      heading={invitation.stableName}
-      lead="Zakładasz konto instruktora. Po rejestracji od razu zobaczysz swoje sloty."
-      scene={scene}
-      aside={aside}
+      heading={guest.stableName}
+      lead="Zakładasz konto na adres zaproszenia. Po rejestracji od razu zobaczysz swoje sloty."
+      scene="stable"
+      aside={{ ...aside, href: signInRouteForInvitation(guest.token) }}
     >
-      <SignUpForm serverError={error} invitation={{ token: invitation.token, email: invitation.email }} client:load />
+      <SignUpForm serverError={error} invitation={{ token: guest.token, email: guest.email }} client:load />
     </AuthShell>
   ) : invitationFailed ? (
-    <AuthShell title="Rejestracja" label="Zaproszenie" heading="Załóż konto" scene={scene} aside={aside}>
+    <AuthShell
+      title={user ? "Zaproszenie" : "Rejestracja"}
+      label="Zaproszenie"
+      heading="Zaproszenie do ośrodka"
+      scene="rest"
+      account={user !== null}
+      aside={user ? undefined : aside}
+    >
       <FailureState>
         <p>Nie udało się sprawdzić linku zaproszenia. Odśwież stronę za chwilę.</p>
       </FailureState>
@@ -88,15 +232,19 @@ const aside = { lead: "Masz już konto?", href: SIGN_IN_ROUTE, label: "Zaloguj s
   ) : (
     <AuthShell
       title="Rejestracja"
-      label="Konto"
-      heading="Załóż konto"
-      lead="Zacznij od rodzaju konta — resztę ustawisz w środku."
-      scene={scene}
+      label="Nowe konto"
+      heading={signupDoorLabel(entry.door)}
+      lead={entry.teaching ? TEACHING_DOOR_NOTE : "Dwie minuty. Resztę ustawisz w środku."}
+      scene="doors"
       aside={aside}
     >
-      {/* Prototyp ma tu „Wybierz rodzaj konta — …", ale ta fraza jest dosłownym komunikatem walidacji roli, więc każdy
-          lokator tekstowy trafiałby w dwa elementy naraz. Zdanie niesie ten sam sens innymi słowami. */}
-      <SignUpForm serverError={error} initialRole={initialRole} client:load />
+      <SignupDoorSwitch current={entry.door} />
+      <SignUpForm
+        serverError={error}
+        door={{ value: signupDoorValue(entry.door), accent: entry.door === "account" }}
+        client:load
+      />
+      <AuthNext slot="side" door={entry.door} teaching={entry.teaching} />
     </AuthShell>
   )
 }

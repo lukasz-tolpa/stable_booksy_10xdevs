@@ -1,0 +1,122 @@
+---
+import AccountLayout from "@/components/account/AccountLayout.astro";
+import { ACCOUNT_ROUTE, STOP_TEACHING_ENDPOINT } from "@/lib/auth/roles";
+import { listBoardingHorses } from "@/lib/boarding/queries";
+import { detachScreenOf, stayingInstructorNote } from "@/lib/instructors/detach";
+import { getOwnInstructor } from "@/lib/instructors/queries";
+import { logError } from "@/lib/log";
+import { createClient } from "@/lib/supabase";
+
+// Ekran potwierdzenia „Przestać uczyć w ośrodku …?” (#173, wariant A prototypu, stan `odlaczenie`): co znika
+// z konta, co zostaje, i dopisek o instruktorze, który zostaje w ośrodku bez konta. „Przestań uczyć” wysyła
+// formularz bez pól — baza odłącza tylko powiązanie konta z sesji. Konto bez karty „Uczysz” (bez powiązania,
+// właściciel, nieudany odczyt) wraca na stronę „Konto”, która mówi dlaczego.
+// Przekierowanie bez `return` we frontmatterze (ESLint go nie parsuje): 303 z nagłówkiem Location i pusta treść.
+const { user, account } = Astro.locals;
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+
+async function loadScreen() {
+  if (!supabase || !user || !account || account.standing === "none") return null;
+  const [read, horses] = await Promise.allSettled([
+    getOwnInstructor(supabase),
+    listBoardingHorses(supabase, { riderId: user.id }),
+  ]);
+  if (read.status === "rejected" || read.value.error) {
+    logError("page:konto/przestan-uczyc", read.status === "rejected" ? read.reason : read.value.error);
+    return null;
+  }
+  if (horses.status === "rejected") {
+    // Bez listy koni ekran nie wspomina pensjonatu — odłączenie i tak go nie rusza.
+    logError("page:konto/przestan-uczyc", horses.reason);
+  }
+  return detachScreenOf(account, read.value.instructor, horses.status === "fulfilled" ? horses.value : []);
+}
+
+const screen = await loadScreen();
+if (!screen) {
+  Astro.response.status = 303;
+  Astro.response.headers.set("Location", ACCOUNT_ROUTE);
+}
+---
+
+{
+  screen && (
+    <AccountLayout title={screen.title}>
+      <header class="rider-head">
+        <p class="label rider-head__label">Konto</p>
+        <h1 class="rider-head__title">{screen.title}</h1>
+      </header>
+
+      <section class="rider-card confirm" aria-label="Co się zmieni">
+        <div class="confirm__cols">
+          <div>
+            <h2 class="confirm__h">Znika z konta</h2>
+            <ul>
+              {screen.gone.map((item) => (
+                <li>{item}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h2 class="confirm__h">Zostaje</h2>
+            <ul>
+              {screen.stays.map((item) => (
+                <li>{item}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        <p class="confirm__note">{stayingInstructorNote(screen.link)}</p>
+        <div class="confirm__acts">
+          <form method="post" action={STOP_TEACHING_ENDPOINT}>
+            <button type="submit" class="rider-btn rider-btn--danger">
+              Przestań uczyć
+            </button>
+          </form>
+          <a href={ACCOUNT_ROUTE} class="rider-btn rider-btn--ghost">
+            Anuluj
+          </a>
+        </div>
+      </section>
+    </AccountLayout>
+  )
+}
+
+<style>
+  /* Wariant A prototypu (`ps-confirm`). */
+  .confirm {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 48rem;
+    margin-top: clamp(1rem, 0.75rem + 1vw, 1.5rem);
+  }
+  .confirm__cols {
+    display: grid;
+    gap: 1rem 2rem;
+  }
+  @media (width >= 700px) {
+    .confirm__cols {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .confirm__h {
+    margin: 0 0 0.5rem;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 800;
+  }
+  .confirm ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    list-style: disc;
+  }
+  .confirm__note {
+    margin: 0;
+    color: var(--muted);
+  }
+  .confirm__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+</style>

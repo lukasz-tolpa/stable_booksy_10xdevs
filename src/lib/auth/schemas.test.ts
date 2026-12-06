@@ -7,30 +7,49 @@ const validSignUp = {
   email: "anna@example.com",
   password: "sekret123",
   confirmPassword: "sekret123",
-  role: "rider",
+  door: "konto",
 };
 
 describe("signUpSchema", () => {
-  it("przepuszcza poprawne dane", () => {
-    expect(signUpSchema.safeParse(validSignUp).success).toBe(true);
+  it("przepuszcza poprawne dane z wejścia „Załóż konto” jako wejście konta", () => {
+    const result = signUpSchema.safeParse(validSignUp);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.door).toBe("account");
+    }
   });
 
-  it("przepuszcza rolę instruktora (wybór „Ośrodek”)", () => {
-    expect(signUpSchema.safeParse({ ...validSignUp, role: "instructor" }).success).toBe(true);
+  it("przepuszcza wejście „Załóż ośrodek” jako wejście ośrodka", () => {
+    const result = signUpSchema.safeParse({ ...validSignUp, door: "osrodek" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.door).toBe("stable");
+    }
   });
 
-  it("odrzuca dawną rolę ośrodka", () => {
-    expect(signUpSchema.safeParse({ ...validSignUp, role: "stable" }).success).toBe(false);
-  });
+  it.each(["jezdziec", "ucze", "rider", "instructor", "stable", "Osrodek", ""])(
+    "odrzuca wejście spoza dwóch (%j)",
+    (door) => {
+      expect(signUpSchema.safeParse({ ...validSignUp, door }).success).toBe(false);
+    },
+  );
 
-  it("odrzuca rolę spoza dozwolonego zbioru", () => {
-    const result = signUpSchema.safeParse({ ...validSignUp, role: "admin" });
+  it("odrzuca brak wejścia i nie każe wybierać rodzaju konta", () => {
+    const { door: _door, ...withoutDoor } = validSignUp;
+    const result = signUpSchema.safeParse(withoutDoor);
     expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe("Wybierz „Załóż konto” albo „Załóż ośrodek”");
+    }
   });
 
-  it("odrzuca brak roli", () => {
-    const { role: _role, ...withoutRole } = validSignUp;
-    expect(signUpSchema.safeParse(withoutRole).success).toBe(false);
+  it("nie przyjmuje rodzaju konta z formularza", () => {
+    const result = signUpSchema.safeParse({ ...validSignUp, role: "instructor" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).not.toHaveProperty("role");
+      expect(result.data.door).toBe("account");
+    }
   });
 
   it("odrzuca hasło krótsze niż minimum", () => {

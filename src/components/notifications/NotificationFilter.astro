@@ -1,0 +1,62 @@
+---
+// Filtr „Wszystkie | Jeżdżę | Uczę” nad listą powiadomień (zadanie 166) — jeden w ramie konta i w górnym pasku
+// „Ośrodka”. Linki, bez JavaScriptu: każda opcja niesie filtr i początek wizyty (`composeNotificationList`), bieżąca
+// ma `aria-current`. Liczba w nawiasie jest częścią nazwy linku („Uczę (1)”) — po niej szuka opcji e2e.
+import type { NotificationFilterOption } from "@/lib/notifications/notifications";
+
+interface Props {
+  options: NotificationFilterOption[];
+}
+
+const { options } = Astro.props;
+---
+
+<nav class="filter" aria-label="Pokaż powiadomienia">
+  {
+    options.map((option) => (
+      <a href={option.href} aria-current={option.current ? "page" : undefined}>
+        {option.label} <span class="filter__n">({option.count})</span>
+      </a>
+    ))
+  }
+</nav>
+
+<style>
+  .filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .filter a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 14.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .filter a:hover {
+    color: var(--fg);
+  }
+  .filter a:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .filter a[aria-current="page"] {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .filter__n {
+    font-variant-numeric: tabular-nums;
+  }
+</style>

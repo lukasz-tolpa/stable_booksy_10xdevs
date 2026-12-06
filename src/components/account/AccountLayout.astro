@@ -1,0 +1,598 @@
+---
+// Wspólna rama konta (#167, spec #162, wariant A prototypu): strony „Jeżdżę” i „Uczę” oraz wspólne „Powiadomienia”.
+// Górny pasek: znak marki, przełącznik przestrzeni „Jeżdżę | Uczę” (tylko konto z dwiema przestrzeniami), dzwonek
+// i konto z wylogowaniem; pod nim zakładki bieżącej przestrzeni. Na telefonie zakładki stoją przy dolnej krawędzi
+// ekranu (jak w aplikacji, z zapasem na pasek systemowy), a obok przełącznika zostaje sam koń ze znaku; od 900 px
+// ten sam `<nav>` jest drugim rzędem paska — przestawia go tylko CSS. Rama o nic nie rozgałęzia się sama: w czyjej
+// ramie stoi strona, czy jest przełącznik, jakie zakładki ma konto i która jest bieżąca, mówi stan konta
+// (@/lib/auth/account). Rama dokłada ikony, liczby przy zakładkach (nadchodzące zapisy, zapisy do przyjęcia)
+// i zakładki pensjonariusza („Konie”, „Place” — koń w pensjonacie, koń stojący dziś w ośrodku). Styl strony
+// głównej (tokeny i klocki D) plus wspólne klocki sekcji z `rider.css`. Rama właściciela to `Topbar`.
+import "../../pages/prototyp/strona-glowna/_d-tokens.css";
+import "../../pages/prototyp/strona-glowna/_d-system.css";
+import "../rider/rider.css";
+import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarDays,
+  ChartColumn,
+  ChevronDown,
+  Hourglass,
+  House,
+  LayoutGrid,
+  LogOut,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
+import NotificationBell from "@/components/NotificationBell.astro";
+import { HorseHead } from "@/components/ui/HorseHead";
+import Layout from "@/layouts/Layout.astro";
+import {
+  currentSection,
+  frameSpaceOf,
+  spaceHomeRoute,
+  spaceLabel,
+  spaceSwitcherOf,
+  spaceTabs,
+  type SpaceFacts,
+  type TabIcon,
+} from "@/lib/auth/account";
+import { ACCOUNT_ROUTE } from "@/lib/auth/roles";
+import { loadPendingCount } from "@/lib/bookings/pending-count";
+import { getRiderBookings } from "@/lib/bookings/queries";
+import { splitRiderBookings } from "@/lib/bookings/rider-list";
+import { formatWaitingCount } from "@/lib/bookings/waiting";
+import { listBoardingHorses } from "@/lib/boarding/queries";
+import { PRODUCT_NAME } from "@/lib/brand";
+import { formatBadgeCount, formatCount, type PluralForms } from "@/lib/format";
+import { logError } from "@/lib/log";
+import { boarderOccupancyStables } from "@/lib/place-occupancy/occupancy";
+import { todayIso } from "@/lib/schedule/dates";
+import { createClient } from "@/lib/supabase";
+import BrandSprite from "../../pages/prototyp/strona-glowna/_brand.svg";
+import { MAIN_ID } from "../../pages/prototyp/strona-glowna/_content";
+import { BRAND } from "../../pages/prototyp/strona-glowna/_subpages/shell";
+import { initialOf } from "../rider/dates";
+
+interface Props {
+  /** Nazwa strony do `<title>`. */
+  title: string;
+  /** Liczba nadchodzących zapisów, gdy strona już je wczytała (start, „Moje zapisy”) — rama nie czyta ich drugi raz. */
+  upcomingCount?: number;
+  /** Treść w wąskiej kolumnie ekranów aplikacji (880 px) — strony, których treść jest wspólna z ramą właściciela. */
+  narrow?: boolean;
+}
+
+const { title, upcomingCount: knownUpcoming, narrow = false } = Astro.props;
+const { user, profile, account, rememberedSpace } = Astro.locals;
+const { pathname } = Astro.url;
+
+// Strona przestrzeni stoi w jej ramie, strona wspólna — w ramie przestrzeni używanej ostatnio. Konto bez żadnej
+// przestrzeni tu nie trafia (straż tras); gdyby trafiło, rama zostaje bez zakładek.
+const space = frameSpaceOf(account, pathname, rememberedSpace) ?? "riding";
+
+// To, czego zakładki bieżącej przestrzeni potrzebują poza stanem konta. Awaria odczytu chowa tylko to, co od niego
+// zależy: zakładki pensjonariusza albo liczbę przy zakładce.
+const facts: SpaceFacts = {};
+if (space === "riding") {
+  facts.upcomingCount = knownUpcoming ?? 0;
+  const supabase = createClient(Astro.request.headers, Astro.cookies);
+  if (supabase && user) {
+    const [horses, bookings] = await Promise.allSettled([
+      listBoardingHorses(supabase, { riderId: user.id }),
+      knownUpcoming === undefined ? getRiderBookings(supabase, user.id) : Promise.resolve(null),
+    ]);
+    if (horses.status === "fulfilled") {
+      facts.boarder = horses.value.length > 0;
+      facts.seesPlaceOccupancy = boarderOccupancyStables(horses.value, todayIso()).length > 0;
+    } else {
+      logError("component:account-layout", horses.reason);
+    }
+    if (bookings.status === "rejected") {
+      logError("component:account-layout", bookings.reason);
+    } else if (bookings.value) {
+      facts.upcomingCount = splitRiderBookings(bookings.value).upcoming.length;
+    }
+  }
+} else if (space === "teaching") {
+  // Zapisy czekające na decyzję konta (#128) — jeden odczyt na żądanie, wspólny ze stroną.
+  facts.pendingCount = await loadPendingCount(Astro);
+}
+
+const fullName = profile?.full_name ?? null;
+const email = user?.email ?? null;
+const initial = initialOf(fullName, email);
+
+// Ikony zakładek po kluczu (`SpaceTab.icon`); „Konie” mają własną głowę konia (lucide nie ma nic końskiego).
+const ICONS: Partial<Record<TabIcon, LucideIcon>> = {
+  start: House,
+  "my-bookings": CalendarCheck,
+  places: LayoutGrid,
+  month: ChartColumn,
+  "my-slots": CalendarClock,
+  "pending-bookings": Hourglass,
+  schedule: CalendarDays,
+};
+
+const UPCOMING_FORMS: PluralForms = {
+  one: "nadchodzący zapis",
+  few: "nadchodzące zapisy",
+  many: "nadchodzących zapisów",
+};
+// Co liczy liczba przy zakładce — opis linku dla czytnika ekranu, nie część jego nazwy.
+const BADGE_TEXT: Partial<Record<TabIcon, (count: number) => string>> = {
+  "my-bookings": (count) => formatCount(count, UPCOMING_FORMS),
+  "pending-bookings": formatWaitingCount,
+};
+
+const home = spaceHomeRoute(space);
+const switcher = spaceSwitcherOf(account, space);
+const spaceTabList = spaceTabs(account, space, facts);
+const current = currentSection(pathname, spaceTabList);
+
+// `short` — krótki podpis widoczny w pasku na telefonie; `full` — pełna nazwa sekcji, widoczna od 900 px i zawsze
+// nazwa linku dla czytnika ekranu; `badge` — liczba przy zakładce (zera rama nie pokazuje) z opisem.
+const tabs = spaceTabList.map((tab, index) => {
+  const count = tab.badge !== undefined && tab.badge > 0 ? tab.badge : null;
+  const describe = tab.icon ? BADGE_TEXT[tab.icon] : undefined;
+  return {
+    href: tab.href,
+    short: tab.shortLabel ?? tab.label,
+    full: tab.label,
+    icon: (tab.icon && ICONS[tab.icon]) ?? null,
+    current: tab.href === current,
+    badge:
+      count === null
+        ? null
+        : {
+            id: `frame-tab-badge-${String(index)}`,
+            text: formatBadgeCount(count),
+            description: describe ? describe(count) : String(count),
+          },
+  };
+});
+---
+
+<Layout title={title}>
+  <div class="d frame">
+    <header class="frame-top">
+      <div class="container-page frame-top__in">
+        <a href={home} class:list={["frame-brand", switcher.length > 0 && "frame-brand--slim"]}>
+          <span class="sr">{PRODUCT_NAME} — start</span>
+          <svg class="brand brand--mark" viewBox={BRAND.mark} aria-hidden="true"><use href="#goh-mark-light"></use></svg
+          >
+          <svg class="brand brand--word" viewBox={BRAND.word} aria-hidden="true"><use href="#goh-word-light"></use></svg
+          >
+        </a>
+
+        {
+          switcher.length > 0 && (
+            <nav class="frame-switch" aria-label="Przestrzeń">
+              {switcher.map((item) => (
+                <a
+                  href={item.href}
+                  class="frame-switch__item"
+                  data-space={item.space}
+                  aria-current={item.current ? "page" : undefined}
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+          )
+        }
+
+        <div class="frame-end">
+          <NotificationBell />
+          <details class="frame-acc">
+            <summary aria-label="Konto">
+              <span class="frame-avatar" aria-hidden="true">{initial}</span>
+              <ChevronDown size={16} aria-hidden="true" className="frame-acc__chev" />
+            </summary>
+            <div class="frame-acc__panel">
+              <p class="label">Zalogowano jako</p>
+              {fullName && <p class="frame-acc__name">{fullName}</p>}
+              <p class="frame-acc__mail">{email}</p>
+              <a
+                href={ACCOUNT_ROUTE}
+                class="rider-btn rider-btn--ghost frame-acc__out"
+                aria-current={pathname === ACCOUNT_ROUTE ? "page" : undefined}
+              >
+                <UserRound size={18} aria-hidden="true" />
+                Konto
+              </a>
+              <form method="post" action="/api/auth/signout">
+                <button type="submit" class="rider-btn rider-btn--ghost frame-acc__out">
+                  <LogOut size={18} aria-hidden="true" />
+                  Wyloguj się
+                </button>
+              </form>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      {
+        tabs.length > 0 && (
+          <nav class="frame-tabs" aria-label={`Sekcje: ${spaceLabel(space)}`}>
+            <ul class="container-page">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <li>
+                    <a
+                      href={tab.href}
+                      class="frame-tab"
+                      aria-current={tab.current ? "page" : undefined}
+                      aria-describedby={tab.badge?.id}
+                    >
+                      <span class="frame-tab__icon" aria-hidden="true">
+                        {Icon ? <Icon size={20} /> : <HorseHead className="size-5" />}
+                      </span>
+                      <span class="frame-tab__short" aria-hidden="true">
+                        {tab.short}
+                      </span>
+                      <span class="frame-tab__full">{tab.full}</span>
+                      {tab.badge && (
+                        <>
+                          <span class="frame-tab__badge" aria-hidden="true">
+                            {tab.badge.text}
+                          </span>
+                          <span id={tab.badge.id} hidden>
+                            {tab.badge.description}
+                          </span>
+                        </>
+                      )}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )
+      }
+    </header>
+    <BrandSprite class="brand-sprite" width="0" height="0" aria-hidden="true" />
+
+    <main id={MAIN_ID} class="d frame-main" tabindex="-1">
+      <div class="container-page">
+        {
+          narrow ? (
+            <div class="frame-narrow">
+              <slot />
+            </div>
+          ) : (
+            <slot />
+          )
+        }
+      </div>
+    </main>
+  </div>
+</Layout>
+
+<style>
+  /* ── Górny pasek ─────────────────────────────────────────────────────── */
+  .frame-top {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .frame-top__in {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.75rem;
+  }
+  .frame-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    margin-right: auto;
+    color: inherit;
+  }
+  .frame-brand .brand--mark {
+    height: 2rem;
+  }
+  .frame-brand .brand--word {
+    height: 1.5rem;
+  }
+  /* Bardzo wąski telefon: zostaje sam koń ze znaku. */
+  @media (width < 360px) {
+    .frame-brand .brand--word {
+      display: none;
+    }
+  }
+  /* Na telefonie obok przełącznika zostaje sam koń ze znaku, a przełącznik staje pośrodku paska. */
+  @media (width < 600px) {
+    .frame-brand--slim {
+      margin-right: 0;
+    }
+    .frame-brand--slim .brand--word {
+      display: none;
+    }
+  }
+
+  /* ── Przełącznik przestrzeni: segment na przestrzeń, bieżący w kolorach roli (DESIGN.md §2) ── */
+  .frame-switch {
+    display: inline-flex;
+    flex: none;
+    gap: 0.125rem;
+    margin-inline: auto;
+    padding: 0.2rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+  .frame-switch__item {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0 0.95rem;
+    border-radius: 999px;
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+    text-decoration: none;
+    transition:
+      background-color var(--dur-fast),
+      color var(--dur-fast);
+  }
+  .frame-switch__item:hover {
+    color: var(--fg);
+  }
+  /* „Jeżdżę” — kolory jeźdźca; „Uczę” i „Ośrodek” — kolory ośrodka. */
+  .frame-switch__item[aria-current="page"] {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .frame-switch__item[data-space="riding"][aria-current="page"] {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .frame-end {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+  }
+
+  /* ── Konto ───────────────────────────────────────────────────────────── */
+  .frame-acc {
+    position: relative;
+  }
+  .frame-acc summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    min-height: 2.75rem;
+    padding: 0 0.125rem;
+    border-radius: 999px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .frame-acc summary::-webkit-details-marker {
+    display: none;
+  }
+  .frame-acc summary:hover {
+    background: var(--primary-soft);
+  }
+  .frame-avatar {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 999px;
+    background: var(--night);
+    color: var(--on-night);
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    font-weight: 800;
+  }
+  .frame-acc__panel {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    z-index: 60;
+    display: grid;
+    gap: 0.25rem;
+    width: min(18rem, calc(100vw - 2rem));
+    padding: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-md);
+  }
+  .frame-acc__name {
+    margin: 0.25rem 0 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .frame-acc__mail {
+    margin: 0;
+    font-size: var(--fs-small);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .frame-acc__out {
+    width: 100%;
+    margin-top: 0.75rem;
+  }
+
+  /* ── Zakładki: telefon — pasek przy dolnej krawędzi ──────────────────── */
+  .frame-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 45;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .frame-tabs ul {
+    display: flex;
+    margin: 0 auto;
+    padding: 0 0.25rem;
+    list-style: none;
+  }
+  .frame-tabs li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .frame-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 4rem;
+    padding: 0.375rem 0.125rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.1;
+    text-decoration: none;
+  }
+  .frame-tab__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 2rem;
+    border-radius: 999px;
+    transition: background-color var(--dur-fast);
+  }
+  .frame-tab__short {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .frame-tab[aria-current="page"] {
+    color: var(--primary-strong);
+  }
+  .frame-tab[aria-current="page"] .frame-tab__icon {
+    background: var(--primary-soft);
+  }
+  /* Na telefonie pełna nazwa zostaje tylko dla czytnika ekranu — widać krótki podpis. */
+  .frame-tab__full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .frame-tab__badge {
+    position: absolute;
+    top: 0.25rem;
+    left: calc(50% + 0.5rem);
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--warn-ink);
+    color: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.125rem;
+    text-align: center;
+  }
+
+  /* Na telefonie treść kończy się nad paskiem zakładek. */
+  .frame-main {
+    padding-block: clamp(1.25rem, 1rem + 1.5vw, 2.5rem) calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* Wąska kolumna ekranów aplikacji (DESIGN.md §4): szerokość treści jak w ramie właściciela, od lewej krawędzi
+     paska — pod znakiem marki i zakładkami. */
+  .frame-narrow {
+    max-width: calc(var(--maxw-narrow) - 48px);
+  }
+
+  /* ── Zakładki: komputer — drugi rząd paska, podkreślenie bieżącej ────── */
+  @media (width >= 900px) {
+    .frame-top__in {
+      min-height: 4.25rem;
+      gap: 1.25rem;
+    }
+    .frame-brand {
+      margin-right: 0;
+    }
+    .frame-brand .brand--mark {
+      height: 2.5rem;
+    }
+    .frame-brand .brand--word {
+      height: 1.875rem;
+    }
+    /* Przełącznik stoi obok pełnego znaku. */
+    .frame-switch {
+      margin-inline: 0 auto;
+    }
+    /* Bez przełącznika (jedna przestrzeń) nic innego nie spycha dzwonka i konta do prawej. */
+    .frame-end {
+      margin-left: auto;
+    }
+    .frame-tabs {
+      position: static;
+      padding: 0;
+      background: none;
+      border-top: 1px solid var(--border);
+    }
+    /* Pierwsza zakładka zaczyna się pod znakiem marki: odstęp kontenera pomniejszony o odstęp samej zakładki. */
+    .frame-tabs ul {
+      gap: 0.25rem;
+      padding-inline: calc(24px - 0.875rem);
+    }
+    .frame-tabs li {
+      flex: none;
+    }
+    .frame-tab {
+      flex-direction: row;
+      gap: 0.5rem;
+      min-height: 3rem;
+      padding: 0 0.875rem;
+      border-bottom: 3px solid transparent;
+      font-size: 0.9375rem;
+      transition:
+        border-color var(--dur-fast),
+        color var(--dur-fast);
+    }
+    .frame-tab:hover {
+      color: var(--fg);
+    }
+    .frame-tab__icon {
+      width: auto;
+      height: auto;
+    }
+    .frame-tab[aria-current="page"] {
+      color: var(--fg);
+      border-bottom-color: var(--primary);
+    }
+    .frame-tab[aria-current="page"] .frame-tab__icon {
+      background: none;
+      color: var(--primary);
+    }
+    .frame-tab__short {
+      display: none;
+    }
+    .frame-tab__full {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+    .frame-tab__badge {
+      position: static;
+    }
+    .frame-main {
+      padding-bottom: 4rem;
+    }
+  }
+</style>

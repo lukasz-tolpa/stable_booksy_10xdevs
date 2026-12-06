@@ -2,41 +2,38 @@ import type { APIContext, MiddlewareNext } from "astro";
 import { defineMiddleware } from "astro:middleware";
 import { BROKEN_SESSION_MESSAGE, OUTAGE_MESSAGE, SESSION_EXPIRED_MESSAGE } from "@/lib/auth/errors";
 import {
-  SIGN_IN_ROUTE,
-  homeRouteForAccount,
-  instructorRedirect,
-  instructorStandingOf,
-  isLegacyHomeRoute,
-  routeGuardFor,
-  type InstructorStanding,
-} from "@/lib/auth/roles";
-import { currentUser, resolveRole, signOutUser } from "@/lib/auth/session";
+  SPACE_COOKIE,
+  SPACE_COOKIE_MAX_AGE,
+  accountStateOf,
+  enteredSpaceOf,
+  isProtectedRoute,
+  rememberedSpaceOf,
+  routeRedirect,
+} from "@/lib/auth/account";
+import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
+import { currentUser, loadAccountLink, resolveRole, signOutUser } from "@/lib/auth/session";
+import { siteCookieOptions } from "@/lib/http/cookies";
 import { withSecurityHeaders } from "@/lib/http/security-headers";
-import { getOwnInstructor } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
-import type { UserRole } from "@/types";
 
 function signInWithMessage(message: string): string {
   return `${SIGN_IN_ROUTE}?error=${encodeURIComponent(message)}`;
 }
 
-/** Strażnik sesji i tras: ustala użytkownika i rolę, przekierowuje z cudzej przestrzeni. */
+/** Strażnik sesji i tras: ustala użytkownika i stan konta, przekierowuje spod adresu przestrzeni, której konto nie ma. */
 async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): Promise<Response> {
   const supabase = createClient(context.request.headers, context.cookies);
   context.locals.user = null;
   context.locals.profile = null;
-  context.locals.instructorStanding = null;
+  context.locals.account = null;
+  // Ostatnio używana przestrzeń (#167) — samo ciasteczko, bez bazy; czy konto ją ma, rozstrzyga stan konta.
+  context.locals.rememberedSpace = rememberedSpaceOf(context.cookies.get(SPACE_COOKIE)?.value);
 
   // Powód, dla którego zalogowany użytkownik jest traktowany jak anonim (wygasła sesja,
-  // GoTrue nieosiągalny) albo bez roli mimo profilu (awaria bazy). Trafia do ?error=
+  // GoTrue nieosiągalny) albo bez stanu konta mimo profilu (awaria bazy). Trafia do ?error=
   // tylko na trasach chronionych - strona główna nie ma go komu pokazać.
   let sessionProblem: string | null = null;
-  // Rola potwierdzona przez resolveRole (wiersz profilu ma `role: string`, guard potrzebuje UserRole).
-  let userRole: UserRole | null = null;
-  // Kim jest konto instruktora w ośrodku (właściciel / instruktor / bez ośrodka) - z danych w bazie,
-  // nie z roli konta (ADR-0004). `null` dla jeźdźca i przy awarii odczytu.
-  let standing: InstructorStanding | null = null;
 
   if (supabase) {
     const session = await currentUser(supabase);
@@ -44,35 +41,27 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
     if (session.kind === "user") {
       context.locals.user = session.user;
 
-      // Profil dociągamy wyłącznie dla zalogowanych - bez tego warunku każde żądanie
-      // anonimowe, łącznie ze stroną główną, płaciłoby za dodatkowe zapytanie do bazy.
-      // Strony czytają z profilu `id` i `role`, więc bierzemy cały wiersz, a klasyfikację
-      // (rola / brak roli / awaria) robi ten sam helper co przy logowaniu.
-      const loaded = await supabase.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+      // Profil i powiązanie z instruktorem dociągamy wyłącznie dla zalogowanych - bez tego warunku każde
+      // żądanie anonimowe, łącznie ze stroną główną, płaciłoby za dodatkowe zapytania do bazy. Oba odczyty
+      // idą razem, dla każdego konta i na każdej trasie, nie tylko chronionej: górny pasek pokazuje „Mój
+      // panel” i pigułkę według tego, kim konto jest. Strony czytają z profilu `id`, więc bierzemy cały
+      // wiersz, a klasyfikację (rola / brak roli / awaria) robi ten sam helper co przy logowaniu.
+      // Swojego instruktora konto widzi zawsze (`my_instructor`), także zdezaktywowanego (#73) - odróżnia
+      // go `active`; właściciela jego ośrodka - tylko gdy instruktor jest aktywny.
+      const [loaded, link] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", session.user.id).maybeSingle(),
+        loadAccountLink(supabase, "auth:session"),
+      ]);
       const role = await resolveRole(() => Promise.resolve(loaded), session.user.id);
 
       if (role.kind === "role") {
         context.locals.profile = loaded.data;
-        userRole = role.role;
+        // Stan konta - z danych w bazie, nie z samego rodzaju konta (ADR-0004, ADR-0007). Awaria odczytu
+        // powiązania zostawia konto z tym, co od powiązania nie zależy (`LINK_UNKNOWN`).
+        context.locals.account = accountStateOf(role.role, link, session.user.id);
       } else if (role.kind === "outage") {
         logError("auth:session", role.error);
         sessionProblem = OUTAGE_MESSAGE;
-      }
-
-      // Powiązanie konta z instruktorem i właściciel jego ośrodka. Na każdej trasie, nie tylko
-      // chronionej: górny pasek pokazuje „Mój panel” i pigułkę roli według tego, kim konto jest.
-      // Swojego instruktora konto widzi zawsze (`my_instructor`), ośrodek - gdy instruktor aktywny.
-      // `active` odróżnia instruktora zdezaktywowanego, który dostaje ekran nieaktywnego konta (#73).
-      if (userRole === "instructor") {
-        const { instructor, error } = await getOwnInstructor(supabase);
-
-        if (error) {
-          logError("auth:session", error);
-          sessionProblem = OUTAGE_MESSAGE;
-        } else {
-          standing = instructorStandingOf(instructor, session.user.id);
-          context.locals.instructorStanding = standing;
-        }
       }
     } else if (session.kind !== "anonymous") {
       logError("auth:session", session.error);
@@ -80,18 +69,16 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
     }
   }
 
-  // Cała wiedza o tym, która trasa wymaga której roli, siedzi w @/lib/auth/roles.
-  // Middleware jej nie powiela - dopisanie trasy w kolejnym slice'ie to jeden wpis tam.
-  const guard = routeGuardFor(context.url.pathname);
-
-  if (guard) {
+  // Cała wiedza o tym, które trasy wymagają sesji i na które konto wchodzi, siedzi w @/lib/auth/account.
+  // Middleware jej nie powiela - dopisanie trasy w istniejącej przestrzeni niczego tu nie wymaga.
+  if (isProtectedRoute(context.url.pathname)) {
     if (!context.locals.user) {
       return context.redirect(sessionProblem ? signInWithMessage(sessionProblem) : SIGN_IN_ROUTE);
     }
 
-    const role = userRole;
+    const { account } = context.locals;
 
-    if (!role) {
+    if (!account) {
       // Awaria bazy przy odczycie profilu: sesja zostaje, użytkownik dostaje prawdziwą
       // przyczynę i może spróbować za chwilę. Nie wylogowujemy za chwilowy problem.
       if (sessionProblem) {
@@ -107,30 +94,24 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
       return context.redirect(signInWithMessage(BROKEN_SESSION_MESSAGE));
     }
 
-    // Stary adres panelu nie ma własnej strony - przenosimy z niego do przestrzeni roli.
-    // Reguła mieszka tutaj, a nie w pliku strony, bo cały routing według roli jest w
-    // jednym miejscu (i bo `return Astro.redirect()` we frontmatterze wywala ESLinta).
-    if (isLegacyHomeRoute(context.url.pathname)) {
-      return context.redirect(homeRouteForAccount(role, standing));
+    // Straż tras (`routeRedirect`): stary adres panelu przenosi na stronę startową konta; spod adresu
+    // przestrzeni, której konto nie ma, konto trafia na swoją stronę startową (jeździec z „Ośrodka” na
+    // Start, instruktor z „Ośrodka” na „Moje sloty”, #72; zdezaktywowany instruktor spod adresów „Uczę”
+    // na Start, #170); konto bez przestrzeni nie wychodzi poza swój jedyny ekran - zakładanie ośrodka.
+    // Reguła mieszka tutaj, a nie w plikach stron, bo cały routing według stanu konta jest w jednym
+    // miejscu (i bo `return Astro.redirect()` we frontmatterze wywala ESLinta).
+    const target = routeRedirect(account, context.url.pathname, context.locals.rememberedSpace);
+    if (target) {
+      return context.redirect(target);
     }
 
-    if (guard.role && guard.role !== role) {
-      return context.redirect(homeRouteForAccount(role, standing));
-    }
-
-    // Konto instruktora: bez ośrodka - wyłącznie zakładanie ośrodka (bez powiązania z instruktorem
-    // RLS odetnie mu wszystko); właściciel - przestrzeń ośrodka; instruktor, który nie jest
-    // właścicielem - „Moje sloty”, także gdy wejdzie pod adres przestrzeni ośrodka (#72);
-    // zdezaktywowany - ekran nieaktywnego konta z każdej trasy chronionej (#73).
-    if (role === "instructor") {
-      if (!standing) {
-        return context.redirect(signInWithMessage(sessionProblem ?? OUTAGE_MESSAGE));
-      }
-
-      const target = instructorRedirect(context.url.pathname, standing);
-      if (target) {
-        return context.redirect(target);
-      }
+    // Wejście do przestrzeni zapamiętuje ją (#167): po zalogowaniu konto wraca tam, gdzie skończyło. Ciasteczko
+    // zapisujemy tylko przy zmianie przestrzeni, a `locals` od razu dostaje nową wartość - rama tej samej strony
+    // pyta już o bieżącą przestrzeń.
+    const entered = enteredSpaceOf(account, context.url.pathname);
+    if (entered && entered !== context.locals.rememberedSpace) {
+      context.cookies.set(SPACE_COOKIE, entered, siteCookieOptions(context.url, SPACE_COOKIE_MAX_AGE));
+      context.locals.rememberedSpace = entered;
     }
   }
 

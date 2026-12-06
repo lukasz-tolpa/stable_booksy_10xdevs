@@ -1,18 +1,28 @@
 import type { APIContext, APIRoute } from "astro";
+import { accountStateOf, homeRouteOf } from "@/lib/auth/account";
 import { BROKEN_ACCOUNT_MESSAGE, OUTAGE_MESSAGE } from "@/lib/auth/errors";
-import { homeRouteForRole } from "@/lib/auth/roles";
+import { returnInvitationToken, signInRouteForInvitation } from "@/lib/auth/invitation";
+import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
 import { firstErrorMessage, signInSchema } from "@/lib/auth/schemas";
-import { authFailureMessage, profileRoleLoader, resolveRole, signOutUser } from "@/lib/auth/session";
+import { authFailureMessage, loadAccountLink, profileRoleLoader, resolveRole, signOutUser } from "@/lib/auth/session";
 import { formValue } from "@/lib/form-data";
+import { RETURN_PARAM, invitationRoute } from "@/lib/instructors/invitations";
 import { logError } from "@/lib/log";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
 
-function backToForm(context: APIContext, message: string) {
-  return context.redirect(`/auth/signin?error=${encodeURIComponent(message)}`);
+/** Z powrotem do formularza; logowanie z zaproszenia (`invitation` — jego token) zostaje logowaniem z zaproszenia. */
+function backToForm(context: APIContext, message: string, invitation: string | null) {
+  const route = invitation === null ? `${SIGN_IN_ROUTE}?` : `${signInRouteForInvitation(invitation)}&`;
+  return context.redirect(`${route}error=${encodeURIComponent(message)}`);
 }
 
 export const POST: APIRoute = async (context) => {
   const form = await context.request.formData();
+
+  // Adres powrotu po zalogowaniu (#171) przychodzi z przeglądarki. Jedyny przyjmowany to adres zaproszenia
+  // w aplikacji: zostaje z niego sam token, a adres, pod który konto wraca, aplikacja składa z tokenu sama.
+  // Każda inna wartość — adres spoza aplikacji, inna strona — przepada i logowanie kończy się jak zwykle.
+  const invitation = returnInvitationToken(formValue(form, RETURN_PARAM));
 
   const parsed = signInSchema.safeParse({
     email: formValue(form, "email"),
@@ -20,12 +30,12 @@ export const POST: APIRoute = async (context) => {
   });
 
   if (!parsed.success) {
-    return backToForm(context, firstErrorMessage(parsed.error));
+    return backToForm(context, firstErrorMessage(parsed.error), invitation);
   }
 
   const supabase = createClient(context.request.headers, context.cookies);
   if (!supabase) {
-    return backToForm(context, SUPABASE_NOT_CONFIGURED);
+    return backToForm(context, SUPABASE_NOT_CONFIGURED, invitation);
   }
 
   // Nigdy surowa treść błędu GoTrue: to angielski tekst, a przy awarii sieci `fetch failed`
@@ -36,12 +46,12 @@ export const POST: APIRoute = async (context) => {
   try {
     signedIn = await supabase.auth.signInWithPassword(parsed.data);
   } catch (thrown) {
-    return backToForm(context, authFailureMessage("auth:signin", thrown, "signin"));
+    return backToForm(context, authFailureMessage("auth:signin", thrown, "signin"), invitation);
   }
   const { data, error } = signedIn;
 
   if (error) {
-    return backToForm(context, authFailureMessage("auth:signin", error, "signin"));
+    return backToForm(context, authFailureMessage("auth:signin", error, "signin"), invitation);
   }
 
   // Rolę czytamy z profilu, a nie z metadanych tokenu - metadane użytkownik może
@@ -59,9 +69,20 @@ export const POST: APIRoute = async (context) => {
     case "no-role": {
       const signOut = await signOutUser(supabase);
       if (!signOut.ok) logError("auth:signin", signOut.error);
-      return backToForm(context, BROKEN_ACCOUNT_MESSAGE);
+      return backToForm(context, BROKEN_ACCOUNT_MESSAGE, invitation);
     }
-    case "role":
-      return context.redirect(homeRouteForRole(role.role));
+    case "role": {
+      // Logowanie z zaproszenia wraca do tego samego zaproszenia — tam konto je przyjmuje albo czyta powód odmowy.
+      if (invitation !== null) {
+        return context.redirect(invitationRoute(invitation));
+      }
+      // Strona startowa wynika ze stanu konta, tak jak w middleware: rodzaj konta i powiązanie z instruktorem.
+      // Konto po obu stronach wraca do ostatnio używanej przestrzeni (ciasteczko, #167); bez niej albo gdy
+      // konto jej już nie ma - do „Jeżdżę”, a konto bez „Jeżdżę” do przestrzeni, którą ma. Awaria odczytu
+      // powiązania zostawia konto z tym, co od powiązania nie zależy; resztę rozstrzygnie straż tras.
+      const link = await loadAccountLink(supabase, "auth:signin");
+      const account = accountStateOf(role.role, link, data.user.id);
+      return context.redirect(homeRouteOf(account, context.locals.rememberedSpace));
+    }
   }
 };

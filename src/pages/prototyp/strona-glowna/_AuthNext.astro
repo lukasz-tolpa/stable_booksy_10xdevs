@@ -1,0 +1,169 @@
+---
+// Strona rejestracji, druga kolumna obok formularza: co będzie dalej po założeniu konta (wariant C prototypu z 2026-12-05,
+// gałąź `prototype/rejestracja-warianty`). Cztery kroki wybranego wejścia — od tej chwili do pierwszej jazdy, z godzinami
+// dnia ze strony głównej (19:00 grafik, 19:40 zapisy, 19:20 zapis Anny). Wejście wybiera link nad formularzem,
+// więc kroki składa serwer. Pod krokami „Załóż konto” stoi dopisek dla instruktora: konto jest to samo, sloty
+// przychodzą z zaproszeniem — chyba że strona otwarta z wejścia „Uczę jazdy” mówi to już nad formularzem.
+import { PRODUCT_NAME } from "@/lib/brand";
+import { TEACHING_DOOR_NOTE, type SignupDoor } from "@/lib/auth/signup-doors";
+import { HERO, RIDER_ACCOUNT_NOTE } from "./_content";
+import { tidy } from "./_subpages/shell";
+
+interface Props {
+  /** Wejście otwarte na stronie rejestracji. */
+  door: SignupDoor;
+  /** Strona z wejścia „Uczę jazdy”: dopisek stoi już nad formularzem, kolumna go nie powtarza. */
+  teaching: boolean;
+}
+
+const { door, teaching } = Astro.props;
+
+interface Step {
+  when: string;
+  title: string;
+  text: string;
+}
+
+const NEXT: Record<SignupDoor, { steps: Step[]; note: string }> = {
+  stable: {
+    steps: [
+      { when: "Teraz", title: "Konto właściciela.", text: "Imię, e-mail i hasło — formularz obok." },
+      {
+        when: "Zaraz potem",
+        title: "Stadnina na liście ośrodków.",
+        text: "Podajesz nazwę stadniny i miejscowość. Bez tego jeźdźcy nie znajdą Cię na liście.",
+      },
+      {
+        when: "Wieczorem, 19:00",
+        title: "Grafik na jutro.",
+        text: "Godziny pracy, konie, instruktorzy i limit miejsc w każdej godzinie.",
+      },
+      {
+        when: "19:40",
+        title: "Pierwsze zapisy.",
+        text: "Jeźdźcy zapisują się sami, a ich zapisy czekają na Ciebie na stronie „Zapisy do przyjęcia”.",
+      },
+    ],
+    note: HERO.priceNote,
+  },
+  account: {
+    steps: [
+      { when: "Teraz", title: "Jedno konto.", text: `Na każdy ośrodek, który korzysta z ${PRODUCT_NAME}.` },
+      {
+        when: "Zaraz potem",
+        title: "Ośrodek i dzień.",
+        text: "Widzisz wolne miejsca u instruktorów — bez dzwonienia do ośrodka.",
+      },
+      { when: "19:20", title: "Zapis na jazdę.", text: "Zapis czeka na przyjęcie przez ośrodek." },
+      {
+        when: "Przed jazdą",
+        title: "Godzina, instruktor i koń.",
+        text: "Widzisz, na kim jedziesz. Gdyby coś wypadło, odwołujesz zapis sam.",
+      },
+    ],
+    note: RIDER_ACCOUNT_NOTE,
+  },
+};
+---
+
+<section class="next" aria-labelledby="next-title">
+  <p class="label next__label">Po rejestracji</p>
+  <h2 class="next__title" id="next-title">Co będzie dalej</h2>
+
+  <div class:list={["next__panel", `next__panel--${door}`]}>
+    <ol class="next__steps">
+      {
+        NEXT[door].steps.map((step, index) => (
+          <li class:list={["next__step", index === 0 && "next__step--now"]}>
+            <span class="next__when">{step.when}</span>
+            <span class="next__what">
+              <span class="next__step-title">{tidy(step.title)}</span>
+              <span class="next__step-text">{tidy(step.text)}</span>
+            </span>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="next__note">{tidy(NEXT[door].note)}</p>
+  </div>
+
+  {door === "account" && !teaching && <p class="next__quiet">{tidy(TEACHING_DOOR_NOTE)}</p>}
+</section>
+
+<style>
+  .next__label {
+    color: var(--primary);
+  }
+  /* Ten sam stopień co H1 obok, jak nagłówek wejść na logowaniu. */
+  .next__title {
+    margin: 0.75rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 1.6rem + 2.6vw, 4rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    word-spacing: var(--ws);
+    text-wrap: balance;
+  }
+  /* Kroki: kiedy po lewej, co się dzieje po prawej — jak oś dnia na stronie głównej. */
+  .next__steps {
+    margin: clamp(1.5rem, 1rem + 2vw, 2.5rem) 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--fg);
+  }
+  .next__step {
+    display: grid;
+    grid-template-columns: minmax(7.5rem, 2fr) minmax(0, 5fr);
+    gap: 0.25rem 1.5rem;
+    padding: 1.25rem 0;
+    border-bottom: 1px solid var(--border-2);
+  }
+  .next__when {
+    padding-top: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .next__what {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .next__step-title {
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+  }
+  .next__step-text {
+    max-width: 34rem;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  /* „Teraz” w kolorze wejścia, jak wybrany segment nad formularzem. */
+  .next__step--now .next__when {
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .next__panel--account .next__step--now .next__when {
+    color: var(--accent-ink);
+  }
+  .next__note {
+    margin: 1.25rem 0 0;
+    font-weight: 700;
+  }
+  .next__quiet {
+    margin: 2.5rem 0 0;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  @media (width < 560px) {
+    .next__step {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

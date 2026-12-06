@@ -2,8 +2,9 @@
 // Rama stron konta (logowanie, rejestracja, potwierdzenie e-maila) w stylu strony głównej: `<head>` z produkcyjnego
 // `Layout.astro` (zakaz indeksowania, bez adresu kanonicznego i podglądu linku), nad treścią sam znak marki i powrót
 // na stronę główną — bez menu, bo jedynym zadaniem strony jest formularz. Po lewej formularz na papierze, po prawej
-// pole nocy jak w pierwszym kadrze strony głównej: godzina momentu dnia, który czeka po zalogowaniu, i jego ekran.
-// Na telefonie najpierw formularz, pole nocy pod nim.
+// pole nocy jak w pierwszym kadrze strony głównej: godzina momentu dnia i jego ekran albo stajnia nocą. Logowanie
+// i rejestracja mają po prawej drugą kolumnę papieru (scena `doors`, slot `side`): nowe konto według roli albo co
+// będzie dalej po założeniu konta. Na telefonie najpierw formularz, pole nocy albo druga kolumna pod nim.
 import "./_d-tokens.css";
 import "./_d-system.css";
 import { ArrowLeft } from "lucide-react";
@@ -15,7 +16,7 @@ import Shot from "./_Shot.astro";
 import { ART, HERO, HOW, MAIN_ID, NAV } from "./_content";
 import { BRAND, tidy } from "./_subpages/shell";
 
-type Scene = "stable" | "rider" | "signin" | "rest";
+type Scene = "stable" | "rest" | "doors";
 
 interface Props {
   /** Nazwa strony do `<title>` — układ dopisuje markę. */
@@ -25,8 +26,9 @@ interface Props {
   /** Jedyne H1 strony. */
   heading: string;
   lead?: string;
-  /** Co stoi na polu nocy: `stable` — 19:00, ośrodek układa grafik (jak pierwszy kadr strony głównej); `rider` — 19:20,
-      Anna zapisuje się wieczorem z domu, stajnia śpi; `signin` — 19:40, ośrodek przyjmuje zapis; `rest` — sama stajnia. */
+  /** Co stoi na polu nocy: `stable` — 19:00, ośrodek układa grafik (jak pierwszy kadr strony głównej); `rest` — sama
+      stajnia; `doors` — bez pola nocy: druga kolumna papieru z treścią slotu `side` (logowanie: nowe konto według
+      roli; rejestracja: co będzie dalej). */
   scene: Scene;
   /** Wiersz pod formularzem: przejście między logowaniem a rejestracją. */
   aside?: { lead: string; href: string; label: string };
@@ -37,7 +39,7 @@ interface Props {
 
 const { title, label, heading, lead, scene, aside, account = false } = Astro.props;
 
-const TIMES: Record<Scene, string | null> = { stable: "wczoraj, 19:00", rider: "19:20", signin: "19:40", rest: null };
+const TIMES: Record<Scene, string | null> = { stable: "wczoraj, 19:00", rest: null, doors: null };
 const time = TIMES[scene];
 const moment = time ? HOW.moments.find((item) => item.time === time) : undefined;
 const comma = time?.indexOf(", ") ?? -1;
@@ -94,47 +96,34 @@ const stamp =
           )
         }
       </div>
-      <div class="auth__night">
-        {
-          stamp && (
-            <p class="auth__stamp">
-              {stamp.day && <span class="auth__day">{stamp.day}</span>}
-              <span class="auth__face">{stamp.face}</span>
-              <span class="auth__moment">{tidy(stamp.title)}</span>
-            </p>
-          )
-        }
-        {
-          scene === "stable" && (
-            <Shot
-              shot={HERO.preview.stable}
-              crop={1.1}
-              shift={0.475}
-              cropWide={0.415}
-              shiftWide={0.21}
-              class="auth__window"
-            />
-          )
-        }
-        {
-          scene === "signin" && (
-            <Shot
-              shot={HERO.preview.rider}
-              source="phone"
-              frame="phone"
-              crop={1.1}
-              shiftWide={0.17}
-              cropWide={0.85}
-              class="auth__phone"
-            />
-          )
-        }
-        {
-          (scene === "rider" || scene === "rest") && (
-            <Art art={ART.night} sizes="(width >= 900px) 42vw, 100vw" class="auth__art" />
-          )
-        }
-      </div>
+      {
+        scene === "doors" ? (
+          <div class="auth__side">
+            <slot name="side" />
+          </div>
+        ) : (
+          <div class="auth__night">
+            {stamp && (
+              <p class="auth__stamp">
+                {stamp.day && <span class="auth__day">{stamp.day}</span>}
+                <span class="auth__face">{stamp.face}</span>
+                <span class="auth__moment">{tidy(stamp.title)}</span>
+              </p>
+            )}
+            {scene === "stable" && (
+              <Shot
+                shot={HERO.preview.stable}
+                crop={1.1}
+                shift={0.475}
+                cropWide={0.415}
+                shiftWide={0.21}
+                class="auth__window"
+              />
+            )}
+            {scene === "rest" && <Art art={ART.night} sizes="(width >= 900px) 42vw, 100vw" class="auth__art" />}
+          </div>
+        )
+      }
     </div>
   </main>
 </Layout>
@@ -272,10 +261,6 @@ const stamp =
     border-bottom-right-radius: 0;
     border-bottom-left-radius: 0;
   }
-  .auth__night :global(.auth__phone) {
-    width: min(22rem, 100%);
-    border-radius: 30px 30px 0 0;
-  }
   .auth__night :global(.auth__art) {
     display: block;
     margin-top: auto;
@@ -291,6 +276,27 @@ const stamp =
     display: block;
     width: 100%;
     height: auto;
+  }
+
+  /* Druga kolumna papieru (logowanie, rejestracja): na telefonie pod formularzem, oddzielona kreską atramentu; na komputerze obok
+     niego, za pionową kreską. Obie kolumny zaczynają się na tej samej wysokości: etykiety i tytuły stoją w jednym
+     rzędzie. */
+  .auth__side {
+    padding-block: clamp(2rem, 1.5rem + 2vw, 3rem) clamp(4rem, 3rem + 3vw, 6rem);
+    border-top: 1px solid var(--fg);
+  }
+  @media (width >= 900px) {
+    .auth--doors .auth__copy {
+      grid-column: 1 / span 5;
+      align-self: start;
+      padding-block: clamp(2rem, 1rem + 4vw, 5rem);
+    }
+    .auth__side {
+      grid-column: 6 / -1;
+      padding: clamp(2rem, 1rem + 4vw, 5rem) 0 clamp(4rem, 3rem + 4vw, 7rem) clamp(2rem, 1rem + 3vw, 4.5rem);
+      border-top: 0;
+      border-left: 1px solid var(--fg);
+    }
   }
 
   /* Okno grafiku i stajnia wychodzą za prawą krawędź ekranu — bez poziomego przewijania strony. */
@@ -331,10 +337,6 @@ const stamp =
     .auth__night :global(.auth__window) {
       width: 55.125rem;
       max-width: none;
-      margin-top: auto;
-    }
-    .auth__night :global(.auth__phone) {
-      width: min(24.375rem, 100%);
       margin-top: auto;
     }
     /* Stajnia nocą stoi na dolnej krawędzi pola i wychodzi za prawą krawędź ekranu. */

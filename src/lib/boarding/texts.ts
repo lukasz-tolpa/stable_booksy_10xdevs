@@ -12,7 +12,7 @@ export const BOARDING_PAGE_TEXTS = {
       "W ośrodku nie stoi jeszcze żaden koń pensjonatowy. Dodaj pierwszego — wskaż pensjonariusza po adresie e-mail jego konta.",
     failure: "Nie udało się wczytać pensjonariuszy.",
     addHeading: "Dodaj konia pensjonatowego",
-    addHint: "Pensjonariusz musi mieć konto jeźdźca w getona.horse — wpisz adres e-mail tego konta.",
+    addHint: "Pensjonariusz musi mieć konto w getona.horse — wpisz adres e-mail tego konta.",
     nameLabel: "Imię konia",
     emailLabel: "Adres e-mail pensjonariusza",
     arrivalLabel: "Dzień przyjazdu",

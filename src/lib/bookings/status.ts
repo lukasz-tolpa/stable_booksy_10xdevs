@@ -1,5 +1,5 @@
 import { hasSlotStarted } from "@/lib/bookings/slots";
-import type { BookingStatus, CancelledBy, UserRole } from "@/types";
+import type { BookingStatus, CancelledBy } from "@/types";
 
 /**
  * Stan zapisu (GLOSSARY „Zapis”): zawężanie kolumn `text` (`status`, `cancelled_by`) do unii
@@ -70,12 +70,19 @@ export function isCancellationOfAccepted(booking: { status: BookingStatus; wasAc
   return booking.status === "cancelled" && booking.wasAccepted;
 }
 
-const CANCELLED_BY_LABELS: Record<UserRole, Record<CancelledBy, string>> = {
-  instructor: { rider: "przez jeźdźca", stable: "przez ośrodek" },
+/**
+ * Strona zapisu (#165, ADR-0007): `rider` — jeździec, którego to zapis; `stable` — ośrodek, na którego slot jest
+ * zapis. Wynika z relacji do zapisu, nie z rodzaju konta — ta sama osoba bywa po obu stronach różnych zapisów.
+ * Te same dwie wartości zapisuje baza w `cancelled_by` (wyzwalacz `bookings_cancellation`).
+ */
+export type BookingSide = CancelledBy;
+
+const CANCELLED_BY_LABELS: Record<BookingSide, Record<CancelledBy, string>> = {
+  stable: { rider: "przez jeźdźca", stable: "przez ośrodek" },
   rider: { rider: "przez Ciebie", stable: "przez ośrodek" },
 };
 
-/** Podpis odwołanego zapisu: kto odwołał, z perspektywy oglądającego (`viewer`). */
-export function cancelledByLabel(cancelledBy: CancelledBy, viewer: UserRole): string {
+/** Podpis odwołanego zapisu: kto odwołał, widziany ze strony zapisu, po której stoi oglądający (`viewer`). */
+export function cancelledByLabel(cancelledBy: CancelledBy, viewer: BookingSide): string {
   return CANCELLED_BY_LABELS[viewer][cancelledBy];
 }

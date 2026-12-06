@@ -86,8 +86,8 @@ export const TERMS: LegalDoc = {
           ul: [
             "Ośrodek: stadnina, w której pracują instruktorzy; jeden z nich jest jej właścicielem.",
             "Właściciel: instruktor z kontem, który ma w ośrodku wszystkie uprawnienia; każdy ośrodek ma dokładnie jednego właściciela.",
-            "Instruktor: osoba prowadząca jazdy w ośrodku. Może mieć konto założone z zaproszenia właściciela.",
-            "Jeździec: osoba z kontem, która zapisuje się na jazdy w ośrodkach. Konto jeźdźca nigdy nie jest zarazem kontem instruktora.",
+            "Instruktor: osoba prowadząca jazdy w ośrodku. Z zaproszenia właściciela może zostać powiązany z kontem osoby.",
+            "Jeździec: osoba z kontem, która zapisuje się na jazdy w ośrodkach. Jeźdźcem może być każda osoba z kontem, także instruktor.",
             "Pensjonariusz: jeździec, który ma w ośrodku co najmniej jednego konia pensjonatowego.",
             "Koń ośrodka: koń należący do ośrodka, przydzielany jeźdźcom do jazd.",
             "Koń pensjonatowy: prywatny koń pensjonariusza, który stoi w ośrodku.",
@@ -108,17 +108,17 @@ export const TERMS: LegalDoc = {
       title: "3. Konta i role",
       blocks: [
         {
-          p: "Dostęp do aplikacji wymaga konta; rejestracja odbywa się adresem e-mail i hasłem, z wyborem typu konta przy zakładaniu. Niezalogowany użytkownik, który trafia na zasób wymagający dostępu, jest kierowany do logowania lub rejestracji.",
+          p: "Dostęp do aplikacji wymaga konta; jedna osoba ma jedno konto. Rejestracja odbywa się adresem e-mail i hasłem, przez jedno z dwóch wejść: „Załóż konto” dla każdej osoby albo „Załóż ośrodek” dla tego, kto prowadzi ośrodek. Niezalogowany użytkownik, który trafia na zasób wymagający dostępu, jest kierowany do logowania lub rejestracji.",
         },
-        { h3: "Konto ośrodka" },
+        { h3: "Prowadzenie ośrodka" },
         {
-          p: "Konto ośrodka zakłada jego właściciel, podając imię i nazwisko, e-mail i hasło, a potem nazwę ośrodka, miejscowość i swoją nazwę instruktora. Właściciel zarządza wyłącznie własnym ośrodkiem. Ustawia godziny pracy, konie i instruktorów pracujących w danym dniu oraz limity miejsc, widzi zapisy, przydziela do nich konie i może je odwołać.",
+          p: "Ośrodek zakłada jego właściciel przez wejście „Załóż ośrodek”, podając imię i nazwisko, e-mail i hasło, a potem nazwę ośrodka, miejscowość i swoją nazwę instruktora. Właściciel zarządza wyłącznie własnym ośrodkiem. Ustawia godziny pracy, konie i instruktorów pracujących w danym dniu oraz limity miejsc, widzi zapisy, przydziela do nich konie i może je odwołać.",
         },
-        { h3: "Konto instruktora" },
+        { h3: "Uczenie jazdy" },
         {
-          p: "Konto instruktora powstaje z zaproszenia właściciela i należy do jednego ośrodka. Instruktor z kontem widzi swoje sloty z zapisanymi jeźdźcami i przydziela im konie. Instruktor bez konta też prowadzi jazdy, a jego grafik układa ośrodek.",
+          p: "Konto osoby zostaje powiązane z instruktorem ośrodka przez zaproszenie właściciela, wystawione na adres tego konta; konto jest powiązane z najwyżej jednym instruktorem naraz. Instruktor z kontem widzi swoje sloty z zapisanymi jeźdźcami i przydziela im konie. Instruktor bez konta też prowadzi jazdy, a jego grafik układa ośrodek.",
         },
-        { h3: "Konto jeźdźca" },
+        { h3: "Jazdy" },
         {
           p: "Jeździec przegląda listę ośrodków, zapisuje się na wolne miejsce u wybranego instruktora o konkretnej godzinie i może odwołać własny zapis. Pensjonariusz widzi dodatkowo zajętość placów ośrodka; jeździec rekreacyjny jej nie widzi.",
         },
@@ -313,7 +313,16 @@ export const PRIVACY: LegalDoc = {
         {
           p: `${PRODUCT_NAME} ustawia pliki cookie sesji logowania; obsługuje je uwierzytelnianie Supabase (biblioteka @supabase/ssr).`,
         },
-        { p: `Nazwy i czas życia plików cookie: ${todo("nazwy i czas życia plików cookie")}.` },
+        {
+          p: `${PRODUCT_NAME} ustawia też dwa własne pliki cookie, niezbędne do działania konta i niedostępne dla skryptów na stronie (httpOnly):`,
+        },
+        {
+          ul: [
+            "„przestrzen” — zapamiętuje ostatnio używaną przestrzeń konta („Jeżdżę”, „Uczę” albo „Ośrodek”), żeby po zalogowaniu wrócić do niej; przechowywany przez rok, zostaje po wylogowaniu i nie zawiera danych osobowych,",
+            "„odlaczono” — jednorazowy: po odłączeniu konta od instruktora przenosi nazwę instruktora i ośrodka do zdania na stronie startowej; przechowywany najwyżej 2 minuty i usuwany zaraz po wyświetleniu zdania.",
+          ],
+        },
+        { p: `Nazwy i czas życia plików cookie sesji logowania: ${todo("nazwy i czas życia plików cookie sesji")}.` },
         {
           p: `Narzędzia analityczne i inne pliki cookie: ${todo("czy używane są narzędzia analityczne i inne cookies")}.`,
         },

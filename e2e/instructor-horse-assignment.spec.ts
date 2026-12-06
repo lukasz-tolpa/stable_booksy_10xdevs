@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { INSTRUCTOR_EMAIL, STABLE_NAME, asError, hourSection, signIn, upcomingRow } from "./helpers";
+import { INSTRUCTOR_EMAIL, STABLE_NAME, asError, hourSection, signIn, signInToTeaching, upcomingRow } from "./helpers";
 
 /**
  * Przydział konia przez instruktora (#81, US 18, 19, 25): Joanna Wrona w „Moje sloty” daje
@@ -38,7 +38,7 @@ test("instruktorka przydziela konia w „Moje sloty”, a jeźdźczyni widzi go 
 
   try {
     await test.step("przy zapisie są konie pracujące tego dnia i „bez konia”", async () => {
-      await signIn(page, INSTRUCTOR_EMAIL, "/instruktor");
+      await signInToTeaching(page, INSTRUCTOR_EMAIL);
       const select = riderItem(page).getByLabel(`Koń — ${RIDER}`, { exact: true });
       await expect(select).toHaveValue("");
       await expect(select.getByRole("option")).toHaveText(["bez konia", "Bella", "Kasztan"]);

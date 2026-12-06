@@ -1,0 +1,38 @@
+---
+// Plakietka przestrzeni przy powiadomieniu konta z więcej niż jedną przestrzenią (zadanie 166): „Jeżdżę” w kolorach
+// jeźdźca, „Uczę” i „Ośrodek” w kolorach ośrodka — kolory ról z DESIGN.md §2, z tokenów, więc w ramie konta
+// (tokeny D) i w górnym pasku „Ośrodka” wygląda tak samo. Podpis daje `NotificationItem.spaceBadge`.
+//
+// KONTRAKT: cały tekst elementu to podpis — e2e szuka plakietki po nazwie przestrzeni dokładnym dopasowaniem.
+import type { Space } from "@/lib/auth/account";
+
+interface Props {
+  space: Space;
+  label: string;
+}
+
+const { space, label } = Astro.props;
+---
+
+<span class:list={["space", `space--${space}`]}>{label}</span>
+
+<style>
+  .space {
+    width: fit-content;
+    margin-top: 0.25rem;
+    padding: 0.125rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .space--riding {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+  .space--teaching,
+  .space--stable {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+</style>

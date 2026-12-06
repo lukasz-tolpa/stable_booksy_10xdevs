@@ -10,12 +10,16 @@ Słowa z _Avoid_ nie występują w interfejsie ani w dokumentach. Wyjątek: teks
 Nazwa produktu, w tekście zawsze małymi literami i z kropką, taka sama jak adres. Czyta się ją jako zdanie „get on a horse”.
 _Avoid_: Stable Booksy, Get On A Horse, GetOna, Getona
 
+**Konto**:
+Jedno konto jednej osoby w getona.horse, niezależnie od tego, kim jest w ośrodkach. To, czy osoba jest jeźdźcem, pensjonariuszem, instruktorem albo właścicielem, wynika z jej zapisów, koni i powiązań w danym ośrodku, nie z rodzaju konta.
+_Avoid_: konto jeźdźca, konto instruktora (jako rodzaj konta), rola konta
+
 **Ośrodek**:
 Stadnina, w której pracują instruktorzy; jeden z nich jest jej właścicielem. Gdy mowa, że coś robi ośrodek (układa grafik, przydziela konia, odwołuje zapis), robi to właściciel — a grafik także instruktor z uprawnieniem do układania grafiku, konia zaś także instruktor przy zapisach na swoje sloty.
 _Avoid_: stajnia, klub
 
 **Jeździec**:
-Osoba z kontem, która zapisuje się na jazdy w ośrodkach. Konto jeźdźca nigdy nie jest zarazem kontem instruktora.
+Osoba z kontem, która zapisuje się na jazdy w ośrodkach. Jeźdźcem może być każda osoba z kontem, także instruktor; nikt nie zapisuje się na slot instruktora, z którym powiązane jest jego konto.
 _Avoid_: uczeń, kursant, klient
 
 **Pensjonariusz**:
@@ -38,12 +42,15 @@ Miesięczna kwota za jednego konia pensjonatowego, wchodząca do rozliczenia jeg
 _Avoid_: pensjonat (jako koszt dodatkowy), czynsz
 
 **Instruktor**:
-Osoba prowadząca jazdy w ośrodku. Może mieć konto, założone z zaproszenia właściciela; konto instruktora należy do jednego ośrodka, a instruktor z kontem widzi swoje sloty z zapisanymi jeźdźcami i przydziela im konie. Instruktor bez konta też prowadzi jazdy — jego grafik układa ośrodek. Nazwa instruktora jest unikalna w ośrodku i nie zmienia się. Instruktora się dezaktywuje, nie usuwa: nie można go dodać do nowego dnia, ale zostaje w dniach już ułożonych i przy dawnych zapisach. Dezaktywacja odbiera też dostęp do jego konta i uprawnienie do układania grafiku; ponowna aktywacja nie przywraca uprawnienia.
+Osoba prowadząca jazdy w jednym ośrodku; ta sama osoba ucząca w innym ośrodku jest tam innym instruktorem. Instruktor może być powiązany z kontem — z zaproszenia właściciela — i wtedy widzi swoje sloty z zapisanymi jeźdźcami i przydziela im konie; konto jest powiązane z najwyżej jednym instruktorem naraz, a osoba może je sama odłączyć — instruktor zostaje wtedy aktywny, bez konta. Instruktor bez konta też prowadzi jazdy — jego grafik układa ośrodek. Nazwa instruktora jest unikalna w ośrodku i nie zmienia się. Instruktora się dezaktywuje, nie usuwa: nie można go dodać do nowego dnia, ale zostaje w dniach już ułożonych i przy dawnych zapisach. Dezaktywacja odbiera kontu to, co instruktorskie — sloty, uprawnienie do układania grafiku i powiadomienia ośrodka — ale nie samo konto; ponowna aktywacja nie przywraca uprawnienia.
 _Avoid_: trener, prowadzący
 
 **Właściciel**:
 Instruktor z kontem, który ma w ośrodku wszystkie uprawnienia. Każdy ośrodek ma dokładnie jednego właściciela; może on nie prowadzić żadnej jazdy i nie można go dezaktywować.
 _Avoid_: admin, administrator, kierownik
+
+**Zaproszenie**:
+Link, którym właściciel wiąże konto osoby z instruktorem swojego ośrodka, wystawiony na adres e-mail. Przyjąć je może tylko konto o tym adresie — istniejące albo zakładane z linku; przyjęcie przez konto, które uczy w innym ośrodku, odłącza je od tamtego instruktora.
 
 **Uprawnienie do układania grafiku**:
 Zgoda właściciela dla instruktora z kontem na układanie całego grafiku dnia ośrodka — koni pracujących i limitów miejsc wszystkich instruktorów — tak jak robi to właściciel. Właściciel może je w każdej chwili odebrać.

@@ -15,8 +15,8 @@ export type BookingDecision = "accept" | "reject";
 /** Zapis nie jest już oczekujący (przyjęty, odwołany przez jeźdźca albo odrzucony — także „Brak miejsc”). */
 export const NOT_PENDING = "SB065";
 /**
- * Wołający nie decyduje o tym zapisie (nie jest właścicielem ośrodka zapisu ani instruktorem jego slotu, #126)
- * albo zapisu nie ma — bez wyroczni istnienia.
+ * Wołający nie decyduje o tym zapisie (nie jest właścicielem ośrodka zapisu ani instruktorem jego slotu, #126;
+ * instruktor nie decyduje też o własnym zapisie na swoim slocie, #165) albo zapisu nie ma — bez wyroczni istnienia.
  */
 export const NOT_ALLOWED = "SB066";
 /** Odrzucenie bez powodu (pusty albo z samych białych znaków). */

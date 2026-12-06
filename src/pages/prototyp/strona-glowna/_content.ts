@@ -1,4 +1,5 @@
-import { SIGN_IN_ROUTE, signupRouteForRole } from "@/lib/auth/roles";
+import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
+import { signupDoorLabel, signupRoute } from "@/lib/auth/signup-doors";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { DAY_MOMENTS, type DayShot } from "@/lib/landing/day";
 import dayShots from "@/lib/landing/day-shots.json";
@@ -48,6 +49,12 @@ export const PRICE = {
 
 const PRICE_LABEL = `${String(PRICE.amount)} zł`;
 const TRIAL_LABEL = `Pierwsze ${String(PRICE.trialMonths)} miesiące bezpłatnie`;
+
+/** Jeździec nic nie płaci za konto — abonament opłaca ośrodek (odpowiedź właściciela z 2026-12-05). Etykieta bez
+    kropki stoi w cenniku obok okresu próbnego, zdanie z kropką — w tekście. Bez „konta jeźdźca”: konto jest jedno
+    na osobę (ADR-0007). */
+const RIDER_ACCOUNT_LABEL = "Jeźdźcy nie płacą za konto";
+export const RIDER_ACCOUNT_NOTE = `${RIDER_ACCOUNT_LABEL}.`;
 
 /** Kto prowadzi serwis. Nazwa, adres strony, e-mail i telefon — ze strony devtosky.com. NIP-u i adresu siedziby
     strona nie pokazuje (decyzja właściciela). */
@@ -120,14 +127,14 @@ const AUDIENCE_IDS = {
 
 /** Wejścia do aplikacji — te same adresy i etykiety co na dzisiejszej stronie głównej. */
 export const CTA = {
-  /** Jedyne główne wezwanie strony: konto ośrodka. */
-  primary: { label: "Załóż konto ośrodka", href: signupRouteForRole("instructor") },
-  /** Drugie, ciche wejście dla jeźdźca. */
-  rider: { label: "Załóż konto jeźdźca", href: signupRouteForRole("rider") },
+  /** Jedyne główne wezwanie strony: wejście „Załóż ośrodek” (#174). */
+  primary: { label: signupDoorLabel("stable"), href: signupRoute("stable") },
+  /** Drugie, ciche wejście dla każdej osoby: „Załóż konto”. */
+  rider: { label: signupDoorLabel("account"), href: signupRoute("account") },
   signIn: { label: "Zaloguj się", href: SIGN_IN_ROUTE },
 } as const satisfies Record<string, SiteLink>;
 
-/** Zalogowany widzi w pasku „Mój panel” zamiast „Zaloguj się” — adres to panel jego roli. */
+/** Zalogowany widzi w pasku „Mój panel” zamiast „Zaloguj się” — adres to strona startowa konta (`homeRouteOf`). */
 export const PANEL_LABEL = "Mój panel";
 
 /** Podstrony, których jeszcze nie ma (odpowiedź właściciela: wszystkie są planowane). */
@@ -579,7 +586,7 @@ export const AUDIENCES = {
 
 export const PRICING = {
   heading: `Cennik: ${PRICE_LABEL} miesięcznie za ośrodek`,
-  intro: `Cena za jeden ośrodek. ${TRIAL_LABEL}.`,
+  intro: `Cena za jeden ośrodek. ${TRIAL_LABEL}. ${RIDER_ACCOUNT_NOTE}`,
   plan: {
     name: "Ośrodek",
     price: PRICE_LABEL,
@@ -588,6 +595,8 @@ export const PRICING = {
     tax: "brutto",
     unit: "za jeden ośrodek",
     trial: TRIAL_LABEL,
+    /** Pod okresem próbnym: jeźdźcy ośrodka za konto nie płacą. */
+    riders: RIDER_ACCOUNT_LABEL,
     /** Co ośrodek robi w aplikacji — lista funkcji, nie obietnica limitów. */
     includesHeading: "W aplikacji",
     includes: [
@@ -597,12 +606,13 @@ export const PRICING = {
       "Rozliczenia miesięczne i PDF z rozliczeniem jeźdźca",
       "Konie pensjonatowe i sloty treningowe",
       "Statystyki i podsumowanie miesiąca",
-      "Konta instruktorów z zaproszenia",
+      "Zaproszenia dla instruktorów",
     ],
     /** Warunki, których właściciel jeszcze nie potwierdził — widoczne, dopóki nie zostaną uzupełnione. */
     openHeading: "Warunki do potwierdzenia",
     open: [
-      `Konta jeźdźców, pensjonariuszy i instruktorów: ${todo("czy są bezpłatne")}`,
+      `Konta pensjonariuszy: ${todo("czy są bezpłatne")}`,
+      `Instruktorzy z kontem: ${todo("czy konto jest dla nich bezpłatne")}`,
       `Liczba koni, instruktorów i jeźdźców: ${todo("czy cena od niej zależy")}`,
       `Po ${String(PRICE.trialMonths)} bezpłatnych miesiącach: ${todo("jak wygląda płatność i czy przy rejestracji podaje się kartę")}`,
     ],
@@ -616,7 +626,7 @@ export const START = {
   heading: `Jak zacząć z ${PRODUCT_NAME}`,
   steps: [
     {
-      title: "Załóż konto ośrodka",
+      title: "Załóż ośrodek",
       text: "Podajesz imię i nazwisko, e-mail i hasło, a potem nazwę ośrodka, miejscowość i swoją nazwę instruktora.",
     },
     {
@@ -629,7 +639,7 @@ export const START = {
     },
     {
       title: "Powiedz jeźdźcom o aplikacji",
-      text: "Jeźdźcy zakładają konto jeźdźca i znajdują Twój ośrodek w katalogu po nazwie albo miejscowości.",
+      text: "Jeźdźcy zakładają konto i znajdują Twój ośrodek w katalogu po nazwie albo miejscowości.",
     },
   ],
   cta: CTA.primary,
@@ -666,7 +676,7 @@ export const FAQ = {
       group: "zapisy",
       question: "Czy jeźdźcy mogą sami zapisywać się na jazdy konne przez internet?",
       answer:
-        "Tak. Jeździec zakłada konto, wybiera ośrodek i dzień, widzi wolne miejsca u instruktorów i klika „Zapisz się” — bez telefonu. Zapis czeka na przyjęcie przez ośrodek i dopiero po przyjęciu zajmuje miejsce. Grafik ośrodka jest widoczny po zalogowaniu na konto jeźdźca.",
+        "Tak. Jeździec zakłada konto, wybiera ośrodek i dzień, widzi wolne miejsca u instruktorów i klika „Zapisz się” — bez telefonu. Zapis czeka na przyjęcie przez ośrodek i dopiero po przyjęciu zajmuje miejsce. Grafik ośrodka jest widoczny po zalogowaniu.",
       targets: ["zapisy na jazdy konne online", "czy jeźdźcy mogą sami zapisywać się na jazdy", "jazda konna zapisy"],
     },
     {
@@ -745,7 +755,7 @@ export const FAQ = {
       id: "cena",
       group: "start",
       question: `Ile kosztuje ${PRODUCT_NAME}?`,
-      answer: `Ośrodek płaci ${PRICE_LABEL} brutto miesięcznie, a pierwsze ${String(PRICE.trialMonths)} miesiące są bezpłatne. ${todo("czy konta jeźdźców i instruktorów są bezpłatne, czy cena zależy od liczby koni i co dzieje się po bezpłatnych miesiącach")}`,
+      answer: `Ośrodek płaci ${PRICE_LABEL} brutto miesięcznie, a pierwsze ${String(PRICE.trialMonths)} miesiące są bezpłatne. ${RIDER_ACCOUNT_NOTE} ${todo("czy instruktorzy płacą za konto, czy cena zależy od liczby koni i co dzieje się po bezpłatnych miesiącach")}`,
       targets: [
         "ile kosztuje program dla stajni",
         "aplikacja dla stajni cena",
@@ -844,6 +854,12 @@ export const ART = {
     phone: { name: "jezdziec-przed-jazda-tel", widths: [640, 1280], width: 1280, height: 842 },
     moment: "10:15",
   },
+  /** Ludzie stajni za dnia przed tą samą zieloną stajnią, od lewej: właściciel z tabletem przy otwartym boksie, Anna
+      z osiodłaną kasztanową klaczą, instruktorka przy płocie placu z uniesioną ręką — w kolejności wejść „Kim jesteś
+      w ośrodku?” na stronie logowania. Bez nieba: tło wycięte do przezroczystości, scena stoi na kresce listy wejść.
+      Powstała bez obrazów wzorcowych (Higgsfield Z Image), więc klacz nie ma kremowej łaty Belli, a twarze są bez
+      rysów — do podmiany przy następnej partii ilustracji. Jeden kadr na każdą szerokość. */
+  people: { name: "ludzie-stajni", widths: [640, 1280], width: 1280, height: 453 },
 } as const satisfies Record<string, Art>;
 
 // ── Zamknięcie ───────────────────────────────────────────────────────────────

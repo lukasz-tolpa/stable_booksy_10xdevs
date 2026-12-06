@@ -1,8 +1,6 @@
 ---
-import Layout from "@/layouts/Layout.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
 import Banner from "@/components/Banner.astro";
-import Topbar from "@/components/Topbar.astro";
-import InstructorTabs from "@/components/instructors/InstructorTabs.astro";
 import Card from "@/components/ui/Card.astro";
 import GhostButton from "@/components/ui/GhostButton.astro";
 import EmptyState from "@/components/ui/EmptyState.astro";
@@ -10,7 +8,7 @@ import FailureState from "@/components/ui/FailureState.astro";
 import Tag from "@/components/ui/Tag.astro";
 import { SLOT_KIND, TRAINING_SLOT_TAG } from "@/lib/schedule/kind";
 import { formatClockHour, formatLongDate, formatTakenSeats } from "@/lib/format";
-import { composeMySlots, type MySlotsDay } from "@/lib/my-slots/compose";
+import { OWN_BOOKING_HORSE_NOTE, composeMySlots, type MySlotsDay } from "@/lib/my-slots/compose";
 import { getOwnInstructor } from "@/lib/instructors/queries";
 import { getMySlotBookings, getMySlotHorseOptions, getMySlots } from "@/lib/my-slots/queries";
 import { mySlotsSuccessMessage } from "@/lib/my-slots/redirect";
@@ -19,10 +17,12 @@ import { todayIso } from "@/lib/schedule/dates";
 import { createClient } from "@/lib/supabase";
 import { logError } from "@/lib/log";
 
-// „Moje sloty” instruktora, który nie jest właścicielem (#72). Dostęp pilnuje middleware
-// (mapa tras w @/lib/auth/roles): właściciela przenosi do przestrzeni ośrodka. Świeże zapisy
+// „Moje sloty” — ekran startowy przestrzeni „Uczę” (#72), we wspólnej ramie konta (#167). Dostęp pilnuje middleware
+// (straż tras w @/lib/auth/account): właściciela przenosi do przestrzeni ośrodka. Świeże zapisy
 // i odwołania widać po odświeżeniu strony. Przy każdym zapisie instruktor przydziela konia (#81):
 // formularz bez JavaScriptu, zajęte o tej godzinie konie są na liście, ale nie da się ich wybrać.
+// Przy własnym zapisie konta (złożonym przed powiązaniem z instruktorem) formularza nie ma — o własnym
+// zapisie konto nie decyduje, konia przydziela właściciel (#165, #168).
 const { profile } = Astro.locals;
 const today = todayIso();
 const error = Astro.url.searchParams.get("error");
@@ -59,75 +59,73 @@ if (supabase && profile) {
 }
 ---
 
-<Layout title="Moje sloty">
-  <Topbar />
-  <main class="container-narrow page">
-    <InstructorTabs />
-    <h1>Moje sloty</h1>
-    <p class="page-lead">
-      {stableName ? `Twoje godziny w ośrodku ${stableName}, od dziś.` : "Twoje godziny od dziś."} Odśwież stronę, żeby zobaczyć
-      najnowsze zapisy i odwołania.
-    </p>
+<AccountLayout title="Moje sloty" narrow>
+  <h1>Moje sloty</h1>
+  <p class="page-lead">
+    {stableName ? `Twoje godziny w ośrodku ${stableName}, od dziś.` : "Twoje godziny od dziś."} Odśwież stronę, żeby zobaczyć
+    najnowsze zapisy i odwołania.
+  </p>
 
-    {
-      successMessage && (
-        <div class="notice">
-          <Banner variant="success">{successMessage}</Banner>
-        </div>
-      )
-    }
-    {
-      error && (
-        <div class="notice">
-          <Banner variant="error">{error}</Banner>
-        </div>
-      )
-    }
+  {
+    successMessage && (
+      <div class="notice">
+        <Banner variant="success">{successMessage}</Banner>
+      </div>
+    )
+  }
+  {
+    error && (
+      <div class="notice">
+        <Banner variant="error">{error}</Banner>
+      </div>
+    )
+  }
 
-    {
-      loadFailed ? (
-        <div class="section">
-          <FailureState>
-            <p>Nie udało się wczytać slotów.</p>
-            <p>Odśwież stronę za chwilę.</p>
-          </FailureState>
-        </div>
-      ) : days.length === 0 ? (
-        <div class="section">
+  {
+    loadFailed ? (
+      <div class="section">
+        <FailureState>
+          <p>Nie udało się wczytać slotów.</p>
+          <p>Odśwież stronę za chwilę.</p>
+        </FailureState>
+      </div>
+    ) : days.length === 0 ? (
+      <div class="section">
+        <Card>
+          <EmptyState>
+            <p>Nie prowadzisz żadnej jazdy od dziś.</p>
+            <p>Godziny i limity miejsc ustala właściciel ośrodka w grafiku dnia.</p>
+          </EmptyState>
+        </Card>
+      </div>
+    ) : (
+      days.map((day) => (
+        <section class="section" aria-labelledby={`day-${day.day}`}>
           <Card>
-            <EmptyState>
-              <p>Nie prowadzisz żadnej jazdy od dziś.</p>
-              <p>Godziny i limity miejsc ustala właściciel ośrodka w grafiku dnia.</p>
-            </EmptyState>
-          </Card>
-        </div>
-      ) : (
-        days.map((day) => (
-          <section class="section" aria-labelledby={`day-${day.day}`}>
-            <Card>
-              <h2 id={`day-${day.day}`}>{formatLongDate(day.day)}</h2>
-              <ul class="slots">
-                {day.slots.map((slot) => (
-                  <li>
-                    <div class="slot__head">
-                      {/* Cały tekst tego elementu to sama godzina. */}
-                      <span class="slot__when">{formatClockHour(slot.hour)}</span>
-                      <span class="slot__place">{slot.placeName}</span>
-                      {slot.kind === SLOT_KIND.training && <Tag variant="primary">{TRAINING_SLOT_TAG}</Tag>}
-                      <span class="slot__seats">{formatTakenSeats(slot.taken, slot.seats)}</span>
-                    </div>
-                    {slot.riders.length === 0 ? (
-                      <p class="slot__empty">Nikt jeszcze się nie zapisał.</p>
-                    ) : (
-                      <ul class="riders">
-                        {slot.riders.map((rider) => (
-                          <li>
-                            <span class="rider__name">{rider.name}</span>
-                            {rider.hasHorse ? (
-                              <span class="rider__horse">{rider.horse}</span>
-                            ) : (
-                              <Tag variant="warn">{rider.horse}</Tag>
-                            )}
+            <h2 id={`day-${day.day}`}>{formatLongDate(day.day)}</h2>
+            <ul class="slots">
+              {day.slots.map((slot) => (
+                <li>
+                  <div class="slot__head">
+                    {/* Cały tekst tego elementu to sama godzina. */}
+                    <span class="slot__when">{formatClockHour(slot.hour)}</span>
+                    <span class="slot__place">{slot.placeName}</span>
+                    {slot.kind === SLOT_KIND.training && <Tag variant="primary">{TRAINING_SLOT_TAG}</Tag>}
+                    <span class="slot__seats">{formatTakenSeats(slot.taken, slot.seats)}</span>
+                  </div>
+                  {slot.riders.length === 0 ? (
+                    <p class="slot__empty">Nikt jeszcze się nie zapisał.</p>
+                  ) : (
+                    <ul class="riders">
+                      {slot.riders.map((rider) => (
+                        <li>
+                          <span class="rider__name">{rider.name}</span>
+                          {rider.hasHorse ? (
+                            <span class="rider__horse">{rider.horse}</span>
+                          ) : (
+                            <Tag variant="warn">{rider.horse}</Tag>
+                          )}
+                          {rider.assignsHorse ? (
                             <form method="post" action="/api/bookings/instructor-assign-horse" class="assign">
                               <input type="hidden" name="bookingId" value={rider.bookingId} />
                               <label for={`horse-${String(rider.bookingId)}`}>
@@ -147,25 +145,24 @@ if (supabase && profile) {
                               </select>
                               <GhostButton>Zapisz konia</GhostButton>
                             </form>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </section>
-        ))
-      )
-    }
-  </main>
-</Layout>
+                          ) : (
+                            <p class="rider__own">{OWN_BOOKING_HORSE_NOTE}</p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
+      ))
+    )
+  }
+</AccountLayout>
 
 <style>
-  .page {
-    padding-block: 24px 56px;
-  }
   h1 {
     font-size: 32px;
   }
@@ -250,6 +247,12 @@ if (supabase && profile) {
     overflow-wrap: anywhere;
   }
   .rider__horse {
+    color: var(--muted);
+    font-size: 14.5px;
+  }
+  .rider__own {
+    flex-basis: 100%;
+    margin: 4px 0 0;
     color: var(--muted);
     font-size: 14.5px;
   }

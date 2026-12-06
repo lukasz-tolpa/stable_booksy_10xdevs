@@ -1,23 +1,27 @@
+import { spaceLabel, spacesOf, type AccountState, type Space } from "@/lib/auth/account";
 import {
   INSTRUCTOR_HOME_ROUTE,
-  RIDER_BOOKINGS_ROUTE,
+  INSTRUCTOR_PENDING_BOOKINGS_ROUTE,
+  NOTIFICATIONS_ROUTE,
+  PENDING_BOOKINGS_ROUTE,
   STABLE_DAY_BOOKINGS_ROUTE,
-  pendingBookingsRouteOf,
-  stableViewerOf,
-  type InstructorStanding,
-  type StableViewer,
 } from "@/lib/auth/roles";
 import { UNKNOWN_RIDER } from "@/lib/bookings/pending";
+import { riderBookingHref } from "@/lib/bookings/rider-list";
 import { slotStartsAt } from "@/lib/bookings/slots";
 import { bookingStateAt } from "@/lib/bookings/status";
 import { formatBadgeCount, formatCount, type PluralForms } from "@/lib/format";
-import type { UserRole } from "@/types";
 
 /**
  * Lista powiadomień (#129, GLOSSARY „Powiadomienie”): powiadomienia zapisane w bazie
- * (`get_my_notifications`) i — u jeźdźca — wyprowadzone wygaśnięcia: zapis oczekujący, którego slot się
+ * (`get_my_notifications`) i — w „Jeżdżę” — wyprowadzone wygaśnięcia: zapis oczekujący, którego slot się
  * zaczął (`bookingStateAt`), z czasem startu slotu. Najnowsze na górze. Nieprzeczytane = nowsze od
  * ostatniego otwarcia strony „Powiadomienia” (jedna data na użytkownika). `now` jest wstrzykiwane.
+ *
+ * Jedna lista i jeden dzwonek na konto (#166, ADR-0007): konto po obu stronach ma w nich powiadomienia o zapisach
+ * na swoje sloty i o własnych zapisach. Przestrzeń powiadomienia wynika z jego rodzaju (`spaceOf`), nie z konta;
+ * konto z więcej niż jedną przestrzenią widzi przy powiadomieniu plakietkę przestrzeni i filtr listy
+ * (`composeNotificationList`), konto z jedną przestrzenią — listę jak dotąd.
  */
 
 /** Rodzaje zapisywane przez wyzwalacz `bookings_notifications`. */
@@ -68,32 +72,19 @@ export interface PendingRiderBooking {
   stableName: string;
 }
 
-/** Kto ogląda listę: jeździec albo strona ośrodka (właściciel, instruktor z kontem — `StableViewer`). */
-export type NotificationViewer = "rider" | StableViewer;
-
 /**
- * Odbiorca powiadomień według konta, albo `null` — konto bez powiadomień (konto instruktora bez ośrodka,
- * zdezaktywowany instruktor, nieustalone powiązanie): bez dzwonka i bez strony. Stronę ośrodka rozstrzyga mapa
- * stanów konta (`stableViewerOf`).
+ * Czy konto ma powiadomienia — dzwonek i stronę: każde konto z choć jedną przestrzenią. Bez nich zostaje konto
+ * założone do prowadzenia ośrodka bez ośrodka, ze zdezaktywowanym instruktorem albo z nieustalonym powiązaniem.
  */
-export function notificationViewerOf(role: UserRole, standing: InstructorStanding | null): NotificationViewer | null {
-  return role === "rider" ? "rider" : stableViewerOf(standing);
-}
-
-const EMPTY_HINTS: Record<NotificationViewer, string> = {
-  rider: "Gdy ośrodek przyjmie, odrzuci albo odwoła Twój zapis, zobaczysz to tutaj.",
-  owner: "Gdy jeździec zapisze się na jazdę albo odwoła przyjęty zapis, zobaczysz to tutaj.",
-  instructor: "Gdy jeździec zapisze się na Twój slot albo odwoła przyjęty zapis, zobaczysz to tutaj.",
-};
-
-/** Podpowiedź pustej listy „Powiadomień”: o czym oglądający dostaje powiadomienia. */
-export function emptyNotificationsHint(viewer: NotificationViewer): string {
-  return EMPTY_HINTS[viewer];
+export function receivesNotifications(account: AccountState | null): boolean {
+  return spacesOf(account).length > 0;
 }
 
 export interface NotificationsInput {
-  viewer: NotificationViewer;
+  /** Stan konta: z jego przestrzeni wynika, które powiadomienia konto ogląda i dokąd prowadzą. */
+  account: AccountState | null;
   stored: readonly StoredNotification[];
+  /** Zapisy oczekujące konta — źródło wygaśnięć; liczą się tylko w „Jeżdżę”. */
   pendingBookings: readonly PendingRiderBooking[];
   /** Ostatnie otwarcie strony „Powiadomienia”; `null` — jeszcze nie otwierana. */
   seenAt: string | null;
@@ -105,6 +96,10 @@ export type NotificationKind = StoredNotificationKind | "booking_expired";
 export interface NotificationItem {
   key: string;
   kind: NotificationKind;
+  /** Przestrzeń, do której powiadomienie należy — zawsze jedna z przestrzeni konta. */
+  space: Space;
+  /** Plakietka przestrzeni („Jeżdżę”, „Uczę”); `null` — konto z jedną przestrzenią plakietek nie ma. */
+  spaceBadge: string | null;
   at: Date;
   unread: boolean;
   title: string;
@@ -129,46 +124,68 @@ const TITLES: Record<NotificationKind, string> = {
   booking_expired: "Twój zapis wygasł",
 };
 
-/** Powiadomienia ośrodka o zapisie; pozostałe są jeźdźca. */
-const STABLE_KINDS: readonly NotificationKind[] = ["booking_pending", "booking_cancelled_by_rider"];
+/** Powiadomienia strony ośrodka — o zapisie na slot; pozostałe są o własnym zapisie konta. */
+const STABLE_SIDE_KINDS: readonly NotificationKind[] = ["booking_pending", "booking_cancelled_by_rider"];
 
 /**
- * Dokąd prowadzi powiadomienie: jeździec — „Moje zapisy”; właściciel — „Zapisy do przyjęcia” (nowy zapis
- * oczekujący) albo zapisy dnia slotu (odwołanie); instruktor z kontem — swoje „Zapisy do przyjęcia” (#126) albo
- * „Moje sloty” (odwołanie).
+ * Przestrzeń powiadomienia (#166): wynika z jego rodzaju. Powiadomienie o własnym zapisie (przyjęcie, odrzucenie,
+ * wygaśnięcie, odwołanie przez ośrodek) należy do „Jeżdżę”; powiadomienie o zapisie na slot (nowy zapis oczekujący,
+ * odwołanie przez jeźdźca) — do „Uczę”, a u właściciela, który dostaje je za cały ośrodek, do „Ośrodka”.
+ * `null` — konto tej przestrzeni nie ma, więc powiadomienia nie ogląda: nazwiska jeźdźców zostają po stronie ośrodka
+ * (baza kasuje takie wiersze przy dezaktywacji i utracie powiązania; tu także wtedy, gdy powiązania nie udało się
+ * wczytać).
  */
-function hrefOf(kind: NotificationKind, day: string, viewer: NotificationViewer): string {
-  if (viewer === "rider" || !STABLE_KINDS.includes(kind)) return RIDER_BOOKINGS_ROUTE;
-  if (kind === "booking_pending") return pendingBookingsRouteOf(viewer);
-  if (viewer === "instructor") return INSTRUCTOR_HOME_ROUTE;
-  return `${STABLE_DAY_BOOKINGS_ROUTE}?${new URLSearchParams({ dzien: day }).toString()}`;
+function spaceOf(kind: NotificationKind, spaces: readonly Space[]): Space | null {
+  const stableSide: Space = spaces.includes("stable") ? "stable" : "teaching";
+  const space = STABLE_SIDE_KINDS.includes(kind) ? stableSide : "riding";
+  return spaces.includes(space) ? space : null;
 }
 
-type DraftItem = Omit<NotificationItem, "unread">;
-
-function storedItem(notification: StoredNotification, viewer: NotificationViewer): DraftItem {
-  const forStable = STABLE_KINDS.includes(notification.kind);
-  return {
-    key: `n${String(notification.id)}`,
-    kind: notification.kind,
-    at: new Date(notification.createdAt),
-    title: TITLES[notification.kind],
-    subject: forStable ? (notification.riderName ?? UNKNOWN_RIDER) : notification.stableName,
-    day: notification.day,
-    hour: notification.hour,
-    instructorName: notification.instructorName,
-    reason: notification.kind === "booking_rejected" ? notification.reason : null,
-    href: hrefOf(notification.kind, notification.day, viewer),
-  };
+/**
+ * Dokąd prowadzi powiadomienie — do zapisu, którego dotyczy, w jego przestrzeni: „Jeżdżę” — ten zapis na „Moich
+ * zapisach” (`riderBookingHref`: strona otwiera listę, na której zapis stoi, także „Historię”); „Ośrodek” — „Zapisy
+ * do przyjęcia” (nowy zapis oczekujący) albo zapisy dnia slotu (odwołanie); „Uczę” — swoje „Zapisy do przyjęcia”
+ * (#126) albo „Moje sloty” (odwołanie).
+ */
+function hrefOf(kind: NotificationKind, space: Space, booking: { id: number; day: string }): string {
+  if (space === "riding") return riderBookingHref(booking.id);
+  if (kind === "booking_pending")
+    return space === "stable" ? PENDING_BOOKINGS_ROUTE : INSTRUCTOR_PENDING_BOOKINGS_ROUTE;
+  if (space === "teaching") return INSTRUCTOR_HOME_ROUTE;
+  return `${STABLE_DAY_BOOKINGS_ROUTE}?${new URLSearchParams({ dzien: booking.day }).toString()}`;
 }
 
-function expiries(input: NotificationsInput, now: Date): DraftItem[] {
-  if (input.viewer !== "rider") return [];
-  return input.pendingBookings
+type DraftItem = Omit<NotificationItem, "unread" | "spaceBadge">;
+
+function storedItems(stored: readonly StoredNotification[], spaces: readonly Space[]): DraftItem[] {
+  return stored.flatMap((notification) => {
+    const space = spaceOf(notification.kind, spaces);
+    if (space === null) return [];
+    return {
+      key: `n${String(notification.id)}`,
+      kind: notification.kind,
+      space,
+      at: new Date(notification.createdAt),
+      title: TITLES[notification.kind],
+      subject: space === "riding" ? notification.stableName : (notification.riderName ?? UNKNOWN_RIDER),
+      day: notification.day,
+      hour: notification.hour,
+      instructorName: notification.instructorName,
+      reason: notification.kind === "booking_rejected" ? notification.reason : null,
+      href: hrefOf(notification.kind, space, { id: notification.bookingId, day: notification.day }),
+    };
+  });
+}
+
+function expiries(pendingBookings: readonly PendingRiderBooking[], spaces: readonly Space[], now: Date): DraftItem[] {
+  const space = spaceOf("booking_expired", spaces);
+  if (space === null) return [];
+  return pendingBookings
     .filter((booking) => bookingStateAt({ status: "pending", day: booking.day, hour: booking.hour }, now) === "expired")
     .map((booking) => ({
       key: `e${String(booking.id)}`,
       kind: "booking_expired",
+      space,
       at: slotStartsAt(booking.day, booking.hour),
       title: TITLES.booking_expired,
       subject: booking.stableName,
@@ -176,23 +193,126 @@ function expiries(input: NotificationsInput, now: Date): DraftItem[] {
       hour: booking.hour,
       instructorName: booking.instructorName,
       reason: null,
-      href: hrefOf("booking_expired", booking.day, input.viewer),
+      href: hrefOf("booking_expired", space, booking),
     }));
 }
 
+/** Wszystkie powiadomienia konta, z każdej jego przestrzeni, najnowsze na górze. */
 export function composeNotifications(input: NotificationsInput, now: Date = new Date()): NotificationItem[] {
+  const spaces = spacesOf(input.account);
+  const tagged = spaces.length > 1;
   const seenAt = input.seenAt === null ? null : new Date(input.seenAt).getTime();
-  const items: DraftItem[] = [
-    ...input.stored.map((notification) => storedItem(notification, input.viewer)),
-    ...expiries(input, now),
-  ];
+  const items: DraftItem[] = [...storedItems(input.stored, spaces), ...expiries(input.pendingBookings, spaces, now)];
   return items
-    .map((item) => ({ ...item, unread: seenAt === null || item.at.getTime() > seenAt }))
+    .map((item) => ({
+      ...item,
+      spaceBadge: tagged ? spaceLabel(item.space) : null,
+      unread: seenAt === null || item.at.getTime() > seenAt,
+    }))
     .sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
+/** Liczba na dzwonku: nieprzeczytane powiadomienia ze wszystkich przestrzeni konta. */
 export function countUnread(input: NotificationsInput, now: Date = new Date()): number {
   return composeNotifications(input, now).filter((item) => item.unread).length;
+}
+
+/** Parametr adresu „Powiadomień” z wybraną opcją filtra (`FILTER_VALUES`); bez niego — „Wszystkie”. */
+export const NOTIFICATIONS_FILTER_PARAM = "filtr";
+
+/** Wartość parametru filtra dla każdej przestrzeni. */
+const FILTER_VALUES: Record<Space, string> = { riding: "jezdze", teaching: "ucze", stable: "osrodek" };
+
+/** Opcja filtra listy: „Wszystkie” albo jedna z przestrzeni konta. */
+export interface NotificationFilterOption {
+  /** Przestrzeń, do której opcja zawęża listę; `null` — „Wszystkie”. */
+  space: Space | null;
+  label: string;
+  /** Liczba powiadomień, które opcja pokazuje. */
+  count: number;
+  href: string;
+  current: boolean;
+}
+
+/** Strona „Powiadomienia”: lista po zawężeniu filtrem, sam filtr i dopowiedzenie pustej listy. */
+export interface NotificationList {
+  /** Powiadomienia, które pokazuje wybrana opcja filtra, najnowsze na górze. */
+  items: NotificationItem[];
+  /** Filtr „Wszystkie | Jeżdżę | Uczę” z liczbami; `null` — konto z jedną przestrzenią filtra nie ma. */
+  filter: NotificationFilterOption[] | null;
+  /** O czym konto dostaje powiadomienia w tym, co lista pokazuje — zdanie na przestrzeń; do pustej listy. */
+  emptyHints: string[];
+  /** Czy lista pokazuje powiadomienia z więcej niż jednej przestrzeni („Wszystkie”) — po zawężeniu filtrem już nie. */
+  bothSpaces: boolean;
+}
+
+const EMPTY_HINTS: Record<Space, string> = {
+  riding: "Gdy ośrodek przyjmie, odrzuci albo odwoła Twój zapis, zobaczysz to tutaj.",
+  teaching: "Gdy jeździec zapisze się na Twój slot albo odwoła przyjęty zapis, zobaczysz to tutaj.",
+  stable: "Gdy jeździec zapisze się na jazdę albo odwoła przyjęty zapis, zobaczysz to tutaj.",
+};
+
+/**
+ * Parametr adresu z początkiem wizyty: data ostatniego otwarcia sprzed tej wizyty (pusta — strona nie była
+ * otwierana). Niosą go linki filtra, bo otwarcie strony ustawia datę ostatniego otwarcia na teraz, a powiadomienia
+ * nowe na początku wizyty mają zostać w „Nowych”, gdy konto filtruje listę (historyjka 57 spec #162).
+ */
+export const NOTIFICATIONS_SEEN_PARAM = "widziane";
+
+/**
+ * Od kiedy liczyć nowe: od początku wizyty z adresu, ale nigdy później niż od ostatniego otwarcia — adres może
+ * tylko zatrzymać powiadomienia w „Nowych”, nie ukryć ich. Wartość, która nie jest datą, nic nie zmienia.
+ */
+function visitSeenAt(stored: string | null, carried: string | null): string | null {
+  if (carried === null || stored === null) return stored;
+  if (carried === "") return null;
+  const at = new Date(carried).getTime();
+  if (Number.isNaN(at)) return stored;
+  return at < new Date(stored).getTime() ? carried : stored;
+}
+
+function filterHref(space: Space | null, seenAt: string | null): string {
+  const params = new URLSearchParams(space === null ? {} : { [NOTIFICATIONS_FILTER_PARAM]: FILTER_VALUES[space] });
+  params.set(NOTIFICATIONS_SEEN_PARAM, seenAt ?? "");
+  return `${NOTIFICATIONS_ROUTE}?${params.toString()}`;
+}
+
+/**
+ * Lista strony „Powiadomienia” (#166). Konto z więcej niż jedną przestrzenią dostaje filtr — „Wszystkie” i opcja na
+ * każdą jego przestrzeń, z liczbą powiadomień — a `selected` (wartość parametru `NOTIFICATIONS_FILTER_PARAM`)
+ * zawęża listę do przestrzeni; wartość nieznana albo przestrzeni, której konto nie ma, niczego nie zawęża. Konto
+ * z jedną przestrzenią filtra nie ma i widzi całą listę, cokolwiek niesie adres. `address` — parametry adresu
+ * strony: filtr (`NOTIFICATIONS_FILTER_PARAM`) i początek wizyty (`NOTIFICATIONS_SEEN_PARAM`), który linki filtra
+ * niosą dalej, żeby nowe z początku wizyty zostały w „Nowych”.
+ */
+export function composeNotificationList(
+  stored: NotificationsInput,
+  address: URLSearchParams,
+  now: Date = new Date(),
+): NotificationList {
+  const input = { ...stored, seenAt: visitSeenAt(stored.seenAt, address.get(NOTIFICATIONS_SEEN_PARAM)) };
+  const selected = address.get(NOTIFICATIONS_FILTER_PARAM);
+  const spaces = spacesOf(input.account);
+  const all = composeNotifications(input, now);
+  if (spaces.length < 2) {
+    return { items: all, filter: null, emptyHints: spaces.map((space) => EMPTY_HINTS[space]), bothSpaces: false };
+  }
+
+  const chosen = spaces.find((space) => FILTER_VALUES[space] === selected) ?? null;
+  const shown = (space: Space | null) => (space === null ? all : all.filter((item) => item.space === space));
+  const options: readonly (Space | null)[] = [null, ...spaces];
+  return {
+    items: shown(chosen),
+    filter: options.map((space) => ({
+      space,
+      label: space === null ? "Wszystkie" : spaceLabel(space),
+      count: shown(space).length,
+      href: filterHref(space, input.seenAt),
+      current: space === chosen,
+    })),
+    emptyHints: (chosen === null ? spaces : [chosen]).map((space) => EMPTY_HINTS[space]),
+    bothSpaces: chosen === null,
+  };
 }
 
 const UNREAD_FORMS: PluralForms = { one: "nieprzeczytane", few: "nieprzeczytane", many: "nieprzeczytanych" };

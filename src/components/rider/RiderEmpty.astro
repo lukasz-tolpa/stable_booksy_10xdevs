@@ -1,0 +1,26 @@
+---
+// Przestrzeń jeźdźca: stan pusty albo awaria w karcie — ikona w kółku, zdanie, dopowiedzenie
+// i (w slocie) jedno wyjście: link albo przycisk.
+import { CalendarDays, CircleAlert, type LucideIcon } from "lucide-react";
+
+interface Props {
+  title: string;
+  /** Linie dopowiedzenia pod zdaniem. */
+  text?: readonly string[];
+  /** Awaria odczytu — czerwone kółko z wykrzyknikiem. */
+  fail?: boolean;
+  icon?: LucideIcon;
+  /** Bez własnej karty — gdy stan stoi już w karcie. */
+  bare?: boolean;
+}
+
+const { title, text = [], fail = false, icon = CalendarDays, bare = false } = Astro.props;
+const Icon = fail ? CircleAlert : icon;
+---
+
+<div class:list={["rider-empty", fail && "rider-empty--fail", !bare && "rider-card"]} role={fail ? "alert" : undefined}>
+  <span class="rider-empty__icon"><Icon size={22} aria-hidden="true" /></span>
+  <p class="rider-empty__title">{title}</p>
+  {text.map((line) => <p class="rider-empty__text">{line}</p>)}
+  <slot />
+</div>

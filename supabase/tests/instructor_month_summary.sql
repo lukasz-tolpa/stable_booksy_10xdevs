@@ -88,12 +88,13 @@ begin
   insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id, horse_id, status)
   values (v_day, v_karol, 14, '44444444-4444-4444-4444-444444444444', v_kasztan, 'active');
 
-  -- Konto instruktora bez osrodka i konto Tomasza Lisa (instruktor innego osrodka).
+  -- Konto zalozone do prowadzenia osrodka, ktore osrodka nie zalozylo (rodzaj `instructor`), i konto osoby
+  -- Tomasza Lisa (instruktor innego osrodka).
   insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
   values ('00000000-0000-0000-0000-000000000000', '77777777-7777-7777-7777-777777777777', 'authenticated',
           'authenticated', 'bez.osrodka@example.com', '{"role":"instructor","full_name":"Bez Osrodka"}', now(), now()),
          ('00000000-0000-0000-0000-000000000000', '66666666-6666-6666-6666-666666666666', 'authenticated',
-          'authenticated', 'tomasz.lis@example.com', '{"role":"instructor","full_name":"Tomasz Lis"}', now(), now());
+          'authenticated', 'tomasz.lis@example.com', '{"role":"rider","full_name":"Tomasz Lis"}', now(), now());
   update public.instructors set account_id = '66666666-6666-6666-6666-666666666666' where id = v_tomasz;
 
   perform set_config('app.joanna', v_joanna::text, true);

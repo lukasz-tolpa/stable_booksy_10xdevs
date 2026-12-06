@@ -28,8 +28,10 @@ import {
   isRateLimited,
   type AuthAction,
 } from "@/lib/auth/errors";
+import { LINK_UNKNOWN } from "@/lib/auth/account";
 import { isUserRole } from "@/lib/auth/roles";
 import { errorCode } from "@/lib/db-errors";
+import { getOwnInstructor, type OwnInstructor } from "@/lib/instructors/queries";
 import { logError, type LogSink } from "@/lib/log";
 import type { createClient } from "@/lib/supabase";
 import type { UserRole } from "@/types";
@@ -86,6 +88,21 @@ export const profileRoleLoader =
   (client: RealClient): RoleLoader =>
   (userId) =>
     client.from("profiles").select("role").eq("id", userId).maybeSingle();
+
+/**
+ * Powiązanie konta z instruktorem dla stanu konta (`accountStateOf`): instruktor z `my_instructor`, `null` — konto
+ * bez powiązania, `LINK_UNKNOWN` — odczyt się nie powiódł (błąd idzie do logu pod `scope`), więc konto zostaje
+ * z tym, co od powiązania nie zależy. Middleware i logowanie budują stan konta z tego samego wyniku.
+ */
+export async function loadAccountLink(
+  client: RealClient,
+  scope: string,
+): Promise<OwnInstructor | null | typeof LINK_UNKNOWN> {
+  const { instructor, error } = await getOwnInstructor(client);
+  if (!error) return instructor;
+  logError(scope, error);
+  return LINK_UNKNOWN;
+}
 
 export type SignOutResult = { ok: true } | { ok: false; error: unknown };
 export type RoleResult = { kind: "role"; role: UserRole } | { kind: "no-role" } | { kind: "outage"; error: unknown };
