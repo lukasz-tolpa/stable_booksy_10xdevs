@@ -313,7 +313,16 @@ export const PRIVACY: LegalDoc = {
         {
           p: `${PRODUCT_NAME} ustawia pliki cookie sesji logowania; obsługuje je uwierzytelnianie Supabase (biblioteka @supabase/ssr).`,
         },
-        { p: `Nazwy i czas życia plików cookie: ${todo("nazwy i czas życia plików cookie")}.` },
+        {
+          p: `${PRODUCT_NAME} ustawia też dwa własne pliki cookie, niezbędne do działania konta i niedostępne dla skryptów na stronie (httpOnly):`,
+        },
+        {
+          ul: [
+            "„przestrzen” — zapamiętuje ostatnio używaną przestrzeń konta („Jeżdżę”, „Uczę” albo „Ośrodek”), żeby po zalogowaniu wrócić do niej; przechowywany przez rok, zostaje po wylogowaniu i nie zawiera danych osobowych,",
+            "„odlaczono” — jednorazowy: po odłączeniu konta od instruktora przenosi nazwę instruktora i ośrodka do zdania na stronie startowej; przechowywany najwyżej 2 minuty i usuwany zaraz po wyświetleniu zdania.",
+          ],
+        },
+        { p: `Nazwy i czas życia plików cookie sesji logowania: ${todo("nazwy i czas życia plików cookie sesji")}.` },
         {
           p: `Narzędzia analityczne i inne pliki cookie: ${todo("czy używane są narzędzia analityczne i inne cookies")}.`,
         },

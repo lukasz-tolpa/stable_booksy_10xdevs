@@ -689,7 +689,8 @@ describe("stableTabBarSections — dolny pasek „Ośrodka”", () => {
 });
 
 // Oracle: #72 — pigułka w górnym pasku aplikacji mówi, po której stronie ośrodka konto stoi: właściciel i konto
-// przed założeniem ośrodka — „Ośrodek”, instruktor bez praw właściciela — „Instruktor”. Zadanie #167 (historyjka 6
+// przed założeniem ośrodka — „Ośrodek”. Pigułki „Instruktor” nie ma (#175): instruktor bez praw właściciela ma od #168
+// konto osoby, a konto rodzaju `instructor` powiązane z cudzym instruktorem nie powstaje. Zadanie #167 (historyjka 6
 // spec #162): plakietka rodzaju konta nie występuje u konta osoby — rama „Jeżdżę” i „Uczę” jej nie ma, a górny
 // pasek aplikacji jest ramą „Ośrodka” i ekranów konta założonego do prowadzenia ośrodka; rama właściciela bez zmian.
 describe("accountBadge — pigułka konta w górnym pasku", () => {
@@ -706,13 +707,6 @@ describe("accountBadge — pigułka konta w górnym pasku", () => {
     ["konto osoby, które byłoby właścicielem", person("owner"), { role: "instructor", label: "Ośrodek" }],
     ["konto przed założeniem ośrodka", founded("none"), { role: "instructor", label: "Ośrodek" }],
     ["właściciel", founded("owner"), { role: "instructor", label: "Ośrodek" }],
-    ["dzisiejsze konto instruktora", founded("teaching"), { role: "instructor", label: "Instruktor" }],
-    ["dzisiejsze konto instruktora z uprawnieniem", founded("arranging"), { role: "instructor", label: "Instruktor" }],
-    [
-      "konto do prowadzenia ośrodka powiązane z nieaktywnym instruktorem",
-      founded("inactive"),
-      { role: "instructor", label: "Instruktor" },
-    ],
   ])("%s", (_name, account, badge) => {
     expect(accountBadge(account)).toEqual(badge);
   });
