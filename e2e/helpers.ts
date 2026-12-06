@@ -197,6 +197,27 @@ export async function acceptPendingBooking(
   await expect(pendingBookingRow(stablePage, booking.hour, booking.instructor, booking.rider)).toHaveCount(0);
 }
 
+/** Karta instruktora na stronie „Instruktorzy” ośrodka. */
+export function instructorCard(owner: Page, instructor: string): Locator {
+  return owner.getByRole("article").filter({ has: owner.getByRole("heading", { name: instructor, exact: true }) });
+}
+
+/**
+ * Właściciel dezaktywuje albo aktywuje instruktora na stronie „Instruktorzy” (#73). Dowód z bazy: po
+ * przekierowaniu karta ma już przycisk odwrotnej akcji. Dezaktywacja odbiera kontu instruktora „Uczę”
+ * i kasuje jego powiadomienia o slotach (#166) — scenariusz, który jej używa, aktywuje instruktora w sprzątaniu.
+ */
+export async function setInstructorActive(owner: Page, instructor: string, active: boolean): Promise<void> {
+  await owner.goto("/osrodek/instruktorzy");
+  await instructorCard(owner, instructor)
+    .getByRole("button", { name: active ? "Aktywuj" : "Dezaktywuj", exact: true })
+    .click();
+  await owner.waitForURL("**/osrodek/instruktorzy");
+  await expect(
+    instructorCard(owner, instructor).getByRole("button", { name: active ? "Dezaktywuj" : "Aktywuj", exact: true }),
+  ).toBeVisible();
+}
+
 /** Nadchodzący zapis w „Moje zapisy" — wiersz z przyciskiem „Odwołaj". */
 export function upcomingRow(page: Page, stable: string, instructor: string): Locator {
   return page

@@ -1,10 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   INSTRUCTOR_EMAIL,
+  INSTRUCTOR_NAME,
   RIDING_HOME,
   STABLE_STATE,
   asError,
   hourSection,
+  instructorCard,
+  setInstructorActive,
   signIn,
   signOutFromFrame,
   spaceSwitcher,
@@ -24,28 +27,12 @@ import {
  * przebieg zostawia Joannę nieaktywną — `instructor-slots.spec.ts` idzie wtedy na czerwono,
  * naprawa: `npx supabase db reset`.
  */
-const INSTRUCTOR = "Joanna Wrona";
 const INACTIVE_HEADING = "Konto nieaktywne";
 // Przekierowania sprawdza `toHaveURL` (limit asercji), nie `waitForURL` (limit całego testu):
 // przy złym przekierowaniu scenariusz pada od razu z adresem w komunikacie, a `finally` zdąży
 // aktywować Joannę z powrotem.
 const START_URL = /\/jezdziec$/;
 const MY_SLOTS_URL = /\/instruktor$/;
-
-function instructorCard(page: Page) {
-  return page.getByRole("article").filter({ has: page.getByRole("heading", { name: INSTRUCTOR, exact: true }) });
-}
-
-async function setActive(owner: Page, active: boolean): Promise<void> {
-  await owner.goto("/osrodek/instruktorzy");
-  await instructorCard(owner)
-    .getByRole("button", { name: active ? "Aktywuj" : "Dezaktywuj", exact: true })
-    .click();
-  await owner.waitForURL("**/osrodek/instruktorzy");
-  await expect(
-    instructorCard(owner).getByRole("button", { name: active ? "Dezaktywuj" : "Aktywuj", exact: true }),
-  ).toBeVisible();
-}
 
 async function expectStart(page: Page): Promise<void> {
   await expect(page).toHaveURL(START_URL);
@@ -69,9 +56,9 @@ test("zdezaktywowany instruktor trafia na Start w „Jeżdżę”, a ponowna akt
 
   try {
     await test.step("właściciel dezaktywuje instruktorkę z kontem", async () => {
-      await setActive(owner, false);
+      await setInstructorActive(owner, INSTRUCTOR_NAME, false);
       state.deactivated = true;
-      await expect(instructorCard(owner).getByText("Z kontem", { exact: true })).toBeVisible();
+      await expect(instructorCard(owner, INSTRUCTOR_NAME).getByText("Z kontem", { exact: true })).toBeVisible();
     });
 
     await test.step("po zalogowaniu instruktorka trafia na Start w „Jeżdżę”, bez przełącznika przestrzeni", async () => {
@@ -108,7 +95,7 @@ test("zdezaktywowany instruktor trafia na Start w „Jeżdżę”, a ponowna akt
     });
 
     await test.step("ponowna aktywacja przywraca „Uczę” z „Moimi slotami” bez nowego zaproszenia", async () => {
-      await setActive(owner, true);
+      await setInstructorActive(owner, INSTRUCTOR_NAME, true);
       state.deactivated = false;
 
       // Ostatnio używana była „Jeżdżę” — konto wraca na Start, a przełącznik znów prowadzi do „Uczę”.
@@ -126,7 +113,7 @@ test("zdezaktywowany instruktor trafia na Start w „Jeżdżę”, a ponowna akt
   } finally {
     if (state.deactivated) {
       try {
-        await setActive(owner, true);
+        await setInstructorActive(owner, INSTRUCTOR_NAME, true);
       } catch (cleanupError) {
         failure ??= asError(cleanupError);
       }

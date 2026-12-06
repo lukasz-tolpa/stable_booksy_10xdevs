@@ -313,19 +313,21 @@ local role authenticated; set local request.jwt.claims =
   to 1; a flag-guarded `finally` repeats both. Joanna Wrona@15 is reserved for it, and shared with
   `booking-acceptance.spec.ts` and `booking-notifications.spec.ts` (rider B; both cancel what they booked). The
   notifications scenario opens „Powiadomienia” for both sides first, so its bell counts are exact.
-  `notification-spaces.spec.ts` (#166) needs an account on both sides, and before #168 no app path makes a person
-  account an instructor: it links rider A to Tomasz Lis (Stajnia Nad Rzeką) as superuser for its duration and, in a
-  flag-guarded cleanup, puts back the `e2e-instructor-…` account of `instructor-invitation-signup.spec.ts` or no
-  account — a run that dies before that leaves Tomasz linked to a rider and the invitation sign-up red (repair with
-  `npx supabase db reset`). Rider B books Tomasz Lis@9 there and cancels the pending booking; rider A's own booking
-  is Joanna Wrona@15 again, accepted and then cancelled by the owner (the cancelled row stays in the day's
-  „Odwołane” region). Its list counts are relative to what rider A had before the scenario. The same scenario (#80) has her lower
+  The schedule-permission scenario (#80) also has her lower
   Joanna@11 to 0 under Anna's booking and asserts the SB010 refusal text with the owner hint — a refusal writes nothing, so it
   needs no cleanup. A second seed day belongs to the person on both sides (#168): Stadnina Pod Dębem on
   `current_date + 4` (`bothSpacesDay()`), open 8–10 with Bella and Kasztan — Karol Jasny@8 and Joanna Wrona@9, one
   seat each, zero elsewhere, no seed bookings. `instructor-both-spaces.spec.ts` reserves both: Joanna books Karol@8
   from „Jeżdżę” (cancelled in its cleanup) and reads her own slot Joanna@9 on „Moje sloty” and as „To Twój slot”
-  on the stable page. `current_date + 2` (training slots) and `current_date + 3` (`supabase/demo/history.sql`)
+  on the stable page. `notification-spaces.spec.ts` (#166, #168) plays the account on both sides with the same
+  account and slots, with no superuser write: Joanna signs in through the form, rider B books Joanna@9 (pending,
+  cancelled in the cleanup) and Joanna books Karol@8, which the owner accepts and cancels (the cancelled row stays
+  in that day's „Odwołane” region and in Joanna's „Historia” — find it by the anchor `#zapis-<id>`, not by its text).
+  Its counts are relative to what Joanna had before the scenario, read from the list itself (items with the badge
+  „Jeżdżę” / „Uczę”); rider B is its one-space account. She loses „Uczę” the way the app allows: the owner
+  deactivates her (`setInstructorActive`), which deletes her „Uczę” notifications for good, and a flag-guarded
+  cleanup reactivates her — a run that dies in between leaves her inactive, as with `instructor-deactivation.spec.ts`.
+  `current_date + 2` (training slots) and `current_date + 3` (`supabase/demo/history.sql`)
   stay as they are. Do not run `npm run test:db` and `npm run test:e2e` against the
   same database at the same time.
 - **Past data**: the seed schedules only tomorrow and the past cannot be
