@@ -783,6 +783,13 @@ export type Database = {
         Args: { p_city: string; p_instructor_name: string; p_name: string };
         Returns: number;
       };
+      detach_my_instructor: {
+        Args: never;
+        Returns: {
+          instructor_name: string;
+          stable_name: string;
+        }[];
+      };
       find_rider_by_email: { Args: { p_email: string }; Returns: string };
       get_my_month_bookings: {
         Args: { p_from: string; p_to: string };
