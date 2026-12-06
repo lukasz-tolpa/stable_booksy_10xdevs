@@ -9,8 +9,7 @@ import { INVITE_EMAIL_MESSAGE } from "@/lib/instructors/errors";
 
 /**
  * Nazwa po przycięciu spacji musi być niepusta — odpowiednik `instructors_name_not_blank`.
- * Unikalności tu nie sprawdzamy: jej jedynym strażnikiem jest indeks
- * `instructors_stable_name_key` w bazie (komunikat: `instructorErrorMessage`).
+ * Nie musi być unikalna w ośrodku (#179).
  */
 export const newInstructorSchema = z.object({
   name: z.string().trim().min(1, { error: "Podaj nazwę instruktora" }),

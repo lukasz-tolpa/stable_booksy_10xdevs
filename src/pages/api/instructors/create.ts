@@ -2,7 +2,7 @@ import type { APIRoute } from "astro";
 import { firstErrorMessage } from "@/lib/auth/schemas";
 import { errorCode } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
-import { INSTRUCTOR_NAME_TAKEN, instructorErrorMessage } from "@/lib/instructors/errors";
+import { instructorErrorMessage } from "@/lib/instructors/errors";
 import { ownerRequest } from "@/lib/stables/owner-request";
 import { backToInstructors } from "@/lib/instructors/redirect";
 import { newInstructorSchema } from "@/lib/instructors/schemas";
@@ -26,9 +26,7 @@ export const POST: APIRoute = async (context) => {
     return owner;
   }
 
-  // Unikalności nazwy nie sprawdzamy zapytaniem przed INSERT-em: strzeże jej indeks
-  // `instructors_stable_name_key`, a odmowa wraca jako 23505.
-  // `.select().single()`: sukces dopiero, gdy baza oddała wstawiony wiersz.
+  // Nazwa nie musi być unikalna w ośrodku (#179). `.select().single()`: sukces dopiero, gdy baza oddała wstawiony wiersz.
   const { error } = await owner.supabase
     .from("instructors")
     .insert({ stable_id: owner.stableId, name: parsed.data.name })
@@ -36,11 +34,8 @@ export const POST: APIRoute = async (context) => {
     .single();
 
   if (error) {
-    const code = errorCode(error);
-    if (code !== INSTRUCTOR_NAME_TAKEN) {
-      logError("api:instructors/create", error);
-    }
-    return backToInstructors(context, instructorErrorMessage(code));
+    logError("api:instructors/create", error);
+    return backToInstructors(context, instructorErrorMessage(errorCode(error)));
   }
 
   return backToInstructors(context);

@@ -66,8 +66,8 @@ setup("jeździec B — świeże konto", async ({ page }) => {
 
 /**
  * Właściciel zakładany przez prawdziwy formularz: rejestracja z wejścia „Załóż ośrodek” zakłada
- * konto do prowadzenia ośrodka, które trafia na zakładanie ośrodka; nazwa instruktora właściciela ma
- * domyślnie imię i nazwisko z konta. Na stronie Instruktorzy właściciel jest oznaczony i nie
+ * konto do prowadzenia ośrodka, które trafia na zakładanie ośrodka; formularz nie pyta o nazwę
+ * instruktora — instruktor właściciela nazywa się tak jak konto (#179). Na stronie Instruktorzy właściciel jest oznaczony i nie
  * ma przełącznika dezaktywacji. Sesja nie jest zapisywana - scenariusze pracują na ośrodku
  * z seeda.
  */
@@ -89,7 +89,7 @@ setup("właściciel — rejestracja i założenie ośrodka przez formularz", asy
   await page.waitForURL("**/osrodek/nowa-stadnina");
 
   await waitForIslands(page);
-  await expect(page.getByLabel("Twoja nazwa instruktora")).toHaveValue(fullName);
+  await expect(page.getByLabel(/nazwa instruktora/i)).toHaveCount(0);
   await page.getByLabel("Nazwa stadniny").fill(`Ośrodek E2E ${stamp}`);
   await page.getByLabel("Miejscowość").fill("Testowo");
   await page.getByRole("button", { name: "Załóż stadninę" }).click();

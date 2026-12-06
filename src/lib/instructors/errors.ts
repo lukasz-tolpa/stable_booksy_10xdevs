@@ -1,12 +1,9 @@
 /**
  * Tłumaczenie kodów błędu bazy na komunikaty dla ośrodka przy dodawaniu instruktora.
  *
- * Jedyną odmową osiągalną z formularza jest zajęta nazwa — pusta nazwa odpada wcześniej
- * w `newInstructorSchema`. Pozostałe kody (RLS, sieć) dostają wariant domyślny.
+ * Nazwa instruktora nie musi być unikalna (#179), a pusta odpada wcześniej w `newInstructorSchema`,
+ * więc formularz nie ma odmowy z reguł — każdy kod (RLS, sieć) dostaje wariant domyślny.
  */
-
-/** Nazwa zajęta w ośrodku — indeks `instructors_stable_name_key` (także wśród nieaktywnych). */
-export const INSTRUCTOR_NAME_TAKEN = "23505";
 
 const FALLBACK = "Nie udało się dodać instruktora. Spróbuj ponownie.";
 
@@ -35,13 +32,9 @@ export function instructorToggleErrorMessage(code: string | undefined): string {
     : INSTRUCTOR_TOGGLE_FAILED;
 }
 
-export function instructorErrorMessage(code: string | undefined): string {
-  switch (code) {
-    case INSTRUCTOR_NAME_TAKEN:
-      return "Masz już instruktora o tej nazwie (wielkość liter nie ma znaczenia), być może wśród nieaktywnych. Nadaj inną nazwę albo aktywuj go ponownie.";
-    default:
-      return FALLBACK;
-  }
+/** Kod zostaje w sygnaturze jak w pozostałych mapach błędów; dziś każdy daje wariant domyślny. */
+export function instructorErrorMessage(_code: string | undefined): string {
+  return FALLBACK;
 }
 
 /** Cudzy albo nieistniejący instruktor przy zaproszeniu — `owned_instructor_for_invitation` (#74). */
