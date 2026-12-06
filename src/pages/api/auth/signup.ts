@@ -36,11 +36,11 @@ function afterSignUp(context: APIContext, outcome: Exclude<SignUpResult, { kind:
 
 /**
  * Rejestracja z linku zaproszenia (#75). Zaproszenie przyjmuje baza w transakcji zakładania konta
- * (trigger `handle_new_user` z metadanymi `invitation_token`): rola `instructor`, powiązanie
- * z instruktorem i `accepted_at` albo odmowa bez konta. GoTrue nie przekazuje kodu tej odmowy,
- * więc powód bierzemy ze stanu zaproszenia - przed rejestracją i ponownie po jej niepowodzeniu
- * (link wycofany albo wykorzystany w międzyczasie). Adres konta to adres zaproszenia, nie pole
- * formularza.
+ * (trigger `handle_new_user` z metadanymi `invitation_token`): konto osoby (`rider`, #168 — bez względu
+ * na rodzaj w metadanych), powiązanie z instruktorem i `accepted_at` albo odmowa bez konta. GoTrue nie
+ * przekazuje kodu tej odmowy, więc powód bierzemy ze stanu zaproszenia - przed rejestracją i ponownie
+ * po jej niepowodzeniu (link wycofany albo wykorzystany w międzyczasie). Adres konta to adres
+ * zaproszenia, nie pole formularza.
  */
 async function signUpWithInvitation(context: APIContext, form: FormData, supabase: Client): Promise<Response> {
   const token = formValue(form, INVITATION_PARAM);
@@ -70,13 +70,14 @@ async function signUpWithInvitation(context: APIContext, form: FormData, supabas
   const outcome = await signUpOutcome(supabase, {
     email: invitation.email,
     password,
-    role: "instructor",
+    role: "rider",
     fullName,
     invitationToken: token,
   });
 
   if (outcome.kind !== "error") {
-    // Konto instruktora, który nie jest właścicielem: prosto do „Moje sloty”.
+    // Konto osoby powiązane z instruktorem ma obie przestrzenie; po przyjęciu zaproszenia zaczyna
+    // w „Uczę”, na „Moich slotach” — wejście zapamiętuje przestrzeń (ciasteczko, #167).
     return afterSignUp(context, outcome, INSTRUCTOR_HOME_ROUTE);
   }
 
