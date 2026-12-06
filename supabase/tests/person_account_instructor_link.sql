@@ -13,7 +13,8 @@
 --     swojego osrodka (public.save_schedule_day),
 --   * to samo konto powiazane z NIEAKTYWNYM instruktorem nie ma zadnej z tych mozliwosci: nie czyta zapisow na
 --     slotach ani jezdzcow, nie widzi czekajacych, nie przyjmuje i nie odrzuca (SB066), nie przydziela konia
---     (42501), nie zapisuje grafiku (42501) - a swojego instruktora widzi z active = false, bez osrodka.
+--     (42501), nie zapisuje grafiku (42501) - a swojego instruktora widzi z active = false i z nazwa osrodka
+--     (zdanie na Starcie, #170), bez jego wlasciciela.
 --     Sloty w katalogu osrodkow czyta dalej jak kazde konto osoby (spec #162 „Odczyt”) - to nie jest mozliwosc
 --     instruktora.
 --
@@ -387,14 +388,17 @@ declare
   v_state text;
   r record;
 begin
+  -- Z osrodka zostaje sama nazwa - z niej i z nazwy instruktora aplikacja sklada zdanie na Starcie (#170).
   select count(*) as n, bool_and(not active) as inactive, bool_or(arranges_schedule) as arranges,
-         bool_and(stable_name is null and stable_owner_id is null) as hidden
+         min(name) as name, min(stable_name) as stable_name, bool_and(stable_owner_id is null) as owner_hidden
     into r
   from public.my_instructor();
-  if r.n <> 1 or r.inactive is distinct from true or r.arranges is distinct from false or r.hidden is distinct from true then
+  if r.n <> 1 or r.inactive is distinct from true or r.arranges is distinct from false
+     or r.name is distinct from 'Karol Jasny' or r.stable_name is distinct from 'Stadnina Pod Dębem'
+     or r.owner_hidden is distinct from true then
     raise exception 'FAIL: my_instructor konta z nieaktywnym instruktorem: %', row_to_json(r);
   end if;
-  raise notice 'PASS: konto widzi swojego instruktora z active = false, bez osrodka i bez uprawnienia';
+  raise notice 'PASS: konto widzi swojego instruktora z active = false i nazwa osrodka, bez jego wlasciciela i bez uprawnienia';
 
   select count(*) into v_bookings from public.bookings;
   select count(*) into v_named from public.get_my_slot_bookings(current_date);

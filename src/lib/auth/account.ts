@@ -1,7 +1,7 @@
 import { INSTRUCTOR_LABEL, STABLE_LABEL } from "@/lib/auth/constants";
 import { OUTAGE_MESSAGE } from "@/lib/auth/errors";
 import {
-  INACTIVE_INSTRUCTOR_ROUTE,
+  FORMER_INACTIVE_ACCOUNT_ROUTE,
   INSTRUCTOR_HOME_ROUTE,
   INSTRUCTOR_MONTH_SUMMARY_ROUTE,
   INSTRUCTOR_PENDING_BOOKINGS_ROUTE,
@@ -47,7 +47,8 @@ export const LINK_UNKNOWN = "unknown";
  * Kim konto jest w ośrodku — wynika z powiązania z instruktorem, nie z rodzaju konta:
  * `none` — konto bez instruktora, `owner` — instruktor właściciel ośrodka, `instructor` — instruktor z kontem
  * bez praw właściciela, `arranging-instructor` — taki instruktor z uprawnieniem do układania grafiku (#79),
- * `inactive` — instruktor zdezaktywowany przez właściciela (#73): baza odcina mu wszystko, co instruktorskie,
+ * `inactive` — instruktor zdezaktywowany przez właściciela (#73): baza odcina kontu wszystko, co instruktorskie,
+ * a konto osoby działa dalej w „Jeżdżę” (#170),
  * `unknown` — powiązania nie udało się wczytać: konto ma tylko to, co nie zależy od powiązania.
  */
 export type InstructorStanding =
@@ -241,7 +242,6 @@ function stableTabs(facts: SpaceFacts): readonly SpaceTab[] {
  * przestrzeni), kiedy konto ją ma (`has`), na które jej trasy wchodzi (`admits`) i jakie ma w niej zakładki (`tabs`).
  * „Jeżdżę” ma konto osoby; „Uczę” — konto powiązane z aktywnym instruktorem, niezależnie od rodzaju konta, a grafik
  * w niej tylko z uprawnieniem do układania grafiku (#79); „Ośrodek” — właściciel, bez ekranu zakładania ośrodka.
- * Ekran nieaktywnego konta (#73) leży pod adresem „Uczę”, ale do niej nie należy.
  */
 const SPACES: Record<
   Space,
@@ -264,9 +264,7 @@ const SPACES: Record<
     label: "Uczę",
     home: INSTRUCTOR_HOME_ROUTE,
     has: (account) => account.standing === "instructor" || account.standing === "arranging-instructor",
-    admits: (account, pathname) =>
-      !matchesPrefix(pathname, INACTIVE_INSTRUCTOR_ROUTE) &&
-      (arrangesInTeaching(account) || !matchesPrefix(pathname, INSTRUCTOR_SCHEDULE_ROUTE)),
+    admits: (account, pathname) => arrangesInTeaching(account) || !matchesPrefix(pathname, INSTRUCTOR_SCHEDULE_ROUTE),
     tabs: teachingTabs,
   },
   stable: {
@@ -346,17 +344,16 @@ interface OnlyScreen {
 }
 
 /**
- * Jedyny ekran konta bez żadnej przestrzeni (konto założone do prowadzenia ośrodka): przed założeniem ośrodka —
- * zakładanie ośrodka, bez powiązania z instruktorem baza i tak odcina mu wszystko; ze zdezaktywowanym
- * instruktorem — ekran nieaktywnego konta (#73). Gdy powiązania nie udało się wczytać, konto nie zostaje
- * nigdzie, a „Mój panel” prowadzi pod adres ośrodka, skąd straż tras odsyła z komunikatem o awarii.
+ * Jedyny ekran konta bez żadnej przestrzeni — konta założonego do prowadzenia ośrodka, które ośrodka nie prowadzi:
+ * zakładanie ośrodka. Bez powiązania z aktywnym instruktorem baza i tak odcina mu wszystko; osobnego ekranu
+ * „Konto nieaktywne” nie ma (#170), a po #168 żadne takie konto nie jest powiązane z nieaktywnym instruktorem.
+ * Gdy powiązania nie udało się wczytać, konto nie zostaje nigdzie, a „Mój panel” prowadzi pod adres ośrodka, skąd
+ * straż tras odsyła z komunikatem o awarii.
  */
+const STABLE_SETUP_SCREEN: OnlyScreen = { route: NEW_STABLE_ROUTE, covers: isStableSetupPath };
 const ONLY_SCREENS: Partial<Record<InstructorStanding, OnlyScreen>> = {
-  none: { route: NEW_STABLE_ROUTE, covers: isStableSetupPath },
-  inactive: {
-    route: INACTIVE_INSTRUCTOR_ROUTE,
-    covers: (pathname) => matchesPrefix(pathname, INACTIVE_INSTRUCTOR_ROUTE),
-  },
+  none: STABLE_SETUP_SCREEN,
+  inactive: STABLE_SETUP_SCREEN,
 };
 const UNSETTLED_SCREEN: OnlyScreen = { route: ROLE_HOME.instructor, covers: () => false };
 
@@ -438,6 +435,10 @@ function settledRedirect(account: AccountState, pathname: string, remembered: Sp
   if (spaces.length === 0) {
     return onlyScreenOf(account).covers(pathname) ? null : home;
   }
+  // Pod dawnym adresem ekranu „Konto nieaktywne” nie ma strony: Start, a konto bez „Jeżdżę” — strona startowa.
+  if (matchesPrefix(pathname, FORMER_INACTIVE_ACCOUNT_ROUTE)) {
+    return spaces.includes("riding") ? SPACES.riding.home : home;
+  }
 
   const space = spaceOfPath(pathname);
   if (space === null) {
@@ -452,9 +453,11 @@ function settledRedirect(account: AccountState, pathname: string, remembered: Sp
 /**
  * Straż tras: dokąd przenieść konto z chronionej trasy `pathname`, albo `null`, gdy może na niej zostać.
  * Stary adres panelu zawsze przenosi na stronę startową konta. Konto bez przestrzeni zostaje tylko na swoim
- * jedynym ekranie. Pozostałe konta: na trasie wspólnej zostają; spod adresu przestrzeni, której nie mają,
- * trafiają na swoją stronę startową (osoba bez „Uczę” — do „Jeżdżę”); z trasy własnej przestrzeni, na którą nie
- * wchodzą (grafik bez uprawnienia, zakładanie ośrodka przy istniejącym), na ekran startowy tej przestrzeni.
+ * jedynym ekranie. Dawny adres ekranu „Konto nieaktywne” (#170) prowadzi na Start każde konto z „Jeżdżę”, także
+ * aktywnego instruktora; konto bez niej — na swoją stronę startową. Poza tym: na trasie wspólnej konto zostaje;
+ * spod adresu przestrzeni, której nie ma, trafia na swoją stronę startową (osoba bez „Uczę” — do „Jeżdżę”);
+ * z trasy własnej przestrzeni, na którą nie wchodzi (grafik bez uprawnienia, zakładanie ośrodka przy istniejącym),
+ * na ekran startowy tej przestrzeni.
  * Gdy powiązania nie udało się wczytać, konto zostaje tam, gdzie zostałoby bez powiązania, a z każdej innej trasy
  * trafia do logowania z komunikatem o awarii — zamiast cichego przeniesienia, które zależałoby od nieznanych danych.
  * Strona startowa uwzględnia ostatnio używaną przestrzeń (`remembered`, #167); samej straży ona nie zmienia —
@@ -575,4 +578,41 @@ export function accountBadge(account: AccountState): { role: UserRole; label: st
   return account.person && !spacesOf(account).includes("stable")
     ? null
     : { role: "instructor", label: STANDINGS[account.standing].label };
+}
+
+/**
+ * Nazwy z powiązania konta z instruktorem, tak jak stoją w bazie (`my_instructor` / `getOwnInstructor` — także
+ * przy instruktorze nieaktywnym): `name` — nazwa instruktora, `stableName` — nazwa jego ośrodka. Teksty ich nie
+ * odmieniają (historyjka 61 spec #162): nazwa stoi w mianowniku albo w nawiasie.
+ */
+export interface LinkNames {
+  name: string;
+  stableName: string;
+}
+
+/**
+ * Czy konto osoby jest powiązane z nieaktywnym instruktorem (#170): dezaktywacja odebrała mu „Uczę”, konto działa
+ * dalej w „Jeżdżę”, a Start mówi mu dlaczego (`inactiveInstructorNotice`) — strona wczytuje wtedy nazwy powiązania.
+ */
+export function hasInactiveInstructor(account: AccountState | null): boolean {
+  return account !== null && account.person && account.standing === "inactive";
+}
+
+/**
+ * Zdanie na Starcie konta powiązanego z nieaktywnym instruktorem (#170, w miejscu dawnego ekranu „Konto
+ * nieaktywne”): dlaczego konto nie ma „Uczę” i że działa dalej — do jazd, a u pensjonariusza (`facts.boarder`) także
+ * do pensjonatu. Nazwa ośrodka stoi po słowie „Ośrodek”, z którym zgadza się orzeczenie, nazwa instruktora
+ * w nawiasie — żadnej z nich zdanie nie odmienia. `null` — konto zdania nie ma: instruktor jest aktywny, konto nie
+ * jest powiązane albo nazw powiązania nie udało się wczytać. Nic tego zdania nie pamięta: wynika z samego powiązania,
+ * więc znika po ponownej aktywacji i po utracie powiązania.
+ */
+export function inactiveInstructorNotice(
+  account: AccountState | null,
+  link: LinkNames | null,
+  facts: Pick<SpaceFacts, "boarder"> = {},
+): string | null {
+  if (!hasInactiveInstructor(account) || !link) {
+    return null;
+  }
+  return `Ośrodek ${link.stableName} dezaktywował instruktora, z którym było powiązane Twoje konto (${link.name}). Konto działa dalej — do jazd${facts.boarder ? " i pensjonatu" : ""}.`;
 }

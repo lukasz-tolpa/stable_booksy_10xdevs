@@ -318,10 +318,14 @@ local role authenticated; set local request.jwt.claims =
   (`instructors.account_id = null`) — outside that spec Piotr is a plain rider, as in the seed. On the invitation
   screens of a signed-in account the top bar repeats the account's address: scope address and reason assertions to
   `getByRole("main")`; the labels „Dołącz do ośrodka” and „Zaproszenie do ośrodka” are `getByText(…, { exact: true })`
-  because the lead under them starts with the same words. `instructor-deactivation.spec.ts` deactivates Joanna
-  Wrona's instructor (owner session) and reactivates her in a flag-guarded `finally`; while inactive her
-  person account lands on Start in „Jeżdżę” with no switcher (#168 — not on „Konto nieaktywne”). A run that
-  dies before that leaves her inactive and `instructor-slots.spec.ts` red — repair with
+  because the lead under them starts with the same words.
+  `instructor-deactivation.spec.ts` (#170) first gives Joanna
+  Wrona „Układa grafik” and lets her use „Uczę” last, then deactivates her instructor (owner session): her
+  person account lands on Start in „Jeżdżę” with no switcher and with the one sentence about the deactivation,
+  the „Uczę”, stable and former `/instruktor/konto-nieaktywne` addresses lead to Start, and she books Karol
+  Jasny@8 on `bothSpacesDay()`; reactivation brings back the switcher and „Moje sloty” without the schedule
+  permission. Its flag-guarded cleanup reactivates her, switches the permission off and cancels her booking. A run
+  that dies before that leaves her inactive and `instructor-slots.spec.ts` red — repair with
   `npx supabase db reset`. Joanna's account has two spaces and a fresh context lands in „Jeżdżę”: a spec that
   needs her instructor pages signs in with `signInToTeaching(page, INSTRUCTOR_EMAIL)` (form, then the switcher —
   or straight to „Moje sloty” when the context remembers „Uczę”), moves between spaces with
@@ -341,7 +345,8 @@ local role authenticated; set local request.jwt.claims =
   `current_date + 4` (`bothSpacesDay()`), open 8–10 with Bella and Kasztan — Karol Jasny@8 and Joanna Wrona@9, one
   seat each, zero elsewhere, no seed bookings. `instructor-both-spaces.spec.ts` reserves both: Joanna books Karol@8
   from „Jeżdżę” (cancelled in its cleanup) and reads her own slot Joanna@9 on „Moje sloty” and as „To Twój slot”
-  on the stable page. `notification-spaces.spec.ts` (#166, #168) plays the account on both sides with the same
+  on the stable page. `instructor-deactivation.spec.ts` books the same Karol@8 as the deactivated Joanna and
+  cancels it in its cleanup. `notification-spaces.spec.ts` (#166, #168) plays the account on both sides with the same
   account and slots, with no superuser write: Joanna signs in through the form, rider B books Joanna@9 (pending,
   cancelled in the cleanup) and Joanna books Karol@8, which the owner accepts and cancels (the cancelled row stays
   in that day's „Odwołane” region and in Joanna's „Historia” — find it by the anchor `#zapis-<id>`, not by its text).
@@ -393,7 +398,7 @@ local role authenticated; set local request.jwt.claims =
   (helper `spaceSwitcher(page)`) and exists only for an account with two spaces — for any other account assert
   `toHaveCount(0)`; the account menu is a `summary` labelled „Konto” (`getByLabel("Konto", { exact: true })`) with
   the `Wyloguj się` button inside; the frame has no account-kind pill — the text „Instruktor” in the `banner` exists
-  only on the `Topbar` screens of a founder-kind account (inactive account, setting up a stable), and the owner's
+  only on the `Topbar` screen of a founder-kind account (setting up a stable), and the owner's
   frame („Ośrodek” pill, „Menu konta”, „Sekcje ośrodka”) is unchanged;
   the stable's day-list row holds the hour, instructor, rider and
   horse or `bez konia`; on „Moje sloty” (`/instruktor`, `instructor-slots.spec.ts`)
@@ -403,10 +408,13 @@ local role authenticated; set local request.jwt.claims =
   and is disabled) and the button `Zapisz konia`; `bez konia` thus appears twice in the rider
   `<li>`, take `.first()` (or the sentence `Nikt jeszcze
 się nie zapisał.`); at the account's own booking made before the link the rider `<li>` has the sentence
-  `To Twój zapis — konia przydziela właściciel ośrodka.` in place of the horse form (#168); the inactive-account
-  screen (`/instruktor/konto-nieaktywne`) has the h1
-  `Konto nieaktywne` and its own `Wyloguj się` button next to the top bar's one — scope it to
-  `main` — but no seed account reaches it since #168 (a deactivated instructor lands on Start); the sign-up page with `?zaproszenie=` has the stable name as its only `h1`, no
+  `To Twój zapis — konia przydziela właściciel ośrodka.` in place of the horse form (#168); the sentence on Start for an
+  account linked to an inactive instructor (#170 —
+  `Ośrodek {stable} dezaktywował instruktora, z którym było powiązane Twoje konto ({instructor}). Konto działa dalej — do jazd.`,
+  with ` i pensjonatu` before the full stop for a boarder) is a plain paragraph with no `status`/`alert` role —
+  find it with `getByText(sentence, { exact: true })` (text matching ignores the non-breaking spaces `tidy()`
+  puts in) and assert `toHaveCount(0)` where it must be absent; the screen „Konto nieaktywne” is gone and its
+  address redirects to Start; the sign-up page with `?zaproszenie=` has the stable name as its only `h1`, no
   radios and a read-only „Adres e-mail”; a refused link is a NoticeCard with the `h1`
   `Link zaproszenia nie działa`; the statistics summary is the
   region "Podsumowanie okresu" with four `<dd>` tiles in the order rides,
