@@ -228,14 +228,21 @@ local role authenticated; set local request.jwt.claims =
   `accepted_at`, the address taken from `auth.users` and compared without case, every refusal on its own
   (`SB016`–`SB022`; `SB021` is reached by un-revoking the invitation as `postgres` after the deactivation),
   `SB092` for a founder-kind account, for an owner and for an owner whose kind was flipped to `rider`, `SB093`
-  for an account linked to another instructor (active or deactivated, with and without `p_confirmed`), `42501`
+  for an account linked to another instructor (active or deactivated, without `p_confirmed`), `42501`
   for `anon`, and `email_registered` of the anonymous read; temp accounts `1710…`, helpers `pg_temp.invite` /
   `pg_temp.accept_as` (`accept_as` returns the SQLSTATE and clears `request.jwt.claims` afterwards — a leftover
   `sub` makes `profiles_role_immutable` take the next setup statement for a session). Parallel acceptances:
   `concurrent_invitation_acceptance.sh` — one link accepted by N sessions of its account (exactly one wins, the
   rest get `SB019`) and two links accepted at once by one account (one wins, the other gets `SB093` and stays
   live); temp accounts `171c0de0-…`, temp instructors „Rownolegle zaproszenie 1–3” in both seed stables, deleted
-  in its cleanup. Converting the old instructor accounts,
+  in its cleanup. Changing the stable with `p_confirmed` (#172): `instructor_change_of_stable.sql` — Joanna Wrona
+  with the schedule permission and a pending booking on her slot is invited by Stajnia Nad Rzeką: `SB093` without
+  consent changes nothing; with consent she is linked to the new instructor, the old one stays active without an
+  account or the permission, its slots and bookings unchanged, and the account reads none of the old stable's
+  bookings, „Uczę” RPCs or notifications while the owner re-invites and decides; a failure injected after the
+  unlink (a throwaway trigger on `instructors`) undoes the unlink; a deactivated instructor's account (temp
+  `1720…`) changes stable the same way. e2e `instructor-change-of-stable.spec.ts` builds two fresh stables and a
+  fresh person account, so it reserves nothing in the seed. Converting the old instructor accounts,
   account kind immutable from a session and a founder-kind account still not booking:
   `instructor_account_conversion.sh` — a shell proof because it cuts the conversion statement out of migration
   `20261220090000` (markers `>>> przeniesienie-kont` / `<<< przeniesienie-kont`) and runs it inside a rolled-back

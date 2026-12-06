@@ -11,7 +11,7 @@
 --   * SB092: konto zalozone do prowadzenia osrodka (rodzaj `instructor`) nie przyjmuje zaproszenia - takze
 --     wlasciciel, ktorego rozpoznaje sie po osrodku, nie tylko po rodzaju konta,
 --   * SB093: konto powiazane juz z innym instruktorem (aktywnym albo zdezaktywowanym) dostaje osobny kod
---     i nic sie nie zmienia - z potwierdzeniem i bez niego (zmiana osrodka z potwierdzeniem to #172),
+--     i nic sie nie zmienia, gdy brak potwierdzenia (zmiana osrodka z potwierdzeniem: instructor_change_of_stable.sql, #172),
 --   * odczyt po tokenie (public.invitation_by_token, dostepny anonimowo) mowi dodatkowo, czy adres zywego
 --     zaproszenia ma juz konto - po tym strona rozroznia rejestracje od logowania; nic wiecej nie ujawnia.
 --
@@ -391,9 +391,9 @@ begin
   update public.instructors set active = false where id = v_former_instructor;
   perform pg_temp.invite('former', v_owner_a, 'dawny.sesja@example.com');
 
-  -- Bez drugiego argumentu (tak wola aplikacja), z jawnym brakiem potwierdzenia i z potwierdzeniem:
-  -- w tym zadaniu potwierdzenie niczego nie zmienia - zmiana osrodka to #172.
-  foreach v_confirmed in array array[null, false, true] loop
+  -- Bez drugiego argumentu (tak wola aplikacja) i z jawnym brakiem potwierdzenia. Z potwierdzeniem konto zmienia
+  -- osrodek (#172) - dowod w instructor_change_of_stable.sql.
+  foreach v_confirmed in array array[null, false] loop
     v_state := pg_temp.accept_as(v_joanna, current_setting('app.t_joanna'), v_confirmed);
     if v_state is distinct from 'SB093' then
       raise exception 'FAIL: konto powiazane z innym instruktorem (potwierdzenie: %) - % zamiast SB093',

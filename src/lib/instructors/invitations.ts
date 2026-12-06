@@ -19,6 +19,13 @@ export const INVITATION_PARAM = "zaproszenie";
  */
 export const RETURN_PARAM = "powrot";
 
+/**
+ * Pole formularza „Dołącz do ośrodka” z jawną zgodą na zmianę ośrodka (#172). Wysyła je tylko ekran zmiany ośrodka,
+ * z wartością `CHANGE_OF_STABLE_CONFIRMED`; bez niego baza odmawia kontu powiązanemu z innym instruktorem (SB093).
+ */
+export const CHANGE_OF_STABLE_FIELD = "zmiana_osrodka";
+export const CHANGE_OF_STABLE_CONFIRMED = "tak";
+
 /** Ciasteczko z linkiem do pokazania po wystawieniu (ścieżka strony Instruktorzy). */
 export const INVITATION_FLASH_COOKIE = "zaproszenie_link";
 

@@ -7,17 +7,24 @@ import FailureState from "@/components/ui/FailureState.astro";
 import { homeRouteOf } from "@/lib/auth/account";
 import {
   isInvitationToken,
+  isLinkedPerson,
   sessionInvitation,
   signInRouteForInvitation,
   signupInvitation,
+  type CurrentLink,
   type InvitationRow,
   type SessionInvitation,
   type SignupInvitation,
 } from "@/lib/auth/invitation";
 import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
 import { TEACHING_DOOR_NOTE, signupDoorLabel, signupDoorValue, signupEntryFromParams } from "@/lib/auth/signup-doors";
-import { INVITATION_PARAM, invitationRoute } from "@/lib/instructors/invitations";
-import { getInvitationByToken } from "@/lib/instructors/queries";
+import {
+  CHANGE_OF_STABLE_CONFIRMED,
+  CHANGE_OF_STABLE_FIELD,
+  INVITATION_PARAM,
+  invitationRoute,
+} from "@/lib/instructors/invitations";
+import { getInvitationByToken, getOwnInstructor } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
 import AuthNext from "../prototyp/strona-glowna/_AuthNext.astro";
@@ -63,12 +70,32 @@ if (invitationParam !== null) {
         invitationFailed = true;
       }
     }
+    // Konto powiązane już z instruktorem (#172): ekran zmiany ośrodka potrzebuje nazwy dawnego ośrodka i instruktora.
+    // Czytamy je tylko wtedy, gdy zaproszenie jest żywe, a stan konta mówi o powiązaniu.
+    let link: CurrentLink | null = null;
+    if (!invitationFailed && user && account && row?.state === "live" && isLinkedPerson(account)) {
+      try {
+        const supabase = createClient(Astro.request.headers, Astro.cookies);
+        if (!supabase) {
+          throw new Error(SUPABASE_NOT_CONFIGURED);
+        }
+        const { instructor, error: linkError } = await getOwnInstructor(supabase);
+        if (linkError) {
+          throw linkError;
+        }
+        link = instructor;
+      } catch (cause) {
+        logError("page:auth/signup", cause);
+        invitationFailed = true;
+      }
+    }
     if (!invitationFailed) {
       if (user && account) {
         member = sessionInvitation(invitationParam, row, {
           email: user.email ?? "",
           account,
           home: homeRouteOf(account, rememberedSpace),
+          link,
         });
       } else {
         guest = signupInvitation(invitationParam, row);
@@ -99,6 +126,30 @@ const aside = { lead: "Masz już konto?", href: SIGN_IN_ROUTE, label: "Zaloguj s
         <button type="submit" class="btn btn--primary">
           Przyjmij zaproszenie
         </button>
+      </form>
+    </AuthShell>
+  ) : member?.kind === "change" ? (
+    <AuthShell
+      title="Zaproszenie"
+      label="Zmiana ośrodka"
+      heading={member.stableName}
+      lead={member.lead}
+      scene="stable"
+      account
+    >
+      <form method="POST" action="/api/instructors/accept-invite" class="space-y-4">
+        <input type="hidden" name={INVITATION_PARAM} value={member.token} />
+        <input type="hidden" name={CHANGE_OF_STABLE_FIELD} value={CHANGE_OF_STABLE_CONFIRMED} />
+        <p>{member.note}</p>
+        <ServerError message={error} />
+        <p class="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <button type="submit" class="btn btn--primary">
+            Zmień ośrodek
+          </button>
+          <a class="ulink" href={member.homeHref}>
+            Anuluj
+          </a>
+        </p>
       </form>
     </AuthShell>
   ) : member?.kind === "other-address" ? (

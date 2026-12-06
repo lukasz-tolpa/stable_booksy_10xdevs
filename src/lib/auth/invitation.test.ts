@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AccountState, InstructorStanding } from "@/lib/auth/account";
 import {
   isInvitationToken,
+  isLinkedPerson,
   returnInvitationToken,
   sessionInvitation,
   signInRouteForInvitation,
@@ -217,18 +218,55 @@ describe("sessionInvitation", () => {
     });
   });
 
+  // Ticket #172 (historyjki 23, 29): zmiana ośrodka wymaga świadomej zgody na ekranie z nazwami obu ośrodków.
+  const OLD_STABLE = "Stadnina Pod Dębem";
+  const linked = (standing: InstructorStanding, active = true) => ({
+    ...session(person(standing)),
+    link: { name: "Joanna Wrona", stableName: OLD_STABLE, active },
+  });
+
   it.each([
-    ["aktywnym", person("instructor")],
-    ["aktywnym, z uprawnieniem do układania grafiku", person("arranging-instructor")],
-    ["zdezaktywowanym", person("inactive")],
-  ])("konto powiązane z innym instruktorem (%s) dostaje osobny powód", (_name, account) => {
-    expect(sessionInvitation(TOKEN, row("live", true), session(account))).toEqual({
+    ["aktywnym", "instructor" as const],
+    ["aktywnym, z uprawnieniem do układania grafiku", "arranging-instructor" as const],
+  ])("konto powiązane z instruktorem (%s) dostaje ekran zmiany ośrodka z nazwami obu ośrodków", (_name, standing) => {
+    expect(sessionInvitation(TOKEN, row("live", true), linked(standing))).toEqual({
+      kind: "change",
+      token: TOKEN,
+      stableName: STABLE,
+      previousStableName: OLD_STABLE,
+      lead: "Zaczynasz uczyć w ośrodku Stajnia Nad Rzeką, przestajesz w ośrodku Stadnina Pod Dębem. Konto uczy w jednym ośrodku naraz.",
+      note: "Instruktor (Joanna Wrona) zostaje w ośrodku Stadnina Pod Dębem — aktywny, bez konta; o jego grafiku i zapisach decyduje ośrodek. Z dawnego ośrodka nie zobaczysz już slotów, zapisów ani powiadomień. Twoje jazdy, konie i podsumowania zostają.",
+      homeHref: HOME,
+    });
+  });
+
+  it("konto powiązane ze zdezaktywowanym instruktorem przyjmuje zaproszenie tą samą drogą, przez potwierdzenie", () => {
+    expect(sessionInvitation(TOKEN, row("live", true), linked("inactive", false))).toEqual({
+      kind: "change",
+      token: TOKEN,
+      stableName: STABLE,
+      previousStableName: OLD_STABLE,
+      lead: "Zaczynasz uczyć w ośrodku Stajnia Nad Rzeką. Konto przestaje być powiązane z instruktorem (Joanna Wrona) dezaktywowanym w ośrodku Stadnina Pod Dębem.",
+      note: "Z dawnego ośrodka nie zobaczysz już slotów, zapisów ani powiadomień. Twoje jazdy, konie i podsumowania zostają.",
+      homeHref: HOME,
+    });
+  });
+
+  it("konto powiązane z instruktorem, którego nazw nie wczytano, czyta powód zamiast ekranu bez nazw", () => {
+    expect(sessionInvitation(TOKEN, row("live", true), session(person("instructor")))).toEqual({
       kind: "refused",
       heading: "To konto nie może przyjąć zaproszenia",
-      message: "Twoje konto jest już powiązane z innym instruktorem, a konto może być powiązane tylko z jednym naraz.",
+      message:
+        "Twoje konto uczy już w innym ośrodku. Zmianę ośrodka trzeba potwierdzić — otwórz link zaproszenia jeszcze raz.",
       href: HOME,
       linkText: "Wróć do swojego konta",
     });
+  });
+
+  it("konto bez instruktora dostaje „Dołącz do ośrodka”, nawet gdy strona podała powiązanie", () => {
+    expect(sessionInvitation(TOKEN, row("live", true), { ...linked("none"), account: person("none") }).kind).toBe(
+      "join",
+    );
   });
 
   it("gdy powiązania konta nie udało się wczytać, przycisk zostaje — rozstrzyga baza", () => {
@@ -259,5 +297,22 @@ describe("sessionInvitation", () => {
       });
       expect(view.kind === "refused" && view.message).toContain(reason);
     }
+  });
+});
+
+describe("isLinkedPerson", () => {
+  it.each([
+    ["instructor", true],
+    ["arranging-instructor", true],
+    ["inactive", true],
+    ["none", false],
+    ["unknown", false],
+  ] as const)("konto osoby ze stanem %s: powiązane z instruktorem = %s", (standing, expected) => {
+    expect(isLinkedPerson({ person: true, standing })).toBe(expected);
+  });
+
+  it("konto założone do prowadzenia ośrodka nie zmienia ośrodka, także właściciel", () => {
+    expect(isLinkedPerson({ person: false, standing: "owner" })).toBe(false);
+    expect(isLinkedPerson({ person: false, standing: "instructor" })).toBe(false);
   });
 });

@@ -10,7 +10,12 @@ import { INSTRUCTOR_HOME_ROUTE, SIGN_UP_ROUTE } from "@/lib/auth/roles";
 import { asSessionClient, currentUser } from "@/lib/auth/session";
 import { errorCode } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
-import { INVITATION_PARAM, invitationRoute } from "@/lib/instructors/invitations";
+import {
+  CHANGE_OF_STABLE_CONFIRMED,
+  CHANGE_OF_STABLE_FIELD,
+  INVITATION_PARAM,
+  invitationRoute,
+} from "@/lib/instructors/invitations";
 import { acceptInvitation } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
@@ -28,11 +33,14 @@ function backToInvitation(context: APIContext, token: string, message: string) {
  * Przyjęcie zaproszenia instruktora przez zalogowane konto (#171, „Dołącz do ośrodka”). Formularz niesie wyłącznie
  * token: konto i jego adres baza bierze z sesji (`public.accept_instructor_invitation`) i sama powtarza każdą obronę
  * przyjęcia przy rejestracji. Odmowa wraca na stronę zaproszenia zdaniem z zamkniętego zbioru; sukces — dopiero gdy
- * baza oddała instruktora, z którym powiązała konto — prowadzi na „Moje sloty”.
+ * baza oddała instruktora, z którym powiązała konto — prowadzi na „Moje sloty”. Formularz ekranu zmiany ośrodka
+ * (#172) niesie dodatkowo zgodę: konto powiązane z innym instruktorem zostaje od niego odłączone; bez zgody baza
+ * odmawia (SB093), a strona zaproszenia pokazuje ekran potwierdzenia.
  */
 export const POST: APIRoute = async (context) => {
   const form = await context.request.formData();
   const token = formValue(form, INVITATION_PARAM);
+  const confirmed = formValue(form, CHANGE_OF_STABLE_FIELD) === CHANGE_OF_STABLE_CONFIRMED;
 
   // Token o złej postaci nie idzie do bazy: strona zaproszenia sama mówi, że link jest nieprawidłowy.
   if (!isInvitationToken(token)) {
@@ -57,7 +65,7 @@ export const POST: APIRoute = async (context) => {
       return backToInvitation(context, token, OUTAGE_MESSAGE);
   }
 
-  const { instructorId, error } = await acceptInvitation(supabase, token);
+  const { instructorId, error } = await acceptInvitation(supabase, token, confirmed);
 
   if (error) {
     const code = errorCode(error);
