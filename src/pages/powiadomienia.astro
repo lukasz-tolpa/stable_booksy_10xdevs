@@ -12,11 +12,10 @@ import { frameSpaceOf } from "@/lib/auth/account";
 import { formatClockHour, formatDateTime, formatLongDate } from "@/lib/format";
 import { logError } from "@/lib/log";
 import {
-  composeNotifications,
-  emptyNotificationsHint,
-  notificationViewerOf,
-  type NotificationItem,
-  type NotificationViewer,
+  NOTIFICATIONS_FILTER_PARAM,
+  composeNotificationList,
+  receivesNotifications,
+  type NotificationList,
 } from "@/lib/notifications/notifications";
 import { loadNotificationsInput, markNotificationsSeen } from "@/lib/notifications/queries";
 import { createClient } from "@/lib/supabase";
@@ -26,20 +25,26 @@ import { createClient } from "@/lib/supabase";
 // straż tras w @/lib/auth/account). Nowe = nowsze od poprzedniego otwarcia strony; otwarcie ustawia tę datę na teraz,
 // więc dzwonek w górnym pasku (liczony po tym frontmatterze) pokazuje już zero. Konto z „Jeżdżę” albo „Uczę” widzi
 // stronę we wspólnej ramie konta (#167): zakładki przestrzeni używanej ostatnio, karty jak na „Moich zapisach”;
-// właściciel — w górnym pasku „Ośrodka”, bez zmian.
+// właściciel — w górnym pasku „Ośrodka”.
+//
+// Jedna lista na konto (zadanie 166): powiadomienia ze wszystkich przestrzeni konta, w ramie którejkolwiek z nich.
+// Konto z więcej niż jedną przestrzenią widzi przy powiadomieniu plakietkę przestrzeni i filtr z liczbami
+// (parametr `filtr` w adresie); konto z jedną — listę jak dotąd. Co pokazać, mówi `composeNotificationList`.
 const { profile, account, rememberedSpace } = Astro.locals;
-const viewer: NotificationViewer | null = profile ? notificationViewerOf(account) : null;
 const frame = frameSpaceOf(account, Astro.url.pathname, rememberedSpace);
 const inAccountFrame = frame === "riding" || frame === "teaching";
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 
-let items: NotificationItem[] = [];
+let list: NotificationList = { items: [], filter: null, emptyHints: [] };
 let loadFailed = false;
 
-if (supabase && profile && viewer) {
+if (supabase && profile && receivesNotifications(account)) {
   try {
-    items = composeNotifications(await loadNotificationsInput(supabase, profile.id, viewer));
+    list = composeNotificationList(
+      await loadNotificationsInput(supabase, profile.id, account),
+      Astro.url.searchParams.get(NOTIFICATIONS_FILTER_PARAM),
+    );
   } catch (error) {
     loadFailed = true;
     logError("page:powiadomienia", error);
@@ -55,23 +60,35 @@ if (supabase && profile && viewer) {
 } else {
   loadFailed = true;
 }
+
+const { items, filter, emptyHints } = list;
+const bothSpaces = filter?.some((option) => option.space === null && option.current) ?? false;
 ---
 
 {
   inAccountFrame ? (
     <AccountLayout title="Powiadomienia">
-      <RiderNotifications
-        items={items}
-        loadFailed={loadFailed}
-        emptyHint={viewer ? emptyNotificationsHint(viewer) : null}
-      />
+      <RiderNotifications items={items} loadFailed={loadFailed} filter={filter} emptyHints={emptyHints} />
     </AccountLayout>
   ) : (
     <Layout title="Powiadomienia">
       <Topbar />
       <main class="container-narrow page">
         <h1>Powiadomienia</h1>
-        <p class="page-lead">Najnowsze na górze. Każde prowadzi do zapisu, którego dotyczy.</p>
+        <p class="page-lead">
+          {bothSpaces ? "Najnowsze na górze, z obu przestrzeni." : "Najnowsze na górze."} Każde prowadzi do zapisu,
+          którego dotyczy.
+        </p>
+
+        {filter && !loadFailed && (
+          <nav class="filter" aria-label="Pokaż powiadomienia">
+            {filter.map((option) => (
+              <a href={option.href} aria-current={option.current ? "page" : undefined}>
+                {option.label} <span class="mono-nums">({option.count})</span>
+              </a>
+            ))}
+          </nav>
+        )}
 
         {loadFailed ? (
           <FailureState>
@@ -83,7 +100,9 @@ if (supabase && profile && viewer) {
             <Card>
               <EmptyState>
                 <p>Nie masz jeszcze powiadomień.</p>
-                {viewer && <p>{emptyNotificationsHint(viewer)}</p>}
+                {emptyHints.map((hint) => (
+                  <p>{hint}</p>
+                ))}
               </EmptyState>
             </Card>
           </div>
@@ -105,6 +124,9 @@ if (supabase && profile && viewer) {
                           {item.instructorName && <> · {item.instructorName}</>}
                         </span>
                         {item.reason && <span class="item__reason">Powód: {item.reason}</span>}
+                        {item.spaceBadge && (
+                          <span class:list={["item__space", `item__space--${item.space}`]}>{item.spaceBadge}</span>
+                        )}
                         <time class="item__at mono-nums" datetime={item.at.toISOString()}>
                           {formatDateTime(item.at)}
                         </time>
@@ -138,6 +160,43 @@ if (supabase && profile && viewer) {
   .section {
     display: block;
     margin-top: 18px;
+  }
+
+  /* Filtr przestrzeni — tylko konto z więcej niż jedną przestrzenią. */
+  .filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 18px;
+  }
+  .filter a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 14.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .filter a:hover {
+    color: var(--fg);
+  }
+  .filter a:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .filter a[aria-current="page"] {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary-strong);
   }
 
   .items {
@@ -200,6 +259,24 @@ if (supabase && profile && viewer) {
   }
   .item__at {
     font-size: 13px;
+  }
+  /* Plakietka przestrzeni — kolory ról (DESIGN.md §2) z tokenów. */
+  .item__space {
+    align-self: flex-start;
+    margin-top: 3px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .item__space--riding {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+  .item__space--teaching,
+  .item__space--stable {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
   }
   .items :global(.item__go) {
     flex: none;

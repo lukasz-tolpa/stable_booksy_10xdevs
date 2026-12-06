@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/db/database.types";
+import { spacesOf, type AccountState } from "@/lib/auth/account";
 import {
   toStoredNotificationKind,
   type NotificationsInput,
-  type NotificationViewer,
   type PendingRiderBooking,
   type StoredNotification,
 } from "@/lib/notifications/notifications";
@@ -53,7 +53,7 @@ export async function getNotificationsSeenAt(client: Client, profileId: string):
   return data?.seen_at ?? null;
 }
 
-/** Zapisy oczekujące jeźdźca — źródło wyprowadzanych wygaśnięć. Wołać z sesji jeźdźca z jego własnym id. */
+/** Własne zapisy oczekujące konta — źródło wyprowadzanych wygaśnięć. Wołać z sesji konta z jego własnym id. */
 export async function getPendingRiderBookings(client: Client, riderId: string): Promise<PendingRiderBooking[]> {
   const { data, error } = await client
     .from("bookings")
@@ -79,20 +79,21 @@ export async function getPendingRiderBookings(client: Client, riderId: string): 
 }
 
 /**
- * Wszystko, z czego składa się lista powiadomień konta (`composeNotifications`): zapisane powiadomienia,
- * data ostatniego otwarcia strony i — u jeźdźca — jego zapisy oczekujące. Odczyty idą równolegle.
+ * Wszystko, z czego składa się lista powiadomień konta (`composeNotifications`): zapisane powiadomienia — z każdej
+ * przestrzeni jednym odczytem — data ostatniego otwarcia strony i, gdy konto ma „Jeżdżę”, jego zapisy oczekujące
+ * (wygaśnięcia). Odczyty idą równolegle.
  */
 export async function loadNotificationsInput(
   client: Client,
   profileId: string,
-  viewer: NotificationViewer,
+  account: AccountState | null,
 ): Promise<NotificationsInput> {
   const [stored, seenAt, pendingBookings] = await Promise.all([
     getMyNotifications(client),
     getNotificationsSeenAt(client, profileId),
-    viewer === "rider" ? getPendingRiderBookings(client, profileId) : Promise.resolve([]),
+    spacesOf(account).includes("riding") ? getPendingRiderBookings(client, profileId) : Promise.resolve([]),
   ]);
-  return { viewer, stored, seenAt, pendingBookings };
+  return { account, stored, seenAt, pendingBookings };
 }
 
 /** Otwarcie strony „Powiadomienia”: data ostatniego otwarcia = teraz (RPC `mark_notifications_seen`). */

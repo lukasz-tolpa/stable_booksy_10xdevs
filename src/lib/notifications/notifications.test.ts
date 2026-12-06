@@ -1,21 +1,34 @@
 import { describe, expect, it } from "vitest";
 import {
   bellBadge,
-  emptyNotificationsHint,
   bellLabel,
+  composeNotificationList,
   composeNotifications,
   countUnread,
-  notificationViewerOf as notificationViewerOfAccount,
+  receivesNotifications,
   toStoredNotificationKind,
   type NotificationsInput,
   type PendingRiderBooking,
   type StoredNotification,
 } from "@/lib/notifications/notifications";
-import { LINK_UNKNOWN, accountStateOf, type InstructorStanding } from "@/lib/auth/account";
-import type { UserRole } from "@/types";
+import { LINK_UNKNOWN, accountStateOf } from "@/lib/auth/account";
 
 /** 2026-11-24, 12:30 w Warszawie (czas zimowy, UTC+1). */
 const NOW = new Date("2026-11-24T11:30:00Z");
+
+// Stany konta buduje ta sama funkcja co middleware: rodzaj konta z profilu i powiązanie tak, jak oddaje je baza.
+const ACCOUNT = "99999999-9999-9999-9999-999999999999";
+const STABLE_OWNER = "11111111-1111-1111-1111-111111111111";
+const TEACHING_LINK = { active: true, stableOwnerId: STABLE_OWNER, arrangesSchedule: false };
+
+/** Konto osoby bez powiązania z instruktorem — ma tylko „Jeżdżę”. */
+const RIDER = accountStateOf("rider", null, ACCOUNT);
+/** Konto osoby powiązane z aktywnym instruktorem — „Jeżdżę” i „Uczę”. */
+const BOTH_SIDES = accountStateOf("rider", TEACHING_LINK, ACCOUNT);
+/** Dzisiejsze konto instruktora (rodzaj `instructor`, do #168) — tylko „Uczę”. */
+const INSTRUCTOR = accountStateOf("instructor", TEACHING_LINK, ACCOUNT);
+/** Właściciel — tylko „Ośrodek”. */
+const OWNER = accountStateOf("instructor", { active: true, stableOwnerId: ACCOUNT, arrangesSchedule: false }, ACCOUNT);
 
 function stored(overrides: Partial<StoredNotification>): StoredNotification {
   return {
@@ -45,8 +58,79 @@ function pendingBooking(overrides: Partial<PendingRiderBooking>): PendingRiderBo
 }
 
 function input(overrides: Partial<NotificationsInput>): NotificationsInput {
-  return { viewer: "rider", stored: [], pendingBookings: [], seenAt: null, ...overrides };
+  return { account: RIDER, stored: [], pendingBookings: [], seenAt: null, ...overrides };
 }
+
+// Oracle: zadanie #166 (spec #162 „Powiadomienia”) — przestrzeń powiadomienia wynika z jego rodzaju, nie z konta:
+// nowy zapis oczekujący i odwołanie przez jeźdźca należą do „Uczę” (u właściciela do „Ośrodka”), a przyjęcie,
+// odrzucenie, wygaśnięcie i odwołanie przez ośrodek do „Jeżdżę”.
+describe("przestrzeń powiadomienia", () => {
+  it.each([
+    ["booking_pending", "teaching"],
+    ["booking_cancelled_by_rider", "teaching"],
+    ["booking_accepted", "riding"],
+    ["booking_rejected", "riding"],
+    ["booking_cancelled_by_stable", "riding"],
+  ] as const)("konto po obu stronach: %s należy do przestrzeni %s", (kind, space) => {
+    const [item] = composeNotifications(input({ account: BOTH_SIDES, stored: [stored({ kind })] }), NOW);
+
+    expect(item.space).toBe(space);
+  });
+
+  it("wygaśnięcie zapisu należy do „Jeżdżę”", () => {
+    const [item] = composeNotifications(input({ account: BOTH_SIDES, pendingBookings: [pendingBooking({})] }), NOW);
+
+    expect(item).toMatchObject({ kind: "booking_expired", space: "riding" });
+  });
+
+  it.each(["booking_pending", "booking_cancelled_by_rider"] as const)(
+    "u właściciela %s należy do „Ośrodka”",
+    (kind) => {
+      const [item] = composeNotifications(input({ account: OWNER, stored: [stored({ kind })] }), NOW);
+
+      expect(item.space).toBe("stable");
+    },
+  );
+
+  it("dzisiejsze konto instruktora ma powiadomienia o swoich slotach w „Uczę”", () => {
+    const [item] = composeNotifications(
+      input({ account: INSTRUCTOR, stored: [stored({ kind: "booking_pending" })] }),
+      NOW,
+    );
+
+    expect(item.space).toBe("teaching");
+  });
+
+  // Powiadomienia ośrodka niosą nazwiska jeźdźców: konto, które nie ma (już albo chwilowo — nieustalone powiązanie)
+  // przestrzeni „Uczę” ani „Ośrodka”, ich nie ogląda. Baza kasuje je przy dezaktywacji i utracie powiązania.
+  it.each([
+    ["bez powiązania z instruktorem", RIDER],
+    ["powiązane z nieaktywnym instruktorem", accountStateOf("rider", { ...TEACHING_LINK, active: false }, ACCOUNT)],
+    ["z nieustalonym powiązaniem", accountStateOf("rider", LINK_UNKNOWN, ACCOUNT)],
+  ])("konto osoby %s widzi tylko powiadomienia o własnych zapisach", (_name, account) => {
+    const items = composeNotifications(
+      input({
+        account,
+        stored: [
+          stored({ id: 1, kind: "booking_pending" }),
+          stored({ id: 2, kind: "booking_cancelled_by_rider" }),
+          stored({ id: 3, kind: "booking_accepted" }),
+        ],
+      }),
+      NOW,
+    );
+
+    expect(items.map((item) => item.key)).toEqual(["n3"]);
+  });
+
+  it("konto bez żadnej przestrzeni i brak stanu konta — pusta lista", () => {
+    const notifications = [stored({ id: 1, kind: "booking_pending" }), stored({ id: 2, kind: "booking_accepted" })];
+
+    for (const account of [accountStateOf("instructor", null, ACCOUNT), null]) {
+      expect(composeNotifications(input({ account, stored: notifications }), NOW)).toEqual([]);
+    }
+  });
+});
 
 describe("composeNotifications", () => {
   it("najnowsze powiadomienie jest na górze", () => {
@@ -145,7 +229,7 @@ describe("wygaśnięcie zapisu", () => {
 
   it("ośrodek nie dostaje wygaśnięć", () => {
     const items = composeNotifications(
-      input({ viewer: "owner", pendingBookings: [pendingBooking({ day: "2026-11-24", hour: 11 })] }),
+      input({ account: OWNER, pendingBookings: [pendingBooking({ day: "2026-11-24", hour: 11 })] }),
       NOW,
     );
 
@@ -153,13 +237,16 @@ describe("wygaśnięcie zapisu", () => {
   });
 });
 
+// Oracle: zadanie #166 — powiadomienie prowadzi do zapisu, którego dotyczy, w jego przestrzeni. W „Jeżdżę” adres
+// „Moich zapisów” niesie zapis, żeby strona otworzyła listę, na której on stoi (zapis odwołany przez ośrodek jest
+// w „Historii”, a strona otwiera się na „Nadchodzących”). „Ośrodek” i „Uczę” — jak dotąd (#129, #126).
 describe("treść i cel powiadomienia", () => {
   it.each([
-    ["booking_accepted", "Ośrodek przyjął Twój zapis", "/jezdziec/zapisy"],
-    ["booking_rejected", "Ośrodek odrzucił Twój zapis", "/jezdziec/zapisy"],
-    ["booking_cancelled_by_stable", "Ośrodek odwołał Twój zapis", "/jezdziec/zapisy"],
-  ] as const)("jeździec: %s — „%s”, prowadzi do „Moich zapisów”", (kind, title, href) => {
-    const [item] = composeNotifications(input({ stored: [stored({ kind })] }), NOW);
+    ["booking_accepted", "Ośrodek przyjął Twój zapis"],
+    ["booking_rejected", "Ośrodek odrzucił Twój zapis"],
+    ["booking_cancelled_by_stable", "Ośrodek odwołał Twój zapis"],
+  ] as const)("własny zapis: %s — „%s”, prowadzi do tego zapisu na „Moich zapisach”", (kind, title) => {
+    const [item] = composeNotifications(input({ stored: [stored({ kind, bookingId: 10 })] }), NOW);
 
     expect(item).toMatchObject({
       title,
@@ -167,7 +254,7 @@ describe("treść i cel powiadomienia", () => {
       day: "2026-11-25",
       hour: 11,
       instructorName: "Joanna Wrona",
-      href,
+      href: "/jezdziec/zapisy?zapis=10#zapis-10",
     });
   });
 
@@ -180,8 +267,8 @@ describe("treść i cel powiadomienia", () => {
     expect(item.reason).toBe("Brak miejsc");
   });
 
-  it("wygaśnięcie: „Twój zapis wygasł”, prowadzi do „Moich zapisów”", () => {
-    const [item] = composeNotifications(input({ pendingBookings: [pendingBooking({})] }), NOW);
+  it("wygaśnięcie: „Twój zapis wygasł”, prowadzi do tego zapisu na „Moich zapisach”", () => {
+    const [item] = composeNotifications(input({ pendingBookings: [pendingBooking({ id: 20 })] }), NOW);
 
     expect(item).toMatchObject({
       title: "Twój zapis wygasł",
@@ -190,24 +277,50 @@ describe("treść i cel powiadomienia", () => {
       hour: 11,
       instructorName: "Joanna Wrona",
       reason: null,
-      href: "/jezdziec/zapisy",
+      href: "/jezdziec/zapisy?zapis=20#zapis-20",
     });
   });
 
   it.each([
-    ["owner", "booking_pending", "Nowy zapis czeka na przyjęcie", "/osrodek/zapisy-do-przyjecia"],
-    ["owner", "booking_cancelled_by_rider", "Jeździec odwołał zapis", "/osrodek/zapisy?dzien=2026-11-25"],
-    ["instructor", "booking_pending", "Nowy zapis czeka na przyjęcie", "/instruktor/zapisy-do-przyjecia"],
-    ["instructor", "booking_cancelled_by_rider", "Jeździec odwołał zapis", "/instruktor"],
-  ] as const)("%s: %s — „%s”, prowadzi do %s", (viewer, kind, title, href) => {
-    const [item] = composeNotifications(input({ viewer, stored: [stored({ kind })] }), NOW);
+    ["właściciel", OWNER, "booking_pending", "Nowy zapis czeka na przyjęcie", "/osrodek/zapisy-do-przyjecia"],
+    ["właściciel", OWNER, "booking_cancelled_by_rider", "Jeździec odwołał zapis", "/osrodek/zapisy?dzien=2026-11-25"],
+    ["instruktor", INSTRUCTOR, "booking_pending", "Nowy zapis czeka na przyjęcie", "/instruktor/zapisy-do-przyjecia"],
+    ["instruktor", INSTRUCTOR, "booking_cancelled_by_rider", "Jeździec odwołał zapis", "/instruktor"],
+    [
+      "konto po obu stronach",
+      BOTH_SIDES,
+      "booking_pending",
+      "Nowy zapis czeka na przyjęcie",
+      "/instruktor/zapisy-do-przyjecia",
+    ],
+    ["konto po obu stronach", BOTH_SIDES, "booking_cancelled_by_rider", "Jeździec odwołał zapis", "/instruktor"],
+  ] as const)("%s: %s — „%s”, prowadzi do %s", (_name, account, kind, title, href) => {
+    const [item] = composeNotifications(input({ account, stored: [stored({ kind })] }), NOW);
 
     expect(item).toMatchObject({ title, subject: "Anna Kowalska", href });
   });
 
+  it("konto po obu stronach: własny zapis prowadzi do „Jeżdżę”, zapis na swój slot — do „Uczę”, na jednej liście", () => {
+    const items = composeNotifications(
+      input({
+        account: BOTH_SIDES,
+        stored: [
+          stored({ id: 1, kind: "booking_pending", bookingId: 31, createdAt: "2026-11-23T10:00:00+00:00" }),
+          stored({ id: 2, kind: "booking_cancelled_by_stable", bookingId: 32, createdAt: "2026-11-23T09:00:00+00:00" }),
+        ],
+      }),
+      NOW,
+    );
+
+    expect(items.map((item) => [item.space, item.subject, item.href])).toEqual([
+      ["teaching", "Anna Kowalska", "/instruktor/zapisy-do-przyjecia"],
+      ["riding", "Stadnina Pod Dębem", "/jezdziec/zapisy?zapis=32#zapis-32"],
+    ]);
+  });
+
   it("jeździec anonimizowany w powiadomieniu ośrodka", () => {
     const [item] = composeNotifications(
-      input({ viewer: "owner", stored: [stored({ kind: "booking_cancelled_by_rider", riderName: null })] }),
+      input({ account: OWNER, stored: [stored({ kind: "booking_cancelled_by_rider", riderName: null })] }),
       NOW,
     );
 
@@ -215,56 +328,174 @@ describe("treść i cel powiadomienia", () => {
   });
 });
 
-// Tabela sprzed #164 zostaje bez zmian; odbiorcę wyznacza teraz stan konta, więc dawna para „rodzaj konta + stan
-// powiązania” (stan `null` — powiązanie niewczytane) jest tu zamieniana na stan konta.
-function notificationViewerOf(role: UserRole, standing: InstructorStanding | null) {
-  return notificationViewerOfAccount({ person: role === "rider", standing: standing ?? LINK_UNKNOWN });
-}
+// Oracle: zadanie #166 (historyjki 55–57 spec #162) — jeden dzwonek z liczbą nowych z obu przestrzeni i jedna lista,
+// najnowsze na górze; konto z dwiema przestrzeniami widzi przy każdym powiadomieniu plakietkę przestrzeni oraz filtr
+// „Wszystkie | Jeżdżę | Uczę” z liczbami, konto z jedną przestrzenią nie zauważa różnicy. Adres filtra — prototyp,
+// wariant A (`?filtr=`).
+describe("konto po obu stronach", () => {
+  /** Dwa powiadomienia o zapisach na swoje sloty, jedno o własnym zapisie i jedno wygaśnięcie własnego zapisu. */
+  const mixed = {
+    account: BOTH_SIDES,
+    stored: [
+      stored({ id: 1, kind: "booking_pending", createdAt: "2026-11-24T11:00:00Z" }),
+      stored({ id: 2, kind: "booking_accepted", createdAt: "2026-11-24T09:00:00Z" }),
+      stored({ id: 3, kind: "booking_cancelled_by_rider", createdAt: "2026-11-23T09:00:00Z" }),
+    ],
+    // Slot 24.11 o 11:00 w Warszawie zaczął się o 10:00 UTC.
+    pendingBookings: [pendingBooking({ id: 20, day: "2026-11-24", hour: 11 })],
+  } satisfies Partial<NotificationsInput>;
 
-describe("notificationViewerOf", () => {
+  it("jedna lista, najnowsze na górze: zapisy na swoje sloty, własne zapisy i wygaśnięcia razem", () => {
+    const items = composeNotifications(input(mixed), NOW);
+
+    expect(items.map((item) => [item.key, item.space])).toEqual([
+      ["n1", "teaching"],
+      ["e20", "riding"],
+      ["n2", "riding"],
+      ["n3", "teaching"],
+    ]);
+  });
+
+  it("dzwonek liczy nowe powiadomienia z obu przestrzeni", () => {
+    // Po ostatnim otwarciu strony przyszły: nowy zapis na swój slot (11:00) i wygaśnięcie własnego zapisu (10:00).
+    expect(countUnread(input({ ...mixed, seenAt: "2026-11-24T09:30:00Z" }), NOW)).toBe(2);
+    expect(countUnread(input(mixed), NOW)).toBe(4);
+  });
+
+  it("każde powiadomienie ma plakietkę swojej przestrzeni", () => {
+    const items = composeNotifications(input(mixed), NOW);
+
+    expect(items.map((item) => item.spaceBadge)).toEqual(["Uczę", "Jeżdżę", "Jeżdżę", "Uczę"]);
+  });
+
+  it("filtr „Wszystkie | Jeżdżę | Uczę” z liczbami powiadomień; bez wyboru lista pokazuje wszystkie", () => {
+    const list = composeNotificationList(input(mixed), null, NOW);
+
+    expect(list.filter).toEqual([
+      { space: null, label: "Wszystkie", count: 4, href: "/powiadomienia", current: true },
+      { space: "riding", label: "Jeżdżę", count: 2, href: "/powiadomienia?filtr=jezdze", current: false },
+      { space: "teaching", label: "Uczę", count: 2, href: "/powiadomienia?filtr=ucze", current: false },
+    ]);
+    expect(list.items.map((item) => item.key)).toEqual(["n1", "e20", "n2", "n3"]);
+  });
+
   it.each([
-    ["rider", null, "rider"],
-    ["instructor", "owner", "owner"],
-    ["instructor", "instructor", "instructor"],
-    ["instructor", "arranging-instructor", "instructor"],
-    ["instructor", "none", null],
-    ["instructor", "inactive", null],
-    ["instructor", null, null],
-  ] as const)("konto %s (%s) — %s", (role, standing, viewer) => {
-    expect(notificationViewerOf(role, standing)).toBe(viewer);
+    ["jezdze", "riding", ["e20", "n2"]],
+    ["ucze", "teaching", ["n1", "n3"]],
+  ] as const)("filtr %s zawęża listę do przestrzeni, liczby zostają", (selected, space, keys) => {
+    const list = composeNotificationList(input(mixed), selected, NOW);
+
+    expect(list.items.map((item) => item.key)).toEqual(keys);
+    expect(list.filter?.map((option) => [option.space, option.count, option.current])).toEqual([
+      [null, 4, false],
+      ["riding", 2, space === "riding"],
+      ["teaching", 2, space === "teaching"],
+    ]);
   });
 
-  // Oracle: zadanie #164 — zachowanie bez zmian dla jeźdźca; podział powiadomień na przestrzenie to #166, więc do
-  // tego czasu konto osoby dostaje powiadomienia jeźdźca także wtedy, gdy jest powiązane z instruktorem.
-  it("konto osoby dostaje powiadomienia jeźdźca niezależnie od powiązania z instruktorem", () => {
-    const account = "99999999-9999-9999-9999-999999999999";
-    const owner = "11111111-1111-1111-1111-111111111111";
-    for (const link of [
-      null,
-      { active: true, stableOwnerId: owner, arrangesSchedule: false },
-      { active: true, stableOwnerId: owner, arrangesSchedule: true },
-      { active: false, stableOwnerId: null, arrangesSchedule: false },
-    ]) {
-      expect(notificationViewerOfAccount(accountStateOf("rider", link, account))).toBe("rider");
-    }
+  it.each(["osrodek", "teaching", "", "cokolwiek"])("wartość filtra „%s” nie zawęża listy", (selected) => {
+    const list = composeNotificationList(input(mixed), selected, NOW);
+
+    expect(list.items).toHaveLength(4);
+    expect(list.filter?.find((option) => option.current)?.space).toBeNull();
   });
 
-  it("bez stanu konta nie ma odbiorcy", () => {
-    expect(notificationViewerOfAccount(null)).toBeNull();
+  it("przestrzeń bez powiadomień zostaje w filtrze z zerem, a jej pusta lista mówi, co tu trafi", () => {
+    const onlyOwn = input({ account: BOTH_SIDES, stored: [stored({ kind: "booking_accepted" })] });
+
+    const list = composeNotificationList(onlyOwn, "ucze", NOW);
+
+    expect(list.filter?.map((option) => [option.label, option.count])).toEqual([
+      ["Wszystkie", 1],
+      ["Jeżdżę", 1],
+      ["Uczę", 0],
+    ]);
+    expect(list.items).toEqual([]);
+    expect(list.emptyHints).toEqual([
+      "Gdy jeździec zapisze się na Twój slot albo odwoła przyjęty zapis, zobaczysz to tutaj.",
+    ]);
+  });
+
+  it("pusta lista bez filtra mówi o obu przestrzeniach", () => {
+    expect(composeNotificationList(input({ account: BOTH_SIDES }), null, NOW).emptyHints).toEqual([
+      "Gdy ośrodek przyjmie, odrzuci albo odwoła Twój zapis, zobaczysz to tutaj.",
+      "Gdy jeździec zapisze się na Twój slot albo odwoła przyjęty zapis, zobaczysz to tutaj.",
+    ]);
   });
 });
 
-describe("emptyNotificationsHint", () => {
-  it("pusta lista mówi każdemu, o czym dostaje powiadomienia", () => {
-    expect(emptyNotificationsHint("rider")).toBe(
-      "Gdy ośrodek przyjmie, odrzuci albo odwoła Twój zapis, zobaczysz to tutaj.",
-    );
-    expect(emptyNotificationsHint("owner")).toBe(
-      "Gdy jeździec zapisze się na jazdę albo odwoła przyjęty zapis, zobaczysz to tutaj.",
-    );
-    expect(emptyNotificationsHint("instructor")).toBe(
-      "Gdy jeździec zapisze się na Twój slot albo odwoła przyjęty zapis, zobaczysz to tutaj.",
-    );
+describe("konto z jedną przestrzenią", () => {
+  const notifications = {
+    stored: [stored({ id: 1, kind: "booking_pending" }), stored({ id: 2, kind: "booking_accepted" })],
+  };
+
+  it.each([
+    ["konto osoby bez powiązania", RIDER, ["n2"]],
+    ["dzisiejsze konto instruktora", INSTRUCTOR, ["n1"]],
+    ["właściciel", OWNER, ["n1"]],
+  ])("%s nie ma filtra ani plakietek — także gdy adres niesie filtr", (_name, account, keys) => {
+    for (const selected of [null, "ucze", "jezdze"]) {
+      const list = composeNotificationList(input({ account, ...notifications }), selected, NOW);
+
+      expect(list.filter).toBeNull();
+      expect(list.items.map((item) => item.key)).toEqual(keys);
+      expect(list.items.map((item) => item.spaceBadge)).toEqual([null]);
+    }
+  });
+
+  it.each([
+    ["konto osoby", RIDER, "Gdy ośrodek przyjmie, odrzuci albo odwoła Twój zapis, zobaczysz to tutaj."],
+    ["właściciel", OWNER, "Gdy jeździec zapisze się na jazdę albo odwoła przyjęty zapis, zobaczysz to tutaj."],
+    ["instruktor", INSTRUCTOR, "Gdy jeździec zapisze się na Twój slot albo odwoła przyjęty zapis, zobaczysz to tutaj."],
+  ])("pusta lista mówi, o czym %s dostaje powiadomienia", (_name, account, hint) => {
+    expect(composeNotificationList(input({ account }), null, NOW).emptyHints).toEqual([hint]);
+  });
+});
+
+// Konto osoby prowadzące ośrodek to ostatni krok ADR-0007 (dziś nie do utworzenia) — filtr wynika z przestrzeni
+// konta, nie z listy wpisanej na sztywno.
+it("konto z „Jeżdżę” i „Ośrodkiem” ma filtr „Wszystkie | Jeżdżę | Ośrodek”", () => {
+  const account = accountStateOf("rider", { active: true, stableOwnerId: ACCOUNT, arrangesSchedule: false }, ACCOUNT);
+
+  const list = composeNotificationList(
+    input({ account, stored: [stored({ kind: "booking_pending" })] }),
+    "osrodek",
+    NOW,
+  );
+
+  expect(list.filter?.map((option) => [option.label, option.count, option.href, option.current])).toEqual([
+    ["Wszystkie", 1, "/powiadomienia", false],
+    ["Jeżdżę", 0, "/powiadomienia?filtr=jezdze", false],
+    ["Ośrodek", 1, "/powiadomienia?filtr=osrodek", true],
+  ]);
+  expect(list.items.map((item) => [item.space, item.spaceBadge])).toEqual([["stable", "Ośrodek"]]);
+});
+
+// Oracle: #129 i #164 — dzwonek i stronę ma każde konto, które ma choć jedną przestrzeń; konto założone do
+// prowadzenia ośrodka bez ośrodka, ze zdezaktywowanym instruktorem albo z nieustalonym powiązaniem — nie.
+describe("receivesNotifications", () => {
+  const INACTIVE_LINK = { ...TEACHING_LINK, active: false };
+
+  it.each([
+    ["konto osoby bez powiązania", RIDER, true],
+    ["konto po obu stronach", BOTH_SIDES, true],
+    ["konto osoby powiązane z nieaktywnym instruktorem", accountStateOf("rider", INACTIVE_LINK, ACCOUNT), true],
+    ["konto osoby z nieustalonym powiązaniem", accountStateOf("rider", LINK_UNKNOWN, ACCOUNT), true],
+    ["właściciel", OWNER, true],
+    ["dzisiejsze konto instruktora", INSTRUCTOR, true],
+    ["konto do prowadzenia ośrodka bez ośrodka", accountStateOf("instructor", null, ACCOUNT), false],
+    ["dzisiejsze konto instruktora zdezaktywowanego", accountStateOf("instructor", INACTIVE_LINK, ACCOUNT), false],
+    [
+      "konto do prowadzenia ośrodka z nieustalonym powiązaniem",
+      accountStateOf("instructor", LINK_UNKNOWN, ACCOUNT),
+      false,
+    ],
+  ])("%s", (_name, account, receives) => {
+    expect(receivesNotifications(account)).toBe(receives);
+  });
+
+  it("bez stanu konta nie ma powiadomień", () => {
+    expect(receivesNotifications(null)).toBe(false);
   });
 });
 
