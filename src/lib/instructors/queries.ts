@@ -110,10 +110,11 @@ export async function getInvitationByToken(client: Client, token: string) {
 /**
  * Przyjęcie zaproszenia przez zalogowane konto (#171). Konto i jego adres baza bierze z sesji — stąd idzie sam
  * token. `instructorId` to instruktor, z którym konto zostało powiązane; odmowy (42501, SB016–SB022, SB092,
- * SB093) wracają w `error` do tłumaczenia przez `invitationAcceptErrorMessage`.
+ * SB093) wracają w `error` do tłumaczenia przez `invitationAcceptErrorMessage`. `confirmed` — zgoda na zmianę
+ * ośrodka (#172): konto powiązane z innym instruktorem zostaje od niego odłączone w tej samej transakcji.
  */
-export async function acceptInvitation(client: Client, token: string) {
-  const { data, error } = await client.rpc("accept_instructor_invitation", { p_token: token });
+export async function acceptInvitation(client: Client, token: string, confirmed = false) {
+  const { data, error } = await client.rpc("accept_instructor_invitation", { p_token: token, p_confirmed: confirmed });
   return { instructorId: data, error };
 }
 

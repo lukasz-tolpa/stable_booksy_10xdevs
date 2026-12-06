@@ -175,7 +175,10 @@ describe("invitationAcceptErrorMessage", () => {
       "SB092",
       "To konto zostało założone do prowadzenia ośrodka i nie przyjmuje zaproszeń. Poproś właściciela ośrodka o zaproszenie na adres innego konta.",
     ],
-    ["SB093", "Twoje konto jest już powiązane z innym instruktorem, a konto może być powiązane tylko z jednym naraz."],
+    [
+      "SB093",
+      "Twoje konto uczy już w innym ośrodku. Zmianę ośrodka trzeba potwierdzić — otwórz link zaproszenia jeszcze raz.",
+    ],
   ];
   const FAILED = "Nie udało się przyjąć zaproszenia. Spróbuj ponownie.";
 
