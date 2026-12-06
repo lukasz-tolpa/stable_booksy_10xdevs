@@ -293,6 +293,8 @@ begin
 end $$;
 
 delete from auth.users where id = '99999999-9999-9999-9999-999999999999';
+-- Karol jest tu instruktorem bez konta (jak przed #178): konto z seeda usuwamy w transakcji.
+delete from auth.users where id = '13131313-1313-1313-1313-131313131313';
 
 do $$
 declare
