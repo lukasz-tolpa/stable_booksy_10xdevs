@@ -47,6 +47,9 @@ begin
   select id into v_day from public.schedule_days where stable_id = v_stable and day = current_date + 1;
   select id into v_day_b from public.schedule_days where stable_id = v_stable_b and day = current_date + 1;
   select id into v_joanna from public.instructors where stable_id = v_stable and name = 'Joanna Wrona';
+  -- Karol jest tu instruktorem bez konta (jak przed #178): konto z seeda usuwamy w transakcji
+  -- (profil znika, instructors.account_id -> null, adres karol.jasny@example.com wolny).
+  delete from auth.users where id = '13131313-1313-1313-1313-131313131313';
   select id into v_karol from public.instructors
   where stable_id = v_stable and name = 'Karol Jasny' and account_id is null and active;
   select id into v_tomasz from public.instructors where stable_id = v_stable_b and name = 'Tomasz Lis';

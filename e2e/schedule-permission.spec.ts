@@ -3,6 +3,7 @@ import {
   INSTRUCTOR_EMAIL,
   STABLE_STATE,
   asError,
+  runSql,
   seedDay,
   signInToTeaching,
   spaceTabs,
@@ -18,6 +19,9 @@ import {
  * Sprzątanie przywraca stan seeda (Joanna aktywna, bez uprawnienia) także po błędzie: aktywuje ją,
  * gdy mogła zostać nieaktywna, i wyłącza przełącznik, gdy mógł zostać włączony. Błąd sprzątania
  * nigdy nie przykrywa błędu scenariusza. Przerwany przebieg — naprawa: `npx supabase db reset`.
+ *
+ * Od #178 każdy instruktor seeda ma konto, więc instruktora bez konta daje Karol Jasny odłączony na czas
+ * pliku jako superuser (`beforeAll`); `afterAll` wiąże go z powrotem z jego kontem z seeda.
  *
  * Drugi scenariusz (#79, US 7–9, 14, 15): z uprawnieniem Joanna dostaje zakładkę „Grafik”, zmienia
  * w niej swój limit o 15:00 w dniu seeda (1 → 2; suma 2 = liczba koni) i zapisuje; właściciel
@@ -43,6 +47,27 @@ const OWNER = "Marek Dębowski";
 const WITHOUT_ACCOUNT = "Karol Jasny";
 const INACTIVE_REFUSAL =
   "Ten instruktor jest nieaktywny — dezaktywacja odebrała mu uprawnienie do układania grafiku. Aktywuj go, żeby nadać je ponownie.";
+
+const WITHOUT_ACCOUNT_KEY = "13131313-1313-1313-1313-131313131313";
+
+test.beforeAll(() => {
+  runSql(
+    `update public.instructors set account_id = null where account_id = '${WITHOUT_ACCOUNT_KEY}';`,
+    "odłączyć Karola Jasnego od jego konta",
+  );
+});
+
+test.afterAll(() => {
+  runSql(
+    `
+    update public.instructors i set account_id = '${WITHOUT_ACCOUNT_KEY}'
+    from public.stables s
+    where s.id = i.stable_id and s.name = 'Stadnina Pod Dębem' and i.name = '${WITHOUT_ACCOUNT}'
+      and i.account_id is null;
+  `,
+    "powiązać Karola Jasnego z powrotem z jego kontem",
+  );
+});
 
 function instructorCard(page: Page, name: string) {
   return page.getByRole("article").filter({ has: page.getByRole("heading", { name, exact: true }) });

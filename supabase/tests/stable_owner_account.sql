@@ -112,6 +112,9 @@ begin;
 do $$
 begin
   perform set_config('app.stable_a', (select id::text from public.stables where owner_id = '11111111-1111-1111-1111-111111111111'), true);
+  -- Karol jest tu instruktorem bez konta (jak przed #178): konto z seeda usuwamy w transakcji
+  -- (profil znika, instructors.account_id -> null, adres karol.jasny@example.com wolny).
+  delete from auth.users where id = '13131313-1313-1313-1313-131313131313';
   -- Karol Jasny - instruktor bez konta (Joanna Wrona ma konto od #72).
   perform set_config('app.karol', (select i.id::text from public.instructors i join public.stables s on s.id = i.stable_id where s.owner_id = '11111111-1111-1111-1111-111111111111' and i.name = 'Karol Jasny'), true);
 end $$;

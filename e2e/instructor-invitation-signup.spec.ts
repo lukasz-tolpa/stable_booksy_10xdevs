@@ -18,7 +18,9 @@ import { runLocalSql } from "../scripts/db-demo.mjs";
  * Powtarzalność bez `db reset`: powiązania z kontem aplikacja nie cofa (ADR-0004), więc przed
  * scenariuszem usuwamy jako superuser konta instruktora z poprzednich uruchomień — wyłącznie
  * adresy `e2e-instructor-…@example.com` powiązane z Tomaszem Lisem. Usunięcie profilu zeruje
- * `instructors.account_id` (FK `on delete set null`) i Tomasz znów jest „Bez konta”.
+ * `instructors.account_id` (FK `on delete set null`) i Tomasz znów jest „Bez konta”. Od #178 Tomasz ma
+ * w seedzie konto (`tomasz.lis@example.com`) — przed pierwszym przebiegiem odłączamy je tak samo jako superuser;
+ * po scenariuszu Tomasz zostaje powiązany z kontem z zaproszenia, aż do `db reset`.
  */
 const OWNER_EMAIL = "osrodek.rzeka@example.com";
 const STABLE = "Stajnia Nad Rzeką";
@@ -33,6 +35,10 @@ test.beforeAll(() => {
     where i.account_id = u.id
       and s.name = '${STABLE}' and i.name = '${INSTRUCTOR}'
       and u.email like 'e2e-instructor-%@example.com';
+    update public.instructors i set account_id = null
+    from public.stables s
+    where s.id = i.stable_id and s.name = '${STABLE}' and i.name = '${INSTRUCTOR}'
+      and i.account_id = '14141414-1414-1414-1414-141414141414';
   `);
   if (result.status !== 0) {
     throw new Error(`Nie udało się zwolnić instruktora z poprzedniego uruchomienia:\n${result.stderr}`);
