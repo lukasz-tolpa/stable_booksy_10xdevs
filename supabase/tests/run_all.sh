@@ -105,7 +105,9 @@ run_one "person_account_instructor_link.sql" run_sql person_account_instructor_l
 run_one "booking_both_sides.sql" run_sql booking_both_sides.sql
 run_one "instructor_account_conversion.sh" bash "$SCRIPT_DIR/instructor_account_conversion.sh"
 run_one "notification_spaces.sql" run_sql notification_spaces.sql
+run_one "instructor_invitation_session_acceptance.sql" run_sql instructor_invitation_session_acceptance.sql
 run_one "concurrent_seat_booking.sh" bash "$SCRIPT_DIR/concurrent_seat_booking.sh"
+run_one "concurrent_invitation_acceptance.sh" bash "$SCRIPT_DIR/concurrent_invitation_acceptance.sh"
 
 echo
 echo "=== Podsumowanie ==="
