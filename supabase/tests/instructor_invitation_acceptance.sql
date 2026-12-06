@@ -3,7 +3,9 @@
 --
 -- Gwarancje w bazie, nie w aplikacji:
 --   * odczyt zaproszenia po tokenie (public.invitation_by_token) jest dostepny anonimowo
---     i zwraca wylacznie nazwe osrodka, adres i stan; nieznany token - zero wierszy,
+--     i zwraca wylacznie nazwe osrodka, adres, stan i to, czy adres zywego zaproszenia ma juz konto
+--     (#171 - tu adres bez konta; adres z kontem: instructor_invitation_session_acceptance.sql);
+--     nieznany token - zero wierszy,
 --   * konto zalozone z tokenem (metadane `invitation_token`, trigger handle_new_user) jest kontem osoby
 --     (rodzaj `rider`, niezaleznie od rodzaju w metadanych - #168, ADR-0007), w tej samej transakcji zostaje
 --     powiazane z instruktorem zaproszenia, a zaproszenie jest oznaczone jako przyjete; adres konta
@@ -103,10 +105,11 @@ begin
   select to_jsonb(r) into v_row from public.invitation_by_token(current_setting('app.t_live')) r;
   if v_row is distinct from jsonb_build_object('stable_name', 'Stadnina Pod Dębem',
                                                'email', 'live.instruktor@example.com',
-                                               'state', 'live') then
+                                               'state', 'live',
+                                               'email_registered', false) then
     raise exception 'FAIL: odczyt zywego zaproszenia zwrocil %', v_row;
   end if;
-  raise notice 'PASS: anonim czyta po tokenie wylacznie nazwe osrodka, adres i stan';
+  raise notice 'PASS: anonim czyta po tokenie wylacznie nazwe osrodka, adres, stan i to, czy adres ma juz konto';
 
   foreach v_name in array array['expired', 'revoked', 'inactive', 'reactivated', 'taken'] loop
     v_expected := case v_name

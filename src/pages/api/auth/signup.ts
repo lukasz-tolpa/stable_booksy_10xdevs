@@ -1,6 +1,6 @@
 import type { APIContext, APIRoute } from "astro";
 import { OUTAGE_MESSAGE, SIGNUP_CONFIRM_MESSAGE, USER_ALREADY_EXISTS } from "@/lib/auth/errors";
-import { signupInvitation } from "@/lib/auth/invitation";
+import { signInRouteForInvitation, signupInvitation } from "@/lib/auth/invitation";
 import { INSTRUCTOR_HOME_ROUTE, SIGN_IN_ROUTE, SIGN_UP_ROUTE, homeRouteForRole } from "@/lib/auth/roles";
 import { firstErrorMessage, invitedSignUpSchema, signUpSchema } from "@/lib/auth/schemas";
 import { authFailureMessage, signUpOutcome, type SignUpResult } from "@/lib/auth/session";
@@ -40,7 +40,8 @@ function afterSignUp(context: APIContext, outcome: Exclude<SignUpResult, { kind:
  * na rodzaj w metadanych), powiązanie z instruktorem i `accepted_at` albo odmowa bez konta. GoTrue nie
  * przekazuje kodu tej odmowy, więc powód bierzemy ze stanu zaproszenia - przed rejestracją i ponownie
  * po jej niepowodzeniu (link wycofany albo wykorzystany w międzyczasie). Adres konta to adres
- * zaproszenia, nie pole formularza.
+ * zaproszenia, nie pole formularza. Adres, który ma już konto, nie zakłada drugiego (#171): osoba idzie do
+ * logowania, po którym wraca do zaproszenia i przyjmuje je z sesji.
  */
 async function signUpWithInvitation(context: APIContext, form: FormData, supabase: Client): Promise<Response> {
   const token = formValue(form, INVITATION_PARAM);
@@ -66,6 +67,11 @@ async function signUpWithInvitation(context: APIContext, form: FormData, supabas
   if (invitation.kind === "refused") {
     return backToInvitation(context, token);
   }
+  // Adres zaproszenia ma już konto (#171): drugiego nie zakładamy — osoba loguje się na to, które ma, i wraca
+  // do zaproszenia.
+  if (invitation.kind === "sign-in") {
+    return context.redirect(signInRouteForInvitation(token));
+  }
 
   const outcome = await signUpOutcome(supabase, {
     email: invitation.email,
@@ -81,14 +87,20 @@ async function signUpWithInvitation(context: APIContext, form: FormData, supabas
     return afterSignUp(context, outcome, INSTRUCTOR_HOME_ROUTE);
   }
 
-  if (errorCode(outcome.error) !== USER_ALREADY_EXISTS) {
-    const after = await getInvitationByToken(supabase, token);
-    if (after.error) {
-      // Powodu nie znamy — zostaje komunikat błędu rejestracji niżej.
-      logError("auth:signup", after.error);
-    } else if (signupInvitation(token, after.invitation).kind === "refused") {
-      return backToInvitation(context, token);
-    }
+  // Konto na ten adres powstało między odczytem zaproszenia a rejestracją: ta sama droga co wyżej — logowanie
+  // z powrotem do zaproszenia. „Konto z tym adresem już istnieje” nie jest już ślepą uliczką, tylko powodem,
+  // dla którego osoba widzi logowanie.
+  if (errorCode(outcome.error) === USER_ALREADY_EXISTS) {
+    const reason = authFailureMessage("auth:signup", outcome.error, "signup");
+    return context.redirect(`${signInRouteForInvitation(token)}&error=${encodeURIComponent(reason)}`);
+  }
+
+  const after = await getInvitationByToken(supabase, token);
+  if (after.error) {
+    // Powodu nie znamy — zostaje komunikat błędu rejestracji niżej.
+    logError("auth:signup", after.error);
+  } else if (signupInvitation(token, after.invitation).kind === "refused") {
+    return backToInvitation(context, token);
   }
   return backToForm(context, authFailureMessage("auth:signup", outcome.error, "signup"), token);
 }

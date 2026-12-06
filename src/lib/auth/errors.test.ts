@@ -11,6 +11,8 @@ import {
   USER_ALREADY_EXISTS,
   WEAK_PASSWORD,
   authErrorMessage,
+  invitationAcceptErrorMessage,
+  isExpectedInvitationAcceptRefusal,
   isExpectedUserError,
   isProviderOutage,
   isTransportError,
@@ -144,5 +146,65 @@ describe("isExpectedUserError", () => {
 
   it.each([REQUEST_TIMEOUT, "unexpected_failure", "", undefined])("%j wymaga wpisu w logu", (code) => {
     expect(isExpectedUserError(code)).toBe(false);
+  });
+});
+
+// Ticket #171: przyjęcie zaproszenia przez zalogowane konto (`public.accept_instructor_invitation`) pierwszy raz
+// oddaje aplikacji kody odmów bazy — przy rejestracji chował je GoTrue. Każda odmowa ma polskie zdanie, które
+// mówi, co zrobić dalej; SB092 i SB093 to odmowy dla samego konta.
+describe("invitationAcceptErrorMessage", () => {
+  const ASK = "Poproś właściciela ośrodka o nowy link.";
+  const REFUSALS: [string, string][] = [
+    ["SB016", `Ten link zaproszenia jest nieprawidłowy — sprawdź, czy skopiowano go w całości. ${ASK}`],
+    ["SB017", `Ten link zaproszenia wygasł — zaproszenie jest ważne 7 dni. ${ASK}`],
+    ["SB018", `Ten link zaproszenia został wycofany albo zastąpiony nowszym. ${ASK}`],
+    [
+      "SB019",
+      "Ten link zaproszenia został już wykorzystany. Jeśli to Twoje konto, zaloguj się; jeśli nie, poproś właściciela ośrodka o nowy link.",
+    ],
+    [
+      "SB020",
+      "To zaproszenie wystawiono na inny adres e-mail niż adres Twojego konta. Zaloguj się na konto z tym adresem albo poproś właściciela ośrodka o zaproszenie na adres swojego konta.",
+    ],
+    ["SB021", `Instruktor z tego zaproszenia jest nieaktywny w ośrodku. ${ASK}`],
+    [
+      "SB022",
+      "Instruktor z tego zaproszenia ma już konto. Jeśli to Ty, zaloguj się; jeśli nie, poproś właściciela ośrodka o nowy link.",
+    ],
+    [
+      "SB092",
+      "To konto zostało założone do prowadzenia ośrodka i nie przyjmuje zaproszeń. Poproś właściciela ośrodka o zaproszenie na adres innego konta.",
+    ],
+    ["SB093", "Twoje konto jest już powiązane z innym instruktorem, a konto może być powiązane tylko z jednym naraz."],
+  ];
+  const FAILED = "Nie udało się przyjąć zaproszenia. Spróbuj ponownie.";
+
+  it.each(REFUSALS)("odmowa %s ma własne zdanie", (code, message) => {
+    expect(invitationAcceptErrorMessage(code)).toBe(message);
+  });
+
+  it.each([["42501"], ["23505"], [""], ["sb092"], ["SB0930"], ["SB015"], ["PGRST202"], [undefined]])(
+    "kod %j daje dokładnie wariant awarii",
+    (code) => {
+      expect(invitationAcceptErrorMessage(code)).toBe(FAILED);
+    },
+  );
+
+  it("odmowy to zamknięty zbiór polskich zdań bez kodu i tekstu bazy", () => {
+    const probes = [...REFUSALS.map(([code]) => code), "42501", "23505", "", "fetch failed", undefined];
+    const messages = new Set(probes.map((code) => invitationAcceptErrorMessage(code)));
+    expect(messages).toEqual(new Set([...REFUSALS.map(([, message]) => message), FAILED]));
+    expect(messages.size).toBe(10);
+    for (const message of messages) {
+      expect(message).not.toMatch(/SB0|duplicate key|violates|fetch|Nieznany token|juz|\{\}/);
+    }
+  });
+
+  it.each(REFUSALS.map(([code]) => code))("odmowa %s jest spodziewana (bez logu)", (code) => {
+    expect(isExpectedInvitationAcceptRefusal(code)).toBe(true);
+  });
+
+  it.each(["42501", "23505", "SB015", "", undefined])("kod %j nie jest spodziewaną odmową", (code) => {
+    expect(isExpectedInvitationAcceptRefusal(code)).toBe(false);
   });
 });
