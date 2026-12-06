@@ -271,6 +271,16 @@
   background: var(--danger-soft);
   color: var(--danger-ink);
 }
+/* Baner podpowiedzi (DESIGN.md §5): informacja, nie wynik akcji — miękka zieleń, lewy pasek, tekst `--fg`. */
+.rider-note--info {
+  max-width: 48rem;
+  border-left: 3px solid var(--primary);
+  background: var(--primary-soft);
+  color: var(--fg);
+}
+.rider-note--info svg {
+  color: var(--primary-strong);
+}
 .rider-empty {
   display: grid;
   justify-items: center;

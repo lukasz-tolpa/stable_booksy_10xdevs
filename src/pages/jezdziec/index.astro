@@ -3,14 +3,18 @@ import { ArrowRight, MapPin, Search, Store } from "lucide-react";
 import RiderBookingState from "@/components/rider/RiderBookingState.astro";
 import { dayNumber, dayPhrase, firstName, monthShort, weekdayShort } from "@/components/rider/dates";
 import RiderEmpty from "@/components/rider/RiderEmpty.astro";
+import RiderNote from "@/components/rider/RiderNote.astro";
 import AccountLayout from "@/components/account/AccountLayout.astro";
 import Art from "../prototyp/strona-glowna/_Art.astro";
 import { ART } from "../prototyp/strona-glowna/_content";
 import { tidy } from "../prototyp/strona-glowna/_subpages/shell";
+import { hasInactiveInstructor, inactiveInstructorNotice, type LinkNames } from "@/lib/auth/account";
 import { RIDER_BOOKINGS_ROUTE, ROLE_HOME } from "@/lib/auth/roles";
+import { listBoardingHorses } from "@/lib/boarding/queries";
 import { getRiderBookings } from "@/lib/bookings/queries";
 import { splitRiderBookings, type RiderBookingRow } from "@/lib/bookings/rider-list";
 import { formatClockHour } from "@/lib/format";
+import { getOwnInstructor } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { todayIso } from "@/lib/schedule/dates";
 import { listStables, type StableListItem } from "@/lib/stables/queries";
@@ -22,8 +26,9 @@ import { createClient } from "@/lib/supabase";
 // ośrodek, instruktor, koń, stan) i obok „Później” — do trzech kolejnych zapisów; bez nadchodzącej jazdy —
 // zaproszenie do wyboru ośrodka. Niżej „Ośrodki”: wyszukiwarka (GET na `/jezdziec`, `?q=`) i ośrodki jako kafelki.
 // Odczyt `stables` jest otwarty dla zalogowanych (F-01), więc katalog nie potrzebuje filtra po właścicielu;
-// zapisy — z jawnym filtrem po `rider_id` w getRiderBookings.
-const { user, profile } = Astro.locals;
+// zapisy — z jawnym filtrem po `rider_id` w getRiderBookings. Konto powiązane z nieaktywnym instruktorem (#170)
+// ma pod powitaniem jedno zdanie: dlaczego nie ma „Uczę” i że działa dalej (`inactiveInstructorNotice`).
+const { user, profile, account } = Astro.locals;
 const rawQuery = Astro.url.searchParams.get("q") ?? "";
 const term = prepareSearchTerm(rawQuery);
 
@@ -35,11 +40,18 @@ let stables: StableListItem[] = [];
 let loadFailed = false;
 let upcoming: RiderBookingRow[] = [];
 let upcomingFailed = false;
+// Nazwy do zdania (instruktor i ośrodek z powiązania) i to, czy konto ma konia w pensjonacie, czytamy tylko u konta
+// powiązanego z nieaktywnym instruktorem. Bez nazw Start zostaje bez zdania, bez koni — zdanie mówi o samych jazdach.
+const deactivated = hasInactiveInstructor(account);
+let linkNames: LinkNames | null = null;
+let boarder = false;
 
 if (supabase && user) {
-  const [catalogue, bookings] = await Promise.allSettled([
+  const [catalogue, bookings, link, horses] = await Promise.allSettled([
     listStables(supabase, term),
     getRiderBookings(supabase, user.id),
+    deactivated ? getOwnInstructor(supabase) : null,
+    deactivated ? listBoardingHorses(supabase, { riderId: user.id }) : null,
   ]);
   if (catalogue.status === "fulfilled") {
     stables = catalogue.value;
@@ -52,6 +64,18 @@ if (supabase && user) {
   } else {
     upcomingFailed = true;
     logError("page:jezdziec/index", bookings.reason);
+  }
+  if (link.status === "rejected") {
+    logError("page:jezdziec/index", link.reason);
+  } else if (link.value?.error) {
+    logError("page:jezdziec/index", link.value.error);
+  } else {
+    linkNames = link.value?.instructor ?? null;
+  }
+  if (horses.status === "rejected") {
+    logError("page:jezdziec/index", horses.reason);
+  } else {
+    boarder = (horses.value?.length ?? 0) > 0;
   }
 } else {
   // Brak klienta Supabase lub sesji to awaria konfiguracji, nie pusty katalog.
@@ -66,6 +90,7 @@ const name = firstName(profile?.full_name ?? null);
 const next = upcoming.at(0) ?? null;
 const later = upcoming.slice(1, 4);
 const more = upcoming.length - 1 - later.length;
+const notice = inactiveInstructorNotice(account, linkNames, { boarder });
 ---
 
 <AccountLayout title="Ośrodki" upcomingCount={upcomingFailed ? undefined : upcoming.length}>
@@ -73,6 +98,14 @@ const more = upcoming.length - 1 - later.length;
     <p class="label rider-head__label">Start</p>
     <h1 class="rider-head__title">{name ? `Cześć, ${name}.` : "Cześć."}</h1>
   </header>
+
+  {
+    notice && (
+      <div class="start-note">
+        <RiderNote kind="info">{tidy(notice)}</RiderNote>
+      </div>
+    )
+  }
 
   <div class:list={["dash", later.length > 0 && "dash--two"]}>
     {
@@ -239,6 +272,9 @@ const more = upcoming.length - 1 - later.length;
 </AccountLayout>
 
 <style>
+  .start-note {
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
   .dash {
     display: grid;
     gap: clamp(1rem, 0.75rem + 1vw, 1.5rem);

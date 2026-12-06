@@ -76,8 +76,8 @@ export const RIDER_MONTH_SUMMARY_ROUTE = `${ROLE_HOME.rider}/podsumowanie`;
 
 /**
  * Strona „Powiadomienia” (#129) — wspólna dla każdej przestrzeni, poza przestrzeniami (dzwonek w górnym pasku).
- * Wymaga sesji; konto bez żadnej przestrzeni (bez ośrodka, zdezaktywowany instruktor) przenosi middleware jak
- * z każdej trasy.
+ * Wymaga sesji; konto bez żadnej przestrzeni (założone dla ośrodka, którego jeszcze nie ma) przenosi middleware
+ * jak z każdej trasy. Zdezaktywowany instruktor ma ją w „Jeżdżę” — jego konto jest kontem osoby (#168, #170).
  */
 export const NOTIFICATIONS_ROUTE = "/powiadomienia";
 
