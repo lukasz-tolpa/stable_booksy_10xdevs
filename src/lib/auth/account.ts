@@ -406,6 +406,15 @@ export function frameSpaceOf(account: AccountState | null, pathname: string, rem
 }
 
 /**
+ * Czy wspólna strona (np. „Powiadomienia”, „Konto”) stoi we wspólnej ramie konta — w „Jeżdżę” albo w „Uczę” — czy
+ * w górnym pasku „Ośrodka” (właściciel i konta bez przestrzeni konta).
+ */
+export function inAccountFrame(account: AccountState | null, pathname: string, remembered: Space | null): boolean {
+  const frame = frameSpaceOf(account, pathname, remembered);
+  return frame === "riding" || frame === "teaching";
+}
+
+/**
  * Czy trasa wymaga sesji: przestrzenie konta, trasy wspólne i stary adres panelu. Dopisanie trasy w istniejącej
  * przestrzeni niczego tu nie wymaga; nowa trasa wspólna to jeden wpis w `SHARED_ROUTES`.
  */

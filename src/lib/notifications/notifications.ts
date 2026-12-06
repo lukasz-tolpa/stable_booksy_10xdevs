@@ -242,6 +242,8 @@ export interface NotificationList {
   filter: NotificationFilterOption[] | null;
   /** O czym konto dostaje powiadomienia w tym, co lista pokazuje — zdanie na przestrzeń; do pustej listy. */
   emptyHints: string[];
+  /** Czy lista pokazuje powiadomienia z więcej niż jednej przestrzeni („Wszystkie”) — po zawężeniu filtrem już nie. */
+  bothSpaces: boolean;
 }
 
 const EMPTY_HINTS: Record<Space, string> = {
@@ -293,7 +295,7 @@ export function composeNotificationList(
   const spaces = spacesOf(input.account);
   const all = composeNotifications(input, now);
   if (spaces.length < 2) {
-    return { items: all, filter: null, emptyHints: spaces.map((space) => EMPTY_HINTS[space]) };
+    return { items: all, filter: null, emptyHints: spaces.map((space) => EMPTY_HINTS[space]), bothSpaces: false };
   }
 
   const chosen = spaces.find((space) => FILTER_VALUES[space] === selected) ?? null;
@@ -309,6 +311,7 @@ export function composeNotificationList(
       current: space === chosen,
     })),
     emptyHints: (chosen === null ? spaces : [chosen]).map((space) => EMPTY_HINTS[space]),
+    bothSpaces: chosen === null,
   };
 }
 

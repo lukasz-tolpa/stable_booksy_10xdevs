@@ -384,6 +384,7 @@ describe("konto po obu stronach", () => {
       { space: "teaching", label: "Uczę", count: 2, href: "/powiadomienia?filtr=ucze&widziane=", current: false },
     ]);
     expect(list.items.map((item) => item.key)).toEqual(["n1", "e20", "n2", "n3"]);
+    expect(list.bothSpaces).toBe(true);
   });
 
   it.each([
@@ -393,6 +394,7 @@ describe("konto po obu stronach", () => {
     const list = composeNotificationList(input(mixed), address(selected), NOW);
 
     expect(list.items.map((item) => item.key)).toEqual(keys);
+    expect(list.bothSpaces).toBe(false);
     expect(list.filter?.map((option) => [option.space, option.count, option.current])).toEqual([
       [null, 4, false],
       ["riding", 2, space === "riding"],
@@ -507,6 +509,7 @@ describe("konto z jedną przestrzenią", () => {
       const list = composeNotificationList(input({ account, ...notifications }), address(selected), NOW);
 
       expect(list.filter).toBeNull();
+      expect(list.bothSpaces).toBe(false);
       expect(list.items.map((item) => item.key)).toEqual(keys);
       expect(list.items.map((item) => item.spaceBadge)).toEqual([null]);
     }

@@ -8,7 +8,7 @@ import Card from "@/components/ui/Card.astro";
 import EmptyState from "@/components/ui/EmptyState.astro";
 import FailureState from "@/components/ui/FailureState.astro";
 import Tag from "@/components/ui/Tag.astro";
-import { frameSpaceOf } from "@/lib/auth/account";
+import { inAccountFrame } from "@/lib/auth/account";
 import { formatClockHour, formatDateTime, formatLongDate } from "@/lib/format";
 import { logError } from "@/lib/log";
 import {
@@ -31,12 +31,11 @@ import { createClient } from "@/lib/supabase";
 // (parametr `filtr` w adresie); konto z jedną — listę jak dotąd. Co pokazać, mówi `composeNotificationList`.
 // Linki filtra niosą początek wizyty, więc nowe z pierwszego wejścia zostają w „Nowych” po wyborze opcji.
 const { profile, account, rememberedSpace } = Astro.locals;
-const frame = frameSpaceOf(account, Astro.url.pathname, rememberedSpace);
-const inAccountFrame = frame === "riding" || frame === "teaching";
+const accountFrame = inAccountFrame(account, Astro.url.pathname, rememberedSpace);
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 
-let list: NotificationList = { items: [], filter: null, emptyHints: [] };
+let list: NotificationList = { items: [], filter: null, emptyHints: [], bothSpaces: false };
 let loadFailed = false;
 
 if (supabase && profile && receivesNotifications(account)) {
@@ -58,14 +57,19 @@ if (supabase && profile && receivesNotifications(account)) {
   loadFailed = true;
 }
 
-const { items, filter, emptyHints } = list;
-const bothSpaces = filter?.some((option) => option.space === null && option.current) ?? false;
+const { items, filter, emptyHints, bothSpaces } = list;
 ---
 
 {
-  inAccountFrame ? (
+  accountFrame ? (
     <AccountLayout title="Powiadomienia">
-      <RiderNotifications items={items} loadFailed={loadFailed} filter={filter} emptyHints={emptyHints} />
+      <RiderNotifications
+        items={items}
+        loadFailed={loadFailed}
+        filter={filter}
+        emptyHints={emptyHints}
+        bothSpaces={bothSpaces}
+      />
     </AccountLayout>
   ) : (
     <Layout title="Powiadomienia">

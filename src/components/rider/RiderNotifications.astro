@@ -22,9 +22,11 @@ interface Props {
   filter: NotificationFilterOption[] | null;
   /** Dopowiedzenie pustej listy, zdanie na przestrzeń — `NotificationList.emptyHints`. */
   emptyHints: string[];
+  /** Lista z więcej niż jednej przestrzeni — `NotificationList.bothSpaces`. */
+  bothSpaces: boolean;
 }
 
-const { items, loadFailed, filter, emptyHints } = Astro.props;
+const { items, loadFailed, filter, emptyHints, bothSpaces } = Astro.props;
 
 const KIND: Record<NotificationKind, { icon: LucideIcon; tone: "ok" | "bad" | "off" | "info" }> = {
   booking_accepted: { icon: CircleCheck, tone: "ok" },
@@ -47,9 +49,6 @@ function cameAt(at: Date): string {
   if (day === yesterday) return `wczoraj, ${clock}`;
   return stamp;
 }
-
-// „Z obu przestrzeni” tylko wtedy, gdy lista naprawdę pokazuje obie — po zawężeniu filtrem już nie.
-const bothSpaces = filter?.some((option) => option.space === null && option.current) ?? false;
 
 const fresh = items.filter((item) => item.unread);
 const seen = items.filter((item) => !item.unread);
