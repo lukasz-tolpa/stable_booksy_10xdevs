@@ -1,6 +1,7 @@
 import { INSTRUCTOR_LABEL, STABLE_LABEL } from "@/lib/auth/constants";
 import { OUTAGE_MESSAGE } from "@/lib/auth/errors";
 import {
+  ACCOUNT_ROUTE,
   FORMER_INACTIVE_ACCOUNT_ROUTE,
   INSTRUCTOR_HOME_ROUTE,
   INSTRUCTOR_MONTH_SUMMARY_ROUTE,
@@ -381,7 +382,7 @@ export function homeRouteOf(account: AccountState, remembered: Space | null = nu
 }
 
 /** Trasy wspólne dla wszystkich przestrzeni — wymagają sesji, ale do żadnej przestrzeni nie należą. */
-const SHARED_ROUTES: readonly string[] = [NOTIFICATIONS_ROUTE];
+const SHARED_ROUTES: readonly string[] = [NOTIFICATIONS_ROUTE, ACCOUNT_ROUTE];
 
 /** Przestrzeń, do której należy trasa, albo `null` — trasa wspólna albo publiczna. */
 function spaceOfPath(pathname: string): Space | null {

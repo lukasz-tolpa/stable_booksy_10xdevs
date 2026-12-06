@@ -1,0 +1,182 @@
+---
+import { LogOut } from "lucide-react";
+import AccountLayout from "@/components/account/AccountLayout.astro";
+import Banner from "@/components/Banner.astro";
+import RiderNote from "@/components/rider/RiderNote.astro";
+import Topbar from "@/components/Topbar.astro";
+import Card from "@/components/ui/Card.astro";
+import Layout from "@/layouts/Layout.astro";
+import { frameSpaceOf } from "@/lib/auth/account";
+import { STOP_TEACHING_ROUTE } from "@/lib/auth/roles";
+import { accountCardsOf } from "@/lib/instructors/detach";
+import { getOwnInstructor, type OwnInstructor } from "@/lib/instructors/queries";
+import { logError } from "@/lib/log";
+import { createClient } from "@/lib/supabase";
+
+// Strona „Konto” (#173, wariant A prototypu, stan `odlaczenie`): kim konto jest w ośrodku. Konto osoby powiązane
+// z instruktorem — także nieaktywnym — ma kartę „Uczysz” (ośrodek, nazwa instruktora, uprawnienie do układania
+// grafiku) z przyciskiem „Przestań uczyć w tym ośrodku”; właściciel — kartę „Prowadzisz ośrodek” bez przycisku.
+// Strona jest wspólna (straż tras w @/lib/auth/account): konto osoby widzi ją w ramie konta, właściciel — w górnym
+// pasku „Ośrodka”. Powiązanie czytamy tylko, gdy stan konta mówi, że jakieś jest.
+const { user, profile, account, rememberedSpace } = Astro.locals;
+const frame = frameSpaceOf(account, Astro.url.pathname, rememberedSpace);
+const inAccountFrame = frame === "riding" || frame === "teaching";
+const error = Astro.url.searchParams.get("error");
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+let link: OwnInstructor | null = null;
+let linkFailed = false;
+
+if (account && account.standing !== "none") {
+  if (supabase) {
+    const read = await getOwnInstructor(supabase);
+    if (read.error) {
+      linkFailed = true;
+      logError("page:konto", read.error);
+    } else {
+      link = read.instructor;
+    }
+  } else {
+    linkFailed = true;
+  }
+}
+
+const { teaching, owns } = accountCardsOf(account, link);
+const name = profile?.full_name ?? null;
+const email = user?.email ?? "";
+const failedText = "Nie udało się wczytać, z którym ośrodkiem jest powiązane konto. Odśwież stronę za chwilę.";
+---
+
+{
+  inAccountFrame ? (
+    <AccountLayout title="Konto">
+      <header class="rider-head">
+        <p class="label rider-head__label">Konto</p>
+        <h1 class="rider-head__title">{name ?? email}</h1>
+        {name && <p class="rider-head__lead">{email}</p>}
+      </header>
+
+      <div class="acct-stack">
+        {error && <RiderNote kind="error">{error}</RiderNote>}
+        {linkFailed && <RiderNote kind="error">{failedText}</RiderNote>}
+
+        {teaching && (
+          <section class="rider-card acct" aria-labelledby="acct-teaching">
+            <h2 class="acct__h" id="acct-teaching">
+              Uczysz
+            </h2>
+            <p>
+              <b>{teaching.stableName}</b> — instruktor {teaching.instructorName}
+              {teaching.arrangesSchedule && ", z uprawnieniem do układania grafiku"}.
+            </p>
+            <p class="acct__muted">
+              Możesz przestać uczyć w tym ośrodku: konto odłączy się od instruktora, a jazdy zostaną przy Tobie.
+            </p>
+            <a href={STOP_TEACHING_ROUTE} class="rider-btn rider-btn--danger">
+              Przestań uczyć w tym ośrodku
+            </a>
+          </section>
+        )}
+
+        <section class="rider-card acct" aria-labelledby="acct-session">
+          <h2 class="acct__h" id="acct-session">
+            Sesja
+          </h2>
+          <form method="post" action="/api/auth/signout">
+            <button type="submit" class="rider-btn rider-btn--ghost">
+              <LogOut size={18} aria-hidden="true" />
+              Wyloguj się
+            </button>
+          </form>
+        </section>
+      </div>
+    </AccountLayout>
+  ) : (
+    <Layout title="Konto">
+      <Topbar />
+      <main class="container-narrow page">
+        <h1>Konto</h1>
+        <p class="page-lead">{name ? `${name} · ${email}` : email}</p>
+
+        {error && (
+          <div class="section">
+            <Banner variant="error">{error}</Banner>
+          </div>
+        )}
+        {linkFailed && (
+          <div class="section">
+            <Banner variant="error">{failedText}</Banner>
+          </div>
+        )}
+
+        {owns && (
+          <div class="section owner-card">
+            <Card as="section">
+              <h2>Prowadzisz ośrodek</h2>
+              <p>
+                <b>{owns}</b>
+              </p>
+              <p class="muted">Ośrodek ma dokładnie jednego właściciela — konta nie da się od niego odłączyć.</p>
+            </Card>
+          </div>
+        )}
+      </main>
+    </Layout>
+  )
+}
+
+<style>
+  /* Rama konta — karty jak w wariancie A prototypu (`ps-acct`). */
+  .acct-stack {
+    display: grid;
+    gap: clamp(1rem, 0.75rem + 1vw, 1.5rem);
+    margin-top: clamp(1rem, 0.75rem + 1vw, 1.5rem);
+  }
+  .acct {
+    display: grid;
+    justify-items: start;
+    gap: 0.625rem;
+  }
+  .acct p {
+    margin: 0;
+  }
+  .acct__h {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .acct__muted {
+    color: var(--muted);
+  }
+
+  /* Rama właściciela — jak strona „Powiadomienia” w górnym pasku. */
+  .page {
+    padding-block: 24px 56px;
+  }
+  h1 {
+    font-size: 32px;
+  }
+  .page-lead {
+    margin: 10px 0 0;
+    font-size: 15.5px;
+    color: var(--muted);
+    max-width: 62ch;
+  }
+  .section {
+    display: block;
+    margin-top: 18px;
+  }
+  .owner-card h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+  }
+  .owner-card p {
+    margin: 0;
+  }
+  .owner-card .muted {
+    margin-top: 8px;
+    color: var(--muted);
+  }
+</style>
