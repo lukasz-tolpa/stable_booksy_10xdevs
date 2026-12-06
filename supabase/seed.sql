@@ -3,15 +3,18 @@
 --
 -- Zawartosc:
 --   * dwa osrodki - drugi istnieje po to, zeby bylo czego NIE widziec w tescie izolacji;
---     wlasciciel kazdego to konto `instructor` powiazane z instruktorem swojego osrodka
---     (Marek Dębowski, Ewa Rzecka - ADR-0004), bez miejsc w grafiku
---   * instruktorka z kontem, ktora nie jest wlascicielka: Joanna Wrona w Stadninie Pod Dębem
---     (konto `instructor` 9999..., #72) - widzi wylacznie swoje sloty („Moje sloty”)
+--     wlasciciel kazdego to konto zalozone do prowadzenia osrodka (rodzaj `instructor`) powiazane
+--     z instruktorem swojego osrodka (Marek Dębowski, Ewa Rzecka - ADR-0004), bez miejsc w grafiku
+--   * instruktorka z kontem, ktora nie jest wlascicielka: Joanna Wrona w Stadninie Pod Dębem - konto
+--     osoby (rodzaj `rider`, 9999..., #72, #168, ADR-0007) powiazane z instruktorka: uczy („Uczę”, „Moje
+--     sloty”) i jezdzi („Jeżdżę”) u innych instruktorow
 --   * dwoch jezdzcow - kazdy zapisany w innym osrodku
 --   * pensjonariuszka Katarzyna Zając (12121212...) bez zapisu, z koniem pensjonatowym Hrabia Pod Dębem
 --     (blok #114 na koncu pliku)
 --   * pojutrze Pod Dębem: slot treningowy Marka Dębowskiego o 10 na Dużym placu, bez zapisow
 --     (blok #115 na koncu pliku)
+--   * za cztery dni Pod Dębem: Karol Jasny o 8 i Joanna Wrona o 9, bez zapisow - sloty scenariusza
+--     instruktorki po obu stronach (blok #168 na koncu pliku)
 --   * grafik na jutro w obu stadninach + po jednym aktywnym zapisie
 --
 -- Haslo wszystkich kont: sekret123
@@ -70,7 +73,7 @@ values
     'authenticated', 'authenticated', 'joanna.wrona@example.com',
     extensions.crypt('sekret123', extensions.gen_salt('bf')), now(),
     '{"provider":"email","providers":["email"]}',
-    '{"role":"instructor","full_name":"Joanna Wrona"}',
+    '{"role":"rider","full_name":"Joanna Wrona"}',
     now(), now()
   );
 
@@ -174,8 +177,9 @@ select s.id, p.full_name, p.id
 from public.stables s
 join public.profiles p on p.id = s.owner_id;
 
--- Joanna Wrona ma konto (jak po przyjeciu zaproszenia, #74) - instruktorka bez uprawnien
--- wlasciciela, widzi swoje sloty z zapisanymi (#72). Karol i Tomasz zostaja bez kont.
+-- Joanna Wrona ma konto osoby powiazane z instruktorka (jak po przyjeciu zaproszenia, #74, #168) -
+-- instruktorka bez uprawnien wlasciciela: widzi swoje sloty z zapisanymi (#72) i jezdzi u innych
+-- instruktorow jak kazdy jezdziec. Karol i Tomasz zostaja bez kont.
 update public.instructors i
    set account_id = '99999999-9999-9999-9999-999999999999'
   from public.stables s
@@ -308,3 +312,46 @@ join public.schedule_days sd on sd.id = sdi.schedule_day_id
 join public.places p on p.stable_id = sd.stable_id and p.name = 'Duży plac'
 cross join (values (10::smallint, 2::smallint), (11::smallint, 0::smallint)) as v(hour, seats)
 where sd.day = current_date + 2;
+
+-- ---------------------------------------------------------------------------
+-- #168 Instruktorka po obu stronach (spec #162, ADR-0007, GLOSSARY „Konto”)
+-- ---------------------------------------------------------------------------
+
+-- Za cztery dni Pod Dębem, 8-10, pracuja Bella i Kasztan: Karol Jasny prowadzi o 8 (1 miejsce), Joanna Wrona
+-- o 9 (1 miejsce); pelna siatka, wiec Karol o 9 i Joanna o 8 maja limit zero. Sloty scenariusza e2e
+-- instructor-both-spaces: Joanna zapisuje sie u Karola o 8 („Jeżdżę”), a jezdziec u niej o 9 („Uczę”).
+-- Osobny dzien i godziny spoza 10-16, bo kazda godzina jutrzejszego dnia Joanny nalezy do innego scenariusza,
+-- a current_date + 3 do supabase/demo/history.sql. Bez zapisow. created_at o dwie minuty wczesniej - szkic
+-- grafiku (ostatnio ulozony dzien) zostaje jutrzejszym dniem.
+insert into public.schedule_days (stable_id, day, open_hour, close_hour, created_at)
+select s.id, current_date + 4, 8, 10, now() - interval '2 minutes'
+from public.stables s
+where s.name = 'Stadnina Pod Dębem';
+
+insert into public.schedule_day_horses (schedule_day_id, horse_id, stable_id)
+select sd.id, h.id, h.stable_id
+from public.schedule_days sd
+join public.stables s on s.id = sd.stable_id
+join public.horses h on h.stable_id = sd.stable_id
+where s.name = 'Stadnina Pod Dębem' and sd.day = current_date + 4 and h.name in ('Bella', 'Kasztan');
+
+insert into public.schedule_day_instructors (schedule_day_id, instructor_id, stable_id)
+select sd.id, i.id, i.stable_id
+from public.schedule_days sd
+join public.stables s on s.id = sd.stable_id
+join public.instructors i on i.stable_id = sd.stable_id
+where s.name = 'Stadnina Pod Dębem' and sd.day = current_date + 4 and i.name in ('Karol Jasny', 'Joanna Wrona');
+
+insert into public.schedule_slots (schedule_day_id, instructor_id, hour, seats)
+select sdi.schedule_day_id, sdi.instructor_id, v.hour, v.seats
+from public.schedule_day_instructors sdi
+join public.schedule_days sd on sd.id = sdi.schedule_day_id
+join public.instructors i on i.id = sdi.instructor_id
+join (
+  values
+    ('Karol Jasny',  8::smallint, 1::smallint),
+    ('Karol Jasny',  9::smallint, 0::smallint),
+    ('Joanna Wrona', 8::smallint, 0::smallint),
+    ('Joanna Wrona', 9::smallint, 1::smallint)
+) as v(instructor_name, hour, seats) on v.instructor_name = i.name
+where sd.day = current_date + 4;

@@ -8,9 +8,10 @@ import type { Database } from "@/db/database.types";
 type Tables = Database["public"]["Tables"];
 
 /**
- * Rola konta ustawiana przy rejestracji; zrodlem prawdy jest check constraint na public.profiles.
- * `instructor` to konto instruktora osrodka - wlasciciela albo (od kolejnych ticketow) instruktora
- * z zaproszenia; kim jest, mowi powiazanie w `instructors`, nie rola (ADR-0004).
+ * Rodzaj konta ustawiany przy rejestracji; zrodlem prawdy jest check constraint na public.profiles.
+ * `rider` to konto osoby: jezdzi, a powiazane z aktywnym instruktorem takze uczy (#168, ADR-0007).
+ * `instructor` to konto zalozone do prowadzenia osrodka - wlasciciela albo konto sprzed zalozenia
+ * osrodka. Kim osoba jest w osrodku, mowi powiazanie w `instructors`, nie rodzaj konta (ADR-0004).
  */
 export type UserRole = "instructor" | "rider";
 

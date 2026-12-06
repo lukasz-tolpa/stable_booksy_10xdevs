@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-getona.horse is a booking system for horse-riding stables (account roles: `instructor` — Instruktor; `rider` — Jeździec. A stable's owner — Właściciel — is the instructor account with every right in it, ADR-0004) built on Astro 6 SSR + React 19 islands + Supabase (auth/Postgres) + shadcn/ui, deployed to Cloudflare Workers. UI copy is Polish.
+getona.horse is a booking system for horse-riding stables (one account per person, ADR-0007. Account kinds, `profiles.role`: `rider` — a person's account: it rides (Jeździec, space „Jeżdżę”) and, once an owner's invitation links it to an instructor, also teaches (Instruktor, space „Uczę”); `instructor` — an account created to run a stable: its owner — Właściciel, the instructor with every right in the stable, ADR-0004 — or an account that has not founded its stable yet. Who a person is in a stable comes from bookings, horses and the instructor link, never from the account kind) built on Astro 6 SSR + React 19 islands + Supabase (auth/Postgres) + shadcn/ui, deployed to Cloudflare Workers. UI copy is Polish.
 
 ## Where things are written down
 
@@ -30,7 +30,7 @@ getona.horse is a booking system for horse-riding stables (account roles: `instr
 
 ## Demo accounts
 
-- From `supabase/seed.sql` (password `sekret123`): `osrodek.debem@example.com`, `osrodek.rzeka@example.com` (owners — `instructor` accounts linked to instructors Marek Dębowski and Ewa Rzecka); `joanna.wrona@example.com` (instructor Joanna Wrona at Stadnina Pod Dębem, not an owner — „Moje sloty” with Anna at 11:00); `anna.kowalska@example.com`, `piotr.nowak@example.com` (riders); `katarzyna.zajac@example.com` (rider, boarder — Pensjonariusz — without bookings: her boarding horse Hrabia stands at Stadnina Pod Dębem, stay open since 90 days before the seed day, #114).
+- From `supabase/seed.sql` (password `sekret123`): `osrodek.debem@example.com`, `osrodek.rzeka@example.com` (owners — `instructor` accounts linked to instructors Marek Dębowski and Ewa Rzecka); `joanna.wrona@example.com` (a person's account linked to instructor Joanna Wrona at Stadnina Pod Dębem, not an owner — two spaces: „Uczę” with „Moje sloty”, Anna at 11:00, and „Jeżdżę”, where she books other instructors; a first sign-in lands in „Jeżdżę”); `anna.kowalska@example.com`, `piotr.nowak@example.com` (riders); `katarzyna.zajac@example.com` (rider, boarder — Pensjonariusz — without bookings: her boarding horse Hrabia stands at Stadnina Pod Dębem, stay open since 90 days before the seed day, #114).
 
 ## Conventions the config does not show
 

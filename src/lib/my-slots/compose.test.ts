@@ -61,6 +61,7 @@ describe("composeMySlots", () => {
       horseId: 31,
       horseName: "Hrabia",
       anonymised: false,
+      own: false,
     });
     const days = composeMySlots({
       slots: [
@@ -100,6 +101,7 @@ describe("composeMySlots", () => {
           horseId: null,
           horseName: null,
           anonymised: false,
+          own: false,
         },
         {
           bookingId: 102,
@@ -109,6 +111,7 @@ describe("composeMySlots", () => {
           horseId: 1,
           horseName: "Bella",
           anonymised: false,
+          own: false,
         },
       ],
     });
@@ -126,6 +129,7 @@ describe("composeMySlots", () => {
             name: "Anna Kowalska",
             horse: "Bella",
             hasHorse: true,
+            assignsHorse: true,
             horseChoices: [],
             noHorseChoice: true,
           },
@@ -134,6 +138,7 @@ describe("composeMySlots", () => {
             name: "Piotr Nowak",
             horse: "bez konia",
             hasHorse: false,
+            assignsHorse: true,
             horseChoices: [],
             noHorseChoice: true,
           },
@@ -157,6 +162,7 @@ describe("composeMySlots", () => {
           horseId: null,
           horseName: null,
           anonymised: false,
+          own: false,
         },
       ],
     });
@@ -192,6 +198,7 @@ describe("composeMySlots", () => {
           horseId: null,
           horseName: null,
           anonymised: false,
+          own: false,
         },
         {
           bookingId: 105,
@@ -201,6 +208,7 @@ describe("composeMySlots", () => {
           horseId: null,
           horseName: null,
           anonymised: true,
+          own: false,
         },
       ],
     });
@@ -220,6 +228,7 @@ describe("composeMySlots", () => {
           horseId: null,
           horseName: null,
           anonymised: false,
+          own: false,
         },
       ],
       horseOptions: [
@@ -250,6 +259,7 @@ describe("composeMySlots", () => {
           horseId: 2,
           horseName: "Kasztan",
           anonymised: false,
+          own: false,
         },
       ],
       horseOptions: [
@@ -261,6 +271,33 @@ describe("composeMySlots", () => {
     expect(days[0]?.slots[0]?.riders[0]?.horseChoices).toEqual([
       { id: 1, label: "Bella", taken: false, selected: false },
       { id: 2, label: "Kasztan", taken: false, selected: true },
+    ]);
+  });
+
+  // Oracle: #165 i #168 — o własnym zapisie sprzed powiązania konto nie decyduje; konia przydziela właściciel.
+  it("przydział konia daje przy zapisach jeźdźców, a przy własnym zapisie konta sprzed powiązania — nie", () => {
+    const booking = (bookingId: number, riderName: string, own: boolean) => ({
+      bookingId,
+      day: "2026-11-18",
+      hour: 11,
+      riderName,
+      horseId: null,
+      horseName: null,
+      anonymised: false,
+      own,
+    });
+    const days = composeMySlots({
+      slots: [{ day: "2026-11-18", hour: 11, seats: 2, placeName: "Hala", kind: "recreation" }],
+      bookings: [booking(7, "Anna Kowalska", false), booking(8, "Joanna Wrona", true)],
+      horseOptions: [
+        { bookingId: 7, horseId: 1, horseName: "Bella", taken: false },
+        { bookingId: 8, horseId: 1, horseName: "Bella", taken: false },
+      ],
+    });
+
+    expect(days[0]?.slots[0]?.riders.map((rider) => [rider.name, rider.assignsHorse])).toEqual([
+      ["Anna Kowalska", true],
+      ["Joanna Wrona", false],
     ]);
   });
 });

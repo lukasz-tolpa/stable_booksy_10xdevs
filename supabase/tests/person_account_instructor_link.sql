@@ -160,9 +160,13 @@ begin
   end if;
   raise notice 'PASS: konto osoby zna swojego instruktora i jego osrodek (my_instructor)';
 
-  select count(*) into v from public.schedule_slots where instructor_id = v_karol and seats > 0;
+  -- Jutrzejsze sloty Karola z przygotowania; za cztery dni ma jeszcze slot z seeda (#168), stad filtr dnia.
+  select count(*) into v
+  from public.schedule_slots s
+  join public.schedule_days sd on sd.id = s.schedule_day_id
+  where s.instructor_id = v_karol and s.seats > 0 and sd.day = current_date + 1;
   if v <> 3 then
-    raise exception 'FAIL: konto osoby czyta % swoich slotow z miejscami zamiast 3', v;
+    raise exception 'FAIL: konto osoby czyta % swoich jutrzejszych slotow z miejscami zamiast 3', v;
   end if;
   raise notice 'PASS: konto osoby czyta swoje sloty (13, 14, 15)';
 

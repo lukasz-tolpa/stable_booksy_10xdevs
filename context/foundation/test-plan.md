@@ -149,7 +149,9 @@ the relevant rollout phase ships; before that, the sub-section reads
 
 - **Location**: `supabase/tests/`. One `.sql` file per guarantee area
   (single-connection assertions). A `.sh` only when the proof needs several
-  connections (concurrency). Shared psql detection lives in `_psql.sh`; the
+  connections (concurrency) or a second file (`instructor_account_conversion.sh` replays a
+  statement cut out of a migration — a `.sql` proof goes to psql through stdin and cannot
+  include one). Shared psql detection lives in `_psql.sh`; the
   runner is `run_all.sh` (with `run_all.mjs` as the cross-platform shim behind
   `npm run test:db`).
 - **Naming**: `<area>_<scenario>.sql` (e.g. `rls_isolation.sql`,
@@ -201,13 +203,16 @@ local role authenticated; set local request.jwt.claims =
 - **Seed personas**: `1111…` owner of stable A (Stadnina Pod Dębem, instructor
   Marek Dębowski), `2222…` owner of stable B (Stajnia Nad Rzeką, instructor Ewa
   Rzecka) — both `instructor` accounts linked to their owner instructor (ADR-0004),
-  `9999…` Joanna Wrona — instructor account at stable A that is not the owner (#72),
+  `9999…` Joanna Wrona — a person account (`rider`) linked to the instructor at stable A that is not the owner
+  (#72, #168): it teaches and it rides, so it has two spaces,
   `3333…` rider Anna, `4444…` rider Piotr, `1212…` boarder Katarzyna Zając (no bookings; boarding horse Hrabia at stable A, open stay since 90 days before the seed day — `boarding_horses.sql`, #114); password
   `sekret123`. Identity ids of stables, horses, days and bookings are not fixed
   — resolve them by name or owner uuid, never hardcode. Owner rules (create_stable,
   SB012, context from the instructor link): `stable_owner_account.sql`; what a
-  non-owner instructor reads and cannot change, and how the owner's deactivation cuts it off and
-  reactivation restores it (#73), and that nobody reads `instructors.account_id`
+  non-owner instructor's person account reads (the catalogue like a rider, booking data only for its own slots),
+  cannot change and books (another instructor of its stable and another stable; its own slot `SB087`), how the
+  owner's deactivation cuts off what was the instructor's and leaves the catalogue, and how reactivation restores
+  it (#73, #168), and that nobody reads `instructors.account_id`
   directly (rider, other stable, anon: `42501`; `my_instructor` / `list_instructor_accounts`
   instead): `instructor_account_access.sql` — as `authenticated`, read the link through
   those functions, never `select account_id`. Instructor
@@ -217,7 +222,13 @@ local role authenticated; set local request.jwt.claims =
   does not depend on who has an account in the seed. Accepting an invitation at sign-up
   (anonymous read by token, `SB016`–`SB022`, no account left after a refusal):
   `instructor_invitation_acceptance.sql` — it signs up as GoTrue does, by inserting
-  into `auth.users` with `invitation_token` in the metadata (temp accounts `aaaa…`–`eeee…`).
+  into `auth.users` with `invitation_token` in the metadata (temp accounts `aaaa…`–`eeee…`); the account it
+  creates is a person account whatever kind the metadata names (#168). Converting the old instructor accounts,
+  account kind immutable from a session and a founder-kind account still not booking:
+  `instructor_account_conversion.sh` — a shell proof because it cuts the conversion statement out of migration
+  `20261220090000` (markers `>>> przeniesienie-kont` / `<<< przeniesienie-kont`) and runs it inside a rolled-back
+  transaction on temporary accounts (`a1a1…`–`a3a3…`); keep the markers when touching that migration. Fixtures
+  that give a non-owner instructor an account create a person account (`"role":"rider"`), never an `instructor` one.
 
 ### 6.3 Adding an e2e test
 
@@ -286,9 +297,13 @@ local role authenticated; set local request.jwt.claims =
   invitee signs up and reads Piotr@10. Linking cannot be undone through the app, so the
   spec's `beforeAll` deletes, as superuser, the `e2e-instructor-…@example.com` accounts linked
   to Tomasz — it reruns without `db reset`. `instructor-deactivation.spec.ts` deactivates Joanna
-  Wrona's instructor (owner session) and reactivates her in a flag-guarded `finally`; a run that
+  Wrona's instructor (owner session) and reactivates her in a flag-guarded `finally`; while inactive her
+  person account lands on Start in „Jeżdżę” with no switcher (#168 — not on „Konto nieaktywne”). A run that
   dies before that leaves her inactive and `instructor-slots.spec.ts` red — repair with
-  `npx supabase db reset`. `schedule-permission.spec.ts` toggles Joanna's „Układa grafik” switch
+  `npx supabase db reset`. Joanna's account has two spaces and a fresh context lands in „Jeżdżę”: a spec that
+  needs her instructor pages signs in with `signInToTeaching(page, INSTRUCTOR_EMAIL)` (form, then the switcher —
+  or straight to „Moje sloty” when the context remembers „Uczę”), moves between spaces with
+  `switchSpace(page, "Jeżdżę" | "Uczę")` and signs out with `signOutFromFrame(page)` (account menu „Konto”). `schedule-permission.spec.ts` toggles Joanna's „Układa grafik” switch
   (`getByRole("switch", { name: "Układa grafik — Joanna Wrona" })`, state in `aria-checked`) and
   deactivates her once; its `finally` reactivates her and switches the permission off. Its second
   scenario (#79) grants the permission, signs Joanna in (empty storage state) and has her raise her
@@ -298,15 +313,22 @@ local role authenticated; set local request.jwt.claims =
   to 1; a flag-guarded `finally` repeats both. Joanna Wrona@15 is reserved for it, and shared with
   `booking-acceptance.spec.ts` and `booking-notifications.spec.ts` (rider B; both cancel what they booked). The
   notifications scenario opens „Powiadomienia” for both sides first, so its bell counts are exact.
-  `notification-spaces.spec.ts` (#166) needs an account on both sides, and before #168 no app path makes a person
-  account an instructor: it links rider A to Tomasz Lis (Stajnia Nad Rzeką) as superuser for its duration and, in a
-  flag-guarded cleanup, puts back the `e2e-instructor-…` account of `instructor-invitation-signup.spec.ts` or no
-  account — a run that dies before that leaves Tomasz linked to a rider and the invitation sign-up red (repair with
-  `npx supabase db reset`). Rider B books Tomasz Lis@9 there and cancels the pending booking; rider A's own booking
-  is Joanna Wrona@15 again, accepted and then cancelled by the owner (the cancelled row stays in the day's
-  „Odwołane” region). Its list counts are relative to what rider A had before the scenario. The same scenario (#80) has her lower
+  The schedule-permission scenario (#80) also has her lower
   Joanna@11 to 0 under Anna's booking and asserts the SB010 refusal text with the owner hint — a refusal writes nothing, so it
-  needs no cleanup. Do not run `npm run test:db` and `npm run test:e2e` against the
+  needs no cleanup. A second seed day belongs to the person on both sides (#168): Stadnina Pod Dębem on
+  `current_date + 4` (`bothSpacesDay()`), open 8–10 with Bella and Kasztan — Karol Jasny@8 and Joanna Wrona@9, one
+  seat each, zero elsewhere, no seed bookings. `instructor-both-spaces.spec.ts` reserves both: Joanna books Karol@8
+  from „Jeżdżę” (cancelled in its cleanup) and reads her own slot Joanna@9 on „Moje sloty” and as „To Twój slot”
+  on the stable page. `notification-spaces.spec.ts` (#166, #168) plays the account on both sides with the same
+  account and slots, with no superuser write: Joanna signs in through the form, rider B books Joanna@9 (pending,
+  cancelled in the cleanup) and Joanna books Karol@8, which the owner accepts and cancels (the cancelled row stays
+  in that day's „Odwołane” region and in Joanna's „Historia” — find it by the anchor `#zapis-<id>`, not by its text).
+  Its counts are relative to what Joanna had before the scenario, read from the list itself (items with the badge
+  „Jeżdżę” / „Uczę”); rider B is its one-space account. She loses „Uczę” the way the app allows: the owner
+  deactivates her (`setInstructorActive`), which deletes her „Uczę” notifications for good, and a flag-guarded
+  cleanup reactivates her — a run that dies in between leaves her inactive, as with `instructor-deactivation.spec.ts`.
+  `current_date + 2` (training slots) and `current_date + 3` (`supabase/demo/history.sql`)
+  stay as they are. Do not run `npm run test:db` and `npm run test:e2e` against the
   same database at the same time.
 - **Past data**: the seed schedules only tomorrow and the past cannot be
   clicked together in a browser, so the `setup` project loads
@@ -358,9 +380,11 @@ local role authenticated; set local request.jwt.claims =
   `Koń — {rider}` (first option `bez konia`, a horse taken this hour reads `{horse} — zajęty`
   and is disabled) and the button `Zapisz konia`; `bez konia` thus appears twice in the rider
   `<li>`, take `.first()` (or the sentence `Nikt jeszcze
-się nie zapisał.`); the inactive-account screen (`/instruktor/konto-nieaktywne`) has the h1
+się nie zapisał.`); at the account's own booking made before the link the rider `<li>` has the sentence
+  `To Twój zapis — konia przydziela właściciel ośrodka.` in place of the horse form (#168); the inactive-account
+  screen (`/instruktor/konto-nieaktywne`) has the h1
   `Konto nieaktywne` and its own `Wyloguj się` button next to the top bar's one — scope it to
-  `main`; the sign-up page with `?zaproszenie=` has the stable name as its only `h1`, no
+  `main` — but no seed account reaches it since #168 (a deactivated instructor lands on Start); the sign-up page with `?zaproszenie=` has the stable name as its only `h1`, no
   radios and a read-only „Adres e-mail”; a refused link is a NoticeCard with the `h1`
   `Link zaproszenia nie działa`; the statistics summary is the
   region "Podsumowanie okresu" with four `<dd>` tiles in the order rides,

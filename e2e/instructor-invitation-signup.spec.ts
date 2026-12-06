@@ -1,13 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, hourSection, waitForIslands } from "./helpers";
+import { PASSWORD, hourSection, spaceSwitcher, spaceTabs, switchSpace, waitForIslands } from "./helpers";
 import { runLocalSql } from "../scripts/db-demo.mjs";
 
 /**
  * Instruktor zakłada konto z linku zaproszenia (#75, US 16–19): właściciel z seeda wystawia
  * zaproszenie na stronie Instruktorzy, nowa sesja otwiera link, widzi formularz bez wyboru
  * rodzaju konta z zablokowanym adresem i nazwą ośrodka, zakłada konto i trafia do „Moje sloty”
- * ze slotem, na który jest zapisany jeździec. Wejście do przestrzeni ośrodka przenosi z powrotem,
- * a wykorzystany link pokazuje powód.
+ * ze slotem, na który jest zapisany jeździec. Konto z zaproszenia jest kontem osoby powiązanym
+ * z instruktorem (#168): ma przełącznik przestrzeni i w „Jeżdżę” Start z katalogiem ośrodków. Wejście
+ * do przestrzeni ośrodka przenosi z powrotem do „Moje sloty”, a wykorzystany link pokazuje powód.
  *
  * Instruktor: Tomasz Lis w Stajni Nad Rzeką (właściciel `osrodek.rzeka`) — w seedzie bez konta,
  * jutro 1 miejsce w godzinach 9–13, Piotr Nowak zapisany o 10 bez konia. Scenariusz tylko czyta
@@ -96,6 +97,20 @@ test("instruktor zakłada konto z linku zaproszenia i trafia do swoich slotów",
       const rider = slot.getByRole("listitem").filter({ hasText: "Piotr Nowak" });
       // `.first()`: pigułka przy jeźdźcu; ten sam tekst ma opcja przydziału konia (#81).
       await expect(rider.getByText("bez konia", { exact: true }).first()).toBeVisible();
+    });
+
+    await test.step("konto z zaproszenia jest kontem osoby: ma „Uczę” i „Jeżdżę”", async () => {
+      await expect(spaceSwitcher(instructorPage).getByRole("link")).toHaveText(["Jeżdżę", "Uczę"]);
+      await expect(spaceSwitcher(instructorPage).getByRole("link", { name: "Uczę", exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      await switchSpace(instructorPage, "Jeżdżę");
+      await expect(
+        spaceTabs(instructorPage, "Jeżdżę").getByRole("link", { name: "Start i ośrodki", exact: true }),
+      ).toHaveAttribute("aria-current", "page");
+      await expect(instructorPage.getByRole("heading", { level: 2, name: "Ośrodki", exact: true })).toBeVisible();
+      await switchSpace(instructorPage, "Uczę");
     });
 
     await test.step("wejście do przestrzeni ośrodka przenosi do „Moje sloty”", async () => {

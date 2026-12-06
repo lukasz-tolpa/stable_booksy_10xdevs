@@ -364,13 +364,14 @@ declare
   v_foreign int;
   v int;
 begin
-  -- Instruktor bez praw wlasciciela: place swojego osrodka (plac przy jego slotach), nie cudze.
+  -- Instruktor bez praw wlasciciela ma konto osoby (#168): czyta place swojego osrodka (plac przy jego
+  -- slotach) i - jak kazdy jezdziec w katalogu - place innych osrodkow; zadnego nie zmienia.
   select count(*) filter (where p.stable_id = i.stable_id),
          count(*) filter (where p.stable_id <> i.stable_id)
     into v_own, v_foreign
   from public.places p
   cross join (select stable_id from public.instructors where name = 'Joanna Wrona') i;
-  if v_own < 2 or v_foreign <> 0 then
+  if v_own < 2 or v_foreign < 1 then
     raise exception 'FAIL: instruktor widzi % placow swojego osrodka i % cudzych', v_own, v_foreign;
   end if;
   update public.places set name = 'Zmienione przez instruktora';
@@ -378,7 +379,7 @@ begin
   if v <> 0 then
     raise exception 'FAIL: instruktor zmienil % placow', v;
   end if;
-  raise notice 'PASS: instruktor czyta place swojego osrodka, nie cudze, i ich nie zmienia';
+  raise notice 'PASS: instruktor czyta place swojego osrodka (cudze - jak jezdziec w katalogu) i zadnego nie zmienia';
 end $$;
 
 rollback;

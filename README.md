@@ -13,15 +13,21 @@ sama pilnować, który koń jest o danej godzinie wolny i czy zapisy się nie zd
 Przydział koni to nie jest zwykły kalendarz, tylko alokacja zasobu z ograniczeniami,
 której Kalendarz Google ani Booksy nie pilnują. Stąd ta aplikacja.
 
-## Dwie role
+## Konta i role
 
-| Rola         | Co robi                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------- |
-| **Ośrodek**  | Zakłada stadninę, prowadzi stado koni, układa grafik dnia, widzi listę zapisów na dzień |
-| **Jeździec** | Przegląda ośrodki, zapisuje się na miejsce u instruktora o danej godzinie i odwołuje    |
+Jedna osoba ma jedno konto. To, kim jest w ośrodku — jeźdźcem, instruktorem czy właścicielem —
+wynika z jej zapisów i powiązań, nie z rodzaju konta.
 
-Rola jest wybierana przy rejestracji i zapisywana w profilu przez trigger bazy. Pośrednik
-(`src/middleware.ts`) pilnuje tras: konto ośrodka nie wejdzie na ekrany jeźdźca i odwrotnie.
+| Rola           | Co robi                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Ośrodek**    | Zakłada stadninę, prowadzi stado koni, układa grafik dnia, widzi listę zapisów na dzień                                  |
+| **Jeździec**   | Przegląda ośrodki, zapisuje się na miejsce u instruktora o danej godzinie i odwołuje                                     |
+| **Instruktor** | Osoba z kontem zaproszona przez właściciela: w „Uczę” ma swoje sloty z zapisanymi, w „Jeżdżę” sama zapisuje się na jazdy |
+
+Przy rejestracji wybiera się konto osoby albo konto do prowadzenia ośrodka, a rodzaj konta zapisuje
+w profilu trigger bazy. Instruktor nie rejestruje się osobno: zakłada konto osoby z linku zaproszenia.
+Pośrednik (`src/middleware.ts`) pilnuje tras według stanu konta: konto ośrodka nie wejdzie na ekrany
+jeźdźca, a osoba bez powiązania z instruktorem — na ekrany instruktora i ośrodka.
 
 ## Jak to działa
 
@@ -91,12 +97,13 @@ założyć własne konto w dowolnej roli.
 
 Po `npx supabase db reset`, hasło dla wszystkich: `sekret123`
 
-| Rola     | Adres                       |
-| -------- | --------------------------- |
-| Ośrodek  | `osrodek.debem@example.com` |
-| Ośrodek  | `osrodek.rzeka@example.com` |
-| Jeździec | `anna.kowalska@example.com` |
-| Jeździec | `piotr.nowak@example.com`   |
+| Rola                  | Adres                       |
+| --------------------- | --------------------------- |
+| Ośrodek               | `osrodek.debem@example.com` |
+| Ośrodek               | `osrodek.rzeka@example.com` |
+| Jeździec              | `anna.kowalska@example.com` |
+| Jeździec              | `piotr.nowak@example.com`   |
+| Instruktor i jeździec | `joanna.wrona@example.com`  |
 
 Dane z seeda układają grafik na **jutro**, więc po dobie bez `db reset` ekran slotów
 będzie pusty. Skrypty testowe wykrywają to i podpowiadają ponowne załadowanie.

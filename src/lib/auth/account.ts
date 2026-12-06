@@ -71,9 +71,10 @@ export interface InstructorLink {
 }
 
 /**
- * Stan konta: `person` — konto osoby (rodzaj `rider`; ma „Jeżdżę”), `false` — konto założone do prowadzenia
- * ośrodka (rodzaj `instructor`: właściciel albo konto przed założeniem ośrodka, do #168 także dzisiejsze konta
- * instruktorów); `standing` — kim konto jest w ośrodku, z powiązania z instruktorem.
+ * Stan konta: `person` — konto osoby (rodzaj `rider`; ma „Jeżdżę”, a powiązane z aktywnym instruktorem także
+ * „Uczę” — instruktor z zaproszenia jest kontem osoby, #168), `false` — konto założone do prowadzenia ośrodka
+ * (rodzaj `instructor`: właściciel albo konto przed założeniem ośrodka); `standing` — kim konto jest w ośrodku,
+ * z powiązania z instruktorem.
  */
 export interface AccountState {
   person: boolean;
