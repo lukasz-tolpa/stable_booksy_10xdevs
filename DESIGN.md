@@ -147,10 +147,10 @@ bez zdjęć.
   jeździec pierwszy. Tła sięgają krawędzi okna, treść każdej połowy ma
   `max-width: 520px` i dosuwa się do środka strony.
 - **Połowa jeźdźca** (lewa): tło `--accent-soft`, tekst `--fg`, nagłówek
-  „Jeżdżę konno." w `--accent-ink`, przycisk „Załóż konto jeźdźca" na
+  „Jeżdżę konno." w `--accent-ink`, przycisk „Załóż konto" na
   `--accent` z białym tekstem.
 - **Połowa ośrodka** (prawa): tło `--primary-strong`, biały tekst (wyjątek
-  z §1), nagłówek „Prowadzę ośrodek.", przycisk „Załóż konto ośrodka" na
+  z §1), nagłówek „Prowadzę ośrodek.", przycisk „Załóż ośrodek" na
   `--surface` z tekstem `--fg`.
 - **Nagłówki** obu połów wyglądają tak samo: 800, `clamp(44px, 5.8vw, 86px)`,
   `letter-spacing: -0.05em` — skala większa niż w §3, tylko tutaj. „Jeżdżę
@@ -228,7 +228,7 @@ bez zdjęć.
     `height` — niczego nie poprawia się ręcznie.
   - **Zamknięcie**: `h2` „Jutro może tak wyglądać Twój dzień." i pod nim
     wyśrodkowane przyciski połów pod tymi samymi nazwami i adresami („Załóż
-    konto jeźdźca" na `--accent`, „Załóż konto ośrodka" na `--primary-strong`,
+    konto jeźdźca" na `--accent`, „Załóż ośrodek" na `--primary-strong`,
     oba z białym tekstem). Zalogowany z rolą widzi jeden „Mój panel" w kolorze
     swojej roli, zalogowany bez rozpoznanej roli sam nagłówek — to ta sama
     decyzja co w połowach: listę przycisków zamknięcia zwraca `landingEntries`

@@ -24,9 +24,11 @@ import { loadDemoHistory } from "../scripts/db-demo.mjs";
 async function signUpRider(page: Page, tag: string, fullName: string): Promise<void> {
   const email = `e2e-rider-${tag}-${String(Date.now())}@example.com`;
 
+  // Rejestracja otwiera się na wejściu „Załóż konto”; formularz nie pyta o rodzaj konta (#174).
   await page.goto("/auth/signup");
   await waitForIslands(page);
-  await page.getByRole("radio", { name: "Jeździec" }).check();
+  await expect(page.getByRole("heading", { level: 1, name: "Załóż konto", exact: true })).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(0);
   await page.getByLabel("Imię i nazwisko").fill(fullName);
   await page.getByLabel("Adres e-mail").fill(email);
   await page.getByLabel("Hasło", { exact: true }).fill(PASSWORD);
@@ -63,8 +65,8 @@ setup("jeździec B — świeże konto", async ({ page }) => {
 });
 
 /**
- * Właściciel zakładany przez prawdziwy formularz: rejestracja z wyborem „Ośrodek” zakłada
- * konto instruktora, które trafia na zakładanie ośrodka; nazwa instruktora właściciela ma
+ * Właściciel zakładany przez prawdziwy formularz: rejestracja z wejścia „Załóż ośrodek” zakłada
+ * konto do prowadzenia ośrodka, które trafia na zakładanie ośrodka; nazwa instruktora właściciela ma
  * domyślnie imię i nazwisko z konta. Na stronie Instruktorzy właściciel jest oznaczony i nie
  * ma przełącznika dezaktywacji. Sesja nie jest zapisywana - scenariusze pracują na ośrodku
  * z seeda.
@@ -73,9 +75,12 @@ setup("właściciel — rejestracja i założenie ośrodka przez formularz", asy
   const stamp = String(Date.now());
   const fullName = `Właściciel E2E ${stamp}`;
 
+  // Wejście „Załóż ośrodek” wybiera się linkiem nad formularzem, nie polem formularza (#174).
   await page.goto("/auth/signup");
+  await page.getByRole("navigation", { name: "Wejście" }).getByRole("link", { name: "Załóż ośrodek" }).click();
+  await page.waitForURL("**/auth/signup?wejscie=osrodek");
   await waitForIslands(page);
-  await page.getByRole("radio", { name: "Ośrodek" }).check();
+  await expect(page.getByRole("heading", { level: 1, name: "Załóż ośrodek", exact: true })).toBeVisible();
   await page.getByLabel("Imię i nazwisko").fill(fullName);
   await page.getByLabel("Adres e-mail").fill(`e2e-owner-${stamp}@example.com`);
   await page.getByLabel("Hasło", { exact: true }).fill(PASSWORD);

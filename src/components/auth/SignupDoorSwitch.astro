@@ -1,0 +1,36 @@
+---
+// Dwa wejścia rejestracji nad formularzem (#174): „Załóż konto” i „Załóż ośrodek”. To nawigacja, nie pole formularza
+// — formularz nie pyta o rodzaj konta, a wybrane wejście jedzie do endpointu ukrytym polem. Wygląd dawnych zakładek
+// rodzaju konta: pigułka z dwoma segmentami, wybrany w kolorze swojej strony — konto na kasztanie (jak „Jeżdżę”),
+// ośrodek na zieleni marki (DESIGN.md §2). Linki działają bez JavaScriptu.
+import { SIGNUP_DOORS, signupRoute, type SignupDoor } from "@/lib/auth/signup-doors";
+
+interface Props {
+  current: SignupDoor;
+}
+
+const { current } = Astro.props;
+
+const SELECTED: Record<SignupDoor, string> = {
+  account: "border-chestnut bg-chestnut text-primary-foreground",
+  stable: "border-primary bg-primary text-primary-foreground",
+};
+---
+
+<nav aria-label="Wejście" class="bg-surface border-border-2 mb-6 grid grid-cols-2 gap-1 rounded-full border p-1">
+  {
+    SIGNUP_DOORS.map(({ door, label }) => (
+      <a
+        href={signupRoute(door)}
+        aria-current={door === current ? "page" : undefined}
+        class:list={[
+          "flex min-h-[42px] items-center justify-center rounded-full border px-3 text-[14px] font-semibold no-underline transition-colors",
+          "focus-visible:outline-primary focus-visible:outline-2 focus-visible:outline-offset-2",
+          door === current ? SELECTED[door] : "text-muted-foreground hover:bg-surface-2 border-transparent",
+        ]}
+      >
+        {label}
+      </a>
+    ))
+  }
+</nav>

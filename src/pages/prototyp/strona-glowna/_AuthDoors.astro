@@ -1,10 +1,11 @@
 ---
-// Strona logowania, druga kolumna obok formularza: nowe konto według roli (wariant C prototypu z 2026-12-05, gałąź
-// `prototype/logowanie-warianty`). Pytanie „Kim jesteś w stajni?”, pod nim ludzie stajni w kolejności wejść i same
-// wejścia: ośrodek i jeździec prowadzą do rejestracji z zaznaczoną rolą, instruktor dostaje zdanie zamiast linku, bo
-// konta nie zakłada sam — dostaje link z zaproszeniem. Kto trafił na logowanie bez konta, od razu widzi swoją drogę.
+// Strona logowania, druga kolumna obok formularza: dwa wejścia rejestracji (#174) w kolejności ludzi na ilustracji
+// (wariant C prototypu z 2026-12-05, gałąź `prototype/logowanie-warianty`). Pod pytaniem „Kim jesteś w ośrodku?”
+// trzy osoby, dwa wejścia: kto prowadzi ośrodek — „Załóż ośrodek”; kto jeździ — „Załóż konto”; kto uczy jazdy — też
+// „Załóż konto”, z dopiskiem, że sloty pojawią się po zaproszeniu od właściciela. Osobnej rejestracji instruktora nie ma.
 import { ArrowRight } from "lucide-react";
 import { PRODUCT_NAME } from "@/lib/brand";
+import { signupDoorLabel, signupRoute } from "@/lib/auth/signup-doors";
 import Art from "./_Art.astro";
 import { ART, CTA, HERO, type SiteLink } from "./_content";
 import { tidy } from "./_subpages/shell";
@@ -12,7 +13,7 @@ import { tidy } from "./_subpages/shell";
 interface Door {
   who: string;
   text: string;
-  link: SiteLink | null;
+  link: SiteLink;
 }
 
 /** W kolejności postaci na ilustracji: właściciel, Anna z klaczą, instruktorka przy placu. */
@@ -29,35 +30,28 @@ const DOORS: Door[] = [
   },
   {
     who: "Uczę jazdy",
-    text: "Konto instruktora zakładasz z linku z zaproszeniem, który przekazuje Ci właściciel ośrodka.",
-    link: null,
+    text: "Zakładasz zwykłe konto. Sloty pojawią się po zaproszeniu od właściciela ośrodka, wystawionym na adres tego konta.",
+    link: { label: signupDoorLabel("account"), href: signupRoute("teaching") },
   },
 ];
 ---
 
 <section class="doors" aria-labelledby="doors-title">
   <p class="label doors__label">Nie mam konta</p>
-  <h2 class="doors__title" id="doors-title">Kim jesteś w stajni?</h2>
+  <h2 class="doors__title" id="doors-title">Kim jesteś w ośrodku?</h2>
   <Art art={ART.people} sizes="(width >= 900px) 50vw, 100vw" class="doors__art" />
   <ul class="doors__list">
     {
       DOORS.map((door) => (
         <li class="doors__item">
-          {door.link ? (
-            <a href={door.link.href} class="doors__door">
-              <span class="doors__who">{door.who}</span>
-              <span class="doors__go">
-                {door.link.label}
-                <ArrowRight size={18} aria-hidden="true" />
-              </span>
-              <span class="doors__text">{tidy(door.text)}</span>
-            </a>
-          ) : (
-            <div class="doors__door doors__door--quiet">
-              <span class="doors__who">{door.who}</span>
-              <span class="doors__text">{tidy(door.text)}</span>
-            </div>
-          )}
+          <a href={door.link.href} class="doors__door">
+            <span class="doors__who">{door.who}</span>
+            <span class="doors__go">
+              {door.link.label}
+              <ArrowRight size={18} aria-hidden="true" />
+            </span>
+            <span class="doors__text">{tidy(door.text)}</span>
+          </a>
         </li>
       ))
     }
@@ -129,17 +123,14 @@ const DOORS: Door[] = [
     font-size: var(--fs-small);
     color: var(--muted);
   }
-  .doors__door--quiet .doors__who {
-    color: var(--muted);
-  }
-  a.doors__door:hover .doors__who {
+  .doors__door:hover .doors__who {
     color: var(--primary-strong);
   }
-  a.doors__door:hover .doors__go {
+  .doors__door:hover .doors__go {
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
-  a.doors__door:focus-visible {
+  .doors__door:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 4px;
     border-radius: 4px;

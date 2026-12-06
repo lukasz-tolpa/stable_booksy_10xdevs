@@ -330,14 +330,13 @@ export async function openStable(page: Page, name: string, day: string = seedDay
 }
 
 /**
- * Świeży właściciel przez prawdziwe formularze: rejestracja z wyborem „Ośrodek”, potem
+ * Świeży właściciel przez prawdziwe formularze: rejestracja z wejścia „Załóż ośrodek”, potem
  * założenie stadniny z domyślną nazwą instruktora (imię i nazwisko). Własny ośrodek per
  * uruchomienie — scenariusz nie zostawia instruktorów ani zaproszeń w ośrodku z seeda.
  */
 export async function signUpOwnerWithStable(page: Page, fullName: string, email: string): Promise<void> {
-  await page.goto("/auth/signup");
+  await page.goto("/auth/signup?wejscie=osrodek");
   await waitForIslands(page);
-  await page.getByRole("radio", { name: "Ośrodek" }).check();
   await page.getByLabel("Imię i nazwisko").fill(fullName);
   await page.getByLabel("Adres e-mail").fill(email);
   await page.getByLabel("Hasło", { exact: true }).fill(PASSWORD);
