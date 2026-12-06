@@ -302,6 +302,15 @@ export function bothSpacesDay(now: Date = new Date()): string {
 }
 
 /**
+ * Dzień instruktorki, która jest pensjonariuszką (#169): `current_date + 5` w Stadninie Pod Dębem, 16–18, same
+ * sloty treningowe — Karol Jasny o 16:00 i Joanna Wrona o 17:00, po 1 miejscu, bez zapisów. Sloty
+ * `instructor-boarder.spec.ts`; konia pensjonatowego Joanny dodaje i usuwa sam scenariusz.
+ */
+export function boarderInstructorDay(now: Date = new Date()): string {
+  return seedDayAt(5, now);
+}
+
+/**
  * Z katalogu przez filtr do strony ośrodka, potem jawnie na dzień seeda (`day` — inny dzień z grafikiem w seedzie).
  */
 export async function openStable(page: Page, name: string, day: string = seedDay()): Promise<OpenedStable> {
