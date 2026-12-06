@@ -15,8 +15,9 @@ const SCOPE = "api:boarding/horse";
 
 /**
  * „Dodaj konia pensjonatowego” (#114): imię, adres e-mail konta pensjonariusza i dzień przyjazdu.
- * Koń, jego właściciel i pierwszy pobyt powstają razem w `public.add_boarding_horse`; brak konta jeźdźca
- * pod adresem to odmowa SB040 z polskim komunikatem.
+ * Koń, jego właściciel i pierwszy pobyt powstają razem w `public.add_boarding_horse`; brak konta osoby
+ * pod adresem to odmowa SB040 z polskim komunikatem. Pensjonariuszem może być każda osoba z kontem, także
+ * instruktor (#169).
  */
 export const POST: APIRoute = async (context) => {
   const back = (error: string) => backTo(context, STABLE_BOARDERS_ROUTE, { error });
