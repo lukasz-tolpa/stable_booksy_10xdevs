@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { RiderBooking } from "@/lib/bookings/queries";
-import { splitRiderBookings } from "@/lib/bookings/rider-list";
+import {
+  focusedRiderBooking,
+  riderBookingAnchor,
+  riderBookingHref,
+  splitRiderBookings,
+} from "@/lib/bookings/rider-list";
 
 /** 2026-08-20, 13:30 w Warszawie (czas letni, UTC+2). */
 const NOW = new Date("2026-08-20T11:30:00Z");
@@ -223,5 +228,36 @@ describe("splitRiderBookings", () => {
       [2, "Odrzucony: Brak miejsc", false],
       [3, "Odrzucony: Brak miejsc", false],
     ]);
+  });
+});
+
+// Oracle: zadanie #166 — powiadomienie prowadzi do zapisu, którego dotyczy. „Moje zapisy” otwierają się na
+// „Nadchodzących”, a zapis odwołany przez ośrodek stoi w „Historii”: adres niesie zapis, strona otwiera jego listę.
+describe("zapis wskazany w adresie „Moich zapisów”", () => {
+  it("adres zapisu niesie go w parametrze i w kotwicy jego karty", () => {
+    expect(riderBookingHref(12)).toBe("/jezdziec/zapisy?zapis=12#zapis-12");
+    expect(riderBookingAnchor(12)).toBe("zapis-12");
+  });
+
+  const sections = splitRiderBookings(
+    [
+      booking({ id: 1, hour: 15 }),
+      booking({ id: 2, hour: 16, status: "cancelled", cancelledBy: "stable" }),
+      booking({ id: 3, day: "2026-08-19" }),
+    ],
+    NOW,
+  );
+
+  it("zapis nadchodzący stoi w nadchodzących", () => {
+    expect(focusedRiderBooking(sections, "1")).toEqual({ id: 1, section: "upcoming" });
+  });
+
+  it("zapis odwołany przez ośrodek i miniona jazda stoją w historii", () => {
+    expect(focusedRiderBooking(sections, "2")).toEqual({ id: 2, section: "history" });
+    expect(focusedRiderBooking(sections, "3")).toEqual({ id: 3, section: "history" });
+  });
+
+  it.each([null, "", "99", "abc", "1.5", "1abc", "-1"])("adres „%s” nie wskazuje żadnego zapisu z listy", (param) => {
+    expect(focusedRiderBooking(sections, param)).toBeNull();
   });
 });

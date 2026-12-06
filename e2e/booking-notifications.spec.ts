@@ -110,8 +110,9 @@ test("zapis i przyjęcie zapisu powiadamiają ośrodek i jeźdźca", async ({ pa
       await expect(riderNewNotifications(page)).toHaveCount(1);
       await expect(riderNewNotifications(page)).toContainText("Ośrodek przyjął Twój zapis");
 
+      // Powiadomienie niesie swój zapis w adresie (#166) — „Moje zapisy” otwierają listę, na której ten zapis stoi.
       await item.getByRole("link").click();
-      await page.waitForURL(/\/jezdziec\/zapisy$/);
+      await page.waitForURL(/\/jezdziec\/zapisy\?zapis=\d+#zapis-\d+$/);
       await expect(upcomingRow(page, STABLE_NAME, INSTRUCTOR)).toContainText(`${String(HOUR)}:00`);
     });
   } catch (error: unknown) {

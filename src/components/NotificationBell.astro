@@ -2,22 +2,23 @@
 import { Bell } from "lucide-react";
 import { NOTIFICATIONS_ROUTE } from "@/lib/auth/roles";
 import { logError } from "@/lib/log";
-import { bellBadge, bellLabel, countUnread, notificationViewerOf } from "@/lib/notifications/notifications";
+import { bellBadge, bellLabel, countUnread, receivesNotifications } from "@/lib/notifications/notifications";
 import { loadNotificationsInput } from "@/lib/notifications/queries";
 import { createClient } from "@/lib/supabase";
 
 // Dzwonek w górnym pasku (#129, GLOSSARY „Powiadomienie”): prowadzi do strony „Powiadomienia” i pokazuje
-// liczbę nieprzeczytanych — nowszych od ostatniego otwarcia tej strony. Liczy się przy wejściu na stronę,
-// nie na żywo. Kto dostaje dzwonek — `notificationViewerOf`; awaria odczytu zostawia dzwonek bez liczby.
+// liczbę nieprzeczytanych — nowszych od ostatniego otwarcia tej strony. Jeden dzwonek na konto: liczy powiadomienia
+// ze wszystkich jego przestrzeni, także tej, w której konto akurat nie jest. Liczy się przy wejściu na stronę,
+// nie na żywo. Kto dostaje dzwonek — `receivesNotifications`; awaria odczytu zostawia dzwonek bez liczby.
 const { user, profile, account } = Astro.locals;
-const viewer = user && profile ? notificationViewerOf(account) : null;
+const shown = Boolean(user && profile) && receivesNotifications(account);
 
 let unread = 0;
-if (viewer && profile) {
+if (shown && profile) {
   const supabase = createClient(Astro.request.headers, Astro.cookies);
   if (supabase) {
     try {
-      unread = countUnread(await loadNotificationsInput(supabase, profile.id, viewer));
+      unread = countUnread(await loadNotificationsInput(supabase, profile.id, account));
     } catch (error) {
       logError("component:notification-bell", error);
     }
@@ -28,7 +29,7 @@ const current = Astro.url.pathname === NOTIFICATIONS_ROUTE;
 ---
 
 {
-  viewer && (
+  shown && (
     <a
       href={NOTIFICATIONS_ROUTE}
       class="bell"

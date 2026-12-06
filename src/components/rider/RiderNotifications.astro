@@ -5,10 +5,12 @@
 // w kółku mówi rodzaj od razu: przyjęty, odrzucony, odwołany przez ośrodek, wygasły, nowy zapis oczekujący, odwołany
 // przez jeźdźca. Cała karta prowadzi do zapisu. Każda lista nazywa się „Powiadomienia”, tak jak u właściciela
 // (`powiadomienia.astro`) — po tej nazwie znajduje ją czytnik ekranu i scenariusz e2e; grupę z nagłówkiem („Nowe”,
-// „Wcześniej”) nazywa jej tytuł.
+// „Wcześniej”) nazywa jej tytuł. Konto z więcej niż jedną przestrzenią (zadanie 166) widzi jedną listę z obu:
+// przy karcie plakietkę przestrzeni w jej kolorach (DESIGN.md §2), a nad listą filtr „Wszystkie | Jeżdżę | Uczę”
+// z liczbami — linki, bez JavaScriptu. Kto ma plakietki i filtr, mówi `composeNotificationList`.
 import { Bell, CalendarX2, ChevronRight, CircleCheck, CircleX, Hourglass, type LucideIcon } from "lucide-react";
 import { formatClockHour, formatDateTime, formatLongDate } from "@/lib/format";
-import type { NotificationItem, NotificationKind } from "@/lib/notifications/notifications";
+import type { NotificationFilterOption, NotificationItem, NotificationKind } from "@/lib/notifications/notifications";
 import { addDays, formatIsoDate, todayIso } from "@/lib/schedule/dates";
 import RiderEmpty from "./RiderEmpty.astro";
 
@@ -16,11 +18,13 @@ interface Props {
   /** Lista wczytana, zanim strona oznaczyła ją jako przeczytaną — `unread` mówi, co było nowe przy tym wejściu. */
   items: NotificationItem[];
   loadFailed: boolean;
-  /** Dopowiedzenie pustej listy — `emptyNotificationsHint`. */
-  emptyHint: string | null;
+  /** Filtr przestrzeni z liczbami; `null` — konto z jedną przestrzenią filtra nie ma. */
+  filter: NotificationFilterOption[] | null;
+  /** Dopowiedzenie pustej listy, zdanie na przestrzeń — `NotificationList.emptyHints`. */
+  emptyHints: string[];
 }
 
-const { items, loadFailed, emptyHint } = Astro.props;
+const { items, loadFailed, filter, emptyHints } = Astro.props;
 
 const KIND: Record<NotificationKind, { icon: LucideIcon; tone: "ok" | "bad" | "off" | "info" }> = {
   booking_accepted: { icon: CircleCheck, tone: "ok" },
@@ -44,6 +48,9 @@ function cameAt(at: Date): string {
   return stamp;
 }
 
+// „Z obu przestrzeni” tylko wtedy, gdy lista naprawdę pokazuje obie — po zawężeniu filtrem już nie.
+const bothSpaces = filter?.some((option) => option.space === null && option.current) ?? false;
+
 const fresh = items.filter((item) => item.unread);
 const seen = items.filter((item) => !item.unread);
 const groups: { title: string | null; items: NotificationItem[]; fresh: boolean }[] =
@@ -61,15 +68,29 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
     <h1 class="rider-head__title">Powiadomienia</h1>
     {fresh.length > 0 && <span class="rider-pill rider-pill--count">{fresh.length} nowe</span>}
   </div>
-  <p class="rider-head__lead">Najnowsze na górze. Każde prowadzi do zapisu, którego dotyczy.</p>
+  <p class="rider-head__lead">
+    {bothSpaces ? "Najnowsze na górze, z obu przestrzeni." : "Najnowsze na górze."} Każde prowadzi do zapisu, którego dotyczy.
+  </p>
 </header>
+
+{
+  filter && !loadFailed && (
+    <nav class="rider-seg filter" aria-label="Pokaż powiadomienia">
+      {filter.map((option) => (
+        <a href={option.href} class="rider-seg__item" aria-current={option.current ? "page" : undefined}>
+          {option.label} <span class="rider-seg__n">({option.count})</span>
+        </a>
+      ))}
+    </nav>
+  )
+}
 
 <div class="rider-stack list">
   {
     loadFailed ? (
       <RiderEmpty fail title="Nie udało się wczytać powiadomień." text={["Odśwież stronę za chwilę."]} />
     ) : items.length === 0 ? (
-      <RiderEmpty title="Nie masz jeszcze powiadomień." text={emptyHint ? [emptyHint] : []} icon={Bell} />
+      <RiderEmpty title="Nie masz jeszcze powiadomień." text={emptyHints} icon={Bell} />
     ) : (
       groups
         .filter((group) => group.items.length > 0)
@@ -104,6 +125,9 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
                           {item.instructorName && <> · {item.instructorName}</>}
                         </span>
                         {item.reason && <span class="rider-reject nt__reason">Powód: {item.reason}</span>}
+                        {item.spaceBadge && (
+                          <span class:list={["nt__space", `nt__space--${item.space}`]}>{item.spaceBadge}</span>
+                        )}
                       </span>
                       <ChevronRight size={18} aria-hidden="true" className="nt__go" />
                     </a>
@@ -118,9 +142,15 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
 </div>
 
 <style>
+  .filter {
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
   .list {
     max-width: 48rem;
     margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
+  .filter + .list {
+    margin-top: 1rem;
   }
   .group {
     display: grid;
@@ -233,6 +263,25 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
   }
   .nt__reason {
     margin-top: 0.25rem;
+  }
+  /* Plakietka przestrzeni — kolory ról (DESIGN.md §2) z tokenów, tak jak segment przełącznika w ramie konta. */
+  .nt__space {
+    justify-self: start;
+    margin-top: 0.25rem;
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .nt__space--riding {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+  .nt__space--teaching,
+  .nt__space--stable {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
   }
   .nt :global(.nt__go) {
     color: var(--faint);

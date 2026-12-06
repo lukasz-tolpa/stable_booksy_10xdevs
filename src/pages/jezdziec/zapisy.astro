@@ -7,7 +7,14 @@ import AccountLayout from "@/components/account/AccountLayout.astro";
 import RiderNote from "@/components/rider/RiderNote.astro";
 import { ROLE_HOME } from "@/lib/auth/roles";
 import { getRiderBookings } from "@/lib/bookings/queries";
-import { splitRiderBookings, type RiderBookingRow, type RiderBookingSections } from "@/lib/bookings/rider-list";
+import {
+  RIDER_BOOKING_PARAM,
+  focusedRiderBooking,
+  riderBookingAnchor,
+  splitRiderBookings,
+  type RiderBookingRow,
+  type RiderBookingSections,
+} from "@/lib/bookings/rider-list";
 import { formatClockHour } from "@/lib/format";
 import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
@@ -18,7 +25,8 @@ import { createClient } from "@/lib/supabase";
 // (dwa pola radio w grupie „Pokaż zapisy” nad listami), każdy zapis to karta z kafelkiem daty. „Odwołaj” (POST `/api/bookings/cancel`)
 // tylko przy `cancellable`; w historii pigułka „odwołany” i kto odwołał. Historia rośnie z każdą jazdą: ostatnie
 // dziesięć na wierzchu, starsze pod „Pokaż starsze zapisy” (lista idzie od najnowszych, więc świeże odwołanie jest
-// zawsze na wierzchu).
+// zawsze na wierzchu). Wejście z powiadomienia niesie zapis w adresie (`?zapis=`, zadanie 166): strona otwiera listę,
+// na której ten zapis stoi — także „Historię” i „starsze zapisy” — a kotwica przewija do jego karty.
 const { user } = Astro.locals;
 const error = Astro.url.searchParams.get("error");
 const success = Astro.url.searchParams.get("sukces") === "1";
@@ -46,6 +54,11 @@ const HISTORY_VISIBLE = 10;
 const recent = history.slice(0, HISTORY_VISIBLE);
 const older = history.slice(HISTORY_VISIBLE);
 
+// Zapis wskazany w adresie: jego lista jest otwarta od razu, bez JavaScriptu (pole radio i `<details>` z serwera).
+const focus = focusedRiderBooking(sections, Astro.url.searchParams.get(RIDER_BOOKING_PARAM));
+const historyOpen = focus?.section === "history";
+const olderOpen = focus !== null && older.some((row) => row.id === focus.id);
+
 const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
   { rows: recent, older: false },
   { rows: older, older: true },
@@ -69,11 +82,11 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
       ) : (
         <div class="tabs">
           <div class="rider-seg tabs__seg" role="radiogroup" aria-label="Pokaż zapisy">
-            <input type="radio" name="rider-zapisy" id="rider-up" class="tabs__radio" checked />
+            <input type="radio" name="rider-zapisy" id="rider-up" class="tabs__radio" checked={!historyOpen} />
             <label for="rider-up" class="rider-seg__item">
               Nadchodzące <span class="rider-seg__n">({upcoming.length})</span>
             </label>
-            <input type="radio" name="rider-zapisy" id="rider-hist" class="tabs__radio" />
+            <input type="radio" name="rider-zapisy" id="rider-hist" class="tabs__radio" checked={historyOpen} />
             <label for="rider-hist" class="rider-seg__item">
               Historia <span class="rider-seg__n">({history.length})</span>
             </label>
@@ -93,7 +106,7 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
             ) : (
               <ul class="cards">
                 {upcoming.map((row) => (
-                  <li class="bk rider-card">
+                  <li class="bk rider-card" id={riderBookingAnchor(row.id)}>
                     <span class="rider-date">
                       <span class="rider-date__wd">{weekdayShort(row.day)}</span>
                       <span class="rider-date__n">{dayNumber(row.day)}</span>
@@ -142,7 +155,7 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
                   const list = (
                     <ul class="cards">
                       {group.rows.map((row) => (
-                        <li class="bk bk--past rider-card">
+                        <li class="bk bk--past rider-card" id={riderBookingAnchor(row.id)}>
                           <span class="rider-date rider-date--past">
                             <span class="rider-date__wd">{weekdayShort(row.day)}</span>
                             <span class="rider-date__n">{dayNumber(row.day)}</span>
@@ -170,7 +183,7 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
                     </ul>
                   );
                   return group.older ? (
-                    <details class="rider-older">
+                    <details class="rider-older" open={olderOpen}>
                       <summary class="rider-link">
                         <ChevronDown size={16} aria-hidden="true" className="rider-older__chev" />
                         Pokaż starsze zapisy ({group.rows.length})
@@ -246,6 +259,12 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
     gap: 0.875rem 1rem;
+    /* Karta, do której prowadzi powiadomienie, nie chowa się pod górnym paskiem ramy. */
+    scroll-margin-block: 7rem;
+  }
+  .bk:target {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
   .bk__body {
     display: grid;
