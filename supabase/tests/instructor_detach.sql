@@ -151,7 +151,7 @@ $$;
 create function pg_temp.link_of(p_instructor bigint) returns text
 language sql
 as $$
-  select format('%s:%s:%s', coalesce(i.account_id::text, 'bez konta'), i.active, i.arranges_schedule)
+  select format('%s:%s:%s', coalesce(i.account_id::text, 'bez konta'), i.active::text, i.arranges_schedule::text)
   from public.instructors i where i.id = p_instructor;
 $$;
 

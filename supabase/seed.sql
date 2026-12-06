@@ -15,6 +15,9 @@
 --     (blok #115 na koncu pliku)
 --   * za cztery dni Pod Dębem: Karol Jasny o 8 i Joanna Wrona o 9, bez zapisow - sloty scenariusza
 --     instruktorki po obu stronach (blok #168 na koncu pliku)
+--   * Wiktor Sowa (73737373...) - konto osoby powiazane z instruktorem Nad Rzeką, pensjonariusz z koniem
+--     Wicher i zapisem na slot treningowy Ewy Rzeckiej za piec dni; tylko dla scenariusza e2e
+--     stop-teaching (blok #173 na koncu pliku)
 --   * grafik na jutro w obu stadninach + po jednym aktywnym zapisie
 --
 -- Haslo wszystkich kont: sekret123
@@ -355,3 +358,89 @@ join (
     ('Joanna Wrona', 9::smallint, 1::smallint)
 ) as v(instructor_name, hour, seats) on v.instructor_name = i.name
 where sd.day = current_date + 4;
+
+-- ---------------------------------------------------------------------------
+-- #173 „Przestań uczyć w tym ośrodku” (spec #162, ADR-0007, GLOSSARY „Instruktor”, „Konto”)
+-- ---------------------------------------------------------------------------
+
+-- Wiktor Sowa (73737373..., haslo sekret123) - konto osoby powiazane z instruktorem Wiktor Sowa w Stajni Nad Rzeką
+-- (jak po przyjeciu zaproszenia), zarezerwowane dla scenariusza e2e stop-teaching: odlaczenie zabiera kontu
+-- „Uczę” na dobre, wiec zaden inny scenariusz go nie uzywa. Jest tez pensjonariuszem (kon Wicher, pobyt od
+-- 30 dni) i ma przyjety zapis na swoim koniu: za piec dni Nad Rzeką wlascicielka Ewa Rzecka prowadzi o 10 slot
+-- treningowy (1 miejsce) na placu osrodka - po odlaczeniu zostaja mu zapis, kon i podsumowania. Wiktor nie ma
+-- wlasnych slotow. Dzien bez koni pracujacych (slot treningowy nie liczy sie do sumy limitow); created_at
+-- o trzy minuty wczesniej - szkic grafiku zostaje jutrzejszym dniem.
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current,
+  phone_change, phone_change_token, reauthentication_token
+)
+values (
+  '00000000-0000-0000-0000-000000000000',
+  '73737373-7373-7373-7373-737373737373',
+  'authenticated', 'authenticated', 'wiktor.sowa@example.com',
+  extensions.crypt('sekret123', extensions.gen_salt('bf')), now(),
+  '{"provider":"email","providers":["email"]}',
+  '{"role":"rider","full_name":"Wiktor Sowa"}',
+  now(), now(),
+  '', '', '', '', '', '', '', ''
+);
+
+insert into auth.identities (
+  id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
+)
+values (
+  gen_random_uuid(),
+  '73737373-7373-7373-7373-737373737373',
+  jsonb_build_object('sub', '73737373-7373-7373-7373-737373737373', 'email', 'wiktor.sowa@example.com'),
+  'email',
+  '73737373-7373-7373-7373-737373737373',
+  now(), now(), now()
+);
+
+insert into public.instructors (stable_id, name, account_id)
+select s.id, 'Wiktor Sowa', '73737373-7373-7373-7373-737373737373'
+from public.stables s
+where s.name = 'Stajnia Nad Rzeką';
+
+with horse as (
+  insert into public.horses (stable_id, name, notes, kind)
+  select s.id, 'Wicher', 'Koń pensjonatowy Wiktora Sowy.', 'boarding'
+  from public.stables s
+  where s.name = 'Stajnia Nad Rzeką'
+  returning id, stable_id
+), owner as (
+  insert into public.horse_owners (horse_id, stable_id, rider_id)
+  select id, stable_id, '73737373-7373-7373-7373-737373737373' from horse
+  returning horse_id, stable_id
+)
+insert into public.horse_stays (horse_id, stable_id, arrival_day)
+select horse_id, stable_id, current_date - 30 from owner;
+
+insert into public.schedule_days (stable_id, day, open_hour, close_hour, created_at)
+select s.id, current_date + 5, 10, 11, now() - interval '3 minutes'
+from public.stables s
+where s.name = 'Stajnia Nad Rzeką';
+
+insert into public.schedule_day_instructors (schedule_day_id, instructor_id, stable_id)
+select sd.id, i.id, i.stable_id
+from public.schedule_days sd
+join public.stables s on s.id = sd.stable_id
+join public.instructors i on i.stable_id = s.id and i.account_id = s.owner_id
+where s.name = 'Stajnia Nad Rzeką' and sd.day = current_date + 5;
+
+insert into public.schedule_slots (schedule_day_id, instructor_id, hour, seats, place_id, kind)
+select sdi.schedule_day_id, sdi.instructor_id, 10, 1, private.default_place_id(sd.stable_id), 'training'
+from public.schedule_day_instructors sdi
+join public.schedule_days sd on sd.id = sdi.schedule_day_id
+join public.stables s on s.id = sd.stable_id
+where s.name = 'Stajnia Nad Rzeką' and sd.day = current_date + 5;
+
+insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id, horse_id, status)
+select sd.id, i.id, 10, '73737373-7373-7373-7373-737373737373', h.id, 'active'
+from public.schedule_days sd
+join public.stables s on s.id = sd.stable_id
+join public.instructors i on i.stable_id = s.id and i.account_id = s.owner_id
+join public.horses h on h.stable_id = s.id and h.name = 'Wicher'
+where s.name = 'Stajnia Nad Rzeką' and sd.day = current_date + 5;
