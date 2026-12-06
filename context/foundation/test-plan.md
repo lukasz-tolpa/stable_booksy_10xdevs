@@ -229,6 +229,18 @@ local role authenticated; set local request.jwt.claims =
   `20261220090000` (markers `>>> przeniesienie-kont` / `<<< przeniesienie-kont`) and runs it inside a rolled-back
   transaction on temporary accounts (`a1a1…`–`a3a3…`); keep the markers when touching that migration. Fixtures
   that give a non-owner instructor an account create a person account (`"role":"rider"`), never an `instructor` one.
+  An instructor who is a boarder (#169): `instructor_boarder.sql`. Joanna has NO boarding horse in the seed —
+  `place_occupancy.sql` step 6 and `settlement_rates.sql` step 19 prove what an instructor without a horse is
+  refused — so the script has the owner add her horse (arrival 10 days back) inside its rolled-back transaction
+  and asserts each rule before and after the horse: the e-mail lookup finds a person account linked to an
+  instructor and answers `SB040` for three existing founder-kind accounts (another stable's owner, the calling
+  owner — himself an instructor of his stable — and an account without a stable; the setup checks they exist, so
+  the refusal is not the "nobody there" one), „Zajętość placów” inside the stay, a pending booking with her
+  horse on another instructor's training slot (`SB050` before the horse, `SB087` on her own training slot,
+  `SB049` on a recreational slot of her stable), the individual rate (`42501` before the horse), and the month
+  summary on a day it inserts at `current_date - 3`: `get_my_month_bookings` from her session returns the rides on
+  her slots without her own ride, and from the instructor she rides with returns her as a boarder. It uses the
+  seed slots of `current_date + 4` and `+ 5` and needs a fresh seed (no rates, no demo history).
 
 ### 6.3 Adding an e2e test
 
@@ -327,6 +339,20 @@ local role authenticated; set local request.jwt.claims =
   „Jeżdżę” / „Uczę”); rider B is its one-space account. She loses „Uczę” the way the app allows: the owner
   deactivates her (`setInstructorActive`), which deletes her „Uczę” notifications for good, and a flag-guarded
   cleanup reactivates her — a run that dies in between leaves her inactive, as with `instructor-deactivation.spec.ts`.
+  A third seed day belongs to the instructor who is a boarder (#169): Stadnina Pod Dębem on `current_date + 5`
+  (`boarderInstructorDay()`), open 16–18, training slots only, on „Duży plac”, no working horses — Karol Jasny@16
+  and Joanna Wrona@17, one seat each, zero elsewhere, no seed bookings. `instructor-boarder.spec.ts` reserves
+  both: Joanna books Karol@16 on her boarding horse (the owner accepts it) and reads her own slot Joanna@17 as
+  „To Twój slot” and on „Moje sloty”. Its second test also takes the owner's training slot at 11:00 on the latest
+  demo-history day with training slots (0 seats in the history): the superuser raises it to 1, inserts Joanna's
+  past ride there and sets it back. Joanna is not a boarder in the seed, so the scenario creates her horse
+  `E2E Iskierka` — through the owner's form in the first test, as superuser with a past arrival day in the second —
+  and a superuser cleanup before each test and after all removes the bookings on that horse and Joanna's bookings
+  of that day, the stable's rates, fees and costs, then the horse (fees first: a fee in force blocks the cascade,
+  `SB061`). While the horse exists she is a boarder of stable A: she cannot book its recreational slots (`SB049`
+  — `instructor-both-spaces.spec.ts`, `notification-spaces.spec.ts`) and the settlements have a second boarder
+  card (`settlements-sections.spec.ts` counts one), so after a run killed mid-way rerun this spec or
+  `npx supabase db reset`.
   `current_date + 2` (training slots) and `current_date + 3` (`supabase/demo/history.sql`)
   stay as they are. Do not run `npm run test:db` and `npm run test:e2e` against the
   same database at the same time.
@@ -392,7 +418,10 @@ się nie zapisał.`); at the account's own booking made before the link the ride
   `month-summary-owner.spec.ts`) has the month switcher `navigation` „Wybór miesiąca” (links
   `Poprzedni` / `Następny`, the latter a plain span in the current month), the riders `list`
   „Jeźdźcy” (one `listitem` per rider: name and `"{n} jazd…"`, „Usunięci jeźdźcy” last) and,
-  inside an expanded rider, the `list` „Jazdy — {rider}” with one `listitem` per ride; the instructor's
+  inside an expanded rider, the `list` „Jazdy — {rider}” with one `listitem` per ride — find the row of a
+  rider who is also an instructor by the start of the row's text (`^\s*{name}\s+\d+ jazd`), not by
+  `has: getByText(name)`: her name also stands, as the instructor, in the collapsed rides of other riders'
+  rows (`instructor-boarder.spec.ts`, #169); the instructor's
   (`/instruktor/podsumowanie`, `month-summary-instructor.spec.ts`) is the same without instructor names and
   with dates as plain text, behind the tab „Podsumowanie miesiąca” in the `navigation` „Sekcje: Uczę”
   (shown to every instructor with an account; „Grafik” only with the schedule permission). The settlements page (`/osrodek/rozliczenia`,
