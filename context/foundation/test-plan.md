@@ -297,7 +297,14 @@ local role authenticated; set local request.jwt.claims =
   her form is open — her save lands on `/instruktor?error=` — and the owner's form sets 15:00 back
   to 1; a flag-guarded `finally` repeats both. Joanna Wrona@15 is reserved for it, and shared with
   `booking-acceptance.spec.ts` and `booking-notifications.spec.ts` (rider B; both cancel what they booked). The
-  notifications scenario opens „Powiadomienia” for both sides first, so its bell counts are exact. The same scenario (#80) has her lower
+  notifications scenario opens „Powiadomienia” for both sides first, so its bell counts are exact.
+  `notification-spaces.spec.ts` (#166) needs an account on both sides, and before #168 no app path makes a person
+  account an instructor: it links rider A to Tomasz Lis (Stajnia Nad Rzeką) as superuser for its duration and, in a
+  flag-guarded cleanup, puts back the `e2e-instructor-…` account of `instructor-invitation-signup.spec.ts` or no
+  account — a run that dies before that leaves Tomasz linked to a rider and the invitation sign-up red (repair with
+  `npx supabase db reset`). Rider B books Tomasz Lis@9 there and cancels the pending booking; rider A's own booking
+  is Joanna Wrona@15 again, accepted and then cancelled by the owner (the cancelled row stays in the day's
+  „Odwołane” region). Its list counts are relative to what rider A had before the scenario. The same scenario (#80) has her lower
   Joanna@11 to 0 under Anna's booking and asserts the SB010 refusal text with the owner hint — a refusal writes nothing, so it
   needs no cleanup. Do not run `npm run test:db` and `npm run test:e2e` against the
   same database at the same time.
@@ -327,7 +334,12 @@ local role authenticated; set local request.jwt.claims =
   `openBookingHistory(page)`, which clicks the label (the radio itself is invisible and
   cannot be clicked; both radios sit in the `radiogroup` „Pokaż zapisy”); the notifications list is the `list` „Powiadomienia” for every account —
   in the shared account frame („Jeżdżę” and „Uczę”, #167) the page has one per group (`region` „Nowe” above „Wcześniej”) and marks a new
-  notification by the group, the owner's page by the tag `nowe` in the item;
+  notification by the group, the owner's page by the tag `nowe` in the item; an account with more than one space (#166)
+  also has the filter — the `navigation` „Pokaż powiadomienia” with links named `"{Wszystkie|Jeżdżę|Uczę|Ośrodek} ({n})"`,
+  `aria-current="page"` on the chosen one, address `?filtr=jezdze|ucze|osrodek` — and in every item a space badge whose
+  entire text is the space name; an account with one space has neither (`toHaveCount(0)`); a rider's notification links to
+  `/jezdziec/zapisy?zapis=<id>#zapis-<id>`, and „Moje zapisy” then opens on the list that booking stands on („Historia”
+  checked for a cancelled or past one), every booking `<li>` carrying `id="zapis-<id>"`;
   the shared account frame (`AccountLayout`, #167 — every page of „Jeżdżę” and „Uczę” and the shared „Powiadomienia”)
   names the tabs of the current space `navigation` „Sekcje: Jeżdżę” / „Sekcje: Uczę” (helper `spaceTabs(page, space)`,
   exact name — the owner's pages have „Sekcje ośrodka”); a tab link is named by the full section name („Moje zapisy”,
