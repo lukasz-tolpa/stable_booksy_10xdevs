@@ -232,9 +232,14 @@ begin
   perform pg_temp.account('17100000-0000-4000-8000-000000000003', 'used.sesja@example.com', 'rider');
   perform pg_temp.account('17100000-0000-4000-8000-000000000004', 'taken.sesja@example.com', 'rider');
 
-  foreach v_key in array array['expired', 'revoked', 'inactive', 'taken'] loop
-    perform pg_temp.invite(v_key, v_owner, 'odmowa.sesja@example.com');
+  -- Otwarte jest najwyzej jedno zaproszenie na adres w osrodku (#181): wystawienie wycofuje poprzednie. SB017
+  -- i SB018 zapadaja przed porownaniem adresu, wiec te zaproszenia maja wlasne adresy; SB021 i SB022 wymagaja
+  -- zywych zaproszen na adres wolajacego - „taken” wystawia drugi osrodek.
+  foreach v_key in array array['expired', 'revoked'] loop
+    perform pg_temp.invite(v_key, v_owner, v_key || '.sesja@example.com');
   end loop;
+  perform pg_temp.invite('inactive', v_owner, 'odmowa.sesja@example.com');
+  perform pg_temp.invite('taken', '22222222-2222-2222-2222-222222222222', 'odmowa.sesja@example.com');
   perform pg_temp.invite('other', v_owner, 'ktos.inny@example.com');
   perform pg_temp.invite('used', v_owner, 'used.sesja@example.com');
 
