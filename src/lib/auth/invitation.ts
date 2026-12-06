@@ -1,4 +1,4 @@
-import type { AccountState } from "@/lib/auth/account";
+import type { AccountState, LinkNames } from "@/lib/auth/account";
 import { INVITATION_TOKEN_PATTERN } from "@/lib/auth/constants";
 import {
   INVITATION_ACCOUNT_REFUSED_HEADING,
@@ -124,20 +124,39 @@ function linkRefusalMessage(refusal: InvitationRefusal | undefined): string {
   return refusal === undefined ? INVITATION_INVALID_MESSAGE : INVITATION_REFUSAL_MESSAGES[refusal];
 }
 
-/** Zalogowane konto przy zaproszeniu: adres i stan konta z sesji, strona startowa jako wyjście z ekranu odmowy. */
+/** Instruktor, z którym konto jest już powiązane (`my_instructor()`): nazwy do ekranu zmiany ośrodka. */
+export interface CurrentLink extends LinkNames {
+  active: boolean;
+}
+
+/**
+ * Zalogowane konto przy zaproszeniu: adres i stan konta z sesji, strona startowa jako wyjście z ekranu odmowy.
+ * `link` — instruktor, z którym konto jest już powiązane; strona czyta go tylko dla konta z powiązaniem (#172).
+ */
 export interface InvitationSession {
   email: string;
   account: AccountState;
   home: string;
+  link?: CurrentLink | null;
 }
 
 /**
  * Co strona zaproszenia pokazuje zalogowanemu kontu (#171): `join` — „Dołącz do ośrodka” z jednym przyciskiem;
+ * `change` — zmiana ośrodka z nazwami obu ośrodków i przyciskiem zgody (#172);
  * `other-address` — zaproszenie wystawiono na inny adres niż adres konta, z wejściem do logowania na tamto konto;
  * `refused` — powód, dla którego link nie działa albo dla którego to konto zaproszenia nie przyjmie.
  */
 export type SessionInvitation =
   | { kind: "join"; token: string; stableName: string; email: string }
+  | {
+      kind: "change";
+      token: string;
+      stableName: string;
+      previousStableName: string;
+      lead: string;
+      note: string;
+      homeHref: string;
+    }
   | {
       kind: "other-address";
       stableName: string;
@@ -150,6 +169,15 @@ export type SessionInvitation =
 
 const BACK_TO_ACCOUNT = "Wróć do swojego konta";
 
+/**
+ * Konto osoby powiązane już z instruktorem — aktywnym albo zdezaktywowanym (#172). Przyjęcie zaproszenia zmienia mu
+ * ośrodek, więc strona pokazuje ekran potwierdzenia i czyta do niego nazwy dawnego ośrodka. Stan `unknown` nie
+ * jest powiązaniem: rozstrzyga baza (SB093).
+ */
+export function isLinkedPerson(account: AccountState): boolean {
+  return account.person && account.standing !== "none" && account.standing !== "unknown";
+}
+
 /** Adres konta w tej samej postaci, w jakiej baza trzyma adres zaproszenia: małe litery, bez spacji na brzegach. */
 function sameAddress(invitationEmail: string, accountEmail: string): boolean {
   return accountEmail.trim().toLowerCase() === invitationEmail;
@@ -158,8 +186,8 @@ function sameAddress(invitationEmail: string, accountEmail: string): boolean {
 /**
  * Stan zaproszenia dla zalogowanego konta. Kolejność powodów jest ta sama co w bazie
  * (`public.accept_instructor_invitation`): link (SB016–SB019), adres (SB020), instruktor (SB021, SB022), a na
- * końcu samo konto — założone do prowadzenia ośrodka (SB092) albo powiązane już z innym instruktorem, także
- * zdezaktywowanym (SB093). Widok tylko oszczędza przycisku, który skończyłby się odmową: rozstrzyga baza, dlatego
+ * końcu samo konto — założone do prowadzenia ośrodka (SB092). Konto powiązane już z innym instruktorem, także
+ * zdezaktywowanym, dostaje ekran zmiany ośrodka (`change`, #172) — baza bez tej zgody odmawia (SB093). Widok tylko oszczędza przycisku, który skończyłby się odmową: rozstrzyga baza, dlatego
  * konto z nieustalonym powiązaniem (`unknown`) przycisk dostaje.
  */
 export function sessionInvitation(
@@ -187,12 +215,16 @@ export function sessionInvitation(
     };
   }
 
-  const { person, standing } = session.account;
+  const { person } = session.account;
+  const linked = isLinkedPerson(session.account);
+  if (linked && session.link) {
+    return changeOfStable(token, invitation.stable_name, session.link, session.home);
+  }
+  // Konto powiązane, ale bez nazw dawnego ośrodka: ekran zgody bez nich nie byłby świadomą zgodą.
   const accountRefusal = !person
     ? INVITATION_FOUNDER_ACCOUNT_MESSAGE
-    : standing !== "none" && standing !== "unknown"
-      ? // #172: tu wejdzie ekran potwierdzenia zmiany ośrodka zamiast odmowy.
-        INVITATION_LINKED_ELSEWHERE_MESSAGE
+    : linked
+      ? INVITATION_LINKED_ELSEWHERE_MESSAGE
       : null;
   if (accountRefusal) {
     return {
@@ -205,4 +237,23 @@ export function sessionInvitation(
   }
 
   return { kind: "join", token, stableName: invitation.stable_name, email: invitation.email };
+}
+
+const WHAT_STAYS =
+  "Z dawnego ośrodka nie zobaczysz już slotów, zapisów ani powiadomień. Twoje jazdy, konie i podsumowania zostają.";
+
+/**
+ * Ekran zmiany ośrodka (#172): konto uczy w najwyżej jednym ośrodku naraz, więc przyjęcie zaproszenia odłącza je od
+ * dotychczasowego instruktora. Nazwy są pokazywane tak, jak je zapisano — po rzeczowniku albo w nawiasie, bez
+ * odmiany. Zdezaktywowany instruktor przechodzi tą samą drogą; jego ośrodek już go nie prowadzi, więc zdanie mówi
+ * tylko o końcu powiązania.
+ */
+function changeOfStable(token: string, stableName: string, link: CurrentLink, home: string): SessionInvitation {
+  const lead = link.active
+    ? `Zaczynasz uczyć w ośrodku ${stableName}, przestajesz w ośrodku ${link.stableName}. Konto uczy w jednym ośrodku naraz.`
+    : `Zaczynasz uczyć w ośrodku ${stableName}. Konto przestaje być powiązane z instruktorem (${link.name}) dezaktywowanym w ośrodku ${link.stableName}.`;
+  const note = link.active
+    ? `Instruktor (${link.name}) zostaje w ośrodku ${link.stableName} — aktywny, bez konta; o jego grafiku i zapisach decyduje ośrodek. ${WHAT_STAYS}`
+    : WHAT_STAYS;
+  return { kind: "change", token, stableName, previousStableName: link.stableName, lead, note, homeHref: home };
 }

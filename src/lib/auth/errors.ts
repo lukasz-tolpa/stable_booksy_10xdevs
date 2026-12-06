@@ -145,12 +145,12 @@ export const INVITATION_FOUNDER_ACCOUNT_MESSAGE =
   "To konto zostało założone do prowadzenia ośrodka i nie przyjmuje zaproszeń. Poproś właściciela ośrodka o zaproszenie na adres innego konta.";
 
 /**
- * Konto powiązane już z innym instruktorem (SB093). W #171 odmowa kończy się tym zdaniem; ekran potwierdzenia
- * i zmiana ośrodka to #172.
+ * Konto powiązane już z innym instruktorem, a przyjęcie przyszło bez potwierdzenia zmiany ośrodka (SB093, #172).
+ * Strona zaproszenia pokazuje takiemu kontu ekran potwierdzenia, więc zdanie odsyła do niego.
  */
 export const INVITATION_LINKED_ELSEWHERE = "SB093";
 export const INVITATION_LINKED_ELSEWHERE_MESSAGE =
-  "Twoje konto jest już powiązane z innym instruktorem, a konto może być powiązane tylko z jednym naraz.";
+  "Twoje konto uczy już w innym ośrodku. Zmianę ośrodka trzeba potwierdzić — otwórz link zaproszenia jeszcze raz.";
 
 /** Nagłówek ekranu, gdy link działa, ale zalogowane konto zaproszenia nie przyjmie (SB092, SB093). */
 export const INVITATION_ACCOUNT_REFUSED_HEADING = "To konto nie może przyjąć zaproszenia";
