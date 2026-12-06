@@ -107,6 +107,8 @@ Po `npx supabase db reset`, hasło dla wszystkich: `sekret123`
 | Jeździec              | `anna.kowalska@example.com` |
 | Jeździec              | `piotr.nowak@example.com`   |
 | Instruktor i jeździec | `joanna.wrona@example.com`  |
+| Instruktor            | `karol.jasny@example.com`   |
+| Instruktor            | `tomasz.lis@example.com`    |
 
 Dane z seeda układają grafik na **jutro**, więc po dobie bez `db reset` ekran slotów
 będzie pusty. Skrypty testowe wykrywają to i podpowiadają ponowne załadowanie.

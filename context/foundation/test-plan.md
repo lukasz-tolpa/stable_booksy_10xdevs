@@ -325,11 +325,14 @@ local role authenticated; set local request.jwt.claims =
   script, which raises the limit temporarily — the two never share a database without a reset) — all at Stadnina Pod Dębem,
   tomorrow. Anna holds Joanna@11 (`instructor-horse-assignment.spec.ts` gives it Kasztan through
   Joanna and takes it off again in a flag-guarded `finally`), Piotr holds Tomasz Lis@10 at Stajnia Nad Rzeką;
-  seed bookings have no horse. Tomasz Lis (no account in the seed) is reserved for
+  seed bookings have no horse. Every seed instructor has an account (#178): Karol Jasny `karol.jasny@example.com`, Tomasz Lis
+  `tomasz.lis@example.com`; seed data finds instructors by account, not by name. A DB proof that needs an
+  instructor without an account deletes Karol's seed account inside its transaction. Tomasz Lis is reserved for
   `instructor-invitation-signup.spec.ts`: the owner `osrodek.rzeka` invites him and the
   invitee signs up and reads Piotr@10. Linking cannot be undone through the app, so the
-  spec's `beforeAll` deletes, as superuser, the `e2e-instructor-…@example.com` accounts linked
-  to Tomasz — it reruns without `db reset`. Piotr Nowak (`piotr.nowak@example.com`, signed in through the form)
+  spec's `beforeAll` unlinks Tomasz's seed account and deletes, as superuser, the `e2e-instructor-…@example.com`
+  accounts linked to Tomasz — it reruns without `db reset`. `schedule-permission.spec.ts` unlinks Karol for the
+  file (`beforeAll`) to show the instructor without an account, and links him back in `afterAll`. Piotr Nowak (`piotr.nowak@example.com`, signed in through the form)
   is reserved for `instructor-invitation-existing-account.spec.ts` (#171): a fresh owner and stable per run
   (`signUpOwnerWithStable`) invite a fresh instructor on Piotr's address; rider B opens the link read-only
   („Zaproszenie na inny adres”), an anonymous context gets the sign-in form under the invitation link, signs in
