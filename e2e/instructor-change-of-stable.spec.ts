@@ -49,12 +49,14 @@ test("instruktor zmienia ośrodek: link nowego ośrodka, potwierdzenie z nazwami
   const stableB = `Ośrodek ${ownerB}`;
   const instructorA = `Iga Dawna ${stamp}`;
   const instructorB = `Iga Nowa ${stamp}`;
+  // Po przyjęciu zaproszenia instruktor nazywa się tak jak konto (#179).
+  const person = `Iga Zmienna ${stamp}`;
   const email = `e2e-change-${stamp}@example.com`;
 
-  const person = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const personContext = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const second = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   try {
-    const personPage = await person.newPage();
+    const personPage = await personContext.newPage();
     const ownerBPage = await second.newPage();
 
     await test.step("osoba uczy w pierwszym ośrodku: konto założone z jego zaproszenia", async () => {
@@ -63,7 +65,7 @@ test("instruktor zmienia ośrodek: link nowego ośrodka, potwierdzenie z nazwami
 
       await personPage.goto(link);
       await waitForIslands(personPage);
-      await personPage.getByLabel("Imię i nazwisko").fill(`Iga Zmienna ${stamp}`);
+      await personPage.getByLabel("Imię i nazwisko").fill(person);
       await personPage.getByLabel("Hasło", { exact: true }).fill(PASSWORD);
       await personPage.getByLabel("Powtórz hasło").fill(PASSWORD);
       await personPage.getByRole("button", { name: "Załóż konto" }).click();
@@ -82,7 +84,7 @@ test("instruktor zmienia ośrodek: link nowego ośrodka, potwierdzenie z nazwami
       await expect(personPage.getByRole("heading", { level: 1, name: stableB, exact: true })).toBeVisible();
       const main = personPage.getByRole("main");
       await expect(main).toContainText(`Zaczynasz uczyć w ośrodku ${stableB}, przestajesz w ośrodku ${stableA}.`);
-      await expect(main).toContainText(`Instruktor (${instructorA}) zostaje w ośrodku ${stableA} — aktywny, bez konta`);
+      await expect(main).toContainText(`Instruktor (${person}) zostaje w ośrodku ${stableA} — aktywny, bez konta`);
       await expect(personPage.getByRole("button", { name: "Przyjmij zaproszenie" })).toHaveCount(0);
       await expect(main.getByRole("link", { name: "Anuluj", exact: true })).toBeVisible();
     });
@@ -95,20 +97,21 @@ test("instruktor zmienia ośrodek: link nowego ośrodka, potwierdzenie z nazwami
 
     await test.step("nowy właściciel widzi instruktora z kontem", async () => {
       await ownerBPage.reload();
-      await expect(instructorCard(ownerBPage, instructorB).getByText("Z kontem", { exact: true })).toBeVisible();
+      await expect(instructorCard(ownerBPage, instructorB)).toHaveCount(0);
+      await expect(instructorCard(ownerBPage, person).getByText("Z kontem", { exact: true })).toBeVisible();
     });
   } finally {
-    await person.close();
+    await personContext.close();
     await second.close();
   }
 
   await test.step("właściciel dawnego ośrodka widzi instruktora bez konta i może zaprosić go ponownie", async () => {
     await page.goto("/osrodek/instruktorzy");
     await waitForIslands(page);
-    const card = instructorCard(page, instructorA);
+    const card = instructorCard(page, person);
     await expect(card.getByText("Bez konta", { exact: true })).toBeVisible();
     await card.getByText("Zaproś", { exact: true }).click();
-    await card.getByLabel(`Adres e-mail — ${instructorA}`).fill(`e2e-change-again-${stamp}@example.com`);
+    await card.getByLabel(`Adres e-mail — ${person}`).fill(`e2e-change-again-${stamp}@example.com`);
     await card.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
     await page.waitForURL("**/osrodek/instruktorzy");
     await expect(page.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia")).toHaveValue(

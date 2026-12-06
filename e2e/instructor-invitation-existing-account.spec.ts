@@ -33,6 +33,8 @@ import {
  * scenariuszem zawsze, po nim — gdy scenariusz nie doszedł do odłączenia.
  */
 const INVITEE_EMAIL = "piotr.nowak@example.com";
+/** Imię i nazwisko konta z seeda — po przyjęciu to nazwa instruktora (#179). */
+const INVITEE_NAME = "Piotr Nowak";
 const BOOKED_STABLE = "Stajnia Nad Rzeką";
 const BOOKED_INSTRUCTOR = "Tomasz Lis";
 const LINK_PATTERN = /\/auth\/signup\?zaproszenie=[0-9a-f]{64}$/;
@@ -183,9 +185,10 @@ test("osoba z kontem i zapisami przyjmuje zaproszenie: loguje się z linku, doł
     await invitee.close();
   }
 
-  await test.step("właściciel widzi na liście instruktorów, że instruktor ma konto", async () => {
+  await test.step("właściciel widzi na liście instruktorów, że instruktor ma konto i nazwę z konta", async () => {
     await page.reload();
-    const card = instructorCard(page, instructor);
+    await expect(instructorCard(page, instructor)).toHaveCount(0);
+    const card = instructorCard(page, INVITEE_NAME);
     await expect(card.getByText("Z kontem", { exact: true })).toBeVisible();
     await expect(card.getByText("Zaproś", { exact: true })).toHaveCount(0);
   });
