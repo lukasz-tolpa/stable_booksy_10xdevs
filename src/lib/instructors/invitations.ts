@@ -12,6 +12,13 @@ import type { InstructorList } from "@/lib/instructors/list";
 /** Parametr adresu rejestracji z tokenem zaproszenia — czyta go strona rejestracji (#75). */
 export const INVITATION_PARAM = "zaproszenie";
 
+/**
+ * Parametr logowania z adresem, pod który konto wraca po zalogowaniu (#171) — pole formularza i parametr adresu
+ * strony logowania. Jedyny adres, który logowanie przyjmuje, to adres zaproszenia w aplikacji
+ * (`returnInvitationToken` w @/lib/auth/invitation).
+ */
+export const RETURN_PARAM = "powrot";
+
 /** Ciasteczko z linkiem do pokazania po wystawieniu (ścieżka strony Instruktorzy). */
 export const INVITATION_FLASH_COOKIE = "zaproszenie_link";
 
@@ -25,9 +32,17 @@ export interface InvitationFlash {
 
 const FLASH_PATTERN = /^([1-9]\d*)\.([0-9a-f]{64})$/;
 
-/** Pełny adres linku: rejestracja z tokenem w parametrze `zaproszenie`. */
+/**
+ * Adres zaproszenia w aplikacji: strona rejestracji z tokenem w parametrze `zaproszenie`. Pod tym jednym adresem
+ * osoba bez konta zakłada konto, a osoba z kontem loguje się i przyjmuje zaproszenie (#171).
+ */
+export function invitationRoute(token: string): string {
+  return `${SIGN_UP_ROUTE}?${INVITATION_PARAM}=${token}`;
+}
+
+/** Pełny adres linku, który właściciel przekazuje instruktorowi. */
 export function invitationLink(origin: string, token: string): string {
-  return `${origin}${SIGN_UP_ROUTE}?${INVITATION_PARAM}=${token}`;
+  return `${origin}${invitationRoute(token)}`;
 }
 
 export function encodeInvitationFlash(flash: InvitationFlash): string {

@@ -1,11 +1,16 @@
+import type { AccountState } from "@/lib/auth/account";
 import { INVITATION_TOKEN_PATTERN } from "@/lib/auth/constants";
 import {
+  INVITATION_ACCOUNT_REFUSED_HEADING,
+  INVITATION_FOUNDER_ACCOUNT_MESSAGE,
   INVITATION_INVALID_MESSAGE,
+  INVITATION_LINKED_ELSEWHERE_MESSAGE,
   INVITATION_REFUSAL_MESSAGES,
   INVITATION_REFUSED_HEADING,
   type InvitationRefusal,
 } from "@/lib/auth/errors";
 import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
+import { RETURN_PARAM, invitationRoute } from "@/lib/instructors/invitations";
 
 /**
  * Rejestracja z linku zaproszenia (#75): co strona rejestracji pokazuje dla tokenu z adresu.
@@ -19,15 +24,25 @@ import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
 /** Stan zaproszenia: żywe albo jeden z powodów, dla których link nie działa. */
 export type InvitationState = "live" | InvitationRefusal;
 
-/** Wiersz `invitation_by_token` ze stanem, który aplikacja zna. */
+/**
+ * Wiersz `invitation_by_token` ze stanem, który aplikacja zna. `email_registered` — adres żywego zaproszenia
+ * ma już konto (#171); o zaproszeniu, które nie jest żywe, baza tego nie mówi.
+ */
 export interface InvitationRow {
   stable_name: string;
   email: string;
   state: InvitationState;
+  email_registered: boolean;
 }
 
+/**
+ * Co strona zaproszenia pokazuje osobie bez sesji: `open` — formularz zakładania konta na adres zaproszenia;
+ * `sign-in` — adres ma już konto, więc logowanie na nie z powrotem do tego zaproszenia (#171); `refused` —
+ * powód, dla którego link nie działa.
+ */
 export type SignupInvitation =
   | { kind: "open"; token: string; stableName: string; email: string }
+  | { kind: "sign-in"; token: string; stableName: string; email: string }
   | { kind: "refused"; heading: string; message: string; href: string; linkText: string };
 
 /** Powody, po których ktoś ma już konto — karta prowadzi do logowania zamiast na stronę główną. */
@@ -42,12 +57,17 @@ function isInvitationState(value: string): value is InvitationState {
  * nie zna, daje `null` — strona traktuje to jak nieznany token.
  */
 export function toInvitationRow(
-  row: { stable_name: string; email: string; state: string } | null,
+  row: { stable_name: string; email: string; state: string; email_registered: boolean } | null,
 ): InvitationRow | null {
   if (!row || !isInvitationState(row.state)) {
     return null;
   }
-  return { stable_name: row.stable_name, email: row.email, state: row.state };
+  return {
+    stable_name: row.stable_name,
+    email: row.email,
+    state: row.state,
+    email_registered: row.email_registered,
+  };
 }
 
 /** Czy wartość parametru `zaproszenie` ma postać tokenu z linku (przed zapytaniem do bazy). */
@@ -55,18 +75,134 @@ export function isInvitationToken(value: string | null | undefined): value is st
   return typeof value === "string" && INVITATION_TOKEN_PATTERN.test(value);
 }
 
-/** Widok rejestracji dla tokenu: formularz zaproszenia albo powód, dla którego link nie działa. */
+/**
+ * Token zaproszenia z adresu powrotu po zalogowaniu; `null` — adres nie jest adresem zaproszenia w aplikacji
+ * (adres spoza aplikacji, inna strona, dopisany parametr), więc logowanie go porzuca. Wartość przychodzi
+ * z przeglądarki, dlatego nigdy nie staje się celem przekierowania: wołający składa adres sam z tokenu
+ * (`invitationRoute`).
+ */
+export function returnInvitationToken(value: string | null | undefined): string | null {
+  const prefix = invitationRoute("");
+  if (typeof value !== "string" || !value.startsWith(prefix)) {
+    return null;
+  }
+  const token = value.slice(prefix.length);
+  return isInvitationToken(token) ? token : null;
+}
+
+/** Logowanie, po którym konto wraca do zaproszenia o tym tokenie. */
+export function signInRouteForInvitation(token: string): string {
+  return `${SIGN_IN_ROUTE}?${RETURN_PARAM}=${encodeURIComponent(invitationRoute(token))}`;
+}
+
+/**
+ * Widok zaproszenia dla osoby bez sesji: formularz zakładania konta, logowanie na konto, które adres
+ * zaproszenia już ma, albo powód, dla którego link nie działa.
+ */
 export function signupInvitation(token: string, invitation: InvitationRow | null): SignupInvitation {
   if (invitation?.state === "live") {
-    return { kind: "open", token, stableName: invitation.stable_name, email: invitation.email };
+    return {
+      kind: invitation.email_registered ? "sign-in" : "open",
+      token,
+      stableName: invitation.stable_name,
+      email: invitation.email,
+    };
   }
   const refusal = invitation?.state;
   const signIn = refusal !== undefined && SIGN_IN_REFUSALS.has(refusal);
   return {
     kind: "refused",
     heading: INVITATION_REFUSED_HEADING,
-    message: refusal === undefined ? INVITATION_INVALID_MESSAGE : INVITATION_REFUSAL_MESSAGES[refusal],
+    message: linkRefusalMessage(refusal),
     href: signIn ? SIGN_IN_ROUTE : "/",
     linkText: signIn ? "Przejdź do logowania" : "Wróć na stronę główną",
   };
+}
+
+/** Powód, dla którego link nie działa; `undefined` — baza nie zna tokenu. */
+function linkRefusalMessage(refusal: InvitationRefusal | undefined): string {
+  return refusal === undefined ? INVITATION_INVALID_MESSAGE : INVITATION_REFUSAL_MESSAGES[refusal];
+}
+
+/** Zalogowane konto przy zaproszeniu: adres i stan konta z sesji, strona startowa jako wyjście z ekranu odmowy. */
+export interface InvitationSession {
+  email: string;
+  account: AccountState;
+  home: string;
+}
+
+/**
+ * Co strona zaproszenia pokazuje zalogowanemu kontu (#171): `join` — „Dołącz do ośrodka” z jednym przyciskiem;
+ * `other-address` — zaproszenie wystawiono na inny adres niż adres konta, z wejściem do logowania na tamto konto;
+ * `refused` — powód, dla którego link nie działa albo dla którego to konto zaproszenia nie przyjmie.
+ */
+export type SessionInvitation =
+  | { kind: "join"; token: string; stableName: string; email: string }
+  | {
+      kind: "other-address";
+      stableName: string;
+      invitationEmail: string;
+      accountEmail: string;
+      signInHref: string;
+      homeHref: string;
+    }
+  | { kind: "refused"; heading: string; message: string; href: string; linkText: string };
+
+const BACK_TO_ACCOUNT = "Wróć do swojego konta";
+
+/** Adres konta w tej samej postaci, w jakiej baza trzyma adres zaproszenia: małe litery, bez spacji na brzegach. */
+function sameAddress(invitationEmail: string, accountEmail: string): boolean {
+  return accountEmail.trim().toLowerCase() === invitationEmail;
+}
+
+/**
+ * Stan zaproszenia dla zalogowanego konta. Kolejność powodów jest ta sama co w bazie
+ * (`public.accept_instructor_invitation`): link (SB016–SB019), adres (SB020), instruktor (SB021, SB022), a na
+ * końcu samo konto — założone do prowadzenia ośrodka (SB092) albo powiązane już z innym instruktorem, także
+ * zdezaktywowanym (SB093). Widok tylko oszczędza przycisku, który skończyłby się odmową: rozstrzyga baza, dlatego
+ * konto z nieustalonym powiązaniem (`unknown`) przycisk dostaje.
+ */
+export function sessionInvitation(
+  token: string,
+  invitation: InvitationRow | null,
+  session: InvitationSession,
+): SessionInvitation {
+  if (invitation?.state !== "live") {
+    return {
+      kind: "refused",
+      heading: INVITATION_REFUSED_HEADING,
+      message: linkRefusalMessage(invitation?.state),
+      href: session.home,
+      linkText: BACK_TO_ACCOUNT,
+    };
+  }
+  if (!sameAddress(invitation.email, session.email)) {
+    return {
+      kind: "other-address",
+      stableName: invitation.stable_name,
+      invitationEmail: invitation.email,
+      accountEmail: session.email,
+      signInHref: signInRouteForInvitation(token),
+      homeHref: session.home,
+    };
+  }
+
+  const { person, standing } = session.account;
+  const accountRefusal = !person
+    ? INVITATION_FOUNDER_ACCOUNT_MESSAGE
+    : standing !== "none" && standing !== "unknown"
+      ? // #172: tu wejdzie ekran potwierdzenia zmiany ośrodka zamiast odmowy.
+        INVITATION_LINKED_ELSEWHERE_MESSAGE
+      : null;
+  if (accountRefusal) {
+    return {
+      kind: "refused",
+      heading: INVITATION_ACCOUNT_REFUSED_HEADING,
+      message: accountRefusal,
+      href: session.home,
+      linkText: BACK_TO_ACCOUNT,
+    };
+  }
+
+  return { kind: "join", token, stableName: invitation.stable_name, email: invitation.email };
 }

@@ -98,13 +98,23 @@ export async function listOpenSeatRows(client: Client, stableId: number, today: 
 }
 
 /**
- * Zaproszenie po tokenie z linku dla strony i endpointu rejestracji (#75): nazwa ośrodka, adres
- * i stan — `invitation_by_token` działa także bez sesji. `invitation: null` — baza nie zna tokenu
- * (albo podała stan, którego aplikacja nie zna).
+ * Zaproszenie po tokenie z linku dla strony zaproszenia, logowania z zaproszenia i endpointu rejestracji (#75,
+ * #171): nazwa ośrodka, adres, stan i to, czy adres żywego zaproszenia ma już konto — `invitation_by_token`
+ * działa także bez sesji. `invitation: null` — baza nie zna tokenu (albo podała stan, którego aplikacja nie zna).
  */
 export async function getInvitationByToken(client: Client, token: string) {
   const { data, error } = await client.rpc("invitation_by_token", { p_token: token }).maybeSingle();
   return { invitation: toInvitationRow(data), error };
+}
+
+/**
+ * Przyjęcie zaproszenia przez zalogowane konto (#171). Konto i jego adres baza bierze z sesji — stąd idzie sam
+ * token. `instructorId` to instruktor, z którym konto zostało powiązane; odmowy (42501, SB016–SB022, SB092,
+ * SB093) wracają w `error` do tłumaczenia przez `invitationAcceptErrorMessage`.
+ */
+export async function acceptInvitation(client: Client, token: string) {
+  const { data, error } = await client.rpc("accept_instructor_invitation", { p_token: token });
+  return { instructorId: data, error };
 }
 
 /**

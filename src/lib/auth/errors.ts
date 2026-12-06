@@ -128,3 +128,54 @@ export const INVITATION_REFUSAL_MESSAGES: Record<InvitationRefusal, string> = {
   has_account:
     "Instruktor z tego zaproszenia ma już konto. Jeśli to Ty, zaloguj się; jeśli nie, poproś właściciela ośrodka o nowy link.",
 };
+
+/**
+ * Przyjęcie zaproszenia przez zalogowane konto (#171, `public.accept_instructor_invitation`). Odmowy bazy
+ * SB016–SB022 są te same co przy rejestracji z linku, ale tam chowa je GoTrue — tutaj pierwszy raz wracają do
+ * aplikacji jako kody. Dochodzą dwie odmowy dla samego konta: SB092 i SB093.
+ */
+
+/** Adres zalogowanego konta inny niż adres zaproszenia (SB020). */
+export const INVITATION_OTHER_ADDRESS_MESSAGE =
+  "To zaproszenie wystawiono na inny adres e-mail niż adres Twojego konta. Zaloguj się na konto z tym adresem albo poproś właściciela ośrodka o zaproszenie na adres swojego konta.";
+
+/** Konto założone do prowadzenia ośrodka, także właściciel, nie przyjmuje zaproszenia (SB092). */
+export const INVITATION_FOUNDER_ACCOUNT = "SB092";
+export const INVITATION_FOUNDER_ACCOUNT_MESSAGE =
+  "To konto zostało założone do prowadzenia ośrodka i nie przyjmuje zaproszeń. Poproś właściciela ośrodka o zaproszenie na adres innego konta.";
+
+/**
+ * Konto powiązane już z innym instruktorem (SB093). W #171 odmowa kończy się tym zdaniem; ekran potwierdzenia
+ * i zmiana ośrodka to #172.
+ */
+export const INVITATION_LINKED_ELSEWHERE = "SB093";
+export const INVITATION_LINKED_ELSEWHERE_MESSAGE =
+  "Twoje konto jest już powiązane z innym instruktorem, a konto może być powiązane tylko z jednym naraz.";
+
+/** Nagłówek ekranu, gdy link działa, ale zalogowane konto zaproszenia nie przyjmie (SB092, SB093). */
+export const INVITATION_ACCOUNT_REFUSED_HEADING = "To konto nie może przyjąć zaproszenia";
+
+/** Przyjęcie nie powiodło się z przyczyny spoza reguł (awaria). */
+export const INVITATION_ACCEPT_FAILED = "Nie udało się przyjąć zaproszenia. Spróbuj ponownie.";
+
+const INVITATION_ACCEPT_REFUSALS = new Map<string, string>([
+  ["SB016", INVITATION_INVALID_MESSAGE],
+  ["SB017", INVITATION_REFUSAL_MESSAGES.expired],
+  ["SB018", INVITATION_REFUSAL_MESSAGES.revoked],
+  ["SB019", INVITATION_REFUSAL_MESSAGES.accepted],
+  ["SB020", INVITATION_OTHER_ADDRESS_MESSAGE],
+  ["SB021", INVITATION_REFUSAL_MESSAGES.inactive],
+  ["SB022", INVITATION_REFUSAL_MESSAGES.has_account],
+  [INVITATION_FOUNDER_ACCOUNT, INVITATION_FOUNDER_ACCOUNT_MESSAGE],
+  [INVITATION_LINKED_ELSEWHERE, INVITATION_LINKED_ELSEWHERE_MESSAGE],
+]);
+
+/** Zdanie dla odmowy przyjęcia zaproszenia z sesji; nieznany kod daje wariant awarii. */
+export function invitationAcceptErrorMessage(code: string | undefined): string {
+  return (code === undefined ? undefined : INVITATION_ACCEPT_REFUSALS.get(code)) ?? INVITATION_ACCEPT_FAILED;
+}
+
+/** Odmowa wynikająca z reguł zaproszeń, nie awaria — endpoint jej nie loguje. */
+export function isExpectedInvitationAcceptRefusal(code: string | undefined): boolean {
+  return code !== undefined && INVITATION_ACCEPT_REFUSALS.has(code);
+}
