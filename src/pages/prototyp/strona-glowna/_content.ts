@@ -856,7 +856,7 @@ export const ART = {
   },
   /** Ludzie stajni za dnia przed tą samą zieloną stajnią, od lewej: właściciel z tabletem przy otwartym boksie, Anna
       z osiodłaną kasztanową klaczą, instruktorka przy płocie placu z uniesioną ręką — w kolejności wejść „Kim jesteś
-      w stajni?” na stronie logowania. Bez nieba: tło wycięte do przezroczystości, scena stoi na kresce listy wejść.
+      w ośrodku?” na stronie logowania. Bez nieba: tło wycięte do przezroczystości, scena stoi na kresce listy wejść.
       Powstała bez obrazów wzorcowych (Higgsfield Z Image), więc klacz nie ma kremowej łaty Belli, a twarze są bez
       rysów — do podmiany przy następnej partii ilustracji. Jeden kadr na każdą szerokość. */
   people: { name: "ludzie-stajni", widths: [640, 1280], width: 1280, height: 453 },
