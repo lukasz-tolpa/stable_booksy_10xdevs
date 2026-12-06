@@ -14,6 +14,7 @@ import { listBoardingHorses } from "@/lib/boarding/queries";
 import { getRiderBookings } from "@/lib/bookings/queries";
 import { splitRiderBookings, type RiderBookingRow } from "@/lib/bookings/rider-list";
 import { formatClockHour } from "@/lib/format";
+import { DETACHED_COOKIE, detachedNamesOf, detachedNotice } from "@/lib/instructors/detach";
 import { getOwnInstructor } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { todayIso } from "@/lib/schedule/dates";
@@ -90,7 +91,13 @@ const name = firstName(profile?.full_name ?? null);
 const next = upcoming.at(0) ?? null;
 const later = upcoming.slice(1, 4);
 const more = upcoming.length - 1 - later.length;
-const notice = inactiveInstructorNotice(account, linkNames, { boarder });
+// Tuż po odłączeniu konta od instruktora (#173) powiązania już nie ma: nazwy do zdania niesie jednorazowe ciasteczko
+// z endpointu odłączenia. Start czyta je raz i kasuje.
+const detached = detachedNamesOf(Astro.cookies.get(DETACHED_COOKIE)?.value);
+if (detached) {
+  Astro.cookies.delete(DETACHED_COOKIE, { path: "/" });
+}
+const notice = detached ? detachedNotice(detached) : inactiveInstructorNotice(account, linkNames, { boarder });
 ---
 
 <AccountLayout title="Ośrodki" upcomingCount={upcomingFailed ? undefined : upcoming.length}>

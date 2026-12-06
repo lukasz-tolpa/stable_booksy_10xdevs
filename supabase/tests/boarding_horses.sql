@@ -302,8 +302,12 @@ do $$
 declare
   v int;
 begin
-  select (select count(*) from public.horse_owners) + (select count(*) from public.horse_stays)
-       + (select count(*) from public.get_stable_boarding_horses()) into v;
+  -- Tylko konie Pod Dębem: wlasnego konia pensjonatowego Nad Rzeką (Wicher, seed #173) wlascicielka widzi slusznie.
+  select (select count(*) from public.horse_owners where stable_id = current_setting('app.debem')::bigint)
+       + (select count(*) from public.horse_stays where stable_id = current_setting('app.debem')::bigint)
+       + (select count(*) from public.get_stable_boarding_horses() g
+          join public.horses h on h.id = g.horse_id
+          where h.stable_id = current_setting('app.debem')::bigint) into v;
   if v <> 0 then
     raise exception 'FAIL 9: inny osrodek widzi % wierszy koni pensjonatowych Pod Dębem', v;
   end if;

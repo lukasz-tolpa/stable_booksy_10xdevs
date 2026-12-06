@@ -81,6 +81,18 @@ export const RIDER_MONTH_SUMMARY_ROUTE = `${ROLE_HOME.rider}/podsumowanie`;
  */
 export const NOTIFICATIONS_ROUTE = "/powiadomienia";
 
+/**
+ * Strona „Konto” (#173) — wspólna jak „Powiadomienia”: menu konta prowadzi na nią z ramy konta osoby i z ramy
+ * właściciela. Karta „Uczysz” z przyciskiem odłączenia albo karta „Prowadzisz ośrodek”.
+ */
+export const ACCOUNT_ROUTE = "/konto";
+
+/** Ekran potwierdzenia „Przestać uczyć w ośrodku …?” (#173) — pod stroną „Konto”. */
+export const STOP_TEACHING_ROUTE = `${ACCOUNT_ROUTE}/przestan-uczyc`;
+
+/** Endpoint odłączenia konta od jego instruktora (#173). */
+export const STOP_TEACHING_ENDPOINT = "/api/instructors/detach";
+
 /** „Moje zapisy” jeźdźca — nadchodzące, odrzucone, wygasłe i historia. */
 export const RIDER_BOOKINGS_ROUTE = `${ROLE_HOME.rider}/zapisy`;
 

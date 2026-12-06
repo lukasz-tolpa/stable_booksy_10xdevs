@@ -275,6 +275,33 @@ describe("isProtectedRoute — trasy wymagające sesji", () => {
   });
 });
 
+// Oracle: zadanie #173 — strona „Konto” jest wspólna: menu konta prowadzi na nią z ramy konta osoby i z ramy
+// właściciela; ekran potwierdzenia „Przestań uczyć” stoi pod nią.
+describe("strona „Konto” — trasa wspólna", () => {
+  const ACCOUNT_PAGES = ["/konto", "/konto/przestan-uczyc"];
+
+  it("wymaga sesji", () => {
+    for (const pathname of ACCOUNT_PAGES) {
+      expect(isProtectedRoute(pathname), pathname).toBe(true);
+    }
+    expect(isProtectedRoute("/kontos")).toBe(false);
+  });
+
+  it("konto osoby (z „Uczę” i bez, także po dezaktywacji) i właściciel zostają na niej", () => {
+    for (const account of [person("none"), person("teaching"), person("inactive"), founded("owner")]) {
+      for (const pathname of ACCOUNT_PAGES) {
+        expect(routeRedirect(account, pathname), pathname).toBeNull();
+      }
+    }
+  });
+
+  it("nie jest wejściem do żadnej przestrzeni: stoi w ramie ostatnio używanej", () => {
+    expect(enteredSpaceOf(person("teaching"), "/konto")).toBeNull();
+    expect(frameSpaceOf(person("teaching"), "/konto", "teaching")).toBe("teaching");
+    expect(frameSpaceOf(founded("owner"), "/konto", null)).toBe("stable");
+  });
+});
+
 // Oracle: zadanie #164 — konto wchodzi na trasy swoich przestrzeni; spec #162 historyjka 18 — osoba bez „Uczę” spod
 // jej adresu trafia do „Jeżdżę”. Dzisiejsze konta jak dotąd: #72 (instruktor poza przestrzenią ośrodka), #79 (grafik
 // instruktora tylko z uprawnieniem), #129 („Powiadomienia” wspólne). Zadanie #170: ekran „Konto nieaktywne” jest

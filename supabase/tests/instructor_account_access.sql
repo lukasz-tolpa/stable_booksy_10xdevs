@@ -429,7 +429,9 @@ begin
   if v <> 0 then
     raise exception 'FAIL: wlascicielka cudzego osrodka czyta profil Anny';
   end if;
-  select count(*) into v from public.get_my_slot_bookings(current_date);
+  -- Ewa Rzecka nie ma slotow w dniach Pod Dębem ani jutro; jej slot treningowy za piec dni (seed #173) jest poza
+  -- tym dowodem.
+  select count(*) into v from public.get_my_slot_bookings(current_date) where day < current_date + 5;
   if v <> 0 then
     raise exception 'FAIL: wlascicielka bez slotow dostaje % zapisow z get_my_slot_bookings', v;
   end if;
@@ -451,16 +453,18 @@ begin
 
   -- Katalog bez zmian: jezdziec czyta sloty, konie i dni wszystkich osrodkow. Jutro: Joanna 6, Karol 6
   -- (przygotowanie), Tomasz 5; plus 2 sloty treningowe wlasciciela Pod Dębem pojutrze (seed #115), 4 sloty
-  -- dnia za cztery dni (seed #168: Karol i Joanna, godziny 8 i 9) i 4 sloty treningowe dnia za piec dni
-  -- (seed #169: Karol i Joanna, godziny 16 i 17).
+  -- dnia za cztery dni (seed #168: Karol i Joanna, godziny 8 i 9), 4 sloty treningowe dnia za piec dni
+  -- (seed #169: Karol i Joanna, godziny 16 i 17) i slot treningowy Ewy Rzeckiej Nad Rzeką za piec dni
+  -- (seed #173, zapis Wiktora Sowy).
   select count(*) into v from public.schedule_slots;
-  if v <> 6 + 6 + 5 + 2 + 4 + 4 then
-    raise exception 'FAIL: jezdziec widzi % slotow zamiast wszystkich 27', v;
+  if v <> 6 + 6 + 5 + 2 + 4 + 4 + 1 then
+    raise exception 'FAIL: jezdziec widzi % slotow zamiast wszystkich 28', v;
   end if;
-  -- 5 koni osrodka i kon pensjonatowy Hrabia (#114) - katalog widzi konia, nie jego wlasciciela.
+  -- 5 koni osrodka, kon pensjonatowy Hrabia (#114) i Wicher Nad Rzeką (seed #173) - katalog widzi konia,
+  -- nie jego wlasciciela.
   select count(*) into v from public.horses;
-  if v <> 6 then
-    raise exception 'FAIL: jezdziec widzi % z 6 koni', v;
+  if v <> 7 then
+    raise exception 'FAIL: jezdziec widzi % z 7 koni', v;
   end if;
   select count(*) into v from public.stables;
   if v < 2 then
@@ -694,10 +698,11 @@ begin
 
   select array_agg(i.name || ':' || a.owner order by i.name) into v_names
   from public.list_instructor_accounts() a join public.instructors i on i.id = a.instructor_id;
-  if v_names is distinct from array['Ewa Rzecka:true'] then
+  -- Wiktor Sowa: instruktor z kontem osoby Nad Rzeką (seed #173).
+  if v_names is distinct from array['Ewa Rzecka:true', 'Wiktor Sowa:false'] then
     raise exception 'FAIL: wlasciciel Stajni Nad Rzeką widzi konta instruktorow %', v_names;
   end if;
-  raise notice 'PASS: wlasciciel widzi konta wylacznie instruktorow swojego osrodka (tu tylko siebie)';
+  raise notice 'PASS: wlasciciel widzi konta wylacznie instruktorow swojego osrodka (tu siebie i Wiktora)';
 end $$;
 
 set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';

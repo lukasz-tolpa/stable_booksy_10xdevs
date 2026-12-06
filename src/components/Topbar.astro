@@ -5,7 +5,8 @@ import Logo from "@/components/Logo.astro";
 import NotificationBell from "@/components/NotificationBell.astro";
 import RoleBadge from "@/components/ui/RoleBadge.astro";
 import StableTabBar from "@/components/stable-panel/StableTabBar.astro";
-import { accountBadge, homeRouteOf, stableTabBarSections } from "@/lib/auth/account";
+import { accountBadge, homeRouteOf, spacesOf, stableTabBarSections } from "@/lib/auth/account";
+import { ACCOUNT_ROUTE } from "@/lib/auth/roles";
 
 interface Props {
   /** Szerokość kontenera: landing ma 1200 px, ekrany aplikacji 880 px (DESIGN.md §4). */
@@ -24,6 +25,8 @@ const badge = account ? accountBadge(account) : null;
 // Właściciel ma panel w dolnym pasku sekcji (`StableTabBar`) — tam, gdzie pasek jest widoczny,
 // „Mój panel” nie powtarza się w menu.
 const homeInTabBar = stableTabBarSections(account, Astro.url.pathname).length > 0;
+// Strona „Konto” (#173) jest dla konta z przestrzenią; konto bez niej (ośrodek jeszcze niezałożony) ma jeden ekran.
+const hasAccountPage = spacesOf(account).length > 0;
 ---
 
 {
@@ -70,6 +73,7 @@ const homeInTabBar = stableTabBarSections(account, Astro.url.pathname).length > 
                   Mój panel
                 </a>
               )}
+              {hasAccountPage && <a href={ACCOUNT_ROUTE}>Konto</a>}
               <form method="POST" action="/api/auth/signout">
                 <button type="submit">Wyloguj się</button>
               </form>
