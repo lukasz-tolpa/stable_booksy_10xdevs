@@ -12,6 +12,8 @@ import { Bell, CalendarX2, ChevronRight, CircleCheck, CircleX, Hourglass, type L
 import { formatClockHour, formatDateTime, formatLongDate } from "@/lib/format";
 import type { NotificationFilterOption, NotificationItem, NotificationKind } from "@/lib/notifications/notifications";
 import { addDays, formatIsoDate, todayIso } from "@/lib/schedule/dates";
+import NotificationFilter from "@/components/notifications/NotificationFilter.astro";
+import SpaceBadge from "@/components/ui/SpaceBadge.astro";
 import RiderEmpty from "./RiderEmpty.astro";
 
 interface Props {
@@ -74,13 +76,9 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
 
 {
   filter && !loadFailed && (
-    <nav class="rider-seg filter" aria-label="Pokaż powiadomienia">
-      {filter.map((option) => (
-        <a href={option.href} class="rider-seg__item" aria-current={option.current ? "page" : undefined}>
-          {option.label} <span class="rider-seg__n">({option.count})</span>
-        </a>
-      ))}
-    </nav>
+    <div class="filter">
+      <NotificationFilter options={filter} />
+    </div>
   )
 }
 
@@ -124,9 +122,7 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
                           {item.instructorName && <> · {item.instructorName}</>}
                         </span>
                         {item.reason && <span class="rider-reject nt__reason">Powód: {item.reason}</span>}
-                        {item.spaceBadge && (
-                          <span class:list={["nt__space", `nt__space--${item.space}`]}>{item.spaceBadge}</span>
-                        )}
+                        {item.spaceBadge && <SpaceBadge space={item.space} label={item.spaceBadge} />}
                       </span>
                       <ChevronRight size={18} aria-hidden="true" className="nt__go" />
                     </a>
@@ -262,25 +258,6 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
   }
   .nt__reason {
     margin-top: 0.25rem;
-  }
-  /* Plakietka przestrzeni — kolory ról (DESIGN.md §2) z tokenów, tak jak segment przełącznika w ramie konta. */
-  .nt__space {
-    justify-self: start;
-    margin-top: 0.25rem;
-    padding: 0.1rem 0.6rem;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    line-height: 1.5;
-  }
-  .nt__space--riding {
-    background: var(--accent-soft);
-    color: var(--accent-ink);
-  }
-  .nt__space--teaching,
-  .nt__space--stable {
-    background: var(--primary-soft);
-    color: var(--primary-strong);
   }
   .nt :global(.nt__go) {
     color: var(--faint);
