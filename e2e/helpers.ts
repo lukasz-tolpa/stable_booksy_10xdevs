@@ -202,6 +202,31 @@ export function instructorCard(owner: Page, instructor: string): Locator {
   return owner.getByRole("article").filter({ has: owner.getByRole("heading", { name: instructor, exact: true }) });
 }
 
+/** Link zaproszenia instruktora: strona rejestracji z tokenem. */
+export const INVITATION_LINK_PATTERN = /\/auth\/signup\?zaproszenie=[0-9a-f]{64}$/;
+
+/** Zaproszenie oczekujące na stronie „Instruktorzy” (#181) — karta z adresem. */
+export function pendingInvitation(owner: Page, email: string): Locator {
+  return owner
+    .getByRole("region", { name: "Zaproszenia oczekujące" })
+    .getByRole("article")
+    .filter({ has: owner.getByRole("heading", { name: email, exact: true }) });
+}
+
+/**
+ * Właściciel zaprasza instruktora samym adresem formularzem „Zaproś instruktora” (#181) i odczytuje link, który
+ * strona pokazuje raz. Strona „Instruktorzy” musi być otwarta.
+ */
+export async function inviteInstructorByEmail(owner: Page, email: string): Promise<string> {
+  await waitForIslands(owner);
+  await owner.getByLabel("Adres e-mail instruktora").fill(email);
+  await owner.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
+  await owner.waitForURL("**/osrodek/instruktorzy");
+  const field = owner.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
+  await expect(field).toHaveValue(INVITATION_LINK_PATTERN);
+  return field.inputValue();
+}
+
 /**
  * Właściciel dezaktywuje albo aktywuje instruktora na stronie „Instruktorzy” (#73). Dowód z bazy: po
  * przekierowaniu karta ma już przycisk odwrotnej akcji. Dezaktywacja odbiera kontu instruktora „Uczę”
