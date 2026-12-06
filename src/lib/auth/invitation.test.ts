@@ -99,7 +99,7 @@ describe("signupInvitation", () => {
 
   it("odmowy to zamknięty zbiór polskich zdań bez tekstu dostawcy", () => {
     const refusals: InvitationState[] = ["expired", "revoked", "accepted", "inactive", "has_account"];
-    const states = [null, ...refusals.map(row)];
+    const states = [null, ...refusals.map((state) => row(state))];
     const messages = states.map((invitation) => {
       const result = signupInvitation(TOKEN, invitation);
       return result.kind === "refused" ? result.message : "";
