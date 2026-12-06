@@ -448,11 +448,12 @@ begin
   end if;
 
   -- Katalog bez zmian: jezdziec czyta sloty, konie i dni wszystkich osrodkow. Jutro: Joanna 6, Karol 6
-  -- (przygotowanie), Tomasz 5; plus 2 sloty treningowe wlasciciela Pod Dębem pojutrze (seed #115) i 4 sloty
-  -- dnia za cztery dni (seed #168: Karol i Joanna, godziny 8 i 9).
+  -- (przygotowanie), Tomasz 5; plus 2 sloty treningowe wlasciciela Pod Dębem pojutrze (seed #115), 4 sloty
+  -- dnia za cztery dni (seed #168: Karol i Joanna, godziny 8 i 9) i 4 sloty treningowe dnia za piec dni
+  -- (seed #169: Karol i Joanna, godziny 16 i 17).
   select count(*) into v from public.schedule_slots;
-  if v <> 6 + 6 + 5 + 2 + 4 then
-    raise exception 'FAIL: jezdziec widzi % slotow zamiast wszystkich 23', v;
+  if v <> 6 + 6 + 5 + 2 + 4 + 4 then
+    raise exception 'FAIL: jezdziec widzi % slotow zamiast wszystkich 27', v;
   end if;
   -- 5 koni osrodka i kon pensjonatowy Hrabia (#114) - katalog widzi konia, nie jego wlasciciela.
   select count(*) into v from public.horses;

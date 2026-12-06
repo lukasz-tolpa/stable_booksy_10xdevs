@@ -15,6 +15,8 @@
 --     (blok #115 na koncu pliku)
 --   * za cztery dni Pod Dębem: Karol Jasny o 8 i Joanna Wrona o 9, bez zapisow - sloty scenariusza
 --     instruktorki po obu stronach (blok #168 na koncu pliku)
+--   * za piec dni Pod Dębem: sloty treningowe Karola Jasnego o 16 i Joanny Wrony o 17, bez zapisow - sloty
+--     scenariusza instruktorki, ktora jest pensjonariuszka (blok #169 na koncu pliku)
 --   * grafik na jutro w obu stadninach + po jednym aktywnym zapisie
 --
 -- Haslo wszystkich kont: sekret123
@@ -355,3 +357,43 @@ join (
     ('Joanna Wrona', 9::smallint, 1::smallint)
 ) as v(instructor_name, hour, seats) on v.instructor_name = i.name
 where sd.day = current_date + 4;
+
+-- ---------------------------------------------------------------------------
+-- #169 Instruktorka jest pensjonariuszka (spec #162, ADR-0007, GLOSSARY „Pensjonariusz”)
+-- ---------------------------------------------------------------------------
+
+-- Za piec dni Pod Dębem, 16-18, same sloty treningowe na Dużym placu: Karol Jasny prowadzi o 16 (1 miejsce),
+-- Joanna Wrona o 17 (1 miejsce); pelna siatka, wiec Karol o 17 i Joanna o 16 maja limit zero. Sloty
+-- scenariusza e2e instructor-boarder: Joanna jako pensjonariuszka zapisuje sie u Karola o 16 na swoim koniu,
+-- a slot o 17 jest jej wlasny (SB087). W seedzie Joanna NIE jest pensjonariuszka - konia pensjonatowego dodaje
+-- scenariusz i sam go usuwa: place_occupancy.sql i settlement_rates.sql dowodza odmow dla instruktorki bez
+-- konia, a jako pensjonariuszka nie zapisalaby sie na sloty rekreacyjne Pod Dębem (SB049).
+-- Bez koni dnia - slot treningowy nie liczy sie do sumy limitow (SB007). Godziny spoza 8-16, bo „Moje sloty”
+-- Joanny z tych godzin naleza do innych scenariuszy. Bez zapisow. created_at o trzy minuty wczesniej - szkic
+-- grafiku (ostatnio ulozony dzien) zostaje jutrzejszym dniem.
+insert into public.schedule_days (stable_id, day, open_hour, close_hour, created_at)
+select s.id, current_date + 5, 16, 18, now() - interval '3 minutes'
+from public.stables s
+where s.name = 'Stadnina Pod Dębem';
+
+insert into public.schedule_day_instructors (schedule_day_id, instructor_id, stable_id)
+select sd.id, i.id, i.stable_id
+from public.schedule_days sd
+join public.stables s on s.id = sd.stable_id
+join public.instructors i on i.stable_id = sd.stable_id
+where s.name = 'Stadnina Pod Dębem' and sd.day = current_date + 5 and i.name in ('Karol Jasny', 'Joanna Wrona');
+
+insert into public.schedule_slots (schedule_day_id, instructor_id, hour, seats, place_id, kind)
+select sdi.schedule_day_id, sdi.instructor_id, v.hour, v.seats, p.id, 'training'
+from public.schedule_day_instructors sdi
+join public.schedule_days sd on sd.id = sdi.schedule_day_id
+join public.instructors i on i.id = sdi.instructor_id
+join public.places p on p.stable_id = sd.stable_id and p.name = 'Duży plac'
+join (
+  values
+    ('Karol Jasny',  16::smallint, 1::smallint),
+    ('Karol Jasny',  17::smallint, 0::smallint),
+    ('Joanna Wrona', 16::smallint, 0::smallint),
+    ('Joanna Wrona', 17::smallint, 1::smallint)
+) as v(instructor_name, hour, seats) on v.instructor_name = i.name
+where sd.day = current_date + 5;
