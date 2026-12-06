@@ -191,8 +191,12 @@ test("konto, które jeździ i uczy, ma jedną listę powiadomień z plakietkami 
 
     await test.step("filtr „Uczę”: zapis na swój slot prowadzi do „Zapisów do przyjęcia” w „Uczę”", async () => {
       await filterOption(page, "Uczę", before.teaching + 1).click();
-      await page.waitForURL(/\/powiadomienia\?filtr=ucze$/);
+      await page.waitForURL(/\/powiadomienia\?filtr=ucze&widziane=/);
       await expect(filterOption(page, "Uczę", before.teaching + 1)).toHaveAttribute("aria-current", "page");
+      // Otwarcie strony zapisało datę ostatniego otwarcia, ale wybór filtra to ta sama wizyta: nowy zapis na swój
+      // slot dalej stoi w „Nowych”.
+      await expect(newNotifications(page)).toHaveCount(1);
+      await expect(newNotifications(page).first()).toContainText("Nowy zapis czeka na przyjęcie");
       await expect(filterOption(page, "Wszystkie", before.all + 3)).not.toHaveAttribute("aria-current");
 
       await expect(notifications(page)).toHaveCount(before.teaching + 1);
@@ -210,7 +214,9 @@ test("konto, które jeździ i uczy, ma jedną listę powiadomień z plakietkami 
     await test.step("filtr „Jeżdżę”: zapis odwołany przez ośrodek otwiera się w „Historii” „Moich zapisów”", async () => {
       await openNotifications(page);
       await filterOption(page, "Jeżdżę", before.riding + 2).click();
-      await page.waitForURL(/\/powiadomienia\?filtr=jezdze$/);
+      await page.waitForURL(/\/powiadomienia\?filtr=jezdze&widziane=/);
+      // Nowa wizyta (strona otwarta od nowa): to, co było nowe przy poprzedniej, jest już przeczytane.
+      await expect(newNotifications(page)).toHaveCount(0);
       await expect(notifications(page)).toHaveCount(before.riding + 2);
       await expect(notifications(page).getByText("Uczę", { exact: true })).toHaveCount(0);
 

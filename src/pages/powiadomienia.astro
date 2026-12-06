@@ -12,7 +12,6 @@ import { frameSpaceOf } from "@/lib/auth/account";
 import { formatClockHour, formatDateTime, formatLongDate } from "@/lib/format";
 import { logError } from "@/lib/log";
 import {
-  NOTIFICATIONS_FILTER_PARAM,
   composeNotificationList,
   receivesNotifications,
   type NotificationList,
@@ -30,6 +29,7 @@ import { createClient } from "@/lib/supabase";
 // Jedna lista na konto (zadanie 166): powiadomienia ze wszystkich przestrzeni konta, w ramie którejkolwiek z nich.
 // Konto z więcej niż jedną przestrzenią widzi przy powiadomieniu plakietkę przestrzeni i filtr z liczbami
 // (parametr `filtr` w adresie); konto z jedną — listę jak dotąd. Co pokazać, mówi `composeNotificationList`.
+// Linki filtra niosą początek wizyty, więc nowe z pierwszego wejścia zostają w „Nowych” po wyborze opcji.
 const { profile, account, rememberedSpace } = Astro.locals;
 const frame = frameSpaceOf(account, Astro.url.pathname, rememberedSpace);
 const inAccountFrame = frame === "riding" || frame === "teaching";
@@ -41,10 +41,7 @@ let loadFailed = false;
 
 if (supabase && profile && receivesNotifications(account)) {
   try {
-    list = composeNotificationList(
-      await loadNotificationsInput(supabase, profile.id, account),
-      Astro.url.searchParams.get(NOTIFICATIONS_FILTER_PARAM),
-    );
+    list = composeNotificationList(await loadNotificationsInput(supabase, profile.id, account), Astro.url.searchParams);
   } catch (error) {
     loadFailed = true;
     logError("page:powiadomienia", error);
