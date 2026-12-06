@@ -5,9 +5,10 @@ import { SubmitButton } from "@/components/auth/SubmitButton";
 import { INVITE_EMAIL_MESSAGE } from "@/lib/instructors/errors";
 
 interface Props {
-  instructorId: number;
+  /** Instruktor zaproszenia (#74, do #182); bez niego — „Zaproś instruktora” samym adresem (#181). */
+  instructorId?: number;
   /** Nazwa instruktora w etykiecie pola — na liście stoi wiele takich formularzy. */
-  instructorName: string;
+  instructorName?: string;
   /** Adres poprzedniego zaproszenia przy „Zaproś ponownie”; pusty przy pierwszym. */
   defaultEmail?: string;
 }
@@ -16,13 +17,13 @@ interface Props {
 const LOOKS_LIKE_EMAIL = /^[^@\s]+@[^@\s]+$/;
 
 /**
- * Zaproszenie instruktora do konta (#74): adres, dla którego zaproszenie zadziała. Wysyłka
- * tworzy link do skopiowania — aplikacja niczego nie wysyła instruktorowi.
+ * Zaproszenie instruktora — adres, dla którego zaproszenie zadziała, samym adresem (#181) albo dla instruktora
+ * bez konta (#74). Wysyłka tworzy link do skopiowania — aplikacja niczego nie wysyła instruktorowi.
  */
 export default function InviteForm({ instructorId, instructorName, defaultEmail = "" }: Props) {
   const [email, setEmail] = useState(defaultEmail);
   const [error, setError] = useState<string | undefined>();
-  const fieldId = `invite-email-${String(instructorId)}`;
+  const fieldId = instructorId === undefined ? "invite-email" : `invite-email-${String(instructorId)}`;
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     // To samo zdanie co `inviteInstructorSchema` — bez JavaScriptu odpowiada serwer.
@@ -34,12 +35,12 @@ export default function InviteForm({ instructorId, instructorName, defaultEmail 
 
   return (
     <form method="POST" action="/api/instructors/invite" className="space-y-3" onSubmit={handleSubmit} noValidate>
-      <input type="hidden" name="instructorId" value={instructorId} />
+      {instructorId !== undefined && <input type="hidden" name="instructorId" value={instructorId} />}
       <FormField
         id={fieldId}
         name="email"
         type="email"
-        label={`Adres e-mail — ${instructorName}`}
+        label={instructorName === undefined ? "Adres e-mail instruktora" : `Adres e-mail — ${instructorName}`}
         value={email}
         onChange={(v) => {
           setEmail(v);

@@ -30,13 +30,23 @@ export const toggleInstructorSchema = z.object({
  * Adres po przycięciu spacji i małymi literami — tak samo zapisuje go baza
  * (`instructor_invitations_email_check`) i tak porówna go z adresem konta przy przyjęciu.
  */
+const inviteEmailField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ error: INVITE_EMAIL_MESSAGE }));
+
 export const inviteInstructorSchema = z.object({
   instructorId: instructorIdField,
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .pipe(z.email({ error: INVITE_EMAIL_MESSAGE })),
+  email: inviteEmailField,
+});
+
+/** „Zaproś instruktora” i „Zaproś ponownie” (#181): sam adres, tak samo przycięty i małymi literami. */
+export const inviteByEmailSchema = z.object({ email: inviteEmailField });
+
+/** Sam identyfikator zaproszenia — „Wycofaj” zaproszenie oczekujące (#181). */
+export const invitationIdSchema = z.object({
+  invitationId: formInt("Nieprawidłowe zaproszenie").pipe(z.number().positive({ error: "Nieprawidłowe zaproszenie" })),
 });
 
 /** Sam identyfikator instruktora — wycofanie zaproszenia. */

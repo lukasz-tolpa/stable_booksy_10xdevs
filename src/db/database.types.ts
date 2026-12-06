@@ -324,7 +324,7 @@ export type Database = {
           email: string;
           expires_at: string;
           id: number;
-          instructor_id: number;
+          instructor_id: number | null;
           revoked_at: string | null;
           stable_id: number;
           token_hash: string;
@@ -335,7 +335,7 @@ export type Database = {
           email: string;
           expires_at?: string;
           id?: never;
-          instructor_id: number;
+          instructor_id?: number | null;
           revoked_at?: string | null;
           stable_id: number;
           token_hash: string;
@@ -346,7 +346,7 @@ export type Database = {
           email?: string;
           expires_at?: string;
           id?: never;
-          instructor_id?: number;
+          instructor_id?: number | null;
           revoked_at?: string | null;
           stable_id?: number;
           token_hash?: string;
@@ -909,6 +909,14 @@ export type Database = {
           state: string;
         }[];
       };
+      invite_instructor: {
+        Args: { p_email: string };
+        Returns: {
+          expires_at: string;
+          invitation_id: number;
+          token: string;
+        }[];
+      };
       issue_instructor_invitation: {
         Args: { p_email: string; p_instructor_id: number };
         Returns: {
@@ -920,6 +928,7 @@ export type Database = {
         Args: never;
         Returns: {
           arranges_schedule: boolean;
+          email: string;
           instructor_id: number;
           owner: boolean;
         }[];
@@ -929,6 +938,7 @@ export type Database = {
         Returns: {
           email: string;
           expires_at: string;
+          id: number;
           instructor_id: number;
         }[];
       };
@@ -952,6 +962,7 @@ export type Database = {
         Args: { p_instructor_id: number };
         Returns: boolean;
       };
+      revoke_invitation: { Args: { p_invitation_id: number }; Returns: boolean };
       save_schedule_day: {
         Args: {
           p_close_hour: number;

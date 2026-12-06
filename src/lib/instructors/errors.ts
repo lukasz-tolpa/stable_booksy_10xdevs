@@ -60,16 +60,24 @@ export function instructorErrorMessage(_code: string | undefined): string {
 /** Cudzy albo nieistniejący instruktor przy zaproszeniu — `owned_instructor_for_invitation` (#74). */
 export const INVITATION_INSTRUCTOR_NOT_FOUND = "SB013";
 
+/** Zaproszenie samym adresem na adres konta aktywnego instruktora ośrodka — `public.invite_instructor` (#181). */
+export const INVITATION_ACTIVE_INSTRUCTOR = "SB104";
+/** Zaproszenie samym adresem na adres właściciela ośrodka — `public.invite_instructor` (#181). */
+export const INVITATION_OWNER_ADDRESS = "SB105";
+
 /**
- * Odmowy wystawienia zaproszenia (`public.issue_instructor_invitation`, #74). Strona pokazuje
- * „Zaproś” tylko przy aktywnym instruktorze bez konta, więc SB014 i SB015 docierają tu ze
- * starej strony albo spreparowanego formularza; 23514 (adres) zwykle odpada już w schemacie.
+ * Odmowy wystawienia zaproszenia (`public.issue_instructor_invitation`, #74, i `public.invite_instructor`, #181).
+ * Strona pokazuje „Zaproś” przy karcie tylko przy aktywnym instruktorze bez konta, więc SB014 i SB015 docierają
+ * tu ze starej strony albo spreparowanego formularza; 23514 (adres) zwykle odpada już w schemacie. SB104 i SB105
+ * to odmowy formularza „Zaproś instruktora”.
  */
 const INVITATION_REFUSALS = new Map<string, string>([
   [INVITATION_INSTRUCTOR_NOT_FOUND, INSTRUCTOR_NOT_FOUND],
   ["SB014", "Nie można zaprosić nieaktywnego instruktora. Najpierw go aktywuj."],
   ["SB015", "Ten instruktor ma już konto."],
   ["23514", INVITE_EMAIL_MESSAGE],
+  [INVITATION_ACTIVE_INSTRUCTOR, "Ten adres należy do aktywnego instruktora Twojego ośrodka."],
+  [INVITATION_OWNER_ADDRESS, "To Twój adres — jako właściciel jesteś już instruktorem w swoim ośrodku."],
 ]);
 
 /** Wystawienie zaproszenia nie powiodło się z przyczyny spoza reguł (awaria). */
@@ -78,6 +86,8 @@ export const INVITATION_FAILED = "Nie udało się utworzyć zaproszenia. Spróbu
 export const INVITATION_REVOKE_FAILED = "Nie udało się wycofać zaproszenia. Spróbuj ponownie.";
 /** Wycofanie, gdy instruktor nie ma żywego zaproszenia (wygasło albo wycofano je wcześniej). */
 export const INVITATION_NOTHING_TO_REVOKE = "Ten instruktor nie ma zaproszenia do wycofania.";
+/** „Wycofaj” zaproszenie oczekujące, którego już nie ma — przyjęte albo wycofane wcześniej (#181). */
+export const PENDING_INVITATION_GONE = "To zaproszenie nie czeka już na przyjęcie.";
 
 export function invitationErrorMessage(code: string | undefined): string {
   return (code === undefined ? undefined : INVITATION_REFUSALS.get(code)) ?? INVITATION_FAILED;

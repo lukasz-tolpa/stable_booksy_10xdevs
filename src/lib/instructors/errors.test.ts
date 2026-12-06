@@ -50,6 +50,8 @@ describe("invitationErrorMessage", () => {
     ["SB014", "Nie można zaprosić nieaktywnego instruktora. Najpierw go aktywuj."],
     ["SB015", "Ten instruktor ma już konto."],
     ["23514", "Podaj poprawny adres e-mail instruktora"],
+    ["SB104", "Ten adres należy do aktywnego instruktora Twojego ośrodka."],
+    ["SB105", "To Twój adres — jako właściciel jesteś już instruktorem w swoim ośrodku."],
   ])("odmowa %s ma własny komunikat", (code, message) => {
     expect(invitationErrorMessage(code)).toBe(message);
   });
@@ -61,7 +63,7 @@ describe("invitationErrorMessage", () => {
     },
   );
 
-  it.each(["SB013", "SB014", "SB015", "23514"])("odmowa %s jest spodziewana (bez logu)", (code) => {
+  it.each(["SB013", "SB014", "SB015", "23514", "SB104", "SB105"])("odmowa %s jest spodziewana (bez logu)", (code) => {
     expect(isExpectedInvitationRefusal(code)).toBe(true);
   });
 

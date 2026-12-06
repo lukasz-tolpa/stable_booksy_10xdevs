@@ -35,6 +35,8 @@ export interface SchedulePermissionToggle {
  */
 export interface ActiveInstructorItem extends InstructorListItem {
   owner: boolean;
+  /** Adres e-mail konta instruktora (#181) — rozróżnia osoby o tej samej nazwie; `null` — bez konta. */
+  accountEmail: string | null;
   account: AccountState;
   invite: InviteAction | null;
   schedulePermission: SchedulePermissionToggle | null;
@@ -43,13 +45,26 @@ export interface ActiveInstructorItem extends InstructorListItem {
 /** Nieaktywny instruktor z notką o wciąż wystawionych miejscach (US 73); `null` — bez notki. */
 export interface InactiveInstructorItem extends InstructorListItem {
   note: string | null;
+  accountEmail: string | null;
   account: AccountState;
 }
 
-/** Model widoku strony instruktorów: aktywni, a pod nimi nieaktywni z notką. */
+/**
+ * Zaproszenie oczekujące (#181): zaproszenie samym adresem, którego nikt jeszcze nie przyjął ani nie wycofano.
+ * Nie jest instruktorem — stoi w osobnej sekcji z „Wycofaj” i „Zaproś ponownie”; wygasłe zostaje, oznaczone.
+ */
+export interface PendingInvitationItem {
+  id: number;
+  email: string;
+  expiresLabel: string;
+  expired: boolean;
+}
+
+/** Model widoku strony instruktorów: aktywni, pod nimi nieaktywni z notką, osobno zaproszenia oczekujące. */
 export interface InstructorList {
   active: ActiveInstructorItem[];
   inactive: InactiveInstructorItem[];
+  pending: PendingInvitationItem[];
 }
 
 const WITH_ACCOUNT: AccountState = { kind: "account", label: "Z kontem" };
@@ -88,6 +103,18 @@ function schedulePermission(account: InstructorAccount | undefined): SchedulePer
   return { granted: account.arranges_schedule };
 }
 
+function pendingInvitation(invitation: LiveInvitation, now: Date): PendingInvitationItem {
+  const expiresAt = new Date(invitation.expires_at);
+  const expired = expiresAt <= now;
+  const day = formatDayMonth(expiresAt);
+  return {
+    id: invitation.id,
+    email: invitation.email,
+    expiresLabel: expired ? `Wygasło ${day}` : `Ważne do ${day}`,
+    expired,
+  };
+}
+
 function inviteAction(account: AccountState): InviteAction | null {
   switch (account.kind) {
     case "account":
@@ -105,7 +132,8 @@ function inviteAction(account: AccountState): InviteAction | null {
  * (`listInstructorAccounts`); właściciela baza nie pozwala dezaktywować (SB012), więc stoi wśród
  * aktywnych. Nieaktywny dostaje notkę, w ilu dniach ma jeszcze miejsca, na które jeździec
  * może się zapisać. Każdy dostaje stan konta z kont i żywych zaproszeń ośrodka (`invitations`);
- * aktywny z kontem (poza właścicielem) — przełącznik „Układa grafik” w stanie z `accounts`.
+ * aktywny z kontem (poza właścicielem) — przełącznik „Układa grafik” w stanie z `accounts`, a każdy z kontem —
+ * adres e-mail konta. Zaproszenia samym adresem (bez instruktora, #181) idą do osobnej sekcji oczekujących.
  */
 export function composeInstructorList(
   instructors: InstructorListItem[],
@@ -115,7 +143,12 @@ export function composeInstructorList(
   now: Date = new Date(),
 ): InstructorList {
   const openSeatDays = countDaysWithOpenSeats(openSeatRows, now);
-  const invitationOf = new Map(invitations.map((invitation) => [invitation.instructor_id, invitation]));
+  // Zaproszenie instruktora (#74, do #182) stoi przy jego karcie; zaproszenie samym adresem — w sekcji oczekujących.
+  const invitationOf = new Map(
+    invitations.flatMap((invitation) =>
+      invitation.instructor_id === null ? [] : [[invitation.instructor_id, invitation] as const],
+    ),
+  );
   const accountOf = new Map(accounts.map((account) => [account.instructor_id, account]));
   const stateOf = (instructor: InstructorListItem) =>
     accountState(instructor, accountOf.get(instructor.id), invitationOf.get(instructor.id));
@@ -129,6 +162,7 @@ export function composeInstructorList(
         return {
           ...instructor,
           owner: linked?.owner ?? false,
+          accountEmail: linked?.email ?? null,
           account,
           invite: inviteAction(account),
           schedulePermission: schedulePermission(linked),
@@ -140,6 +174,10 @@ export function composeInstructorList(
         ...instructor,
         note: openSeatsNote(openSeatDays.get(instructor.id) ?? 0),
         account: stateOf(instructor),
+        accountEmail: accountOf.get(instructor.id)?.email ?? null,
       })),
+    pending: invitations
+      .filter((invitation) => invitation.instructor_id === null)
+      .map((invitation) => pendingInvitation(invitation, now)),
   };
 }

@@ -12,8 +12,8 @@ const ewa = { id: 5, name: "Ewa Rzecka", active: true };
 
 /** Konta instruktorów ośrodka (`list_instructor_accounts`): Marek to właściciel, Ewa ma konto bez praw właściciela. */
 const ACCOUNTS = [
-  { instructor_id: marek.id, owner: true, arranges_schedule: false },
-  { instructor_id: ewa.id, owner: false, arranges_schedule: false },
+  { instructor_id: marek.id, owner: true, arranges_schedule: false, email: "osrodek.rzeka@example.com" },
+  { instructor_id: ewa.id, owner: false, arranges_schedule: false, email: "ewa@example.com" },
 ];
 
 describe("composeInstructorList", () => {
@@ -58,7 +58,7 @@ describe("composeInstructorList", () => {
   });
 
   it("pusta lista daje dwie puste grupy", () => {
-    expect(composeInstructorList([], [], [], [], NOW)).toEqual({ active: [], inactive: [] });
+    expect(composeInstructorList([], [], [], [], NOW)).toEqual({ active: [], inactive: [], pending: [] });
   });
 });
 
@@ -66,6 +66,7 @@ describe("composeInstructorList — stan konta", () => {
   const karolActive = { ...karol, active: true };
   // Wygasa 21 maja o 0:30 czasu warszawskiego — w UTC to jeszcze 20 maja.
   const joannaInvitation = {
+    id: 70,
     instructor_id: joanna.id,
     email: "joanna@example.com",
     expires_at: "2030-05-20T22:30:00Z",
@@ -86,7 +87,7 @@ describe("composeInstructorList — stan konta", () => {
     const list = composeInstructorList(
       [karol],
       [],
-      [{ instructor_id: karol.id, email: "karol@example.com", expires_at: "2030-05-20T10:00:00Z" }],
+      [{ id: 71, instructor_id: karol.id, email: "karol@example.com", expires_at: "2030-05-20T10:00:00Z" }],
       ACCOUNTS,
       NOW,
     );
@@ -98,7 +99,7 @@ describe("composeInstructorList — stan konta", () => {
     const list = composeInstructorList(
       [ewa],
       [],
-      [{ instructor_id: ewa.id, email: "ewa@example.com", expires_at: "2030-05-20T10:00:00Z" }],
+      [{ id: 72, instructor_id: ewa.id, email: "ewa@example.com", expires_at: "2030-05-20T10:00:00Z" }],
       ACCOUNTS,
       NOW,
     );
@@ -120,6 +121,7 @@ describe("composeInstructorList — stan konta", () => {
 describe("composeInstructorList — przełącznik „Układa grafik”", () => {
   const karolActive = { ...karol, active: true };
   const joannaInvitation = {
+    id: 70,
     instructor_id: joanna.id,
     email: "joanna@example.com",
     expires_at: "2030-05-20T22:30:00Z",
@@ -142,7 +144,7 @@ describe("composeInstructorList — przełącznik „Układa grafik”", () => {
       [ewa],
       [],
       [],
-      [{ instructor_id: ewa.id, owner: false, arranges_schedule: true }],
+      [{ instructor_id: ewa.id, owner: false, arranges_schedule: true, email: "ewa@example.com" }],
       NOW,
     );
 
@@ -154,10 +156,62 @@ describe("composeInstructorList — przełącznik „Układa grafik”", () => {
       [karol],
       [],
       [],
-      [{ instructor_id: karol.id, owner: false, arranges_schedule: false }],
+      [{ instructor_id: karol.id, owner: false, arranges_schedule: false, email: "karol@example.com" }],
       NOW,
     );
 
     expect(list.inactive[0]).not.toHaveProperty("schedulePermission");
+  });
+});
+
+describe("composeInstructorList — zaproszenia oczekujące (#181)", () => {
+  // Zaproszenia samym adresem nie mają instruktora; wygasają o 0:30 czasu warszawskiego (w UTC dzień wcześniej).
+  const live = { id: 81, instructor_id: null, email: "nowa@example.com", expires_at: "2030-05-20T22:30:00Z" };
+  const expired = { id: 82, instructor_id: null, email: "stara@example.com", expires_at: "2030-05-13T22:30:00Z" };
+
+  it("zaproszenie samym adresem jest w osobnej sekcji z adresem i ważnością, a nie instruktorem", () => {
+    const list = composeInstructorList([joanna], [], [live], ACCOUNTS, NOW);
+
+    expect(list.pending).toEqual([
+      { id: 81, email: "nowa@example.com", expiresLabel: "Ważne do 21 maja", expired: false },
+    ]);
+    expect(list.active.map((i) => i.name)).toEqual(["Joanna Wrona"]);
+    expect(list.inactive).toEqual([]);
+  });
+
+  it("wygasłe zaproszenie zostaje w sekcji, oznaczone jako wygasłe", () => {
+    const list = composeInstructorList([], [], [live, expired], [], NOW);
+
+    expect(list.pending.map((p) => [p.email, p.expiresLabel, p.expired])).toEqual([
+      ["nowa@example.com", "Ważne do 21 maja", false],
+      ["stara@example.com", "Wygasło 14 maja", true],
+    ]);
+  });
+
+  it("zaproszenie instruktora (stara droga) zostaje przy jego karcie, nie w sekcji oczekujących", () => {
+    const old = { id: 83, instructor_id: joanna.id, email: "joanna@example.com", expires_at: "2030-05-20T22:30:00Z" };
+    const list = composeInstructorList([joanna], [], [old], ACCOUNTS, NOW);
+
+    expect(list.pending).toEqual([]);
+    expect(list.active[0]?.account.kind).toBe("invited");
+  });
+});
+
+describe("composeInstructorList — adres e-mail konta (#181)", () => {
+  it("instruktor z kontem, aktywny i nieaktywny, ma adres konta; bez konta — żadnego", () => {
+    const karolAccount = {
+      instructor_id: karol.id,
+      owner: false,
+      arranges_schedule: false,
+      email: "karol@example.com",
+    };
+    const list = composeInstructorList([marek, ewa, joanna, karol], [], [], [...ACCOUNTS, karolAccount], NOW);
+
+    expect(list.active.map((i) => [i.name, i.accountEmail])).toEqual([
+      ["Marek Dębowski", "osrodek.rzeka@example.com"],
+      ["Ewa Rzecka", "ewa@example.com"],
+      ["Joanna Wrona", null],
+    ]);
+    expect(list.inactive.map((i) => [i.name, i.accountEmail])).toEqual([["Karol Jasny", "karol@example.com"]]);
   });
 });

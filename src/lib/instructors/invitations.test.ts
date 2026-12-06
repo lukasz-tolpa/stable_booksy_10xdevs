@@ -38,7 +38,7 @@ describe("invitationNotice", () => {
   const list = composeInstructorList(
     [joanna, karol],
     [],
-    [{ instructor_id: joanna.id, email: "joanna@example.com", expires_at: "2030-05-21T10:00:00Z" }],
+    [{ id: 1, instructor_id: joanna.id, email: "joanna@example.com", expires_at: "2030-05-21T10:00:00Z" }],
     [],
     NOW,
   );
@@ -56,5 +56,34 @@ describe("invitationNotice", () => {
     expect(invitationNotice(list, null, "http://localhost:4173")).toBeNull();
     expect(invitationNotice(list, { instructorId: karol.id, token: TOKEN }, "http://localhost:4173")).toBeNull();
     expect(invitationNotice(list, { instructorId: 99, token: TOKEN }, "http://localhost:4173")).toBeNull();
+  });
+});
+
+describe("flash i link zaproszenia samym adresem (#181)", () => {
+  const list = composeInstructorList(
+    [],
+    [],
+    [{ id: 81, instructor_id: null, email: "nowa@example.com", expires_at: "2030-05-21T10:00:00Z" }],
+    [],
+    NOW,
+  );
+
+  it("flash zaproszenia odczytuje to, co zapisał endpoint — i nie myli go z flashem instruktora", () => {
+    const value = encodeInvitationFlash({ invitationId: 81, token: TOKEN });
+    expect(parseInvitationFlash(value)).toEqual({ invitationId: 81, token: TOKEN });
+    expect(value).not.toBe(encodeInvitationFlash({ instructorId: 81, token: TOKEN }));
+  });
+
+  it("pokazuje link zaproszenia oczekującego — z adresem i terminem, bez nazwy instruktora", () => {
+    expect(invitationNotice(list, { invitationId: 81, token: TOKEN }, "http://localhost:4173")).toEqual({
+      instructorName: null,
+      email: "nowa@example.com",
+      expiresLabel: "Ważne do 21 maja",
+      link: `http://localhost:4173/auth/signup?zaproszenie=${TOKEN}`,
+    });
+  });
+
+  it("zaproszenie, którego nie ma już wśród oczekujących — nic", () => {
+    expect(invitationNotice(list, { invitationId: 82, token: TOKEN }, "http://localhost:4173")).toBeNull();
   });
 });

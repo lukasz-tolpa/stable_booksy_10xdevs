@@ -1,20 +1,23 @@
 ---
-// Wiersz pod nazwą instruktora na stronie Instruktorzy: „Właściciel”, stan konta i — przy żywym
-// zaproszeniu — adres, dla którego zaproszenie działa. Etykiety przychodzą z modelu widoku
+// Wiersz pod nazwą instruktora na stronie Instruktorzy — „Właściciel”, stan konta, adres e-mail konta (#181,
+// rozróżnia osoby o tej samej nazwie; strona jest tylko dla właściciela) i — przy żywym zaproszeniu — adres, dla
+// którego zaproszenie działa. Etykiety przychodzą z modelu widoku
 // (`composeInstructorList`).
 import type { AccountState } from "@/lib/instructors/list";
 
 interface Props {
   account: AccountState;
   owner?: boolean;
+  accountEmail?: string | null;
 }
 
-const { account, owner = false } = Astro.props;
+const { account, owner = false, accountEmail = null } = Astro.props;
 ---
 
 <p class="meta">
   {owner && <span class="meta__owner">Właściciel</span>}
   <span class:list={["account", `account--${account.kind}`]}>{account.label}</span>
+  {accountEmail && <span>{accountEmail}</span>}
   {account.kind === "invited" && <span>{account.email}</span>}
 </p>
 

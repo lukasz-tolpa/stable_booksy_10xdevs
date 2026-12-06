@@ -1,5 +1,5 @@
 ---
-import { UserRound } from "lucide-react";
+import { Mail, UserRound } from "lucide-react";
 import Layout from "@/layouts/Layout.astro";
 import Topbar from "@/components/Topbar.astro";
 import Banner from "@/components/Banner.astro";
@@ -41,7 +41,7 @@ Astro.cookies.delete(INVITATION_FLASH_COOKIE, { path: INSTRUCTORS_ROUTE });
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 
-let list: InstructorList = { active: [], inactive: [] };
+let list: InstructorList = { active: [], inactive: [], pending: [] };
 let notice: InvitationNotice | null = null;
 let loadFailed = false;
 
@@ -64,7 +64,7 @@ if (supabase && profile) {
   }
 }
 
-const { active, inactive } = list;
+const { active, inactive, pending } = list;
 ---
 
 <Layout title="Instruktorzy">
@@ -73,8 +73,9 @@ const { active, inactive } = list;
     <h1>Instruktorzy</h1>
     <p class="page-lead">
       Osoby prowadzące jazdy w Twoim ośrodku. Jesteś wśród nich jako właściciel i układasz grafik za wszystkich.
-      Instruktora bez konta możesz zaprosić — dostaniesz link, który przekażesz mu sam. Instruktorowi z kontem możesz
-      pozwolić układać grafik.
+      Instruktora zapraszasz adresem e-mail — dostaniesz link, który przekażesz mu sam. Po przyjęciu zaproszenia
+      instruktor pojawi się na liście pod imieniem i nazwiskiem ze swojego konta. Instruktorowi z kontem możesz pozwolić
+      układać grafik.
     </p>
 
     {
@@ -93,8 +94,17 @@ const { active, inactive } = list;
               <section class="invitation" aria-labelledby="invitation-heading">
                 <h2 id="invitation-heading">Link zaproszenia</h2>
                 <p>
-                  Dla: <strong>{notice.instructorName}</strong>, adres {notice.email}. {notice.expiresLabel}. Przekaż go
-                  instruktorowi SMS-em, komunikatorem albo e-mailem — aplikacja niczego nie wysyła.
+                  {notice.instructorName ? (
+                    <>
+                      Dla: <strong>{notice.instructorName}</strong>, adres {notice.email}.
+                    </>
+                  ) : (
+                    <>
+                      Dla adresu <strong>{notice.email}</strong>.
+                    </>
+                  )}{" "}
+                  {notice.expiresLabel}. Przekaż go instruktorowi SMS-em, komunikatorem albo e-mailem — aplikacja
+                  niczego nie wysyła.
                 </p>
                 <p class="invitation__once">
                   Link widzisz tylko teraz. Jeśli go zgubisz, zaproś instruktora ponownie — poprzedni link przestanie
@@ -132,7 +142,11 @@ const { active, inactive } = list;
                           <UserRound className="size-4" />
                           {instructor.name}
                         </h2>
-                        <InstructorMeta account={instructor.account} owner={instructor.owner} />
+                        <InstructorMeta
+                          account={instructor.account}
+                          owner={instructor.owner}
+                          accountEmail={instructor.accountEmail}
+                        />
                       </div>
                       {!instructor.owner && (
                         <form method="POST" action="/api/instructors/toggle-active">
@@ -178,9 +192,44 @@ const { active, inactive } = list;
                 </Card>
               ))}
 
+              {pending.length > 0 && (
+                <section class="pending" aria-labelledby="pending-heading">
+                  <h2 id="pending-heading" class="group-head">
+                    Zaproszenia oczekujące
+                  </h2>
+                  {pending.map((invitation) => (
+                    <Card padding={18}>
+                      <article class="instructor" aria-label={`Zaproszenie dla ${invitation.email}`}>
+                        <div class="instructor__head">
+                          <div class="instructor__text">
+                            <h3>
+                              <Mail className="size-4" />
+                              {invitation.email}
+                            </h3>
+                            <p class:list={["pending__expiry", { "pending__expiry--expired": invitation.expired }]}>
+                              {invitation.expiresLabel}
+                            </p>
+                          </div>
+                          <div class="pending__actions">
+                            <form method="POST" action="/api/instructors/invite">
+                              <input type="hidden" name="email" value={invitation.email} />
+                              <button type="submit">Zaproś ponownie</button>
+                            </form>
+                            <form method="POST" action="/api/instructors/revoke-invite">
+                              <input type="hidden" name="invitationId" value={invitation.id} />
+                              <button type="submit">Wycofaj</button>
+                            </form>
+                          </div>
+                        </div>
+                      </article>
+                    </Card>
+                  ))}
+                </section>
+              )}
+
               {inactive.length > 0 && (
                 <>
-                  <h2 class="inactive-head">Nieaktywni</h2>
+                  <h2 class="group-head">Nieaktywni</h2>
                   {inactive.map((instructor) => (
                     <Card padding={18} class="opacity-70">
                       <article class="instructor">
@@ -190,7 +239,7 @@ const { active, inactive } = list;
                               <UserRound className="size-4" />
                               {instructor.name}
                             </h3>
-                            <InstructorMeta account={instructor.account} />
+                            <InstructorMeta account={instructor.account} accountEmail={instructor.accountEmail} />
                             {instructor.note && <p class="instructor__note">{instructor.note}</p>}
                           </div>
                           <form method="POST" action="/api/instructors/toggle-active">
@@ -209,10 +258,20 @@ const { active, inactive } = list;
         }
       </div>
 
-      <Card>
-        <h2 class="form-head">Dodaj instruktora</h2>
-        <InstructorForm client:load />
-      </Card>
+      <div class="side">
+        <Card>
+          <h2 class="form-head">Zaproś instruktora</h2>
+          <p class="form-lead">
+            Wpisz adres e-mail osoby, która ma uczyć w Twoim ośrodku. Zaproszenie poczeka na liście, aż osoba je
+            przyjmie.
+          </p>
+          <InviteForm client:load />
+        </Card>
+        <Card>
+          <h2 class="form-head">Dodaj instruktora</h2>
+          <InstructorForm client:load />
+        </Card>
+      </div>
     </div>
   </main>
 </Layout>
@@ -356,7 +415,41 @@ const { active, inactive } = list;
     margin-top: 12px;
   }
 
-  .inactive-head {
+  .side {
+    display: grid;
+    gap: 22px;
+    min-width: 0;
+  }
+  .form-lead {
+    margin: -6px 0 14px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .pending {
+    display: grid;
+    gap: 12px;
+  }
+  .pending .instructor__head {
+    flex-wrap: wrap;
+  }
+  .pending__expiry {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .pending__expiry--expired {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .pending__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .group-head {
     margin: 10px 0 0;
     font-family: var(--font-mono);
     font-size: 11.5px;

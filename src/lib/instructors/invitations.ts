@@ -32,12 +32,14 @@ export const INVITATION_FLASH_COOKIE = "zaproszenie_link";
 /** Czas życia flasha w sekundach — tyle, ile trwa przekierowanie na stronę. */
 export const INVITATION_FLASH_MAX_AGE = 120;
 
-export interface InvitationFlash {
-  instructorId: number;
-  token: string;
-}
+/**
+ * Link po wystawieniu: zaproszenia instruktora (`instructorId`, #74, do #182) albo zaproszenia samym adresem
+ * (`invitationId`, #181).
+ */
+export type InvitationFlash = { instructorId: number; token: string } | { invitationId: number; token: string };
 
-const FLASH_PATTERN = /^([1-9]\d*)\.([0-9a-f]{64})$/;
+/** Opcjonalne `z` przed identyfikatorem: zaproszenie samym adresem, bez niego — instruktor. */
+const FLASH_PATTERN = /^(z?)([1-9]\d*)\.([0-9a-f]{64})$/;
 
 /**
  * Adres zaproszenia w aplikacji: strona rejestracji z tokenem w parametrze `zaproszenie`. Pod tym jednym adresem
@@ -53,26 +55,33 @@ export function invitationLink(origin: string, token: string): string {
 }
 
 export function encodeInvitationFlash(flash: InvitationFlash): string {
-  return `${String(flash.instructorId)}.${flash.token}`;
+  return "invitationId" in flash
+    ? `z${String(flash.invitationId)}.${flash.token}`
+    : `${String(flash.instructorId)}.${flash.token}`;
 }
 
 /** Odczyt flasha; cokolwiek innego niż zapisał endpoint daje `null`. */
 export function parseInvitationFlash(value: string | undefined): InvitationFlash | null {
   const match = value ? FLASH_PATTERN.exec(value) : null;
-  return match?.[1] && match[2] ? { instructorId: Number(match[1]), token: match[2] } : null;
+  if (!match?.[2] || !match[3]) {
+    return null;
+  }
+  const id = Number(match[2]);
+  return match[1] ? { invitationId: id, token: match[3] } : { instructorId: id, token: match[3] };
 }
 
-/** Karta z linkiem do skopiowania tuż po wystawieniu zaproszenia. */
+/** Karta z linkiem do skopiowania tuż po wystawieniu zaproszenia; `instructorName: null` — zaproszenie samym adresem. */
 export interface InvitationNotice {
-  instructorName: string;
+  instructorName: string | null;
   email: string;
   expiresLabel: string;
   link: string;
 }
 
 /**
- * Link pokazujemy tylko instruktorowi, który na liście nadal ma żywe zaproszenie — flash ze
- * starego przekierowania (zaproszenie od tego czasu wycofane) nie wyświetli martwego linku.
+ * Link pokazujemy tylko instruktorowi, który na liście nadal ma żywe zaproszenie, albo zaproszeniu, które nadal
+ * czeka wśród oczekujących — flash ze starego przekierowania (zaproszenie od tego czasu wycofane) nie wyświetli
+ * martwego linku.
  */
 export function invitationNotice(
   list: InstructorList,
@@ -81,6 +90,17 @@ export function invitationNotice(
 ): InvitationNotice | null {
   if (!flash) {
     return null;
+  }
+  if ("invitationId" in flash) {
+    const pending = list.pending.find((item) => item.id === flash.invitationId && !item.expired);
+    return pending
+      ? {
+          instructorName: null,
+          email: pending.email,
+          expiresLabel: pending.expiresLabel,
+          link: invitationLink(origin, flash.token),
+        }
+      : null;
   }
   const instructor = list.active.find((item) => item.id === flash.instructorId);
   if (instructor?.account.kind !== "invited") {
