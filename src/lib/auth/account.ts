@@ -576,3 +576,40 @@ export function accountBadge(account: AccountState): { role: UserRole; label: st
     ? null
     : { role: "instructor", label: STANDINGS[account.standing].label };
 }
+
+/**
+ * Nazwy z powiązania konta z instruktorem, tak jak stoją w bazie (`my_instructor` / `getOwnInstructor` — także
+ * przy instruktorze nieaktywnym): `name` — nazwa instruktora, `stableName` — nazwa jego ośrodka. Teksty ich nie
+ * odmieniają (historyjka 61 spec #162): nazwa stoi w mianowniku albo w nawiasie.
+ */
+export interface LinkNames {
+  name: string;
+  stableName: string;
+}
+
+/**
+ * Czy konto osoby jest powiązane z nieaktywnym instruktorem (#170): dezaktywacja odebrała mu „Uczę”, konto działa
+ * dalej w „Jeżdżę”, a Start mówi mu dlaczego (`inactiveInstructorNotice`) — strona wczytuje wtedy nazwy powiązania.
+ */
+export function hasInactiveInstructor(account: AccountState | null): boolean {
+  return account !== null && account.person && account.standing === "inactive";
+}
+
+/**
+ * Zdanie na Starcie konta powiązanego z nieaktywnym instruktorem (#170, w miejscu dawnego ekranu „Konto
+ * nieaktywne”): dlaczego konto nie ma „Uczę” i że działa dalej — do jazd, a u pensjonariusza (`facts.boarder`) także
+ * do pensjonatu. Nazwa ośrodka stoi po słowie „Ośrodek”, z którym zgadza się orzeczenie, nazwa instruktora
+ * w nawiasie — żadnej z nich zdanie nie odmienia. `null` — konto zdania nie ma: instruktor jest aktywny, konto nie
+ * jest powiązane albo nazw powiązania nie udało się wczytać. Nic tego zdania nie pamięta: wynika z samego powiązania,
+ * więc znika po ponownej aktywacji i po utracie powiązania.
+ */
+export function inactiveInstructorNotice(
+  account: AccountState | null,
+  link: LinkNames | null,
+  facts: Pick<SpaceFacts, "boarder"> = {},
+): string | null {
+  if (!hasInactiveInstructor(account) || !link) {
+    return null;
+  }
+  return `Ośrodek ${link.stableName} dezaktywował instruktora, z którym było powiązane Twoje konto (${link.name}). Konto działa dalej — do jazd${facts.boarder ? " i pensjonatu" : ""}.`;
+}

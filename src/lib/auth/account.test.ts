@@ -5,7 +5,9 @@ import {
   accountStateOf,
   enteredSpaceOf,
   frameSpaceOf,
+  hasInactiveInstructor,
   homeRouteOf,
+  inactiveInstructorNotice,
   isProtectedRoute,
   pendingBookingsRouteFor,
   rememberedSpaceOf,
@@ -655,6 +657,74 @@ describe("accountBadge — pigułka konta w górnym pasku", () => {
     ["dzisiejsze konto instruktora zdezaktywowanego", founded("inactive"), { role: "instructor", label: "Instruktor" }],
   ])("%s", (_name, account, badge) => {
     expect(accountBadge(account)).toEqual(badge);
+  });
+});
+
+// Oracle: zadanie #170 (historyjki 41–42 i 61 spec #162; wariant A prototypu, stan „dezaktywacja”) — dezaktywacja
+// instruktora odbiera kontu tylko „Uczę”: konto ma samą „Jeżdżę” bez przełącznika, a Start mówi jednym zdaniem
+// dlaczego, z nazwą ośrodka i instruktora tak, jak są zapisane — instruktor w nawiasie, ośrodek w mianowniku po
+// słowie „Ośrodek” (orzeczenie zgadza się z tym słowem, nie z nazwą). Zdanie wynika z samego powiązania
+// z nieaktywnym instruktorem: znika po ponownej aktywacji i po utracie powiązania.
+describe("konto powiązane z nieaktywnym instruktorem — zdanie na Starcie", () => {
+  const JOANNA = { name: "Joanna Wrona", stableName: "Stadnina Pod Dębem" };
+
+  it("ma samą „Jeżdżę”, bez przełącznika przestrzeni, i zaczyna na Starcie także z zapamiętaną „Uczę”", () => {
+    expect(spacesOf(person("inactive"))).toEqual(["riding"]);
+    expect(spaceSwitcherOf(person("inactive"), "riding")).toEqual([]);
+    expect(homeRouteOf(person("inactive"), "teaching")).toBe("/jezdziec");
+  });
+
+  it("Start mówi jednym zdaniem, dlaczego konto nie ma „Uczę” — z nazwą ośrodka i instruktora", () => {
+    expect(hasInactiveInstructor(person("inactive"))).toBe(true);
+    expect(inactiveInstructorNotice(person("inactive"), JOANNA)).toBe(
+      "Ośrodek Stadnina Pod Dębem dezaktywował instruktora, z którym było powiązane Twoje konto (Joanna Wrona). Konto działa dalej — do jazd.",
+    );
+  });
+
+  it("pensjonariuszowi zdanie mówi także o pensjonacie", () => {
+    expect(inactiveInstructorNotice(person("inactive"), JOANNA, { boarder: true })).toBe(
+      "Ośrodek Stadnina Pod Dębem dezaktywował instruktora, z którym było powiązane Twoje konto (Joanna Wrona). Konto działa dalej — do jazd i pensjonatu.",
+    );
+    expect(inactiveInstructorNotice(person("inactive"), JOANNA, { boarder: false })).toBe(
+      "Ośrodek Stadnina Pod Dębem dezaktywował instruktora, z którym było powiązane Twoje konto (Joanna Wrona). Konto działa dalej — do jazd.",
+    );
+  });
+
+  it("nazw nie odmienia: nazwa instruktora stoi w nawiasie, nazwa ośrodka po słowie „Ośrodek”, obie jak zapisane", () => {
+    expect(inactiveInstructorNotice(person("inactive"), { name: "Kasia z Hali", stableName: "Ranczo Siwek" })).toBe(
+      "Ośrodek Ranczo Siwek dezaktywował instruktora, z którym było powiązane Twoje konto (Kasia z Hali). Konto działa dalej — do jazd.",
+    );
+  });
+
+  it("zdanie znika po ponownej aktywacji: konto znów ma „Uczę”, z uprawnieniem do układania grafiku i bez", () => {
+    for (const link of ["teaching", "arranging"] as const) {
+      expect(spacesOf(person(link)), link).toEqual(["riding", "teaching"]);
+      expect(hasInactiveInstructor(person(link)), link).toBe(false);
+      expect(inactiveInstructorNotice(person(link), JOANNA, { boarder: true }), link).toBeNull();
+    }
+  });
+
+  it("zdanie znika po utracie powiązania: konto bez instruktora jest zwykłym jeźdźcem", () => {
+    expect(hasInactiveInstructor(person("none"))).toBe(false);
+    expect(inactiveInstructorNotice(person("none"), null)).toBeNull();
+    expect(inactiveInstructorNotice(person("none"), JOANNA)).toBeNull();
+  });
+
+  it("bez wczytanych nazw powiązania zdania nie ma — Start zostaje bez niego", () => {
+    expect(inactiveInstructorNotice(person("inactive"), null)).toBeNull();
+  });
+
+  it("konto bez Startu zdania nie ma: właściciel, konto do prowadzenia ośrodka, stan nieustalony", () => {
+    for (const account of [
+      founded("owner"),
+      founded("none"),
+      founded("inactive"),
+      accountStateOf("rider", LINK_UNKNOWN, ACCOUNT),
+      null,
+    ]) {
+      expect(hasInactiveInstructor(account)).toBe(false);
+      expect(inactiveInstructorNotice(account, JOANNA)).toBeNull();
+    }
   });
 });
 
