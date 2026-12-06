@@ -1,9 +1,9 @@
 -- Dowod regul instruktorow (#39, ADR-0002, GLOSSARY "Instruktor").
 --
 -- Gwarancje w bazie, nie w aplikacji:
---   * nazwa instruktora jest unikalna w osrodku bez wzgledu na wielkosc liter i spacje
---     na brzegach, takze wsrod instruktorow nieaktywnych (23505,
---     instructors_stable_name_key); ten sam napis w innym osrodku przechodzi,
+--   * nazwa instruktora nie musi byc unikalna (#179, ADR-0008): ta sama nazwa w osrodku
+--     i w innym osrodku przechodzi (nazwa instruktora z kontem pochodzi z konta -
+--     supabase/tests/instructor_name_from_account.sql),
 --   * nazwy nie da sie zmienic (UPDATE kolumny `name` odebrany - 42501); zmienia sie
 --     tylko `active`, a dezaktywacja nigdy nie jest odmawiana,
 --   * instruktora sie nie usuwa (brak polityki DELETE - 0 wierszy),
@@ -50,7 +50,6 @@ set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","r
 do $$
 declare
   v int;
-  v_constraint text;
   v_ania bigint;
   v_active boolean;
   v_name text;
@@ -67,17 +66,13 @@ begin
   end if;
   raise notice 'PASS: osrodek dodaje instruktora, nowy instruktor jest aktywny';
 
-  -- 2. Duplikat rozniacy sie wielkoscia liter i spacjami na brzegach.
-  begin
-    insert into public.instructors (stable_id, name) values (v_stable_a, '  ania NOWICKA ');
-    raise exception 'FAIL: duplikat nazwy (wielkosc liter, spacje) przeszedl';
-  exception when unique_violation then
-    get stacked diagnostics v_constraint = constraint_name;
-    if v_constraint <> 'instructors_stable_name_key' then
-      raise exception 'FAIL: duplikat odrzucony przez % zamiast instructors_stable_name_key', v_constraint;
-    end if;
-    raise notice 'PASS: duplikat nazwy bez wzgledu na wielkosc liter i spacje odrzucony (23505)';
-  end;
+  -- 2. Ta sama nazwa (inna wielkosc liter i spacje na brzegach) przechodzi - unikalnosci nie ma.
+  insert into public.instructors (stable_id, name) values (v_stable_a, '  ania NOWICKA ');
+  get diagnostics v = row_count;
+  if v <> 1 then
+    raise exception 'FAIL: druga Ania Nowicka w osrodku nie przeszla';
+  end if;
+  raise notice 'PASS: dwoch instruktorow osrodka moze miec te sama nazwe';
 
   -- 3. Dezaktywacja przechodzi i dotyka dokladnie jednego wiersza.
   update public.instructors set active = false where id = v_ania;
@@ -87,14 +82,6 @@ begin
     raise exception 'FAIL: dezaktywacja dotknela % wierszy, active=%', v, v_active;
   end if;
   raise notice 'PASS: osrodek dezaktywuje wlasnego instruktora';
-
-  -- 4. Nazwa nieaktywnego instruktora nadal jest zajeta.
-  begin
-    insert into public.instructors (stable_id, name) values (v_stable_a, 'ANIA NOWICKA');
-    raise exception 'FAIL: duplikat nazwy nieaktywnego instruktora przeszedl';
-  exception when unique_violation then
-    raise notice 'PASS: nazwa nieaktywnego instruktora nadal zajeta (23505)';
-  end;
 
   -- 5. Ponowna aktywacja.
   update public.instructors set active = true where id = v_ania;
@@ -172,7 +159,7 @@ declare
   v int;
   v_stable_b bigint := current_setting('app.stable_b')::bigint;
 begin
-  -- Unikalnosc obowiazuje w osrodku, nie globalnie.
+  -- Ta sama nazwa w innym osrodku.
   insert into public.instructors (stable_id, name) values (v_stable_b, 'Ania Nowicka');
   get diagnostics v = row_count;
   if v <> 1 then

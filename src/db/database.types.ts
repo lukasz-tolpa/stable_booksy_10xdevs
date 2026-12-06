@@ -784,7 +784,7 @@ export type Database = {
       };
       count_pending_bookings: { Args: never; Returns: number };
       create_stable: {
-        Args: { p_city: string; p_instructor_name: string; p_name: string };
+        Args: { p_city: string; p_name: string };
         Returns: number;
       };
       detach_my_instructor: {

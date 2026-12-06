@@ -192,7 +192,8 @@ begin
   end if;
   select count(*) as n, min(name) as name, bool_and(active) as active, min(stable_name) as stable_name into r
   from public.my_instructor();
-  if r.n <> 1 or r.name <> 'Przyjecie live' or r.active is distinct from true
+  -- Nazwa instruktora to imie i nazwisko z konta (#179), nie nazwa nadana przy dodaniu.
+  if r.n <> 1 or r.name <> 'Zaproszony Instruktor' or r.active is distinct from true
      or r.stable_name is distinct from 'Stadnina Pod Dębem' then
     raise exception 'FAIL: my_instructor konta z zaproszenia: %', row_to_json(r);
   end if;
