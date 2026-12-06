@@ -97,7 +97,7 @@ begin;
 
 insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', '77777777-7777-7777-7777-777777777777', 'authenticated',
-        'authenticated', 'nieaktywny.z.kontem@example.com', '{"role":"instructor","full_name":"Nieaktywny"}', now(), now());
+        'authenticated', 'nieaktywny.z.kontem@example.com', '{"role":"rider","full_name":"Nieaktywny"}', now(), now());
 
 do $$
 declare

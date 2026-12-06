@@ -1,23 +1,25 @@
--- Dowod kont instruktorow (#72, ADR-0004, GLOSSARY "Instruktor", "Wlasciciel").
+-- Dowod kont instruktorow (#72, #168, ADR-0004, ADR-0007, GLOSSARY "Konto", "Instruktor", "Wlasciciel").
 --
--- Gwarancje w bazie, nie w aplikacji:
---   * instruktor z kontem, ktory nie jest wlascicielem, czyta wylacznie swoje sloty, aktywne
---     zapisy na nie i nazwe swojego osrodka; slotow innych instruktorow, zapisow na nie,
---     koni, przydzialow koni do dnia ani niczego z innego osrodka nie czyta,
+-- Instruktor z kontem, ktory nie jest wlascicielem, ma konto osoby (profiles.role = 'rider', #168) powiazane
+-- z instruktorem. Gwarancje w bazie, nie w aplikacji:
+--   * takie konto czyta katalog osrodkow jak kazdy jezdziec (osrodki, grafik, sloty, konie, instruktorzy -
+--     takze innych instruktorow i innych osrodkow), a dane o zapisach nadal tylko dla swoich slotow: aktywne
+--     zapisy na nie i liczbe czekajacych; cudzych zapisow ani profili jezdzcow nie czyta,
 --   * imie i nazwisko jezdzca oraz przydzielonego konia czyta przez
 --     public.get_my_slot_bookings - ograniczona do jego slotow, bez poluzowania RLS na profiles;
 --     imie jezdzca widzi wylacznie instruktor slotu i wlasciciel,
---   * instruktor niczego w osrodku nie zmienia (odmowa albo 0 wierszy) i nie zapisuje sie na jazde: na slot
---     swojego instruktora nie zapisuje sie zadne konto (SB087, #165), a na cudzy - konto rodzaju instructor
---     (brama roli, 42501),
---   * dezaktywacja instruktora przez wlasciciela odcina mu odczyt (kontekst private.current_instructor_id()
---     pusty), a ponowna aktywacja go przywraca (#73),
+--   * niczego w osrodku nie zmienia (odmowa albo 0 wierszy), a na jazdy zapisuje sie jak kazdy jezdziec:
+--     u innego instruktora w swoim osrodku i w innym osrodku; tylko na slot swojego instruktora nie
+--     (SB087, #165),
+--   * dezaktywacja instruktora przez wlasciciela odcina mu to, co instruktorskie - zapisy na slotach,
+--     jezdzcow, liczbe czekajacych (kontekst private.current_instructor_id() pusty) - a katalog zostaje jak
+--     u kazdego konta osoby; ponowna aktywacja przywraca odczyt bez nowego zaproszenia (#73),
 --   * jezdziec i wlasciciel czytaja jak dotad - poza powiazaniem instruktora z kontem
 --     (`instructors.account_id`), ktorego z aplikacji nie czyta wprost nikt: konto zna swojego
 --     instruktora przez public.my_instructor(), wlasciciel - konta instruktorow swojego osrodka
 --     przez public.list_instructor_accounts().
 --
--- Persony: Joanna Wrona (99999999..., konto z seeda, Stadnina Pod Dębem), tymczasowe konto
+-- Persony: Joanna Wrona (99999999..., konto osoby z seeda, Stadnina Pod Dębem), tymczasowe konto
 -- Karola Jasnego (88888888..., tylko w transakcji), wlasciciele 1111.../2222..., jezdzcy
 -- 3333.../4444.... Kazda persona we wlasnej transakcji z ROLLBACK.
 --
@@ -27,8 +29,8 @@
 \set ON_ERROR_STOP on
 
 -- Wspolne przygotowanie (jako postgres, wolane na poczatku kazdej transakcji): Karol pracuje
--- jutro z 1 miejscem o 15 i ma tam zapis Piotra; Piotr ma tez odwolany zapis u Joanny o 13;
--- zapis Anny u Joanny o 11 dostaje Belle. Suma limitow o 15: Joanna 1 + Karol 1 = 2 konie.
+-- jutro z 1 miejscem o 14 (wolne) i o 15, gdzie ma zapis Piotra; Piotr ma tez odwolany zapis u Joanny
+-- o 13; zapis Anny u Joanny o 11 dostaje Belle. Suma limitow o 14 i 15: Joanna 1 + Karol 1 = 2 konie.
 -- Funkcja w pg_temp zyje tylko w tej sesji psql.
 create function pg_temp.instructor_setup() returns void
 language plpgsql
@@ -58,11 +60,14 @@ begin
   ) then
     raise exception 'Brak danych demo albo seed nieaktualny - uruchom npx supabase db reset';
   end if;
+  if (select role from public.profiles where id = '99999999-9999-9999-9999-999999999999') is distinct from 'rider' then
+    raise exception 'Konto Joanny Wrony z seeda nie jest kontem osoby (profiles.role <> rider)';
+  end if;
 
   insert into public.schedule_day_instructors (schedule_day_id, instructor_id, stable_id)
   values (v_day, v_karol, v_stable);
   insert into public.schedule_slots (schedule_day_id, instructor_id, hour, seats)
-  select v_day, v_karol, h, case when h = 15 then 1 else 0 end from generate_series(10, 15) h;
+  select v_day, v_karol, h, case when h >= 14 then 1 else 0 end from generate_series(10, 15) h;
 
   insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id, status)
   values (v_day, v_karol, 15, '44444444-4444-4444-4444-444444444444', 'active');
@@ -83,12 +88,33 @@ begin
 end;
 $$;
 
-\echo '=== Instruktor z kontem: czyta swoje sloty i aktywne zapisy na nie ==='
+-- Katalog osrodkow widziany przez wolajacego: liczby wierszy tabel, ktore sklada strona osrodka.
+create function pg_temp.catalogue() returns jsonb
+language sql
+as $$
+  select jsonb_build_object(
+    'stables', (select count(*) from public.stables),
+    'places', (select count(*) from public.places),
+    'horses', (select count(*) from public.horses),
+    'instructors', (select count(*) from public.instructors),
+    'schedule_days', (select count(*) from public.schedule_days),
+    'schedule_day_horses', (select count(*) from public.schedule_day_horses),
+    'schedule_day_instructors', (select count(*) from public.schedule_day_instructors),
+    'schedule_slots', (select count(*) from public.schedule_slots)
+  );
+$$;
+
+\echo '=== Konto osoby powiazane z instruktorem: katalog osrodkow jak jezdziec, dane o zapisach tylko dla swoich slotow ==='
 
 begin;
 do $$ begin perform pg_temp.instructor_setup(); end $$;
 
+-- Wzorzec: katalog, ktory czyta jezdziec bez powiazania z instruktorem (Anna).
 set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
+
+do $$ begin perform set_config('app.rider_catalogue', pg_temp.catalogue()::text, true); end $$;
+
 set local request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 
 do $$
@@ -99,15 +125,32 @@ declare
   v_horse text;
   v_hour int;
   v_day date;
+  r record;
+  v_rider_catalogue jsonb := current_setting('app.rider_catalogue')::jsonb;
   v_joanna bigint := current_setting('app.joanna')::bigint;
+  v_karol bigint := current_setting('app.karol')::bigint;
   v_stable_a bigint := current_setting('app.stable_a')::bigint;
   v_stable_b bigint := current_setting('app.stable_b')::bigint;
 begin
-  select count(*), count(*) filter (where instructor_id <> v_joanna) into v, v_foreign from public.schedule_slots;
-  if v <> 6 or v_foreign <> 0 then
-    raise exception 'FAIL: instruktorka widzi % slotow (% cudzych) zamiast swoich 6', v, v_foreign;
+  if pg_temp.catalogue() is distinct from v_rider_catalogue then
+    raise exception 'FAIL: konto osoby z powiazaniem czyta katalog %, a jezdziec %', pg_temp.catalogue(), v_rider_catalogue;
   end if;
-  raise notice 'PASS: instruktorka czyta wylacznie swoje sloty (6 godzin jutra)';
+  raise notice 'PASS: konto osoby powiazane z instruktorem czyta katalog osrodkow dokladnie jak jezdziec';
+
+  -- Katalog to nie tylko wlasne sloty: sloty innego instruktora swojego osrodka, grafik i konie innego osrodka.
+  select count(*) into v from public.schedule_slots where instructor_id = v_karol;
+  select count(*) into v_foreign
+  from public.schedule_slots s join public.instructors i on i.id = s.instructor_id
+  where i.stable_id = v_stable_b;
+  if v = 0 or v_foreign = 0 then
+    raise exception 'FAIL: instruktorka czyta % slotow Karola i % slotow innego osrodka', v, v_foreign;
+  end if;
+  select count(*) into v from public.stables where id in (v_stable_a, v_stable_b);
+  select count(*) into v_foreign from public.horses where stable_id = v_stable_b;
+  if v <> 2 or v_foreign = 0 then
+    raise exception 'FAIL: instruktorka czyta % z 2 osrodkow i % koni innego osrodka', v, v_foreign;
+  end if;
+  raise notice 'PASS: w katalogu sa sloty innych instruktorow oraz grafik i konie innego osrodka';
 
   select count(*) into v from public.bookings;
   select count(*) into v_foreign from public.bookings where status = 'active' and instructor_id = v_joanna and hour = 11;
@@ -137,62 +180,28 @@ begin
   end if;
   raise notice 'PASS: profile jezdzcow niedostepne wprost (tylko przez funkcje)';
 
-  select count(*) into v from public.stables;
-  select count(*) into v_foreign from public.stables where id = v_stable_a and name = 'Stadnina Pod Dębem';
-  if v <> 1 or v_foreign <> 1 then
-    raise exception 'FAIL: instruktorka widzi % osrodkow zamiast swojego', v;
-  end if;
-  raise notice 'PASS: instruktorka czyta nazwe swojego osrodka i zadnego innego';
-
-  select count(*) into v from public.horses;
-  if v <> 0 then
-    raise exception 'FAIL: instruktorka czyta % koni', v;
-  end if;
-  select count(*) into v from public.schedule_day_horses;
-  if v <> 0 then
-    raise exception 'FAIL: instruktorka czyta % koni pracujacych w dniach', v;
-  end if;
-  raise notice 'PASS: konie i konie dnia niedostepne';
-
-  select count(*) into v from public.instructors where id <> v_joanna;
-  if v <> 0 then
-    raise exception 'FAIL: instruktorka czyta % innych instruktorow', v;
-  end if;
-  select count(*) into v from public.instructors where id = v_joanna;
-  if v <> 1 then
-    raise exception 'FAIL: instruktorka nie czyta wlasnego wiersza instruktora';
-  end if;
-  raise notice 'PASS: z instruktorow czyta wylacznie siebie';
-
-  select count(*) into v from public.schedule_days;
-  select count(*) into v_foreign from public.schedule_days where stable_id <> v_stable_a;
-  if v <> 1 or v_foreign <> 0 then
-    raise exception 'FAIL: instruktorka czyta % dni grafiku (% cudzych)', v, v_foreign;
-  end if;
-  select count(*) into v from public.schedule_day_instructors where instructor_id <> v_joanna;
-  if v <> 0 then
-    raise exception 'FAIL: instruktorka czyta % cudzych przypisan instruktorow do dnia', v;
-  end if;
-  raise notice 'PASS: z grafiku czyta tylko dni ze swoimi slotami';
-
-  -- Instruktorka widzi liczbe czekajacych na swoich slotach, wiec dostaje wiersz kazdego z nich (#128); zajety
-  -- zapisem aktywnym - jeden (Anna o 11).
-  select count(*) filter (where taken > 0), count(*) filter (where instructor_id <> v_joanna)
-    into v, v_foreign
+  -- Zajetosc: liczbe czekajacych widzi na swoich slotach (wiersz kazdego z nich, #128); cudzy slot czyta jak
+  -- jezdziec - tylko zajete miejsca (Karol o 15, zapis Piotra), bez liczby czekajacych i bez wiersza wolnego slotu.
+  select count(*) filter (where instructor_id = v_joanna and waiting is not null) as own_with_waiting,
+         count(*) filter (where instructor_id = v_joanna and taken > 0) as own_taken,
+         count(*) filter (where instructor_id <> v_joanna) as foreign_rows,
+         count(*) filter (where instructor_id = v_karol and hour = 15 and taken = 1 and waiting is null) as karol_15
+    into r
   from public.get_slot_occupancy(v_stable_a, current_date + 1);
-  if v <> 1 or v_foreign <> 0 then
-    raise exception 'FAIL: zajetosc osrodka dla instruktorki: % wierszy, % cudzych', v, v_foreign;
+  if r.own_with_waiting <> 6 or r.own_taken <> 1 or r.foreign_rows <> 1 or r.karol_15 <> 1 then
+    raise exception 'FAIL: zajetosc osrodka dla instruktorki: %', row_to_json(r);
   end if;
-  select count(*) into v from public.get_slot_occupancy(v_stable_b, current_date + 1);
-  if v <> 0 then
-    raise exception 'FAIL: instruktorka widzi zajetosc cudzego osrodka (% wierszy)', v;
+  select count(*) as n, count(*) filter (where hour = 10 and taken = 1 and waiting is null) as tomasz_10 into r
+  from public.get_slot_occupancy(v_stable_b, current_date + 1);
+  if r.n <> 1 or r.tomasz_10 <> 1 then
+    raise exception 'FAIL: zajetosc innego osrodka dla instruktorki: %', row_to_json(r);
   end if;
-  raise notice 'PASS: zajetosc slotow tylko dla wlasnych slotow';
+  raise notice 'PASS: liczba czekajacych tylko na swoich slotach; cudze sloty - same zajete miejsca, jak u jezdzca';
 end $$;
 
 rollback;
 
-\echo '=== Instruktor z kontem: niczego w osrodku nie zmienia ==='
+\echo '=== Konto osoby powiazane z instruktorem: niczego w osrodku nie zmienia, a na jazdy zapisuje sie jak jezdziec ==='
 
 begin;
 do $$ begin perform pg_temp.instructor_setup(); end $$;
@@ -287,26 +296,57 @@ begin
   end if;
   raise notice 'PASS: zmiana danych osrodka dotknela 0 wierszy';
 
-  -- Slot swojego instruktora (Joanna o 12, wolny): zakaz wlasnego slotu (#165) odpowiada przed brama roli,
-  -- bo wyzwalacze BEFORE INSERT odpalaja przed sprawdzeniem polityki RLS.
+  -- Slot swojego instruktora (Joanna o 12, wolny): jedyny, na ktory konto sie nie zapisze (#165).
   begin
     insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id)
     values (v_day_a, v_joanna, 12, '99999999-9999-9999-9999-999999999999');
-    raise exception 'FAIL: konto instruktora zapisalo sie na swoj slot';
+    raise exception 'FAIL: konto instruktorki zapisalo sie na swoj slot';
   exception when sqlstate 'SB087' then
-    raise notice 'PASS: konto instruktora nie zapisuje sie na swoj slot (SB087)';
+    raise notice 'PASS: konto instruktorki nie zapisuje sie na swoj slot (SB087)';
   end;
 
-  -- Cudzy, wolny slot (Tomasz Lis o 11, Stajnia Nad Rzeką), zeby jedyna odmowa byla brama roli, a nie zakaz
-  -- wlasnego slotu ani wyzwalacz miejsc.
-  begin
-    insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id)
-    values (current_setting('app.day_b')::bigint, current_setting('app.tomasz')::bigint, 11,
-            '99999999-9999-9999-9999-999999999999');
-    raise exception 'FAIL: konto instruktora zapisalo sie na jazde';
-  exception when insufficient_privilege then
-    raise notice 'PASS: konto instruktora nie zapisuje sie na jazde (42501)';
-  end;
+  -- Do #168 konto instruktora nie zapisywalo sie na zadna jazde (brama roli, 42501). Konto osoby zapisuje sie
+  -- jak kazdy jezdziec: u innego instruktora w swoim osrodku (Karol Jasny o 14) i w innym osrodku (Tomasz Lis
+  -- o 11, Stajnia Nad Rzeką) - oba sloty wolne, zapis czeka na przyjecie.
+  insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id)
+  values (v_day_a, v_karol, 14, '99999999-9999-9999-9999-999999999999');
+  get diagnostics v = row_count;
+  if v <> 1 then
+    raise exception 'FAIL: instruktorka nie zapisala sie u innego instruktora swojego osrodka (% wierszy)', v;
+  end if;
+  raise notice 'PASS: instruktorka zapisuje sie na slot innego instruktora w swoim osrodku (Karol Jasny, 14:00)';
+
+  insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id)
+  values (current_setting('app.day_b')::bigint, current_setting('app.tomasz')::bigint, 11,
+          '99999999-9999-9999-9999-999999999999');
+  get diagnostics v = row_count;
+  if v <> 1 then
+    raise exception 'FAIL: instruktorka nie zapisala sie w innym osrodku (% wierszy)', v;
+  end if;
+  raise notice 'PASS: instruktorka zapisuje sie na slot w innym osrodku (Tomasz Lis, 11:00)';
+
+  select count(*) into v from public.bookings
+  where rider_id = '99999999-9999-9999-9999-999999999999' and status = 'pending'
+    and ((instructor_id = v_karol and hour = 14)
+      or (instructor_id = current_setting('app.tomasz')::bigint and hour = 11));
+  if v <> 2 then
+    raise exception 'FAIL: instruktorka czyta % swoich zapisow oczekujacych zamiast 2', v;
+  end if;
+  raise notice 'PASS: oba zapisy czekaja na przyjecie i konto je czyta jako swoje';
+end $$;
+
+reset role;
+
+do $$
+declare
+  v int;
+begin
+  select count(*) into v from public.bookings
+  where rider_id = '99999999-9999-9999-9999-999999999999' and status = 'pending' and cancelled_at is null;
+  if v <> 2 then
+    raise exception 'FAIL: w bazie konto instruktorki ma % zapisow oczekujacych zamiast 2', v;
+  end if;
+  raise notice 'PASS: w bazie - dwa zapisy oczekujace konta instruktorki, zadnego na jej wlasny slot';
 end $$;
 
 rollback;
@@ -316,10 +356,10 @@ rollback;
 begin;
 do $$ begin perform pg_temp.instructor_setup(); end $$;
 
--- Karol dostaje konto na czas transakcji - drugi instruktor z kontem w tym samym osrodku.
+-- Karol dostaje konto osoby na czas transakcji - drugi instruktor z kontem w tym samym osrodku.
 insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', '88888888-8888-8888-8888-888888888888', 'authenticated',
-        'authenticated', 'karol.jasny@example.com', '{"role":"instructor","full_name":"Karol Jasny"}', now(), now());
+        'authenticated', 'karol.jasny@example.com', '{"role":"rider","full_name":"Karol Jasny"}', now(), now());
 update public.instructors set account_id = '88888888-8888-8888-8888-888888888888'
  where id = current_setting('app.karol')::bigint;
 
@@ -367,9 +407,10 @@ begin
     raise exception 'FAIL: wlasciciel widzi % z 2 aktywnych zapisow osrodka', v;
   end if;
 
-  select count(*) into v from public.schedule_slots where instructor_id = current_setting('app.karol')::bigint;
+  select count(*) into v from public.schedule_slots
+  where instructor_id = current_setting('app.karol')::bigint and schedule_day_id = current_setting('app.day_a')::bigint;
   if v <> 6 then
-    raise exception 'FAIL: wlasciciel widzi % z 6 slotow Karola', v;
+    raise exception 'FAIL: wlasciciel widzi % z 6 jutrzejszych slotow Karola', v;
   end if;
   raise notice 'PASS: wlasciciel widzi jezdzcow, zapisy i sloty wszystkich swoich instruktorow';
 end $$;
@@ -406,11 +447,12 @@ begin
     raise exception 'FAIL: jezdziec dostaje % zapisow z get_my_slot_bookings', v;
   end if;
 
-  -- Katalog bez zmian: jezdziec czyta sloty, konie i dni wszystkich osrodkow.
-  -- Plus 2 sloty treningowe wlasciciela Pod Dębem pojutrze (seed #115).
+  -- Katalog bez zmian: jezdziec czyta sloty, konie i dni wszystkich osrodkow. Jutro: Joanna 6, Karol 6
+  -- (przygotowanie), Tomasz 5; plus 2 sloty treningowe wlasciciela Pod Dębem pojutrze (seed #115) i 4 sloty
+  -- dnia za cztery dni (seed #168: Karol i Joanna, godziny 8 i 9).
   select count(*) into v from public.schedule_slots;
-  if v <> 6 + 6 + 5 + 2 then
-    raise exception 'FAIL: jezdziec widzi % slotow zamiast wszystkich 19', v;
+  if v <> 6 + 6 + 5 + 2 + 4 then
+    raise exception 'FAIL: jezdziec widzi % slotow zamiast wszystkich 23', v;
   end if;
   -- 5 koni osrodka i kon pensjonatowy Hrabia (#114) - katalog widzi konia, nie jego wlasciciela.
   select count(*) into v from public.horses;
@@ -426,12 +468,13 @@ end $$;
 
 rollback;
 
-\echo '=== Dezaktywacja instruktora z kontem przez wlasciciela odcina mu odczyt; ponowna aktywacja go przywraca ==='
+\echo '=== Dezaktywacja instruktora z kontem przez wlasciciela odcina mu to, co instruktorskie; ponowna aktywacja to przywraca ==='
 
 -- Ten sam UPDATE, ktory wysyla strona Instruktorzy, jako wlasciciel przez RLS - nie jako postgres.
 -- Bez osobnej logiki: kontekst private.current_instructor_id()/current_stable_id() zdezaktywowanego
--- jest pusty, wiec kazda polityka i funkcja odczytu daje mu 0 wierszy (#73). Odmowe dezaktywacji
--- samego wlasciciela (SB012) dowodzi stable_owner_account.sql.
+-- jest pusty, wiec polityki i funkcje odczytu instruktora daja mu 0 wierszy (#73). Konto zostaje kontem osoby:
+-- katalog osrodkow czyta dalej jak kazdy jezdziec (#168). Odmowe dezaktywacji samego wlasciciela (SB012)
+-- dowodzi stable_owner_account.sql.
 
 begin;
 do $$ begin perform pg_temp.instructor_setup(); end $$;
@@ -452,35 +495,42 @@ begin
   raise notice 'PASS: wlasciciel dezaktywuje instruktorke z kontem';
 end $$;
 
+-- Wzorzec katalogu: jezdziec bez powiazania (Anna), juz po dezaktywacji.
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
+
+do $$ begin perform set_config('app.rider_catalogue', pg_temp.catalogue()::text, true); end $$;
+
 set local request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","role":"authenticated"}';
 
 do $$
 declare
-  v_slots int;
-  v_days int;
   v_bookings int;
   v_named int;
-  v_taken int;
-  v_stables int;
+  v_pending int;
+  v_waiting int;
   v_rows int;
   v_active boolean;
   v_hidden boolean;
 begin
-  select count(*) into v_slots from public.schedule_slots;
-  select count(*) into v_days from public.schedule_days;
   select count(*) into v_bookings from public.bookings;
   select count(*) into v_named from public.get_my_slot_bookings(current_date);
-  select count(*) into v_taken
+  select count(*) into v_pending from public.get_pending_bookings();
+  select count(*) filter (where waiting is not null) into v_waiting
   from public.get_slot_occupancy(current_setting('app.stable_a')::bigint, current_date + 1);
-  select count(*) into v_stables from public.stables;
-  if v_slots + v_days + v_bookings + v_named + v_taken + v_stables <> 0 then
-    raise exception 'FAIL: zdezaktywowana instruktorka czyta sloty %, dni %, zapisy %, jezdzcow %, oblozenie %, osrodki %',
-      v_slots, v_days, v_bookings, v_named, v_taken, v_stables;
+  if v_bookings + v_named + v_pending + v_waiting <> 0 then
+    raise exception 'FAIL: zdezaktywowana instruktorka czyta zapisy %, jezdzcow %, zapisy do przyjecia %, czekajacych na % slotach',
+      v_bookings, v_named, v_pending, v_waiting;
   end if;
-  raise notice 'PASS: zdezaktywowana instruktorka nie czyta slotow, dni, zapisow, jezdzcow, oblozenia ani osrodka';
+  raise notice 'PASS: zdezaktywowana instruktorka nie czyta zapisow na slotach, jezdzcow, zapisow do przyjecia ani liczby czekajacych';
 
-  -- Swojego instruktora widzi dalej (public.my_instructor): po nim aplikacja rozpoznaje nieaktywne
-  -- konto. Osrodka - nie.
+  if pg_temp.catalogue() is distinct from current_setting('app.rider_catalogue')::jsonb then
+    raise exception 'FAIL: zdezaktywowana instruktorka czyta katalog %, a jezdziec %',
+      pg_temp.catalogue(), current_setting('app.rider_catalogue');
+  end if;
+  raise notice 'PASS: katalog osrodkow czyta dalej jak kazdy jezdziec (konto zostaje kontem osoby)';
+
+  -- Swojego instruktora widzi dalej (public.my_instructor): po nim aplikacja rozpoznaje, ze konto stracilo
+  -- przestrzen „Uczę”. Osrodka przy nim - nie.
   select count(*), bool_and(active), bool_and(stable_name is null and stable_owner_id is null)
     into v_rows, v_active, v_hidden
   from public.my_instructor();
@@ -488,7 +538,7 @@ begin
     raise exception 'FAIL: zdezaktywowana instruktorka widzi % swoich wierszy (active=%, osrodek ukryty=%)',
       v_rows, v_active, v_hidden;
   end if;
-  raise notice 'PASS: zdezaktywowana instruktorka widzi swojego instruktora z active=false, bez osrodka (ekran nieaktywnego konta)';
+  raise notice 'PASS: zdezaktywowana instruktorka widzi swojego instruktora z active=false, bez osrodka';
 end $$;
 
 set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
@@ -517,16 +567,20 @@ declare
   v_stables int;
   v_joanna bigint := current_setting('app.joanna')::bigint;
 begin
-  select count(*) into v_slots from public.schedule_slots where instructor_id = v_joanna;
+  -- Sloty i osrodek konto czytalo caly czas (katalog); wraca to, co instruktorskie: zapisy na jej slotach,
+  -- jezdzcy, liczba czekajacych na kazdym z 6 jutrzejszych slotow i osrodek przy jej instruktorze.
+  select count(*) filter (where waiting is not null) into v_slots
+  from public.get_slot_occupancy(current_setting('app.stable_a')::bigint, current_date + 1)
+  where instructor_id = v_joanna;
   select count(*) into v_bookings from public.bookings
    where status = 'active' and instructor_id = v_joanna and hour = 11;
   select count(*), min(rider_name) into v_named, v_name from public.get_my_slot_bookings(current_date);
-  select count(*) into v_stables from public.stables where id = current_setting('app.stable_a')::bigint;
+  select count(*) into v_stables from public.my_instructor() where active and stable_name = 'Stadnina Pod Dębem';
   if v_slots <> 6 or v_bookings <> 1 or v_named <> 1 or v_name is distinct from 'Anna Kowalska' or v_stables <> 1 then
-    raise exception 'FAIL: po ponownej aktywacji sloty %, zapisy %, jezdzcy % (%), osrodek %',
+    raise exception 'FAIL: po ponownej aktywacji sloty z liczba czekajacych %, zapisy %, jezdzcy % (%), osrodek %',
       v_slots, v_bookings, v_named, v_name, v_stables;
   end if;
-  raise notice 'PASS: ponowna aktywacja przywraca odczyt slotow, zapisow, jezdzcow i osrodka bez nowego zaproszenia';
+  raise notice 'PASS: ponowna aktywacja przywraca odczyt zapisow, jezdzcow, liczby czekajacych i osrodka bez nowego zaproszenia';
 end $$;
 
 rollback;
