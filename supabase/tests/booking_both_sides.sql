@@ -7,7 +7,8 @@
 --     osrodku to samo konto zapisuje sie jak kazdy jezdziec,
 --   * zapis zlozony przed powiazaniem konta zostaje nietkniety, ale konto o nim nie decyduje: nie przyjmuje go,
 --     nie odrzuca (SB066, nie ma go w Zapisach do przyjecia) i nie przydziela sobie konia (42501) - decyduje
---     wlasciciel; odwolac go moze, jako jezdziec,
+--     wlasciciel; odwolac go moze, jako jezdziec; public.get_my_slot_bookings oznacza taki zapis (own), zeby
+--     „Moje sloty” nie pokazywaly przy nim przydzialu konia (#168),
 --   * cudzego zapisu na swoim slocie - oczekujacego ani aktywnego - konto nie odwola (0 wierszy); przyjmuje go
 --     i odrzuca jak dotad,
 --   * odwolanie wlasnego zapisu jest zapisane jako odwolanie przez jezdzca (wpis osrodka - 42501), odwolanie
@@ -338,6 +339,7 @@ end $$;
 do $$
 declare
   v int;
+  v_own boolean;
   v_ids bigint[];
   v_own_13 bigint := current_setting('app.own_13')::bigint;
   v_own_14 bigint := current_setting('app.own_14')::bigint;
@@ -363,6 +365,14 @@ begin
       v_ids, public.count_pending_bookings();
   end if;
   raise notice 'PASS: zapisy do przyjecia - cudzy zapis na swoim slocie tak, wlasny nie (lista i licznik)';
+
+  -- „Moje sloty” dostaja ten zapis oznaczony jako wlasny - strona nie pokazuje przy nim przydzialu konia (#168).
+  select count(*), bool_and(own) into v, v_own from public.get_my_slot_bookings(current_date);
+  if v <> 1 or v_own is distinct from true
+     or (select booking_id from public.get_my_slot_bookings(current_date)) is distinct from v_own_14 then
+    raise exception 'FAIL: get_my_slot_bookings zwraca % zapisow, own = % - oczekiwany jeden, wlasny', v, v_own;
+  end if;
+  raise notice 'PASS: wlasny zapis na swoim slocie jest w get_my_slot_bookings oznaczony jako wlasny (own)';
 
   begin
     perform public.assign_my_slot_horse(v_own_14, v_kasztan);
@@ -494,6 +504,12 @@ begin
   select count(*) into v from public.bookings where id = current_setting('app.piotr_15')::bigint and status = 'active';
   if v <> 1 then
     raise exception 'FAIL: konto nie czyta aktywnego zapisu na swoim slocie (% wierszy)', v;
+  end if;
+  -- Cudzy zapis na swoim slocie nie jest w „Moich slotach” oznaczony jako wlasny - przy nim konto przydziela konia.
+  select count(*) into v from public.get_my_slot_bookings(current_date)
+  where booking_id = current_setting('app.piotr_15')::bigint and not own;
+  if v <> 1 then
+    raise exception 'FAIL: cudzy zapis na swoim slocie jest w get_my_slot_bookings oznaczony jako wlasny';
   end if;
   foreach v_by in array array['stable', 'rider'] loop
     update public.bookings set status = 'cancelled', cancelled_at = now(), cancelled_by = v_by
