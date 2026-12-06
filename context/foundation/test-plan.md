@@ -223,7 +223,19 @@ local role authenticated; set local request.jwt.claims =
   (anonymous read by token, `SB016`–`SB022`, no account left after a refusal):
   `instructor_invitation_acceptance.sql` — it signs up as GoTrue does, by inserting
   into `auth.users` with `invitation_token` in the metadata (temp accounts `aaaa…`–`eeee…`); the account it
-  creates is a person account whatever kind the metadata names (#168). Converting the old instructor accounts,
+  creates is a person account whatever kind the metadata names (#168). Accepting an invitation from the session
+  of an account that already exists (#171): `instructor_invitation_session_acceptance.sql` — the link and
+  `accepted_at`, the address taken from `auth.users` and compared without case, every refusal on its own
+  (`SB016`–`SB022`; `SB021` is reached by un-revoking the invitation as `postgres` after the deactivation),
+  `SB092` for a founder-kind account, for an owner and for an owner whose kind was flipped to `rider`, `SB093`
+  for an account linked to another instructor (active or deactivated, with and without `p_confirmed`), `42501`
+  for `anon`, and `email_registered` of the anonymous read; temp accounts `1710…`, helpers `pg_temp.invite` /
+  `pg_temp.accept_as` (`accept_as` returns the SQLSTATE and clears `request.jwt.claims` afterwards — a leftover
+  `sub` makes `profiles_role_immutable` take the next setup statement for a session). Parallel acceptances:
+  `concurrent_invitation_acceptance.sh` — one link accepted by N sessions of its account (exactly one wins, the
+  rest get `SB019`) and two links accepted at once by one account (one wins, the other gets `SB093` and stays
+  live); temp accounts `171c0de0-…`, temp instructors „Rownolegle zaproszenie 1–3” in both seed stables, deleted
+  in its cleanup. Converting the old instructor accounts,
   account kind immutable from a session and a founder-kind account still not booking:
   `instructor_account_conversion.sh` — a shell proof because it cuts the conversion statement out of migration
   `20261220090000` (markers `>>> przeniesienie-kont` / `<<< przeniesienie-kont`) and runs it inside a rolled-back
@@ -296,7 +308,17 @@ local role authenticated; set local request.jwt.claims =
   `instructor-invitation-signup.spec.ts`: the owner `osrodek.rzeka` invites him and the
   invitee signs up and reads Piotr@10. Linking cannot be undone through the app, so the
   spec's `beforeAll` deletes, as superuser, the `e2e-instructor-…@example.com` accounts linked
-  to Tomasz — it reruns without `db reset`. `instructor-deactivation.spec.ts` deactivates Joanna
+  to Tomasz — it reruns without `db reset`. Piotr Nowak (`piotr.nowak@example.com`, signed in through the form)
+  is reserved for `instructor-invitation-existing-account.spec.ts` (#171): a fresh owner and stable per run
+  (`signUpOwnerWithStable`) invite a fresh instructor on Piotr's address; rider B opens the link read-only
+  („Zaproszenie na inny adres”), an anonymous context gets the sign-in form under the invitation link, signs in
+  as Piotr, returns to the invitation („Dołącz do ośrodka” → „Przyjmij zaproszenie”), lands on „Moje sloty” and
+  still reads Tomasz Lis@10 in „Moje zapisy”; the last step posts crafted sign-ins with outside `powrot` values.
+  The link is not undone through the app, so its `beforeAll` and `afterAll` unlink Piotr as superuser
+  (`instructors.account_id = null`) — outside that spec Piotr is a plain rider, as in the seed. On the invitation
+  screens of a signed-in account the top bar repeats the account's address: scope address and reason assertions to
+  `getByRole("main")`; the labels „Dołącz do ośrodka” and „Zaproszenie do ośrodka” are `getByText(…, { exact: true })`
+  because the lead under them starts with the same words. `instructor-deactivation.spec.ts` deactivates Joanna
   Wrona's instructor (owner session) and reactivates her in a flag-guarded `finally`; while inactive her
   person account lands on Start in „Jeżdżę” with no switcher (#168 — not on „Konto nieaktywne”). A run that
   dies before that leaves her inactive and `instructor-slots.spec.ts` red — repair with
