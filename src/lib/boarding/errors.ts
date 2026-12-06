@@ -9,7 +9,10 @@ import { BOARDING_FEE_AMOUNT } from "@/lib/settlements/amounts";
  * komunikat awarii danej czynności.
  */
 
-/** Brak konta jeźdźca pod adresem e-mail — `find_rider_by_email` / `add_boarding_horse`. */
+/**
+ * Brak konta osoby pod adresem e-mail — `find_rider_by_email` / `add_boarding_horse`. Konto osoby powiązane
+ * z instruktorem się znajduje (#169); konto założone do prowadzenia ośrodka — nie, i dostaje tę samą odmowę.
+ */
 export const NO_RIDER_ACCOUNT = "SB040";
 
 /** Formularz z ukrytymi polami (pobyt, koń) z nieczytelnym polem — spreparowany albo uszkodzony. */
@@ -27,10 +30,7 @@ const HORSE_NOT_FOUND = "Nie znaleziono tego konia pensjonatowego w Twoim ośrod
 const LAST_RIDE = "Dzień wyjazdu nie może być wcześniejszy niż ostatnia jazda konia w tym pobycie";
 
 const BOARDING_HORSE_REFUSALS = new Map<string, string>([
-  [
-    NO_RIDER_ACCOUNT,
-    "Pod tym adresem e-mail nie ma konta jeźdźca. Pensjonariusz musi najpierw założyć konto w getona.horse.",
-  ],
+  [NO_RIDER_ACCOUNT, "Pod tym adresem e-mail nie ma konta. Pensjonariusz musi najpierw założyć konto w getona.horse."],
   ["23514", "Podaj imię konia"],
 ]);
 

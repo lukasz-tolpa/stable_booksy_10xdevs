@@ -15,12 +15,13 @@ import {
 
 // Oracle: test-plan §6.4 — odmowy bazy (migracja 20261201100000) jako zamknięty polski zestaw;
 // tekst dostawcy nigdy nie przecieka. AC #114: brak konta — pensjonariusz musi najpierw założyć konto.
+// Spec #162 (historyjka 6), GLOSSARY „Konto”: osoba ma jedno konto — tekst nie nazywa jego rodzaju.
 const PROVIDER_TEXT = /fetch|duplicate key|violates|constraint|permission denied|exclusion|SB0|42501|23514/i;
 
 describe("boardingHorseErrorMessage — dodanie konia pensjonatowego", () => {
-  it("brak konta jeźdźca pod adresem (SB040) mówi, że pensjonariusz musi najpierw założyć konto", () => {
+  it("brak konta pod adresem (SB040) mówi, że pensjonariusz musi najpierw założyć konto", () => {
     expect(boardingHorseErrorMessage("SB040")).toBe(
-      "Pod tym adresem e-mail nie ma konta jeźdźca. Pensjonariusz musi najpierw założyć konto w getona.horse.",
+      "Pod tym adresem e-mail nie ma konta. Pensjonariusz musi najpierw założyć konto w getona.horse.",
     );
     expect(isExpectedBoardingRefusal("SB040")).toBe(true);
   });

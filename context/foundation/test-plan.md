@@ -225,12 +225,43 @@ local role authenticated; set local request.jwt.claims =
   (anonymous read by token, `SB016`–`SB022`, no account left after a refusal):
   `instructor_invitation_acceptance.sql` — it signs up as GoTrue does, by inserting
   into `auth.users` with `invitation_token` in the metadata (temp accounts `aaaa…`–`eeee…`); the account it
-  creates is a person account whatever kind the metadata names (#168). Converting the old instructor accounts,
+  creates is a person account whatever kind the metadata names (#168). Accepting an invitation from the session
+  of an account that already exists (#171): `instructor_invitation_session_acceptance.sql` — the link and
+  `accepted_at`, the address taken from `auth.users` and compared without case, every refusal on its own
+  (`SB016`–`SB022`; `SB021` is reached by un-revoking the invitation as `postgres` after the deactivation),
+  `SB092` for a founder-kind account, for an owner and for an owner whose kind was flipped to `rider`, `SB093`
+  for an account linked to another instructor (active or deactivated, without `p_confirmed`), `42501`
+  for `anon`, and `email_registered` of the anonymous read; temp accounts `1710…`, helpers `pg_temp.invite` /
+  `pg_temp.accept_as` (`accept_as` returns the SQLSTATE and clears `request.jwt.claims` afterwards — a leftover
+  `sub` makes `profiles_role_immutable` take the next setup statement for a session). Parallel acceptances:
+  `concurrent_invitation_acceptance.sh` — one link accepted by N sessions of its account (exactly one wins, the
+  rest get `SB019`) and two links accepted at once by one account (one wins, the other gets `SB093` and stays
+  live); temp accounts `171c0de0-…`, temp instructors „Rownolegle zaproszenie 1–3” in both seed stables, deleted
+  in its cleanup. Changing the stable with `p_confirmed` (#172): `instructor_change_of_stable.sql` — Joanna Wrona
+  with the schedule permission and a pending booking on her slot is invited by Stajnia Nad Rzeką: `SB093` without
+  consent changes nothing; with consent she is linked to the new instructor, the old one stays active without an
+  account or the permission, its slots and bookings unchanged, and the account reads none of the old stable's
+  bookings, „Uczę” RPCs or notifications while the owner re-invites and decides; a failure injected after the
+  unlink (a throwaway trigger on `instructors`) undoes the unlink; a deactivated instructor's account (temp
+  `1720…`) changes stable the same way. e2e `instructor-change-of-stable.spec.ts` builds two fresh stables and a
+  fresh person account, so it reserves nothing in the seed. Converting the old instructor accounts,
   account kind immutable from a session and a founder-kind account still not booking:
   `instructor_account_conversion.sh` — a shell proof because it cuts the conversion statement out of migration
   `20261220090000` (markers `>>> przeniesienie-kont` / `<<< przeniesienie-kont`) and runs it inside a rolled-back
   transaction on temporary accounts (`a1a1…`–`a3a3…`); keep the markers when touching that migration. Fixtures
   that give a non-owner instructor an account create a person account (`"role":"rider"`), never an `instructor` one.
+  An instructor who is a boarder (#169): `instructor_boarder.sql`. Joanna has NO boarding horse in the seed —
+  `place_occupancy.sql` step 6 and `settlement_rates.sql` step 19 prove what an instructor without a horse is
+  refused — so the script has the owner add her horse (arrival 10 days back) inside its rolled-back transaction
+  and asserts each rule before and after the horse: the e-mail lookup finds a person account linked to an
+  instructor and answers `SB040` for three existing founder-kind accounts (another stable's owner, the calling
+  owner — himself an instructor of his stable — and an account without a stable; the setup checks they exist, so
+  the refusal is not the "nobody there" one), „Zajętość placów” inside the stay, a pending booking with her
+  horse on another instructor's training slot (`SB050` before the horse, `SB087` on her own training slot,
+  `SB049` on a recreational slot of her stable), the individual rate (`42501` before the horse), and the month
+  summary on a day it inserts at `current_date - 3`: `get_my_month_bookings` from her session returns the rides on
+  her slots without her own ride, and from the instructor she rides with returns her as a boarder. It uses the
+  seed slots of `current_date + 4` and `+ 5` and needs a fresh seed (no rates, no demo history).
 
 ### 6.3 Adding an e2e test
 
@@ -298,7 +329,18 @@ local role authenticated; set local request.jwt.claims =
   `instructor-invitation-signup.spec.ts`: the owner `osrodek.rzeka` invites him and the
   invitee signs up and reads Piotr@10. Linking cannot be undone through the app, so the
   spec's `beforeAll` deletes, as superuser, the `e2e-instructor-…@example.com` accounts linked
-  to Tomasz — it reruns without `db reset`. `instructor-deactivation.spec.ts` (#170) first gives Joanna
+  to Tomasz — it reruns without `db reset`. Piotr Nowak (`piotr.nowak@example.com`, signed in through the form)
+  is reserved for `instructor-invitation-existing-account.spec.ts` (#171): a fresh owner and stable per run
+  (`signUpOwnerWithStable`) invite a fresh instructor on Piotr's address; rider B opens the link read-only
+  („Zaproszenie na inny adres”), an anonymous context gets the sign-in form under the invitation link, signs in
+  as Piotr, returns to the invitation („Dołącz do ośrodka” → „Przyjmij zaproszenie”), lands on „Moje sloty” and
+  still reads Tomasz Lis@10 in „Moje zapisy”; the last step posts crafted sign-ins with outside `powrot` values.
+  The link is not undone through the app, so its `beforeAll` and `afterAll` unlink Piotr as superuser
+  (`instructors.account_id = null`) — outside that spec Piotr is a plain rider, as in the seed. On the invitation
+  screens of a signed-in account the top bar repeats the account's address: scope address and reason assertions to
+  `getByRole("main")`; the labels „Dołącz do ośrodka” and „Zaproszenie do ośrodka” are `getByText(…, { exact: true })`
+  because the lead under them starts with the same words.
+  `instructor-deactivation.spec.ts` (#170) first gives Joanna
   Wrona „Układa grafik” and lets her use „Uczę” last, then deactivates her instructor (owner session): her
   person account lands on Start in „Jeżdżę” with no switcher and with the one sentence about the deactivation,
   the „Uczę”, stable and former `/instruktor/konto-nieaktywne` addresses lead to Start, and she books Karol
@@ -333,6 +375,20 @@ local role authenticated; set local request.jwt.claims =
   „Jeżdżę” / „Uczę”); rider B is its one-space account. She loses „Uczę” the way the app allows: the owner
   deactivates her (`setInstructorActive`), which deletes her „Uczę” notifications for good, and a flag-guarded
   cleanup reactivates her — a run that dies in between leaves her inactive, as with `instructor-deactivation.spec.ts`.
+  A third seed day belongs to the instructor who is a boarder (#169): Stadnina Pod Dębem on `current_date + 5`
+  (`boarderInstructorDay()`), open 16–18, training slots only, on „Duży plac”, no working horses — Karol Jasny@16
+  and Joanna Wrona@17, one seat each, zero elsewhere, no seed bookings. `instructor-boarder.spec.ts` reserves
+  both: Joanna books Karol@16 on her boarding horse (the owner accepts it) and reads her own slot Joanna@17 as
+  „To Twój slot” and on „Moje sloty”. Its second test also takes the owner's training slot at 11:00 on the latest
+  demo-history day with training slots (0 seats in the history): the superuser raises it to 1, inserts Joanna's
+  past ride there and sets it back. Joanna is not a boarder in the seed, so the scenario creates her horse
+  `E2E Iskierka` — through the owner's form in the first test, as superuser with a past arrival day in the second —
+  and a superuser cleanup before each test and after all removes the bookings on that horse and Joanna's bookings
+  of that day, the stable's rates, fees and costs, then the horse (fees first: a fee in force blocks the cascade,
+  `SB061`). While the horse exists she is a boarder of stable A: she cannot book its recreational slots (`SB049`
+  — `instructor-both-spaces.spec.ts`, `notification-spaces.spec.ts`) and the settlements have a second boarder
+  card (`settlements-sections.spec.ts` counts one), so after a run killed mid-way rerun this spec or
+  `npx supabase db reset`.
   `current_date + 2` (training slots) and `current_date + 3` (`supabase/demo/history.sql`)
   stay as they are. Wiktor Sowa (`73737373…`, `wiktor.sowa@example.com`, #173) belongs to
   `stop-teaching.spec.ts` alone: a person account linked to the instructor Wiktor Sowa at Stajnia Nad Rzeką, boarder
@@ -406,7 +462,10 @@ się nie zapisał.`); at the account's own booking made before the link the ride
   `month-summary-owner.spec.ts`) has the month switcher `navigation` „Wybór miesiąca” (links
   `Poprzedni` / `Następny`, the latter a plain span in the current month), the riders `list`
   „Jeźdźcy” (one `listitem` per rider: name and `"{n} jazd…"`, „Usunięci jeźdźcy” last) and,
-  inside an expanded rider, the `list` „Jazdy — {rider}” with one `listitem` per ride; the instructor's
+  inside an expanded rider, the `list` „Jazdy — {rider}” with one `listitem` per ride — find the row of a
+  rider who is also an instructor by the start of the row's text (`^\s*{name}\s+\d+ jazd`), not by
+  `has: getByText(name)`: her name also stands, as the instructor, in the collapsed rides of other riders'
+  rows (`instructor-boarder.spec.ts`, #169); the instructor's
   (`/instruktor/podsumowanie`, `month-summary-instructor.spec.ts`) is the same without instructor names and
   with dates as plain text, behind the tab „Podsumowanie miesiąca” in the `navigation` „Sekcje: Uczę”
   (shown to every instructor with an account; „Grafik” only with the schedule permission). The settlements page (`/osrodek/rozliczenia`,

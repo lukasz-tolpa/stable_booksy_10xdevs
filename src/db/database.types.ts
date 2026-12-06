@@ -766,6 +766,10 @@ export type Database = {
     };
     Functions: {
       accept_booking: { Args: { p_booking_id: number }; Returns: string };
+      accept_instructor_invitation: {
+        Args: { p_confirmed?: boolean; p_token: string };
+        Returns: number;
+      };
       add_boarding_horse: {
         Args: { p_arrival: string; p_name: string; p_rider_email: string };
         Returns: number;
@@ -897,6 +901,7 @@ export type Database = {
         Args: { p_token: string };
         Returns: {
           email: string;
+          email_registered: boolean;
           stable_name: string;
           state: string;
         }[];
