@@ -820,6 +820,7 @@ export type Database = {
           horse_id: number;
           horse_name: string;
           hour: number;
+          own: boolean;
           rider_name: string;
         }[];
       };

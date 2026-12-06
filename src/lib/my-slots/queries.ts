@@ -8,14 +8,14 @@ type Client = SupabaseClient<Database>;
 
 /**
  * Sloty instruktora od podanego dnia (włącznie), także z limitem zero — co pokazać, decyduje
- * `composeMySlots`. Filtr po `instructor_id` jest jawny, a RLS (`schedule_slots`) i tak
- * pokazuje instruktorowi wyłącznie jego sloty.
+ * `composeMySlots`. Filtr po `instructor_id` jest konieczny: konto instruktora jest kontem osoby (#168)
+ * i czyta sloty całego katalogu, nie tylko swoje.
  */
 export async function getMySlots(client: Client, instructorId: number, from: string): Promise<MySlotInput[]> {
   const { data, error } = await client
     .from("schedule_slots")
     // Slot wskazuje dzień przez przypisanie instruktora do dnia (złożony FK), nie wprost.
-    // Plac przez FK `place_id`; RLS `places` pokazuje instruktorowi place jego ośrodka (#113).
+    // Plac przez FK `place_id`; konto osoby czyta place katalogu, więc także swojego ośrodka (#113).
     .select("hour, seats, kind, places(name), schedule_day_instructors!inner(schedule_days!inner(day))")
     .eq("instructor_id", instructorId)
     .gte("schedule_day_instructors.schedule_days.day", from);
@@ -58,6 +58,7 @@ export async function getMySlotBookings(client: Client, from: string): Promise<M
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     horseName: row.horse_name ?? null,
     anonymised: row.anonymised,
+    own: row.own,
   }));
 }
 

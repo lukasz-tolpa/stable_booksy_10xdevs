@@ -5,7 +5,8 @@ import { SLOT_KIND, type SlotKind } from "@/lib/schedule/kind";
  * „Moje sloty” instruktora (#72): dni od dziś, w każdym jego godziny z limitem > 0, zajęte
  * miejsca wobec limitu i zapisani jeźdźcy z przydzielonym koniem albo „bez konia”, a przy każdym
  * zapisie konie do przydziału (#81): pracujące tego dnia (przy slocie treningowym — konie pensjonariusza, #115),
- * zajęte o tej godzinie oznaczone „zajęty”.
+ * zajęte o tej godzinie oznaczone „zajęty”. Wyjątek: własny zapis konta instruktora sprzed powiązania — o nim
+ * konto nie decyduje, więc przydziału konia przy nim nie ma (#165, #168).
  * Limit zero znaczy „nie prowadzę jazdy w tej godzinie” (GLOSSARY „Limit miejsc”), więc taka
  * godzina nie trafia na listę, a dzień bez żadnej prowadzonej godziny — też nie.
  */
@@ -33,6 +34,11 @@ export interface MySlotBookingInput {
   horseName: string | null;
   /** Jeździec usunął konto (ADR-0001). */
   anonymised: boolean;
+  /**
+   * Zapis własnego konta instruktora, złożony przed powiązaniem (#165 — nowego na swój slot nie złoży).
+   * O własnym zapisie konto nie decyduje: konia przydziela właściciel.
+   */
+  own: boolean;
 }
 
 /** Koń do przydziału przy zapisie — z `get_my_slot_horse_options`. */
@@ -57,12 +63,17 @@ export interface MySlotHorseChoice {
 /** Dopisek przy koniu zajętym o tej godzinie. */
 export const HORSE_TAKEN_LABEL = "zajęty";
 
+/** Zamiast przydziału konia przy własnym zapisie konta instruktora (złożonym przed powiązaniem). */
+export const OWN_BOOKING_HORSE_NOTE = "To Twój zapis — konia przydziela właściciel ośrodka.";
+
 export interface MySlotRider {
   bookingId: number;
   name: string;
   /** Nazwa konia albo `NO_HORSE`. */
   horse: string;
   hasHorse: boolean;
+  /** Instruktor przydziela konia przy tym zapisie — przy każdym poza własnym zapisem konta (#168). */
+  assignsHorse: boolean;
   /** Konie do przydziału (z `get_my_slot_horse_options`), alfabetycznie; „bez konia” dokłada formularz. */
   horseChoices: MySlotHorseChoice[];
   /**
@@ -126,6 +137,7 @@ export function composeMySlots(input: MySlotsInput): MySlotsDay[] {
       name: riderName(booking),
       horse: booking.horseName ?? NO_HORSE,
       hasHorse: booking.horseName !== null,
+      assignsHorse: !booking.own,
       horseChoices: horseChoices(booking, optionsByBooking.get(booking.bookingId) ?? []),
     });
     ridersBySlot.set(key, riders);

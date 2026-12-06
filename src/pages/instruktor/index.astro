@@ -8,7 +8,7 @@ import FailureState from "@/components/ui/FailureState.astro";
 import Tag from "@/components/ui/Tag.astro";
 import { SLOT_KIND, TRAINING_SLOT_TAG } from "@/lib/schedule/kind";
 import { formatClockHour, formatLongDate, formatTakenSeats } from "@/lib/format";
-import { composeMySlots, type MySlotsDay } from "@/lib/my-slots/compose";
+import { OWN_BOOKING_HORSE_NOTE, composeMySlots, type MySlotsDay } from "@/lib/my-slots/compose";
 import { getOwnInstructor } from "@/lib/instructors/queries";
 import { getMySlotBookings, getMySlotHorseOptions, getMySlots } from "@/lib/my-slots/queries";
 import { mySlotsSuccessMessage } from "@/lib/my-slots/redirect";
@@ -21,6 +21,8 @@ import { logError } from "@/lib/log";
 // (straż tras w @/lib/auth/account): właściciela przenosi do przestrzeni ośrodka. Świeże zapisy
 // i odwołania widać po odświeżeniu strony. Przy każdym zapisie instruktor przydziela konia (#81):
 // formularz bez JavaScriptu, zajęte o tej godzinie konie są na liście, ale nie da się ich wybrać.
+// Przy własnym zapisie konta (złożonym przed powiązaniem z instruktorem) formularza nie ma — o własnym
+// zapisie konto nie decyduje, konia przydziela właściciel (#165, #168).
 const { profile } = Astro.locals;
 const today = todayIso();
 const error = Astro.url.searchParams.get("error");
@@ -123,25 +125,29 @@ if (supabase && profile) {
                           ) : (
                             <Tag variant="warn">{rider.horse}</Tag>
                           )}
-                          <form method="post" action="/api/bookings/instructor-assign-horse" class="assign">
-                            <input type="hidden" name="bookingId" value={rider.bookingId} />
-                            <label for={`horse-${String(rider.bookingId)}`}>
-                              Koń<span class="sr-only"> — {rider.name}</span>
-                            </label>
-                            <select id={`horse-${String(rider.bookingId)}`} name="horseId">
-                              {rider.noHorseChoice && (
-                                <option value="" selected={!rider.hasHorse}>
-                                  {NO_HORSE}
-                                </option>
-                              )}
-                              {rider.horseChoices.map((horse) => (
-                                <option value={horse.id} selected={horse.selected} disabled={horse.taken}>
-                                  {horse.label}
-                                </option>
-                              ))}
-                            </select>
-                            <GhostButton>Zapisz konia</GhostButton>
-                          </form>
+                          {rider.assignsHorse ? (
+                            <form method="post" action="/api/bookings/instructor-assign-horse" class="assign">
+                              <input type="hidden" name="bookingId" value={rider.bookingId} />
+                              <label for={`horse-${String(rider.bookingId)}`}>
+                                Koń<span class="sr-only"> — {rider.name}</span>
+                              </label>
+                              <select id={`horse-${String(rider.bookingId)}`} name="horseId">
+                                {rider.noHorseChoice && (
+                                  <option value="" selected={!rider.hasHorse}>
+                                    {NO_HORSE}
+                                  </option>
+                                )}
+                                {rider.horseChoices.map((horse) => (
+                                  <option value={horse.id} selected={horse.selected} disabled={horse.taken}>
+                                    {horse.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <GhostButton>Zapisz konia</GhostButton>
+                            </form>
+                          ) : (
+                            <p class="rider__own">{OWN_BOOKING_HORSE_NOTE}</p>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -241,6 +247,12 @@ if (supabase && profile) {
     overflow-wrap: anywhere;
   }
   .rider__horse {
+    color: var(--muted);
+    font-size: 14.5px;
+  }
+  .rider__own {
+    flex-basis: 100%;
+    margin: 4px 0 0;
     color: var(--muted);
     font-size: 14.5px;
   }
