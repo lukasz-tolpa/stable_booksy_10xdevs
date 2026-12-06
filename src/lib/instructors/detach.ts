@@ -37,9 +37,6 @@ export function accountCardsOf(account: AccountState | null, link: OwnInstructor
   if (account.standing === "owner") {
     return { teaching: null, owns: link.stableName };
   }
-  if (!account.person) {
-    return { teaching: null, owns: null };
-  }
   return {
     teaching: { stableName: link.stableName, instructorName: link.name, arrangesSchedule: link.arrangesSchedule },
     owns: null,

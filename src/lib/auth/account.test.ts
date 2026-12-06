@@ -704,7 +704,6 @@ describe("accountBadge — pigułka konta w górnym pasku", () => {
   });
 
   it.each([
-    ["konto osoby, które byłoby właścicielem", person("owner"), { role: "instructor", label: "Ośrodek" }],
     ["konto przed założeniem ośrodka", founded("none"), { role: "instructor", label: "Ośrodek" }],
     ["właściciel", founded("owner"), { role: "instructor", label: "Ośrodek" }],
   ])("%s", (_name, account, badge) => {
@@ -767,13 +766,7 @@ describe("konto powiązane z nieaktywnym instruktorem — zdanie na Starcie", ()
   });
 
   it("konto bez Startu zdania nie ma: właściciel, konto do prowadzenia ośrodka, stan nieustalony", () => {
-    for (const account of [
-      founded("owner"),
-      founded("none"),
-      founded("inactive"),
-      accountStateOf("rider", LINK_UNKNOWN, ACCOUNT),
-      null,
-    ]) {
+    for (const account of [founded("owner"), founded("none"), accountStateOf("rider", LINK_UNKNOWN, ACCOUNT), null]) {
       expect(hasInactiveInstructor(account)).toBe(false);
       expect(inactiveInstructorNotice(account, JOANNA)).toBeNull();
     }

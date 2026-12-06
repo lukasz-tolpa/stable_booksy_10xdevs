@@ -564,12 +564,12 @@ export function pendingBookingsRouteFor(account: AccountState | null): string {
 
 /**
  * Pigułka konta w górnym pasku aplikacji (`RoleBadge`: `role` — wygląd, `label` — podpis). Górny pasek jest ramą
- * „Ośrodka” i ekranu zakładania ośrodka, więc pigułka mówi „Ośrodek”. Konto osoby bez „Ośrodka” pigułki nie ma
+ * „Ośrodka” i ekranu zakładania ośrodka, więc pigułka mówi „Ośrodek”. Konto osoby pigułki nie ma
  * (`null`, #167): jego „Jeżdżę” i „Uczę” stoją we wspólnej ramie konta, gdzie przestrzeń nazywa przełącznik —
  * rodzaju konta interfejs nie nazywa.
  */
 export function accountBadge(account: AccountState): { role: UserRole; label: string } | null {
-  return account.person && !spacesOf(account).includes("stable") ? null : { role: "instructor", label: STABLE_LABEL };
+  return account.person ? null : { role: "instructor", label: STABLE_LABEL };
 }
 
 /**
@@ -587,7 +587,7 @@ export interface LinkNames {
  * dalej w „Jeżdżę”, a Start mówi mu dlaczego (`inactiveInstructorNotice`) — strona wczytuje wtedy nazwy powiązania.
  */
 export function hasInactiveInstructor(account: AccountState | null): boolean {
-  return account !== null && account.person && account.standing === "inactive";
+  return account?.standing === "inactive";
 }
 
 /**
