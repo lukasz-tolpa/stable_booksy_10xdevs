@@ -4,19 +4,19 @@
 -- Gwarancje w bazie, nie w aplikacji:
 --   * public.detach_my_instructor() odlacza wylacznie konto z sesji od jego instruktora - nie przyjmuje
 --     argumentu, wiec cudzego powiazania nie ma jak wskazac; powiazania innych kont zostaja,
---   * dziala takze, gdy instruktor jest nieaktywny (po dezaktywacji powiazanie zostaje), a ponowna aktywacja
---     odlaczonego instruktora powiazania nie przywraca,
+--   * dziala takze, gdy instruktor jest nieaktywny (po dezaktywacji powiazanie zostaje); aktywacji odlaczonego
+--     instruktora wlasciciel nie zrobi (SB103) - do uczenia wraca sie tylko z nowego zaproszenia (#180),
 --   * odmowy: SB095 konto bez powiazania (takze drugie wywolanie), SB096 wlasciciel osrodka, bez sesji 42501,
 --   * z sesji kolumny instructors.account_id nadal nie da sie zapisac wprost (42501) - funkcja jest jedyna droga,
---   * po odlaczeniu instruktor zostaje aktywny, bez konta i bez uprawnienia do ukladania grafiku; powiadomienia
+--   * odlaczenie dezaktywuje instruktora (#180, ADR-0008): zostaje w osrodku nieaktywny, na stale przypisany do
+--     konta osoby (account_id bez zmian, detached_at ustawione), bez uprawnienia do ukladania grafiku; powiadomienia
 --     konta z przestrzeni „Uczę” sa skasowane, powiadomienia o wlasnych zapisach konta i powiadomienia
 --     wlasciciela zostaja - wszystko w jednej transakcji (cofniecie odlaczenia cofa calosc),
 --   * zapisy jezdzcow na sloty tego instruktora sie nie zmieniaja, a decyduje o nich osrodek: wlasciciel
 --     przyjmuje zapis oczekujacy, odlaczone konto juz nie (SB066) - nie czyta tez zapisow na tych slotach,
 --     jezdzcow ani zapisow do przyjecia,
 --   * wlasne zapisy konta (jako jezdzca) zostaja,
---   * wlasciciel widzi instruktora bez konta (public.list_instructor_accounts) i moze zaprosic go ponownie
---     (public.issue_instructor_invitation - SB015 „ma juz konto” przestaje go dotyczyc).
+--   * wlasciciel widzi instruktora wsrod nieaktywnych swojego osrodka (ponowne zaproszenie - #181).
 --
 -- Persony: konto osoby 0a0a0a0a... (tylko w transakcji) powiazane jako postgres z Karolem Jasnym (Stadnina
 -- Pod Dębem, w seedzie bez konta i bez grafiku) - tak jak w person_account_instructor_link.sql; wlasciciel
@@ -147,15 +147,16 @@ as $$
   where b.instructor_id = current_setting('app.karol')::bigint;
 $$;
 
--- Powiazanie instruktora: konto, aktywnosc i uprawnienie do ukladania grafiku.
+-- Powiazanie instruktora: konto, aktywnosc, uprawnienie do ukladania grafiku i czy konto sie od niego odlaczylo.
 create function pg_temp.link_of(p_instructor bigint) returns text
 language sql
 as $$
-  select format('%s:%s:%s', coalesce(i.account_id::text, 'bez konta'), i.active::text, i.arranges_schedule::text)
+  select format('%s:%s:%s:%s', coalesce(i.account_id::text, 'bez konta'), i.active::text,
+                i.arranges_schedule::text, case when i.detached_at is null then 'powiazany' else 'odlaczony' end)
   from public.instructors i where i.id = p_instructor;
 $$;
 
-\echo '=== Odlaczenie: tylko wlasne powiazanie; instruktor zostaje aktywny, bez konta i bez uprawnienia ==='
+\echo '=== Odlaczenie: tylko wlasne powiazanie; instruktor staje sie nieaktywny i zostaje przypisany do konta ==='
 
 begin;
 do $$ begin perform pg_temp.detach_setup(); end $$;
@@ -197,7 +198,7 @@ declare
   v_account constant uuid := '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a';
   v_karol bigint := current_setting('app.karol')::bigint;
 begin
-  if pg_temp.link_of(v_karol) is distinct from v_account::text || ':true:true' then
+  if pg_temp.link_of(v_karol) is distinct from v_account::text || ':true:true:powiazany' then
     raise exception 'FAIL: przed odlaczeniem Karol ma powiazanie % zamiast konta z uprawnieniem', pg_temp.link_of(v_karol);
   end if;
   -- Konto: nowy zapis Anny i Piotra na jego sloty („Uczę”) oraz przyjecie wlasnego zapisu („Jeżdżę”).
@@ -223,7 +224,8 @@ reset role;
 
 do $$
 begin
-  if pg_temp.link_of(current_setting('app.karol')::bigint) is distinct from 'bez konta:true:false'
+  if pg_temp.link_of(current_setting('app.karol')::bigint)
+       is distinct from '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a:false:false:odlaczony'
      or pg_temp.side_count('0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a', 'stable') <> 0 then
     raise exception 'FAIL: tuz po odlaczeniu Karol ma powiazanie %, a konto % powiadomien o jego slotach',
       pg_temp.link_of(current_setting('app.karol')::bigint),
@@ -236,13 +238,13 @@ rollback to savepoint before_detach;
 do $$
 begin
   if pg_temp.link_of(current_setting('app.karol')::bigint)
-       is distinct from '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a:true:true'
+       is distinct from '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a:true:true:powiazany'
      or pg_temp.side_count('0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a', 'stable') <> 2 then
     raise exception 'FAIL: cofniete odlaczenie nie przywrocilo powiazania, uprawnienia albo powiadomien (%, %)',
       pg_temp.link_of(current_setting('app.karol')::bigint),
       pg_temp.side_count('0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a', 'stable');
   end if;
-  raise notice 'PASS: odlaczenie, wyzerowanie uprawnienia i skasowanie powiadomien to jedna zmiana - cofnieta w calosci';
+  raise notice 'PASS: odlaczenie (dezaktywacja), wyzerowanie uprawnienia i skasowanie powiadomien to jedna zmiana - cofnieta w calosci';
 end $$;
 
 -- Konto odlacza sie od instruktora.
@@ -257,11 +259,11 @@ declare
   v_owner constant uuid := '11111111-1111-1111-1111-111111111111';
   v int;
 begin
-  if pg_temp.link_of(current_setting('app.karol')::bigint) is distinct from 'bez konta:true:false' then
-    raise exception 'FAIL: po odlaczeniu Karol ma powiazanie % zamiast: bez konta, aktywny, bez uprawnienia',
+  if pg_temp.link_of(current_setting('app.karol')::bigint) is distinct from v_account::text || ':false:false:odlaczony' then
+    raise exception 'FAIL: po odlaczeniu Karol ma powiazanie % zamiast: to samo konto, nieaktywny, bez uprawnienia, odlaczony',
       pg_temp.link_of(current_setting('app.karol')::bigint);
   end if;
-  raise notice 'PASS: po odlaczeniu instruktor zostaje aktywny, bez konta i bez uprawnienia do ukladania grafiku';
+  raise notice 'PASS: po odlaczeniu instruktor jest nieaktywny i bez uprawnienia, na stale przypisany do konta osoby';
 
   if pg_temp.link_of(current_setting('app.joanna')::bigint) is distinct from current_setting('app.joanna_link') then
     raise exception 'FAIL: odlaczenie konta zmienilo powiazanie Joanny z % na %',
@@ -348,33 +350,32 @@ begin
   end;
 end $$;
 
--- O zapisach na sloty instruktora bez konta decyduje osrodek; wlasciciel widzi go bez konta i zaprasza ponownie.
+-- O zapisach na sloty odlaczonego instruktora decyduje osrodek; wlasciciel widzi go wsrod nieaktywnych, a aktywowac
+-- go nie moze - osoba wraca do uczenia tylko z nowego zaproszenia (#181).
 set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
 
 do $$
 declare
-  v int;
-  v_token text;
+  v_active boolean;
 begin
   if public.accept_booking(current_setting('app.anna_13')::bigint) is distinct from 'active' then
-    raise exception 'FAIL: wlasciciel nie przyjal zapisu oczekujacego na slot instruktora bez konta';
+    raise exception 'FAIL: wlasciciel nie przyjal zapisu oczekujacego na slot odlaczonego instruktora';
   end if;
   raise notice 'PASS: o zapisie oczekujacym na slot odlaczonego instruktora decyduje osrodek (wlasciciel przyjmuje)';
 
-  select count(*) into v from public.list_instructor_accounts() where instructor_id = current_setting('app.karol')::bigint;
-  if v <> 0 then
-    raise exception 'FAIL: lista wlasciciela nadal pokazuje konto przy odlaczonym instruktorze';
+  -- Ten sam odczyt co strona „Instruktorzy” (przez RLS).
+  select i.active into v_active from public.instructors i where i.id = current_setting('app.karol')::bigint;
+  if v_active is distinct from false then
+    raise exception 'FAIL: wlasciciel nie widzi odlaczonego instruktora wsrod nieaktywnych (active = %)', v_active;
   end if;
-  raise notice 'PASS: wlasciciel widzi instruktora bez konta (list_instructor_accounts)';
+  raise notice 'PASS: wlasciciel widzi odlaczonego instruktora wsrod nieaktywnych swojego osrodka';
 
-  select token into v_token
-  from public.issue_instructor_invitation(current_setting('app.karol')::bigint, 'karol.wraca@example.com');
-  select count(*) into v from public.list_instructor_invitations() l
-  where l.instructor_id = current_setting('app.karol')::bigint and l.email = 'karol.wraca@example.com';
-  if v_token is null or v <> 1 then
-    raise exception 'FAIL: wlasciciel nie wystawil zaproszenia odlaczonemu instruktorowi (% zywych)', v;
-  end if;
-  raise notice 'PASS: wlasciciel moze zaprosic odlaczonego instruktora ponownie';
+  begin
+    perform pg_temp.set_karol_active(true);
+    raise exception 'FAIL: wlasciciel aktywowal instruktora, od ktorego osoba odlaczyla konto';
+  exception when sqlstate 'SB103' then
+    raise notice 'PASS: aktywacja odlaczonego instruktora odmowiona - SB103 (wraca sie z nowego zaproszenia)';
+  end;
 end $$;
 
 rollback;
@@ -407,25 +408,32 @@ reset role;
 
 do $$
 begin
-  if pg_temp.link_of(current_setting('app.karol')::bigint) is distinct from 'bez konta:false:false' then
-    raise exception 'FAIL: po odlaczeniu nieaktywny Karol ma powiazanie % zamiast: bez konta, nieaktywny',
+  if pg_temp.link_of(current_setting('app.karol')::bigint)
+       is distinct from '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a:false:false:odlaczony' then
+    raise exception 'FAIL: po odlaczeniu nieaktywny Karol ma powiazanie % zamiast: to samo konto, nieaktywny, odlaczony',
       pg_temp.link_of(current_setting('app.karol')::bigint);
   end if;
   raise notice 'PASS: konto odlacza sie takze od nieaktywnego instruktora; o jego aktywnosci dalej decyduje wlasciciel';
 end $$;
 
--- Ponowna aktywacja odlaczonego instruktora nie wiaze go z dawnym kontem.
+-- Wlasciciel nie aktywuje odlaczonego instruktora: do uczenia wraca sie tylko z nowego zaproszenia.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
-do $$ begin perform pg_temp.set_karol_active(true); end $$;
+do $$
+begin
+  perform pg_temp.set_karol_active(true);
+  raise exception 'FAIL: wlasciciel aktywowal odlaczonego instruktora';
+exception when sqlstate 'SB103' then
+  raise notice 'PASS: aktywacja odlaczonego (wczesniej nieaktywnego) instruktora odmowiona - SB103';
+end $$;
 
 set local request.jwt.claims = '{"sub":"0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a","role":"authenticated"}';
 do $$
 begin
   if (select count(*) from public.my_instructor()) <> 0 then
-    raise exception 'FAIL: ponowna aktywacja przywrocila kontu odlaczonego instruktora';
+    raise exception 'FAIL: odmowiona aktywacja przywrocila kontu odlaczonego instruktora';
   end if;
-  raise notice 'PASS: ponowna aktywacja nie przywraca powiazania - do uczenia wraca sie tylko z nowego zaproszenia';
+  raise notice 'PASS: konto dalej nie ma instruktora - tylko „Jeżdżę”';
 end $$;
 
 rollback;
@@ -503,9 +511,9 @@ declare
 begin
   -- Zadna z odmow niczego nie zmienila: Karol i Joanna maja swoje konta, osrodki swoich wlascicieli.
   if pg_temp.link_of(current_setting('app.karol')::bigint)
-       is distinct from '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a:true:false'
+       is distinct from '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a:true:false:powiazany'
      or pg_temp.link_of(current_setting('app.joanna')::bigint)
-       is distinct from '99999999-9999-9999-9999-999999999999:true:false' then
+       is distinct from '99999999-9999-9999-9999-999999999999:true:false:powiazany' then
     raise exception 'FAIL: odmowy zmienily powiazania (Karol %, Joanna %)',
       pg_temp.link_of(current_setting('app.karol')::bigint), pg_temp.link_of(current_setting('app.joanna')::bigint);
   end if;
@@ -526,13 +534,89 @@ reset role;
 
 do $$
 begin
-  if pg_temp.link_of(current_setting('app.joanna')::bigint) is distinct from 'bez konta:true:false'
+  if pg_temp.link_of(current_setting('app.joanna')::bigint)
+       is distinct from '99999999-9999-9999-9999-999999999999:false:false:odlaczony'
      or pg_temp.link_of(current_setting('app.karol')::bigint)
-       is distinct from '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a:true:false' then
+       is distinct from '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a:true:false:powiazany' then
     raise exception 'FAIL: odlaczenie Joanny dalo powiazania: Joanna %, Karol %',
       pg_temp.link_of(current_setting('app.joanna')::bigint), pg_temp.link_of(current_setting('app.karol')::bigint);
   end if;
   raise notice 'PASS: kazde konto odlacza tylko wlasne powiazanie';
+end $$;
+
+rollback;
+
+\echo '=== Konto ma najwyzej jednego aktywnego instruktora (gwarancja bazy) ==='
+
+begin;
+do $$ begin perform pg_temp.detach_setup(); end $$;
+
+do $$
+declare
+  v_rzeka bigint := (select id from public.stables where owner_id = '22222222-2222-2222-2222-222222222222');
+  v_former bigint;
+begin
+  -- Nawet z pominieciem funkcji (jako postgres) drugi aktywny instruktor tego samego konta sie nie zapisze.
+  begin
+    insert into public.instructors (stable_id, name, account_id)
+    values (v_rzeka, 'Karol drugi', '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a');
+    raise exception 'FAIL: konto dostalo drugiego aktywnego instruktora';
+  exception when unique_violation then
+    raise notice 'PASS: drugi aktywny instruktor jednego konta - 23505 (unikalnosc w bazie)';
+  end;
+
+  -- Dawny instruktor tego konta w innym osrodku - nieaktywny i odlaczony - moze istniec obok aktywnego.
+  insert into public.instructors (stable_id, name, account_id, active, detached_at)
+  values (v_rzeka, 'Karol dawny', '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a', false, now())
+  returning id into v_former;
+  perform set_config('app.karol_dawny', v_former::text, true);
+  raise notice 'PASS: konto moze miec obok aktywnego dawnych instruktorow - nieaktywnych i odlaczonych';
+
+  begin
+    update public.instructors set detached_at = null
+     where id = v_former;
+    raise exception 'FAIL: konto dostalo drugie powiazanie z instruktorem';
+  exception when unique_violation then
+    raise notice 'PASS: drugie powiazanie (nieodlaczony instruktor) jednego konta - 23505';
+  end;
+
+  begin
+    update public.instructors set active = true, detached_at = now()
+     where id = current_setting('app.karol')::bigint;
+    raise exception 'FAIL: instruktor jest aktywny i odlaczony naraz';
+  exception when check_violation then
+    raise notice 'PASS: aktywny instruktor nie jest odlaczony - 23514';
+  end;
+end $$;
+
+-- Wlascicielka Stajni Nad Rzeką aktywuje dawnego instruktora konta, ktore uczy u Karola: odmowa SB102.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+do $$
+declare
+  v int;
+begin
+  begin
+    update public.instructors set active = true where id = current_setting('app.karol_dawny')::bigint;
+    raise exception 'FAIL: wlascicielka aktywowala instruktora, ktorego konto uczy w innym osrodku';
+  exception when sqlstate 'SB102' then
+    raise notice 'PASS: aktywacja instruktora, ktorego konto uczy gdzie indziej - SB102';
+  end;
+  select count(*) into v from public.instructors where id = current_setting('app.karol_dawny')::bigint and not active;
+  if v <> 1 then
+    raise exception 'FAIL: po odmowie dawny instruktor nie jest nieaktywny';
+  end if;
+end $$;
+reset role;
+
+-- Usuniecie konta osoby dziala takze z dawnym, odlaczonym instruktorem (FK on delete set null).
+do $$
+begin
+  delete from auth.users where id = '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a';
+  if exists (select 1 from public.instructors where account_id = '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a') then
+    raise exception 'FAIL: po usunieciu konta instruktorzy dalej wskazuja konto';
+  end if;
+  raise notice 'PASS: konto osoby z dawnym, odlaczonym instruktorem da sie usunac';
 end $$;
 
 rollback;

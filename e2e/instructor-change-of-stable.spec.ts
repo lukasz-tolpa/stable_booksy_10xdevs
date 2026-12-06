@@ -5,7 +5,7 @@ import { PASSWORD, TEACHING_HOME, instructorCard, signUpOwnerWithStable, waitFor
  * Zmiana ośrodka przez przyjęcie zaproszenia (#172, spec #162, historyjki 23, 24, 36): instruktor uczący w jednym
  * ośrodku dostaje link zaproszenia z drugiego. Przed przyjęciem widzi ekran z nazwami obu ośrodków („Zaczynasz
  * uczyć w …, przestajesz w …”), po potwierdzeniu trafia na „Moje sloty” nowego ośrodka. Właściciel dawnego ośrodka
- * widzi instruktora bez konta i może zaprosić go ponownie.
+ * widzi instruktora wśród nieaktywnych (#180), a „Aktywuj” daje odmowę — osoba uczy już w innym ośrodku.
  *
  * Wszystko powstaje świeże per uruchomienie: dwa ośrodki (`signUpOwnerWithStable`) i osoba, która zakłada konto
  * z linku pierwszego z nich. Seed zostaje nietknięty, więc scenariusz nie potrzebuje sprzątania.
@@ -84,7 +84,7 @@ test("instruktor zmienia ośrodek: link nowego ośrodka, potwierdzenie z nazwami
       await expect(personPage.getByRole("heading", { level: 1, name: stableB, exact: true })).toBeVisible();
       const main = personPage.getByRole("main");
       await expect(main).toContainText(`Zaczynasz uczyć w ośrodku ${stableB}, przestajesz w ośrodku ${stableA}.`);
-      await expect(main).toContainText(`Instruktor (${person}) zostaje w ośrodku ${stableA} — aktywny, bez konta`);
+      await expect(main).toContainText(`Instruktor (${person}) zostaje w ośrodku ${stableA} jako nieaktywny`);
       await expect(personPage.getByRole("button", { name: "Przyjmij zaproszenie" })).toHaveCount(0);
       await expect(main.getByRole("link", { name: "Anuluj", exact: true })).toBeVisible();
     });
@@ -105,17 +105,18 @@ test("instruktor zmienia ośrodek: link nowego ośrodka, potwierdzenie z nazwami
     await second.close();
   }
 
-  await test.step("właściciel dawnego ośrodka widzi instruktora bez konta i może zaprosić go ponownie", async () => {
+  await test.step("właściciel dawnego ośrodka widzi instruktora wśród nieaktywnych, a „Aktywuj” daje odmowę", async () => {
     await page.goto("/osrodek/instruktorzy");
-    await waitForIslands(page);
     const card = instructorCard(page, person);
-    await expect(card.getByText("Bez konta", { exact: true })).toBeVisible();
-    await card.getByText("Zaproś", { exact: true }).click();
-    await card.getByLabel(`Adres e-mail — ${person}`).fill(`e2e-change-again-${stamp}@example.com`);
-    await card.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
-    await page.waitForURL("**/osrodek/instruktorzy");
-    await expect(page.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia")).toHaveValue(
-      LINK_PATTERN,
-    );
+    await expect(card.getByRole("button", { name: "Dezaktywuj", exact: true })).toHaveCount(0);
+    await card.getByRole("button", { name: "Aktywuj", exact: true }).click();
+    await page.waitForURL(/\/osrodek\/instruktorzy\?error=/);
+    await expect(
+      page.getByText(
+        "Nie można aktywować: ta osoba uczy już w innym ośrodku. Zaproś ją ponownie, gdy skończy tam uczyć.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(instructorCard(page, person).getByRole("button", { name: "Aktywuj", exact: true })).toBeVisible();
   });
 });

@@ -132,6 +132,7 @@ do $$
 declare
   v_b bigint := (select id from public.stables where owner_id = '22222222-2222-2222-2222-222222222222');
   v_second bigint;
+  v_former bigint;
   v_name text;
 begin
   update public.instructors set name = 'Ktos Inny' where id = current_setting('app.invited')::bigint;
@@ -155,16 +156,26 @@ begin
   end if;
   raise notice 'PASS: instruktor utworzony z kontem dostaje nazwe z konta';
 
+  -- Dawny instruktor tego samego konta (odlaczony, #180) - konto ma wtedy dwoch instruktorow.
+  insert into public.instructors (stable_id, name, account_id, active, detached_at)
+  values ((select id from public.stables where owner_id = '11111111-1111-1111-1111-111111111111'),
+          'Dawny Wpis', 'adadadad-adad-adad-adad-adadadadadad', false, now())
+  returning id into v_former;
+
   update public.profiles set full_name = 'Bartosz Lis-Nowicki' where id = 'adadadad-adad-adad-adad-adadadadadad';
   select name into v_name from public.instructors where id = v_second;
   if v_name is distinct from 'Bartosz Lis-Nowicki' then
     raise exception 'FAIL: po zmianie profilu instruktor z kontem nazywa sie %', v_name;
   end if;
+  select name into v_name from public.instructors where id = v_former;
+  if v_name is distinct from 'Bartosz Lis-Nowicki' then
+    raise exception 'FAIL: po zmianie profilu dawny instruktor konta nazywa sie %', v_name;
+  end if;
   select name into v_name from public.instructors where id = current_setting('app.invited')::bigint;
   if v_name is distinct from 'Anna Nowicka-Lis' then
     raise exception 'FAIL: zmiana cudzego profilu przepisala instruktora na %', v_name;
   end if;
-  raise notice 'PASS: zmiana profilu przepisuje nazwe instruktorow tego konta i tylko ich';
+  raise notice 'PASS: zmiana profilu przepisuje nazwe wszystkich instruktorow tego konta (takze dawnego) i tylko ich';
 end $$;
 
 rollback;

@@ -13,6 +13,11 @@
 #      dostaje SB093 (konto powiazane juz z innym instruktorem) i jego zaproszenie zostaje zywe. To blokada
 #      wiersza konta - bez niej przegrany wpadlby na unikalnosc instructors.account_id (23505), czyli aplikacja
 #      pokazalaby awarie zamiast powodu.
+#   3. Aktywacja przez wlasciciela i zmiana osrodka naraz (#180): konto ma instruktora zdezaktywowanego przez
+#      wlasciciela B i przyjmuje z potwierdzeniem zaproszenie osrodka A, a wlasciciel B w tej samej chwili aktywuje
+#      swojego instruktora. W kazdej kolejnosci konto konczy z DOKLADNIE jednym aktywnym instruktorem: albo
+#      aktywacja przechodzi, a przyjecie dezaktywuje go jako dawnego, albo aktywacja dostaje SB102 (konto uczy
+#      juz gdzie indziej).
 #
 # Odmowa z innym kodem (SB020, SB022, 23505, zakleszczenie 40P01) to blad - FAIL.
 #
@@ -65,6 +70,8 @@ ONE_LINK="171c0de0-0000-4000-8000-000000000001"
 TWO_LINKS="171c0de0-0000-4000-8000-000000000002"
 ONE_LINK_EMAIL="jeden.link@example.com"
 TWO_LINKS_EMAIL="dwa.linki@example.com"
+REACTIVATED="171c0de0-0000-4000-8000-000000000003"
+REACTIVATED_EMAIL="aktywacja.naraz@example.com"
 NAME_PREFIX="Rownolegle zaproszenie"
 
 # Polecenie z sesji konta: SET ROLE + claims + wlasciwe SQL w jednym `-c`, czyli w jednej transakcji.
@@ -79,6 +86,8 @@ accept_sql() {
 }
 
 cleanup() {
+  # Instruktorzy kont tymczasowych najpierw: ich nazwe moze nadpisac konto, wiec nie zawsze pasuja do prefiksu.
+  psql_run -q -c "delete from public.instructors where account_id::text like '171c0de0-0000-4000-8000-%'" >/dev/null
   psql_run -q -c "delete from auth.users where id::text like '171c0de0-0000-4000-8000-%'" >/dev/null
   psql_run -q -c "delete from public.instructors where name like '$NAME_PREFIX %'" >/dev/null
 }
@@ -92,9 +101,15 @@ psql_run -v ON_ERROR_STOP=1 -q -c "
     ('00000000-0000-0000-0000-000000000000', '$ONE_LINK', 'authenticated', 'authenticated', '$ONE_LINK_EMAIL',
      '{\"role\":\"rider\",\"full_name\":\"Jeden Link\"}', now(), now()),
     ('00000000-0000-0000-0000-000000000000', '$TWO_LINKS', 'authenticated', 'authenticated', '$TWO_LINKS_EMAIL',
-     '{\"role\":\"rider\",\"full_name\":\"Dwa Linki\"}', now(), now());
+     '{\"role\":\"rider\",\"full_name\":\"Dwa Linki\"}', now(), now()),
+    ('00000000-0000-0000-0000-000000000000', '$REACTIVATED', 'authenticated', 'authenticated', '$REACTIVATED_EMAIL',
+     '{\"role\":\"rider\",\"full_name\":\"Aktywacja Naraz\"}', now(), now());
   insert into public.instructors (stable_id, name) values
-    ($STABLE_A, '$NAME_PREFIX 1'), ($STABLE_A, '$NAME_PREFIX 2'), ($STABLE_B, '$NAME_PREFIX 3');
+    ($STABLE_A, '$NAME_PREFIX 1'), ($STABLE_A, '$NAME_PREFIX 2'), ($STABLE_B, '$NAME_PREFIX 3'),
+    ($STABLE_A, '$NAME_PREFIX 5');
+  -- Instruktor konta zdezaktywowany przez wlasciciela B (powiazanie zostaje).
+  insert into public.instructors (stable_id, name, account_id, active) values
+    ($STABLE_B, '$NAME_PREFIX 4', '$REACTIVATED', false);
 " >/dev/null || { echo "BLAD: nie udalo sie zalozyc kont i instruktorow tymczasowych" >&2; exit 1; }
 
 instructor_id() { q "select id from public.instructors where name = '$NAME_PREFIX $1'"; }
@@ -116,7 +131,10 @@ I3="$(instructor_id 3)"
 T1="$(invite "$OWNER_A" "$I1" "$ONE_LINK_EMAIL")"
 T2="$(invite "$OWNER_A" "$I2" "$TWO_LINKS_EMAIL")"
 T3="$(invite "$OWNER_B" "$I3" "$TWO_LINKS_EMAIL")"
-for token in "$T1" "$T2" "$T3"; do
+I4="$(q "select id from public.instructors where account_id = '$REACTIVATED'")"
+I5="$(instructor_id 5)"
+T5="$(invite "$OWNER_A" "$I5" "$REACTIVATED_EMAIL")"
+for token in "$T1" "$T2" "$T3" "$T5"; do
   case "$token" in
     ''|*[!0-9a-f]*) echo "BLAD: nie udalo sie wystawic zaproszen tymczasowym instruktorom" >&2; exit 1 ;;
   esac
@@ -193,7 +211,33 @@ if [ "$links" != "1" ] || [ "$accepted_total" != "1" ] || [ "$live_total" != "1"
   status=1
 fi
 
+# --- 3. Aktywacja przez wlasciciela B i potwierdzona zmiana osrodka do A naraz. ---
+psql_run -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -q -c "$(as_account_sql "$REACTIVATED"   "select pg_sleep($BARRIER_SECONDS); select public.accept_instructor_invitation('$T5', true); select pg_sleep($HOLD_SECONDS);")"   >"$TMP/race_out_accept" 2>"$TMP/race_err_accept" &
+pid_a="$!"
+psql_run -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -q -c "$(as_account_sql "$OWNER_B"   "select pg_sleep($BARRIER_SECONDS); update public.instructors set active = true where id = $I4; select pg_sleep($HOLD_SECONDS);")"   >"$TMP/race_out_activate" 2>"$TMP/race_err_activate" &
+pid_b="$!"
+accept_ok=0
+activate_ok=0
+wait "$pid_a" && accept_ok=1
+wait "$pid_b" && activate_ok=1
+active_total="$(q "select count(*) from public.instructors where account_id = '$REACTIVATED' and active")"
+active_at_a="$(q "select count(*) from public.instructors where id = $I5 and active and account_id = '$REACTIVATED'")"
+
+echo "Aktywacja i zmiana osrodka naraz: przyjecie: $accept_ok | aktywacja: $activate_ok | aktywni instruktorzy konta: $active_total"
+
+if [ "$accept_ok" -ne 1 ] || [ "$active_total" != "1" ] || [ "$active_at_a" != "1" ]; then
+  echo "FAIL: oczekiwano przyjetej zmiany osrodka i dokladnie 1 aktywnego instruktora konta (w osrodku A)" >&2
+  cat "$TMP"/race_err_* >&2
+  status=1
+fi
+if [ "$activate_ok" -ne 1 ] && ! grep -q "SB102" "$TMP/race_err_activate"; then
+  echo "FAIL: aktywacja odmowiona z innego powodu niz SB102:" >&2
+  cat "$TMP/race_err_activate" >&2
+  status=1
+fi
+
 if [ "$status" -eq 0 ]; then
+  echo "PASS: aktywacja przez wlasciciela i zmiana osrodka naraz zostawiaja kontu dokladnie jednego aktywnego instruktora"
   echo "PASS: z $ATTEMPTS rownoleglych przyjec jednego linku przeszlo dokladnie jedno, pozostale widza zaproszenie wykorzystane (SB019); z dwoch linkow przyjetych naraz przez jedno konto przeszedl jeden, drugi dostal SB093 i zostal zywy"
 fi
 exit "$status"

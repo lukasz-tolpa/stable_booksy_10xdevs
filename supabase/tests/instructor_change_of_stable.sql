@@ -7,8 +7,9 @@
 --     do ukladania grafiku, powiadomienia),
 --   * z potwierdzeniem: konto odlaczone od dotychczasowego instruktora i powiazane z nowym w jednej transakcji;
 --     przyjecie, ktore nie dochodzi do konca, cofa tez odlaczenie,
---   * dotychczasowy instruktor zostaje aktywny, bez konta i bez uprawnienia do ukladania grafiku; jego sloty
---     i zapisy sa nietkniete, o zapisach na jego sloty decyduje wlasciciel, ktory moze go zaprosic ponownie,
+--   * dotychczasowy instruktor staje sie nieaktywny (#180, ADR-0008) - na stale przypisany do konta, odlaczony,
+--     bez uprawnienia do ukladania grafiku; jego sloty i zapisy sa nietkniete, o zapisach na jego sloty decyduje
+--     wlasciciel, ktory widzi go wsrod nieaktywnych, a aktywowac go nie moze, dopoki konto uczy gdzie indziej (SB102),
 --   * po zmianie konto nie czyta zapisow, slotow „Uczę” ani powiadomien dawnego osrodka (katalog osrodkow
 --     czyta dalej jak kazde konto osoby - to nie jest odczyt „Uczę”),
 --   * instruktor zdezaktywowany w jednym osrodku przyjmuje zaproszenie innego ta sama droga.
@@ -95,11 +96,11 @@ begin
 end;
 $$;
 
--- Stan czytany jako postgres.
+-- Stan czytany jako postgres: instruktor, z ktorym konto jest powiazane (dawni, odlaczeni, zostaja przy koncie).
 create function pg_temp.instructor_of(p_account uuid) returns bigint
 language sql
 as $$
-  select id from public.instructors where account_id = p_account;
+  select id from public.instructors where account_id = p_account and detached_at is null;
 $$;
 
 create function pg_temp.accepted(p_key text) returns boolean
@@ -238,15 +239,16 @@ begin
   end if;
   raise notice 'PASS: z potwierdzeniem konto jest powiazane z nowym instruktorem, zaproszenie przyjete';
 
-  -- Dawny instruktor: aktywny, bez konta, bez uprawnienia; sloty i zapisy nietkniete.
-  select i.active, i.account_id, i.arranges_schedule into r from public.instructors i where i.id = v_old;
-  if r.active is distinct from true or r.account_id is not null or r.arranges_schedule then
+  -- Dawny instruktor: nieaktywny, przy tym samym koncie, odlaczony, bez uprawnienia; sloty i zapisy nietkniete.
+  select i.active, i.account_id, i.arranges_schedule, i.detached_at into r from public.instructors i where i.id = v_old;
+  if r.active is distinct from false or r.account_id is distinct from v_joanna or r.arranges_schedule
+     or r.detached_at is null then
     raise exception 'FAIL: dawny instruktor po zmianie: %', row_to_json(r);
   end if;
-  if pg_temp.old_stable_print(v_old) <> current_setting('app.print') then
+  if pg_temp.old_stable_print(v_old) <> replace(current_setting('app.print'), ':true|', ':false|') then
     raise exception 'FAIL: zmiana osrodka ruszyla sloty albo zapisy dawnego instruktora';
   end if;
-  raise notice 'PASS: dawny instruktor zostaje aktywny, bez konta i bez uprawnienia; jego sloty i zapisy nietkniete';
+  raise notice 'PASS: dawny instruktor jest nieaktywny, przy koncie, bez uprawnienia; jego sloty i zapisy nietkniete';
 
   -- Konto po zmianie: nic z dawnego osrodka w „Uczę” ani w powiadomieniach.
   perform pg_temp.as_account(v_joanna);
@@ -271,18 +273,27 @@ begin
   end if;
   raise notice 'PASS: po zmianie konto nie czyta zapisow, slotow „Uczę” ani powiadomien dawnego osrodka';
 
-  -- Wlasciciel dawnego osrodka: instruktor bez konta, ponowne zaproszenie, decyzja o zapisie na jego slot.
+  -- Wlasciciel dawnego osrodka: instruktor wsrod nieaktywnych, aktywacja odmowiona (konto uczy gdzie indziej),
+  -- decyzja o zapisie na jego slot.
   perform pg_temp.as_account(v_owner_a);
-  if exists (select 1 from public.list_instructor_accounts() where instructor_id = v_old) then
-    raise exception 'FAIL: wlasciciel widzi dawnego instruktora z kontem';
+  if (select i.active from public.instructors i where i.id = v_old) is distinct from false then
+    raise exception 'FAIL: wlasciciel nie widzi dawnego instruktora wsrod nieaktywnych';
   end if;
-  perform public.issue_instructor_invitation(v_old, 'joanna.wrona@example.com');
+  begin
+    update public.instructors set active = true where id = v_old;
+    raise exception 'FAIL: wlasciciel aktywowal instruktora, ktorego konto uczy w innym osrodku';
+  exception when sqlstate 'SB102' then
+    null;
+  end;
   perform public.accept_booking(current_setting('app.pending')::bigint);
   perform pg_temp.back_to_postgres();
+  if (select active from public.instructors where id = v_old) then
+    raise exception 'FAIL: po odmowie SB102 dawny instruktor jest aktywny';
+  end if;
   if (select status from public.bookings where id = current_setting('app.pending')::bigint) <> 'active' then
     raise exception 'FAIL: wlasciciel nie przyjal zapisu na slot dawnego instruktora';
   end if;
-  raise notice 'PASS: wlasciciel widzi instruktora bez konta, zaprasza go ponownie i sam decyduje o zapisach';
+  raise notice 'PASS: wlasciciel widzi dawnego instruktora wsrod nieaktywnych, aktywacja - SB102, o zapisach decyduje sam';
 end $$;
 
 rollback;
@@ -363,8 +374,8 @@ begin
   if pg_temp.instructor_of(v_former) is distinct from current_setting('app.i_pod_debem')::bigint then
     raise exception 'FAIL: konto zdezaktywowanego nie jest powiazane z nowym instruktorem';
   end if;
-  select i.active, i.account_id into r from public.instructors i where i.id = v_former_instructor;
-  if r.active or r.account_id is not null then
+  select i.active, i.account_id, i.detached_at into r from public.instructors i where i.id = v_former_instructor;
+  if r.active or r.account_id is distinct from v_former or r.detached_at is null then
     raise exception 'FAIL: dawny zdezaktywowany instruktor po zmianie: %', row_to_json(r);
   end if;
 
@@ -374,7 +385,7 @@ begin
   if r.n <> 1 or r.active is distinct from true or r.stable_name is distinct from 'Stadnina Pod Dębem' then
     raise exception 'FAIL: my_instructor zdezaktywowanego po zmianie: %', row_to_json(r);
   end if;
-  raise notice 'PASS: zdezaktywowany instruktor przyjmuje z potwierdzeniem zaproszenie innego osrodka; dawny zostaje nieaktywny, bez konta';
+  raise notice 'PASS: zdezaktywowany instruktor przyjmuje z potwierdzeniem zaproszenie innego osrodka; dawny zostaje nieaktywny, przy koncie, odlaczony';
 end $$;
 
 rollback;

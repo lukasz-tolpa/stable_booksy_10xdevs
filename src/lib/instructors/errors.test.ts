@@ -7,6 +7,7 @@ import {
   invitationErrorMessage,
   isExpectedInvitationRefusal,
   isExpectedSchedulePermissionRefusal,
+  isExpectedToggleRefusal,
   revokeInvitationErrorMessage,
   schedulePermissionErrorMessage,
 } from "@/lib/instructors/errors";
@@ -18,10 +19,27 @@ describe("instructorToggleErrorMessage", () => {
     );
   });
 
+  it("aktywacja instruktora, którego osoba uczy w innym ośrodku (SB102), mówi o ponownym zaproszeniu", () => {
+    expect(instructorToggleErrorMessage("SB102")).toBe(
+      "Nie można aktywować: ta osoba uczy już w innym ośrodku. Zaproś ją ponownie, gdy skończy tam uczyć.",
+    );
+  });
+
+  it("aktywacja instruktora, który przestał uczyć (SB103), mówi o ponownym zaproszeniu", () => {
+    expect(instructorToggleErrorMessage("SB103")).toBe(
+      "Nie można aktywować: ta osoba przestała uczyć w Twoim ośrodku. Do uczenia wraca z nowego zaproszenia.",
+    );
+  });
+
+  it.each([["SB012"], ["SB102"], ["SB103"]])("%s to odmowa z reguł, nie awaria", (code) => {
+    expect(isExpectedToggleRefusal(code)).toBe(true);
+  });
+
   it.each([["42501"], ["23505"], [""], ["sb012"], ["SB0120"], [undefined]])(
     "kod %j daje dokładnie wariant awarii",
     (code) => {
       expect(instructorToggleErrorMessage(code)).toBe(INSTRUCTOR_TOGGLE_FAILED);
+      expect(isExpectedToggleRefusal(code)).toBe(false);
     },
   );
 });
