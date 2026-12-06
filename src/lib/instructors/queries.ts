@@ -143,9 +143,9 @@ export interface OwnInstructor {
   id: number;
   name: string;
   active: boolean;
-  /** `null`, gdy instruktor jest nieaktywny — zdezaktywowanemu baza nie pokazuje ośrodka. */
-  stableName: string | null;
-  /** Właściciel ośrodka instruktora; `null` jak `stableName`. */
+  /** Nazwa ośrodka instruktora — także nieaktywnego (#170: zdanie na Starcie, karta „Uczysz”). */
+  stableName: string;
+  /** Właściciel ośrodka instruktora; `null`, gdy instruktor jest nieaktywny — zdezaktywowanemu baza go nie pokazuje. */
   stableOwnerId: string | null;
   /** Uprawnienie do układania grafiku (#78); zawsze `false` u nieaktywnego i u właściciela. */
   arrangesSchedule: boolean;
@@ -153,8 +153,9 @@ export interface OwnInstructor {
 
 /**
  * Instruktor powiązany z zalogowanym kontem (`my_instructor`, konto z sesji) — middleware ustala
- * z niego, kim konto jest w ośrodku, „Moje sloty” biorą nazwę instruktora i ośrodka.
- * `instructor: null` — konto bez instruktora.
+ * z niego, kim konto jest w ośrodku, „Moje sloty” biorą nazwę instruktora i ośrodka, a Start — obie nazwy
+ * do zdania o zdezaktywowanym instruktorze (#170). Nazwy są zapisane tak, jak wpisał je właściciel: teksty
+ * ich nie odmieniają. `instructor: null` — konto bez instruktora.
  */
 export async function getOwnInstructor(client: Client) {
   const { data, error } = await client.rpc("my_instructor").maybeSingle();
@@ -163,9 +164,8 @@ export async function getOwnInstructor(client: Client) {
         id: data.id,
         name: data.name,
         active: data.active,
-        // Wygenerowane typy obiecują tekst, ale funkcja zwraca NULL dla nieaktywnego.
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-        stableName: data.stable_name ?? null,
+        stableName: data.stable_name,
+        // Wygenerowane typy obiecują identyfikator, ale funkcja zwraca NULL dla nieaktywnego.
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
         stableOwnerId: data.stable_owner_id ?? null,
         arrangesSchedule: data.arranges_schedule,

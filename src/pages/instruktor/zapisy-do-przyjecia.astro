@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase";
 // przyjmuje je i odrzuca jak właściciel, tylko na swoich slotach. Dostęp pilnuje middleware (straż tras
 // w @/lib/auth/account):
 // właściciela przenosi do przestrzeni ośrodka (ma tam „Zapisy do przyjęcia” całego ośrodka), zdezaktywowanego —
-// na ekran nieaktywnego konta. Które zapisy są jego, rozstrzyga funkcja bazy z sesji. Treść i akcje —
+// na Start w „Jeżdżę”. Które zapisy są jego, rozstrzyga funkcja bazy z sesji. Treść i akcje —
 // `PendingBookingsBody`, wspólna z właścicielem.
 const { profile } = Astro.locals;
 const error = Astro.url.searchParams.get("error");

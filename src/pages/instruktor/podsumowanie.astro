@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase";
 
 // Podsumowanie miesiąca w „Uczę” (#90) we wspólnej ramie konta (#167) — jazdy wyłącznie ze slotów instruktora.
 // Dostęp pilnuje middleware (straż tras w @/lib/auth/account): właściciela przenosi do przestrzeni ośrodka,
-// zdezaktywowanego — na ekran nieaktywnego konta. Liczy `@/lib/month-summary/instructor`; tu tylko
+// zdezaktywowanego — na Start w „Jeżdżę”. Liczy `@/lib/month-summary/instructor`; tu tylko
 // odczyt i render. Miesiąc żyje w adresie (`?miesiac=RRRR-MM`), więc odświeżenie go nie gubi.
 const { profile } = Astro.locals;
 const SCOPE = "page:instruktor/podsumowanie";
