@@ -65,10 +65,11 @@ function stopButton(page: Page): Locator {
 
 /** Lista „Znika z konta” albo „Zostaje” na ekranie potwierdzenia. */
 function confirmList(page: Page, heading: "Znika z konta" | "Zostaje"): Locator {
+  // Lista tuż pod nagłówkiem kolumny — nie cała sekcja z obiema kolumnami.
   return page
     .getByRole("region", { name: "Co się zmieni", exact: true })
-    .locator("div")
-    .filter({ has: page.getByRole("heading", { name: heading, exact: true }) })
+    .getByRole("heading", { name: heading, exact: true })
+    .locator("xpath=following-sibling::ul[1]")
     .getByRole("listitem");
 }
 
