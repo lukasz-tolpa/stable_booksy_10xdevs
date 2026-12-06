@@ -7,7 +7,10 @@ import type { UserRole } from "@/types";
  * (@/lib/auth/account, #164); middleware, endpointy i nawigacja pytają tam, nie tutaj.
  */
 
-/** Trasa startowa każdej roli. */
+/**
+ * Adresy dwóch przestrzeni po rodzaju konta z czasów przed przestrzeniami: `rider` — „Jeżdżę”, `instructor` —
+ * „Ośrodek”. Ekrany startowe przestrzeni (także „Uczę”) daje `spaceHomeRoute` w @/lib/auth/account.
+ */
 export const ROLE_HOME: Record<UserRole, string> = {
   instructor: "/osrodek",
   rider: "/jezdziec",
@@ -22,15 +25,15 @@ export const SIGN_IN_ROUTE = "/auth/signin";
  */
 export const LEGACY_HOME_ROUTE = "/dashboard";
 
-/** Ekran zakładania stadniny — konto instruktora bez ośrodka nie wychodzi poza niego. */
+/** Ekran zakładania stadniny — konto założone do prowadzenia ośrodka, zanim go założy, nie wychodzi poza niego. */
 export const NEW_STABLE_ROUTE = "/osrodek/nowa-stadnina";
 
 /** Endpoint przyjmujący formularz stadniny; musi być wyłączony z wymuszenia, żeby nie zapętlić przekierowań. */
 export const CREATE_STABLE_ENDPOINT = "/api/stables/create";
 
 /**
- * Przestrzeń instruktora, który nie jest właścicielem — strona „Moje sloty” (#72). Właściciel
- * mieszka w przestrzeni ośrodka (`ROLE_HOME.instructor`).
+ * Przestrzeń „Uczę” — strona „Moje sloty” (#72) konta powiązanego z aktywnym instruktorem, który nie jest
+ * właścicielem. Właściciel mieszka w „Ośrodku” (`ROLE_HOME.instructor`).
  */
 export const INSTRUCTOR_HOME_ROUTE = "/instruktor";
 
@@ -120,16 +123,6 @@ const PENDING_BOOKINGS_ROUTES: Record<StableViewer, string> = {
 /** „Zapisy do przyjęcia” strony ośrodka `viewer`. */
 export function pendingBookingsRouteOf(viewer: StableViewer): string {
   return PENDING_BOOKINGS_ROUTES[viewer];
-}
-
-/**
- * Trasa startowa samego rodzaju konta — bez wiedzy o powiązaniu z instruktorem (logowanie, rejestracja,
- * strona główna). Konto rodzaju `instructor` trafia pod adres przestrzeni ośrodka, a middleware przenosi
- * stamtąd konto, które tej przestrzeni nie ma (`routeRedirect`). Gdy stan konta jest znany — `homeRouteOf`
- * w @/lib/auth/account.
- */
-export function homeRouteForRole(role: UserRole): string {
-  return ROLE_HOME[role];
 }
 
 /**

@@ -1,4 +1,4 @@
-import { INSTRUCTOR_LABEL, STABLE_LABEL } from "@/lib/auth/constants";
+import { STABLE_LABEL } from "@/lib/auth/constants";
 import { OUTAGE_MESSAGE } from "@/lib/auth/errors";
 import {
   ACCOUNT_ROUTE,
@@ -345,21 +345,16 @@ interface OnlyScreen {
 }
 
 /**
- * Jedyny ekran konta bez żadnej przestrzeni — konta założonego do prowadzenia ośrodka, które ośrodka nie prowadzi:
- * zakładanie ośrodka. Bez powiązania z aktywnym instruktorem baza i tak odcina mu wszystko; osobnego ekranu
- * „Konto nieaktywne” nie ma (#170), a po #168 żadne takie konto nie jest powiązane z nieaktywnym instruktorem.
- * Gdy powiązania nie udało się wczytać, konto nie zostaje nigdzie, a „Mój panel” prowadzi pod adres ośrodka, skąd
- * straż tras odsyła z komunikatem o awarii.
+ * Jedyny ekran konta bez żadnej przestrzeni — konta założonego do prowadzenia ośrodka, które ośrodka jeszcze nie
+ * prowadzi: zakładanie ośrodka. Osobnego ekranu „Konto nieaktywne” nie ma (#170); konto tego rodzaju nie bywa
+ * powiązane z cudzym ani nieaktywnym instruktorem (#168, #171). Gdy powiązania nie udało się wczytać, konto nie
+ * zostaje nigdzie, a „Mój panel” prowadzi pod adres ośrodka, skąd straż tras odsyła z komunikatem o awarii.
  */
 const STABLE_SETUP_SCREEN: OnlyScreen = { route: NEW_STABLE_ROUTE, covers: isStableSetupPath };
-const ONLY_SCREENS: Partial<Record<InstructorStanding, OnlyScreen>> = {
-  none: STABLE_SETUP_SCREEN,
-  inactive: STABLE_SETUP_SCREEN,
-};
 const UNSETTLED_SCREEN: OnlyScreen = { route: ROLE_HOME.instructor, covers: () => false };
 
 function onlyScreenOf(account: AccountState): OnlyScreen {
-  return ONLY_SCREENS[account.standing] ?? UNSETTLED_SCREEN;
+  return account.standing === LINK_UNKNOWN ? UNSETTLED_SCREEN : STABLE_SETUP_SCREEN;
 }
 
 /**
@@ -507,26 +502,24 @@ export function stableTabBarSections(
 }
 
 /**
- * To, co wynika z samego powiązania z instruktorem, niezależnie od rodzaju konta: etykieta strony ośrodka, po
- * której konto stoi (`label`), strona grafiku dnia (`schedule`, `null` — konto grafiku nie układa), czyje
- * komunikaty grafiku dostaje (`scheduleCaller`; instruktor także po utracie uprawnienia) i strona ośrodka,
- * z której ogląda zapisy (`stableViewer`; `null` — żadna).
+ * To, co wynika z samego powiązania z instruktorem, niezależnie od rodzaju konta: strona grafiku dnia (`schedule`,
+ * `null` — konto grafiku nie układa), czyje komunikaty grafiku dostaje (`scheduleCaller`; instruktor także po
+ * utracie uprawnienia) i strona ośrodka, z której ogląda zapisy (`stableViewer`; `null` — żadna).
  */
 const STANDINGS: Record<
   InstructorStanding,
-  { label: string; schedule: string | null; scheduleCaller: ScheduleCaller; stableViewer: StableViewer | null }
+  { schedule: string | null; scheduleCaller: ScheduleCaller; stableViewer: StableViewer | null }
 > = {
-  none: { label: STABLE_LABEL, schedule: null, scheduleCaller: "owner", stableViewer: null },
-  owner: { label: STABLE_LABEL, schedule: OWNER_SCHEDULE_ROUTE, scheduleCaller: "owner", stableViewer: "owner" },
-  instructor: { label: INSTRUCTOR_LABEL, schedule: null, scheduleCaller: "instructor", stableViewer: "instructor" },
+  none: { schedule: null, scheduleCaller: "owner", stableViewer: null },
+  owner: { schedule: OWNER_SCHEDULE_ROUTE, scheduleCaller: "owner", stableViewer: "owner" },
+  instructor: { schedule: null, scheduleCaller: "instructor", stableViewer: "instructor" },
   "arranging-instructor": {
-    label: INSTRUCTOR_LABEL,
     schedule: INSTRUCTOR_SCHEDULE_ROUTE,
     scheduleCaller: "instructor",
     stableViewer: "instructor",
   },
-  inactive: { label: INSTRUCTOR_LABEL, schedule: null, scheduleCaller: "instructor", stableViewer: null },
-  unknown: { label: STABLE_LABEL, schedule: null, scheduleCaller: "owner", stableViewer: null },
+  inactive: { schedule: null, scheduleCaller: "instructor", stableViewer: null },
+  unknown: { schedule: null, scheduleCaller: "owner", stableViewer: null },
 };
 
 /** Strona grafiku dnia konta albo `null`, gdy konto grafiku nie układa (endpoint zapisu wraca na nią). */
@@ -571,14 +564,12 @@ export function pendingBookingsRouteFor(account: AccountState | null): string {
 
 /**
  * Pigułka konta w górnym pasku aplikacji (`RoleBadge`: `role` — wygląd, `label` — podpis). Górny pasek jest ramą
- * „Ośrodka” i ekranów konta założonego do prowadzenia ośrodka, więc pigułka mówi, po której stronie ośrodka konto
- * stoi (#72): „Ośrodek” albo „Instruktor”. Konto osoby pigułki nie ma (`null`, #167): jego „Jeżdżę” i „Uczę” stoją
- * we wspólnej ramie konta, gdzie przestrzeń nazywa przełącznik — rodzaju konta interfejs nie nazywa.
+ * „Ośrodka” i ekranu zakładania ośrodka, więc pigułka mówi „Ośrodek”. Konto osoby bez „Ośrodka” pigułki nie ma
+ * (`null`, #167): jego „Jeżdżę” i „Uczę” stoją we wspólnej ramie konta, gdzie przestrzeń nazywa przełącznik —
+ * rodzaju konta interfejs nie nazywa.
  */
 export function accountBadge(account: AccountState): { role: UserRole; label: string } | null {
-  return account.person && !spacesOf(account).includes("stable")
-    ? null
-    : { role: "instructor", label: STANDINGS[account.standing].label };
+  return account.person && !spacesOf(account).includes("stable") ? null : { role: "instructor", label: STABLE_LABEL };
 }
 
 /**

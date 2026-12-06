@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as account from "@/lib/auth/account";
 import { currentSection, instructorStandingOf, isProtectedRoute, routeRedirect } from "@/lib/auth/account";
-import { homeRouteForRole, isLegacyHomeRoute, isStableSetupPath, isUserRole } from "@/lib/auth/roles";
+import { isLegacyHomeRoute, isStableSetupPath, isUserRole } from "@/lib/auth/roles";
 import type { UserRole } from "@/types";
 
 // Oczekiwania sprzed #164 (spec #162) zostają tu bez zmian — to dowód, że dzisiejsze konta zachowują się jak dotąd.
@@ -39,16 +39,6 @@ const scheduleRouteFor = (standing: Standing | null) => account.scheduleRouteFor
 const scheduleCallerFor = (standing: Standing | null) => account.scheduleCallerFor(founded(standing));
 const pendingBookingsRouteFor = (standing: Standing | null) => account.pendingBookingsRouteFor(founded(standing));
 const stableViewerOf = (standing: Standing | null) => account.stableViewerOf(founded(standing));
-
-describe("homeRouteForRole", () => {
-  it("kieruje instruktora (właściciela) do przestrzeni ośrodka", () => {
-    expect(homeRouteForRole("instructor")).toBe("/osrodek");
-  });
-
-  it("kieruje jeźdźca do jego przestrzeni", () => {
-    expect(homeRouteForRole("rider")).toBe("/jezdziec");
-  });
-});
 
 // Dawna tabela `routeGuardFor` przypisywała prefiksowi wymaganą rolę konta. Trasy chroni teraz przestrzeń, nie rola,
 // więc te same reguły są tu zapisane zachowaniem: trasa wymaga sesji (`isProtectedRoute`), a konto bez tej
@@ -298,12 +288,9 @@ describe("instructorStandingOf", () => {
   });
 });
 
+// Pigułka „Instruktor” (#72) należała do konta rodzaju `instructor` powiązanego z cudzym instruktorem — takiego
+// konta nie ma od #168, więc #175 ją usunęło; konto osoby pigułki nie ma (#167).
 describe("roleBadgeLabel", () => {
-  it("podpisuje instruktora, który nie jest właścicielem, jako „Instruktor”", () => {
-    expect(roleBadgeLabel("instructor", "instructor")).toBe("Instruktor");
-    expect(roleBadgeLabel("instructor", "inactive")).toBe("Instruktor");
-  });
-
   it("zostawia etykietę roli dla właściciela", () => {
     expect(roleBadgeLabel("instructor", "owner")).toBe("Ośrodek");
     expect(roleBadgeLabel("instructor", null)).toBe("Ośrodek");
@@ -337,9 +324,8 @@ describe("instruktor z uprawnieniem do układania grafiku", () => {
     );
   });
 
-  it("strona startowa to nadal „Moje sloty”, a pigułka — „Instruktor”", () => {
+  it("strona startowa to nadal „Moje sloty”", () => {
     expect(homeRouteForAccount("instructor", "arranging-instructor")).toBe("/instruktor");
-    expect(roleBadgeLabel("instructor", "arranging-instructor")).toBe("Instruktor");
   });
 
   it("wchodzi na stronę grafiku w swojej przestrzeni i na „Moje sloty”", () => {

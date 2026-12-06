@@ -1,6 +1,6 @@
 import { spaceHomeRoute } from "@/lib/auth/account";
 import { SIGNUP_DOOR_PARAM } from "@/lib/auth/constants";
-import { SIGN_UP_ROUTE, homeRouteForRole } from "@/lib/auth/roles";
+import { SIGN_UP_ROUTE } from "@/lib/auth/roles";
 import type { UserRole } from "@/types";
 
 /**
@@ -89,7 +89,7 @@ export function accountRoleOfDoor(door: SignupDoor): UserRole {
  * straż prowadzi konto bez ośrodka do jego założenia.
  */
 export function homeAfterSignUp(door: SignupDoor): string {
-  return door === "account" ? spaceHomeRoute("riding") : homeRouteForRole("instructor");
+  return spaceHomeRoute(door === "account" ? "riding" : "stable");
 }
 
 /**
