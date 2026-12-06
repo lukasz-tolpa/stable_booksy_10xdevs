@@ -13,7 +13,9 @@
 --     (SB087, #165),
 --   * dezaktywacja instruktora przez wlasciciela odcina mu to, co instruktorskie - zapisy na slotach,
 --     jezdzcow, liczbe czekajacych (kontekst private.current_instructor_id() pusty) - a katalog zostaje jak
---     u kazdego konta osoby; ponowna aktywacja przywraca odczyt bez nowego zaproszenia (#73),
+--     u kazdego konta osoby i konto dalej zapisuje sie na jazdy; swojego instruktora widzi z active = false
+--     i z nazwa osrodka, bez jego wlasciciela (zdanie na Starcie, #170); ponowna aktywacja przywraca odczyt
+--     bez nowego zaproszenia (#73),
 --   * jezdziec i wlasciciel czytaja jak dotad - poza powiazaniem instruktora z kontem
 --     (`instructors.account_id`), ktorego z aplikacji nie czyta wprost nikt: konto zna swojego
 --     instruktora przez public.my_instructor(), wlasciciel - konta instruktorow swojego osrodka
@@ -474,8 +476,9 @@ rollback;
 -- Ten sam UPDATE, ktory wysyla strona Instruktorzy, jako wlasciciel przez RLS - nie jako postgres.
 -- Bez osobnej logiki: kontekst private.current_instructor_id()/current_stable_id() zdezaktywowanego
 -- jest pusty, wiec polityki i funkcje odczytu instruktora daja mu 0 wierszy (#73). Konto zostaje kontem osoby:
--- katalog osrodkow czyta dalej jak kazdy jezdziec (#168). Odmowe dezaktywacji samego wlasciciela (SB012)
--- dowodzi stable_owner_account.sql.
+-- katalog osrodkow czyta dalej jak kazdy jezdziec (#168) i dalej zapisuje sie na jazdy (#170). Odmowe
+-- dezaktywacji samego wlasciciela (SB012) dowodzi stable_owner_account.sql; to, ze uprawnienie do ukladania
+-- grafiku po ponownej aktywacji nie wraca - schedule_permission.sql; skasowane powiadomienia - notification_spaces.sql.
 
 begin;
 do $$ begin perform pg_temp.instructor_setup(); end $$;
@@ -510,8 +513,8 @@ declare
   v_pending int;
   v_waiting int;
   v_rows int;
-  v_active boolean;
-  v_hidden boolean;
+  v_row jsonb;
+  v_status text;
 begin
   select count(*) into v_bookings from public.bookings;
   select count(*) into v_named from public.get_my_slot_bookings(current_date);
@@ -531,15 +534,30 @@ begin
   raise notice 'PASS: katalog osrodkow czyta dalej jak kazdy jezdziec (konto zostaje kontem osoby)';
 
   -- Swojego instruktora widzi dalej (public.my_instructor): po nim aplikacja rozpoznaje, ze konto stracilo
-  -- przestrzen „Uczę”. Osrodka przy nim - nie.
-  select count(*), bool_and(active), bool_and(stable_name is null and stable_owner_id is null)
-    into v_rows, v_active, v_hidden
-  from public.my_instructor();
-  if v_rows <> 1 or v_active is distinct from false or v_hidden is distinct from true then
-    raise exception 'FAIL: zdezaktywowana instruktorka widzi % swoich wierszy (active=%, osrodek ukryty=%)',
-      v_rows, v_active, v_hidden;
+  -- przestrzen „Uczę”, i z jego nazw sklada zdanie na Starcie (#170) - nazwa instruktora i nazwa osrodka.
+  -- Nic wiecej z osrodka: wlasciciela przy nim nie ma.
+  select count(*) into v_rows from public.my_instructor();
+  select to_jsonb(m) - 'id' into v_row from public.my_instructor() m;
+  if v_rows <> 1 or v_row is distinct from jsonb_build_object('name', 'Joanna Wrona', 'active', false,
+       'stable_name', 'Stadnina Pod Dębem', 'stable_owner_id', null, 'arranges_schedule', false) then
+    raise exception 'FAIL: my_instructor zdezaktywowanej instruktorki: % wierszy, %', v_rows, v_row;
   end if;
-  raise notice 'PASS: zdezaktywowana instruktorka widzi swojego instruktora z active=false, bez osrodka';
+  raise notice 'PASS: zdezaktywowana instruktorka widzi swojego instruktora z active=false i nazwa osrodka, bez jego wlasciciela';
+
+  -- Konto dziala dalej do jazd (#170): zapisuje sie u innego instruktora jak kazdy jezdziec - Karol o 14 ma
+  -- wolne miejsce (przygotowanie). Zapis czeka na przyjecie i jest jedynym, jaki konto czyta: wlasnym.
+  insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id)
+  values (current_setting('app.day_a')::bigint, current_setting('app.karol')::bigint, 14, (select auth.uid()));
+  get diagnostics v_rows = row_count;
+  select count(*), min(status) into v_bookings, v_status
+  from public.bookings
+  where rider_id = (select auth.uid()) and instructor_id = current_setting('app.karol')::bigint and hour = 14;
+  if v_rows <> 1 or v_bookings <> 1 or v_status is distinct from 'pending'
+     or (select count(*) from public.bookings) <> 1 then
+    raise exception 'FAIL: zdezaktywowana instruktorka nie zapisala sie na jazde (wstawione %, jej zapisy u Karola o 14: %, status %)',
+      v_rows, v_bookings, v_status;
+  end if;
+  raise notice 'PASS: zdezaktywowana instruktorka zapisuje sie na jazde u innego instruktora (zapis oczekujacy)';
 end $$;
 
 set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
@@ -569,14 +587,17 @@ declare
   v_joanna bigint := current_setting('app.joanna')::bigint;
 begin
   -- Sloty i osrodek konto czytalo caly czas (katalog); wraca to, co instruktorskie: zapisy na jej slotach,
-  -- jezdzcy, liczba czekajacych na kazdym z 6 jutrzejszych slotow i osrodek przy jej instruktorze.
+  -- jezdzcy, liczba czekajacych na kazdym z 6 jutrzejszych slotow i wlasciciel osrodka przy jej instruktorze
+  -- (nazwe osrodka miala takze jako nieaktywna, #170).
   select count(*) filter (where waiting is not null) into v_slots
   from public.get_slot_occupancy(current_setting('app.stable_a')::bigint, current_date + 1)
   where instructor_id = v_joanna;
   select count(*) into v_bookings from public.bookings
    where status = 'active' and instructor_id = v_joanna and hour = 11;
   select count(*), min(rider_name) into v_named, v_name from public.get_my_slot_bookings(current_date);
-  select count(*) into v_stables from public.my_instructor() where active and stable_name = 'Stadnina Pod Dębem';
+  select count(*) into v_stables from public.my_instructor()
+   where active and stable_name = 'Stadnina Pod Dębem'
+     and stable_owner_id = '11111111-1111-1111-1111-111111111111';
   if v_slots <> 6 or v_bookings <> 1 or v_named <> 1 or v_name is distinct from 'Anna Kowalska' or v_stables <> 1 then
     raise exception 'FAIL: po ponownej aktywacji sloty z liczba czekajacych %, zapisy %, jezdzcy % (%), osrodek %',
       v_slots, v_bookings, v_named, v_name, v_stables;
