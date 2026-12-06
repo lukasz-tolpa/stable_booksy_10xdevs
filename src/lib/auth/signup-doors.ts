@@ -25,7 +25,7 @@ const DOOR_VALUES = { account: "konto", stable: "osrodek" } as const satisfies R
 export const SIGNUP_DOOR_VALUES = [DOOR_VALUES.account, DOOR_VALUES.stable] as const;
 export type SignupDoorValue = (typeof SIGNUP_DOOR_VALUES)[number];
 
-const LEGACY_ROLE_DOORS: Partial<Record<string, SignupDoor>> = { jezdziec: "account", osrodek: "stable" };
+const LEGACY_ROLE_DOORS: Record<string, SignupDoor> = { jezdziec: "account", osrodek: "stable" };
 
 const DOOR_ROLES: Record<SignupDoor, UserRole> = { account: "rider", stable: "instructor" };
 
@@ -57,7 +57,9 @@ export function signupEntryFromParams(params: URLSearchParams): SignupEntry {
     return { door: value === DOOR_VALUES.stable ? "stable" : "account", teaching: false };
   }
   const legacy = params.get(LEGACY_ROLE_PARAM);
-  return { door: (legacy === null ? undefined : LEGACY_ROLE_DOORS[legacy]) ?? "account", teaching: false };
+  // Tylko własne klucze tabeli: `constructor` czy `__proto__` z adresu nie są wejściem.
+  const door = legacy !== null && Object.hasOwn(LEGACY_ROLE_DOORS, legacy) ? LEGACY_ROLE_DOORS[legacy] : "account";
+  return { door, teaching: false };
 }
 
 /** Adres wejścia; `teaching` to „Załóż konto” z dopiskiem o zaproszeniu (wejście „Uczę jazdy”). */

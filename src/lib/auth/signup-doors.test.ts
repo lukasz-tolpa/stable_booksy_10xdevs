@@ -35,12 +35,18 @@ describe("signupEntryFromParams", () => {
     expect(entryOf("rola=jezdziec")).toEqual({ door: "account", teaching: false });
   });
 
-  it.each(["wejscie=admin", "wejscie=Osrodek", "wejscie= osrodek ", "rola=instructor", "rola=stable", "wejscie="])(
-    "nieznana wartość (%s) otwiera „Załóż konto”",
-    (query) => {
-      expect(entryOf(query)).toEqual({ door: "account", teaching: false });
-    },
-  );
+  it.each([
+    "wejscie=admin",
+    "wejscie=Osrodek",
+    "wejscie= osrodek ",
+    "rola=instructor",
+    "rola=stable",
+    "rola=constructor",
+    "rola=__proto__",
+    "wejscie=",
+  ])("nieznana wartość (%s) otwiera „Załóż konto”", (query) => {
+    expect(entryOf(query)).toEqual({ door: "account", teaching: false });
+  });
 
   it("nowy parametr ma pierwszeństwo przed dawnym", () => {
     expect(entryOf("wejscie=konto&rola=osrodek")).toEqual({ door: "account", teaching: false });
