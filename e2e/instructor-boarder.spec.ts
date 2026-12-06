@@ -228,6 +228,9 @@ test.describe("Instruktorka jest pensjonariuszką", () => {
       await test.step("instruktorka widzi „Moje konie”: swojego konia w pobycie od dziś", async () => {
         await joanna.reload();
         await expect(spaceSwitcher(joanna).getByRole("link")).toHaveText(["Jeżdżę", "Uczę"]);
+        // Zakładki pensjonariusza daje koń, nie rodzaj konta — także kontu, które ma „Uczę”.
+        await expect(boarderTab(joanna, "Moje konie")).toBeVisible();
+        await expect(boarderTab(joanna, "Zajętość placów")).toBeVisible();
         await boarderTab(joanna, "Moje konie").click();
         await joanna.waitForURL("**/jezdziec/konie");
         await expect(joanna.getByRole("heading", { level: 1, name: "Moje konie" })).toBeVisible();
