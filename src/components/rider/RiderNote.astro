@@ -1,0 +1,20 @@
+---
+// Wspólna rama konta: komunikat po akcji (zapis, odwołanie, zakończenie pobytu), błąd z `?error=` albo baner
+// podpowiedzi (`info`, DESIGN.md §5) — informacja o stanie konta, np. zdanie na Starcie po dezaktywacji instruktora.
+// Błąd ma role="alert", sukces role="status" — jak `Banner`; baner podpowiedzi jest zwykłym akapitem strony, nie
+// wynikiem akcji, więc roli nie ma.
+import { CircleAlert, CircleCheck, Info } from "lucide-react";
+
+interface Props {
+  kind: "ok" | "error" | "info";
+}
+
+const { kind } = Astro.props;
+const ROLES = { ok: "status", error: "alert", info: undefined } as const;
+const Icon = { ok: CircleCheck, error: CircleAlert, info: Info }[kind];
+---
+
+<p class:list={["rider-note", `rider-note--${kind}`]} role={ROLES[kind]}>
+  <Icon size={18} aria-hidden="true" />
+  <span><slot /></span>
+</p>

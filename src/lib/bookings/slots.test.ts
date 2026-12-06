@@ -356,6 +356,89 @@ describe("computeSlotHours — liczba czekających na przyjęcie", () => {
   });
 });
 
+// Oracle: spec #162 (historyjki 48, 49, 53), AC #165, GLOSSARY „Jeździec” — nikt nie zapisuje się na slot instruktora,
+// z którym powiązane jest jego konto (także nieaktywnego): przy takim slocie nie ma „Zapisz się”, tylko krótkie
+// wyjaśnienie. Zapis złożony przed powiązaniem zostaje. Odmawia i tak baza (SB087, dowód:
+// supabase/tests/booking_both_sides.sql); tu tylko to, co konto widzi.
+describe("computeSlotHours — slot instruktora powiązanego z kontem", () => {
+  it("przy własnym slocie nie ma zapisu — także z wolnymi miejscami; sloty innych instruktorów bez zmian", () => {
+    const hours = computeSlotHours(
+      input({
+        seats: [
+          { instructorId: JOANNA.id, hour: 10, seats: 2, placeId: HALA.id, kind: "recreation" },
+          { instructorId: KAROL.id, hour: 10, seats: 1, placeId: HALA.id, kind: "recreation" },
+        ],
+        ownInstructorId: JOANNA.id,
+      }),
+    );
+
+    expect(hours[0].slots.map((slot) => [slot.instructorName, slot.status, slot.freeSeats])).toEqual([
+      ["Joanna Wrona", "own_slot", 2],
+      ["Karol Jasny", "free", 1],
+    ]);
+  });
+
+  it("własny slot zostaje własnym, gdy nie ma w nim miejsc albo konto ma zapis o tej godzinie u innego instruktora", () => {
+    const hours = computeSlotHours(
+      input({
+        seats: [
+          { instructorId: JOANNA.id, hour: 10, seats: 1, placeId: HALA.id, kind: "recreation" },
+          { instructorId: JOANNA.id, hour: 11, seats: 1, placeId: HALA.id, kind: "recreation" },
+          { instructorId: KAROL.id, hour: 11, seats: 1, placeId: HALA.id, kind: "recreation" },
+        ],
+        occupancy: [{ instructorId: JOANNA.id, hour: 10, taken: 1 }],
+        myBookings: [{ instructorId: KAROL.id, hour: 11 }],
+        ownInstructorId: JOANNA.id,
+      }),
+    );
+
+    expect(hours.map((h) => h.slots.map((slot) => [slot.instructorName, slot.status]))).toEqual([
+      [["Joanna Wrona", "own_slot"]],
+      [
+        ["Joanna Wrona", "own_slot"],
+        ["Karol Jasny", "mine"],
+      ],
+    ]);
+  });
+
+  it("zapis złożony przed powiązaniem konta zostaje widoczny jak każdy własny zapis", () => {
+    const hours = computeSlotHours(
+      input({
+        seats: [
+          { instructorId: JOANNA.id, hour: 10, seats: 1, placeId: HALA.id, kind: "recreation" },
+          { instructorId: JOANNA.id, hour: 11, seats: 1, placeId: HALA.id, kind: "recreation" },
+        ],
+        occupancy: [{ instructorId: JOANNA.id, hour: 10, taken: 1 }],
+        myBookings: [
+          { instructorId: JOANNA.id, hour: 10 },
+          { instructorId: JOANNA.id, hour: 11, pending: true },
+        ],
+        ownInstructorId: JOANNA.id,
+      }),
+    );
+
+    expect(hours.map((h) => h.slots[0].status)).toEqual(["mine", "pending"]);
+  });
+
+  it("u pensjonariusza własny slot ma pierwszeństwo przed rodzajem slotu", () => {
+    const own = (ownInstructorId: number) =>
+      computeSlotHours(input({ seats: MIXED_DAY, standing: boarder(), ownInstructorId }))[0].slots.map(
+        (slot) => slot.status,
+      );
+
+    // MIXED_DAY: Joanna — slot rekreacyjny, Karol — treningowy.
+    expect(own(JOANNA.id)).toEqual(["own_slot", "free"]);
+    expect(own(KAROL.id)).toEqual(["not_for_me", "own_slot"]);
+  });
+
+  it("konto bez powiązania z instruktorem widzi sloty jak dotąd", () => {
+    const seats: SlotSeats[] = [{ instructorId: JOANNA.id, hour: 10, seats: 1, placeId: HALA.id, kind: "recreation" }];
+
+    expect(computeSlotHours(input({ seats, ownInstructorId: null }))[0].slots[0].status).toBe("free");
+    expect(computeSlotHours(input({ seats }))[0].slots[0].status).toBe("free");
+  });
+});
+
 describe("riderSeesDay", () => {
   const trainingOnly: SlotSeats[] = [
     { instructorId: KAROL.id, hour: 10, seats: 3, placeId: HALA.id, kind: "training" },
@@ -421,6 +504,11 @@ describe("slotStatusLabel", () => {
   it("slot nie dla pensjonariusza i slot treningowy bez konia mają własne podpisy", () => {
     expect(slotStatusLabel("not_for_me")).toBe("Slot rekreacyjny — nie dla pensjonariuszy");
     expect(slotStatusLabel("no_horse")).toBe("Twój koń nie stoi tego dnia w ośrodku");
+  });
+
+  // AC #165: przy slocie instruktora powiązanego z kontem — krótkie wyjaśnienie zamiast przycisku.
+  it("własny slot mówi, że to slot konta i że nie zapisuje się u siebie", () => {
+    expect(slotStatusLabel("own_slot")).toBe("To Twój slot — nie zapisujesz się u siebie");
   });
 
   it("wolny slot nie ma pigułki", () => {

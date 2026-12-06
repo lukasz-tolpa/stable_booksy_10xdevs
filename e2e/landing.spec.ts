@@ -5,10 +5,10 @@ import { waitForIslands } from "./helpers";
 /**
  * Strona główna (wariant D z `src/pages/prototyp/strona-glowna`): hero z H1 nazywającym kategorię
  * i dwoma wejściami, „Jak to działa” jako jeden dzień stajni, zamknięcie z tymi samymi wejściami
- * i stopka. Gość wybiera wejście swojej roli, a rejestracja otwiera się z zaznaczonym rodzajem
- * konta. Bez stanu sesji — to scenariusz gościa.
+ * i stopka. Gość wybiera „Załóż konto” albo „Załóż ośrodek”, a rejestracja otwiera się na tym
+ * wejściu (#174). Bez stanu sesji — to scenariusz gościa.
  *
- * „Załóż konto ośrodka” stoi na stronie kilka razy (pasek, hero, cennik, zamknięcie…), więc każde
+ * „Załóż ośrodek” stoi na stronie kilka razy (pasek, hero, cennik, zamknięcie…), więc każde
  * wejście szukane jest wewnątrz regionu nazwanego swoim nagłówkiem, a „Zaloguj się” w górnym pasku.
  */
 const PRODUCT_NAME = "getona.horse";
@@ -62,14 +62,17 @@ async function expectDayShotsLoaded(page: Page): Promise<void> {
   }
 }
 
-async function expectSignupWithRole(page: Page, checked: "Jeździec" | "Ośrodek"): Promise<void> {
-  const other = checked === "Jeździec" ? "Ośrodek" : "Jeździec";
+async function expectSignupDoor(page: Page, door: "Załóż konto" | "Załóż ośrodek"): Promise<void> {
+  const other = door === "Załóż konto" ? "Załóż ośrodek" : "Załóż konto";
+  const doors = page.getByRole("navigation", { name: "Wejście" });
   await waitForIslands(page);
-  await expect(page.getByRole("radio", { name: checked })).toBeChecked();
-  await expect(page.getByRole("radio", { name: other })).not.toBeChecked();
+  await expect(page.getByRole("heading", { level: 1, name: door, exact: true })).toBeVisible();
+  await expect(doors.getByRole("link", { name: door, exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(doors.getByRole("link", { name: other, exact: true })).not.toHaveAttribute("aria-current");
+  await expect(page.getByRole("radio")).toHaveCount(0);
 }
 
-test("gość wchodzi ze strony głównej do rejestracji swojej roli albo do logowania", async ({ page }) => {
+test("gość wchodzi ze strony głównej do „Załóż konto”, „Załóż ośrodek” albo do logowania", async ({ page }) => {
   await test.step("strona główna ma jedno H1, które nazywa kategorię produktu", async () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: HERO_HEADING, exact: true })).toBeVisible();
@@ -80,7 +83,7 @@ test("gość wchodzi ze strony głównej do rejestracji swojej roli albo do logo
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
-    for (const name of ["Załóż konto ośrodka", "Załóż konto jeźdźca"]) {
+    for (const name of ["Załóż ośrodek", "Załóż konto"]) {
       const box = await hero(page).getByRole("link", { name, exact: true }).boundingBox();
       expect(box, `„${name}” jest na stronie`).not.toBeNull();
       if (box) {
@@ -125,32 +128,32 @@ test("gość wchodzi ze strony głównej do rejestracji swojej roli albo do logo
     }
   });
 
-  await test.step("„Załóż konto ośrodka” w hero otwiera rejestrację z zaznaczonym kontem ośrodka", async () => {
+  await test.step("„Załóż ośrodek” w hero otwiera rejestrację na wejściu „Załóż ośrodek”", async () => {
     await page.goto("/");
-    await hero(page).getByRole("link", { name: "Załóż konto ośrodka", exact: true }).click();
-    await page.waitForURL("**/auth/signup?rola=osrodek");
-    await expectSignupWithRole(page, "Ośrodek");
+    await hero(page).getByRole("link", { name: "Załóż ośrodek", exact: true }).click();
+    await page.waitForURL("**/auth/signup?wejscie=osrodek");
+    await expectSignupDoor(page, "Załóż ośrodek");
   });
 
-  await test.step("„Załóż konto jeźdźca” w hero otwiera rejestrację z zaznaczonym kontem jeźdźca", async () => {
+  await test.step("„Załóż konto” w hero otwiera rejestrację na wejściu „Załóż konto”", async () => {
     await page.goto("/");
-    await hero(page).getByRole("link", { name: "Załóż konto jeźdźca", exact: true }).click();
-    await page.waitForURL("**/auth/signup?rola=jezdziec");
-    await expectSignupWithRole(page, "Jeździec");
+    await hero(page).getByRole("link", { name: "Załóż konto", exact: true }).click();
+    await page.waitForURL("**/auth/signup");
+    await expectSignupDoor(page, "Załóż konto");
   });
 
-  await test.step("„Załóż konto jeźdźca” na końcu sekcji otwiera rejestrację z zaznaczonym kontem jeźdźca", async () => {
+  await test.step("„Załóż konto” na końcu sekcji otwiera rejestrację na wejściu „Załóż konto”", async () => {
     await page.goto("/");
-    await closing(page).getByRole("link", { name: "Załóż konto jeźdźca", exact: true }).click();
-    await page.waitForURL("**/auth/signup?rola=jezdziec");
-    await expectSignupWithRole(page, "Jeździec");
+    await closing(page).getByRole("link", { name: "Załóż konto", exact: true }).click();
+    await page.waitForURL("**/auth/signup");
+    await expectSignupDoor(page, "Załóż konto");
   });
 
-  await test.step("„Załóż konto ośrodka” na końcu sekcji otwiera rejestrację z zaznaczonym kontem ośrodka", async () => {
+  await test.step("„Załóż ośrodek” na końcu sekcji otwiera rejestrację na wejściu „Załóż ośrodek”", async () => {
     await page.goto("/");
-    await closing(page).getByRole("link", { name: "Załóż konto ośrodka", exact: true }).click();
-    await page.waitForURL("**/auth/signup?rola=osrodek");
-    await expectSignupWithRole(page, "Ośrodek");
+    await closing(page).getByRole("link", { name: "Załóż ośrodek", exact: true }).click();
+    await page.waitForURL("**/auth/signup?wejscie=osrodek");
+    await expectSignupDoor(page, "Załóż ośrodek");
   });
 
   await test.step("„Zaloguj się” w górnym pasku prowadzi do logowania", async () => {

@@ -98,13 +98,24 @@ export async function listOpenSeatRows(client: Client, stableId: number, today: 
 }
 
 /**
- * Zaproszenie po tokenie z linku dla strony i endpointu rejestracji (#75): nazwa ośrodka, adres
- * i stan — `invitation_by_token` działa także bez sesji. `invitation: null` — baza nie zna tokenu
- * (albo podała stan, którego aplikacja nie zna).
+ * Zaproszenie po tokenie z linku dla strony zaproszenia, logowania z zaproszenia i endpointu rejestracji (#75,
+ * #171): nazwa ośrodka, adres, stan i to, czy adres żywego zaproszenia ma już konto — `invitation_by_token`
+ * działa także bez sesji. `invitation: null` — baza nie zna tokenu (albo podała stan, którego aplikacja nie zna).
  */
 export async function getInvitationByToken(client: Client, token: string) {
   const { data, error } = await client.rpc("invitation_by_token", { p_token: token }).maybeSingle();
   return { invitation: toInvitationRow(data), error };
+}
+
+/**
+ * Przyjęcie zaproszenia przez zalogowane konto (#171). Konto i jego adres baza bierze z sesji — stąd idzie sam
+ * token. `instructorId` to instruktor, z którym konto zostało powiązane; odmowy (42501, SB016–SB022, SB092,
+ * SB093) wracają w `error` do tłumaczenia przez `invitationAcceptErrorMessage`. `confirmed` — zgoda na zmianę
+ * ośrodka (#172): konto powiązane z innym instruktorem zostaje od niego odłączone w tej samej transakcji.
+ */
+export async function acceptInvitation(client: Client, token: string, confirmed = false) {
+  const { data, error } = await client.rpc("accept_instructor_invitation", { p_token: token, p_confirmed: confirmed });
+  return { instructorId: data, error };
 }
 
 /**
@@ -143,9 +154,9 @@ export interface OwnInstructor {
   id: number;
   name: string;
   active: boolean;
-  /** `null`, gdy instruktor jest nieaktywny — zdezaktywowanemu baza nie pokazuje ośrodka. */
-  stableName: string | null;
-  /** Właściciel ośrodka instruktora; `null` jak `stableName`. */
+  /** Nazwa ośrodka instruktora — także nieaktywnego (#170: zdanie na Starcie, karta „Uczysz”). */
+  stableName: string;
+  /** Właściciel ośrodka instruktora; `null`, gdy instruktor jest nieaktywny — zdezaktywowanemu baza go nie pokazuje. */
   stableOwnerId: string | null;
   /** Uprawnienie do układania grafiku (#78); zawsze `false` u nieaktywnego i u właściciela. */
   arrangesSchedule: boolean;
@@ -153,8 +164,9 @@ export interface OwnInstructor {
 
 /**
  * Instruktor powiązany z zalogowanym kontem (`my_instructor`, konto z sesji) — middleware ustala
- * z niego, kim konto jest w ośrodku, „Moje sloty” biorą nazwę instruktora i ośrodka.
- * `instructor: null` — konto bez instruktora.
+ * z niego, kim konto jest w ośrodku, „Moje sloty” biorą nazwę instruktora i ośrodka, a Start — obie nazwy
+ * do zdania o zdezaktywowanym instruktorze (#170). Nazwy są zapisane tak, jak wpisał je właściciel: teksty
+ * ich nie odmieniają. `instructor: null` — konto bez instruktora.
  */
 export async function getOwnInstructor(client: Client) {
   const { data, error } = await client.rpc("my_instructor").maybeSingle();
@@ -163,13 +175,27 @@ export async function getOwnInstructor(client: Client) {
         id: data.id,
         name: data.name,
         active: data.active,
-        // Wygenerowane typy obiecują tekst, ale funkcja zwraca NULL dla nieaktywnego.
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-        stableName: data.stable_name ?? null,
+        stableName: data.stable_name,
+        // Wygenerowane typy obiecują identyfikator, ale funkcja zwraca NULL dla nieaktywnego.
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
         stableOwnerId: data.stable_owner_id ?? null,
         arrangesSchedule: data.arranges_schedule,
       }
     : null;
   return { instructor, error };
+}
+
+/**
+ * Id instruktora powiązanego z zalogowanym kontem — także nieaktywnego; `null` — konto bez instruktora. Strona
+ * ośrodka oznacza nim własne sloty konta (#165: nikt nie zapisuje się na slot instruktora, z którym powiązane jest
+ * jego konto). Błąd odczytu rzuca, jak pozostałe odczyty stron.
+ */
+export async function getOwnInstructorId(client: Client): Promise<number | null> {
+  const { instructor, error } = await getOwnInstructor(client);
+
+  if (error) {
+    throw error;
+  }
+
+  return instructor?.id ?? null;
 }

@@ -3,11 +3,14 @@
 --
 -- Gwarancje w bazie, nie w aplikacji:
 --   * odczyt zaproszenia po tokenie (public.invitation_by_token) jest dostepny anonimowo
---     i zwraca wylacznie nazwe osrodka, adres i stan; nieznany token - zero wierszy,
---   * konto zalozone z tokenem (metadane `invitation_token`, trigger handle_new_user) w tej
---     samej transakcji dostaje role `instructor` (niezaleznie od roli w metadanych), zostaje
---     powiazane z instruktorem zaproszenia, a zaproszenie jest oznaczone jako przyjete;
---     adres konta porownywany bez wielkosci liter i spacji na brzegach,
+--     i zwraca wylacznie nazwe osrodka, adres, stan i to, czy adres zywego zaproszenia ma juz konto
+--     (#171 - tu adres bez konta; adres z kontem: instructor_invitation_session_acceptance.sql);
+--     nieznany token - zero wierszy,
+--   * konto zalozone z tokenem (metadane `invitation_token`, trigger handle_new_user) jest kontem osoby
+--     (rodzaj `rider`, niezaleznie od rodzaju w metadanych - #168, ADR-0007), w tej samej transakcji zostaje
+--     powiazane z instruktorem zaproszenia, a zaproszenie jest oznaczone jako przyjete; adres konta
+--     porownywany bez wielkosci liter i spacji na brzegach; takie konto od razu czyta swoje sloty
+--     i katalog osrodkow jak kazdy jezdziec,
 --   * odmowa ze strukturalnym powodem i bez konta: SB016 nieznany token, SB017 wygaslo,
 --     SB018 wycofane (takze przez dezaktywacje instruktora - i po jego ponownej aktywacji),
 --     SB019 wykorzystane, SB020 inny adres, SB022 instruktor ma juz konto; SB021 (instruktor
@@ -26,14 +29,15 @@
 
 begin;
 
--- Rejestracja tak, jak robi ja GoTrue: wiersz auth.users z metadanymi formularza.
+-- Rejestracja tak, jak robi ja GoTrue: wiersz auth.users z metadanymi formularza. Rodzaj `instructor`
+-- w metadanych celowo: konto z zaproszenia jest kontem osoby bez wzgledu na to, co przyslal formularz.
 create function pg_temp.sign_up(p_id uuid, p_email text, p_token text)
 returns void
 language sql
 as $$
   insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
   values ('00000000-0000-0000-0000-000000000000', p_id, 'authenticated', 'authenticated', p_email,
-          jsonb_build_object('role', 'rider', 'full_name', 'Zaproszony Instruktor', 'invitation_token', p_token),
+          jsonb_build_object('role', 'instructor', 'full_name', 'Zaproszony Instruktor', 'invitation_token', p_token),
           now(), now());
 $$;
 
@@ -101,10 +105,11 @@ begin
   select to_jsonb(r) into v_row from public.invitation_by_token(current_setting('app.t_live')) r;
   if v_row is distinct from jsonb_build_object('stable_name', 'Stadnina Pod Dębem',
                                                'email', 'live.instruktor@example.com',
-                                               'state', 'live') then
+                                               'state', 'live',
+                                               'email_registered', false) then
     raise exception 'FAIL: odczyt zywego zaproszenia zwrocil %', v_row;
   end if;
-  raise notice 'PASS: anonim czyta po tokenie wylacznie nazwe osrodka, adres i stan';
+  raise notice 'PASS: anonim czyta po tokenie wylacznie nazwe osrodka, adres, stan i to, czy adres ma juz konto';
 
   foreach v_name in array array['expired', 'revoked', 'inactive', 'reactivated', 'taken'] loop
     v_expected := case v_name
@@ -154,8 +159,8 @@ declare
   v_state text;
 begin
   select role into v_role from public.profiles where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  if v_role is distinct from 'instructor' then
-    raise exception 'FAIL: konto z zaproszenia ma role %', v_role;
+  if v_role is distinct from 'rider' then
+    raise exception 'FAIL: konto z zaproszenia ma rodzaj % zamiast rider (konto osoby)', v_role;
   end if;
   select account_id into v_linked from public.instructors where id = current_setting('app.i_live')::bigint;
   if v_linked is distinct from 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' then
@@ -170,19 +175,34 @@ begin
   if v_state is distinct from 'accepted' then
     raise exception 'FAIL: przyjete zaproszenie ma stan %', v_state;
   end if;
-  raise notice 'PASS: przyjecie dla zgodnego adresu - rola instructor, konto powiazane, zaproszenie przyjete';
+  raise notice 'PASS: przyjecie dla zgodnego adresu - konto osoby (rider), powiazane z instruktorem, zaproszenie przyjete';
 end $$;
 
--- Nowe konto widzi swojego instruktora (kontekst osrodka z powiazania).
+-- Nowe konto widzi swojego instruktora (kontekst osrodka z powiazania) i - jako konto osoby - katalog osrodkow.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
 
 do $$
+declare
+  v int;
+  r record;
 begin
   if (select private.current_instructor_id()) is distinct from current_setting('app.i_live')::bigint then
     raise exception 'FAIL: konto z zaproszenia ma kontekst instruktora %', (select private.current_instructor_id());
   end if;
+  select count(*) as n, min(name) as name, bool_and(active) as active, min(stable_name) as stable_name into r
+  from public.my_instructor();
+  if r.n <> 1 or r.name <> 'Przyjecie live' or r.active is distinct from true
+     or r.stable_name is distinct from 'Stadnina Pod Dębem' then
+    raise exception 'FAIL: my_instructor konta z zaproszenia: %', row_to_json(r);
+  end if;
   raise notice 'PASS: konto z zaproszenia dziala jako instruktor zaproszenia';
+
+  select count(*) into v from public.stables where name in ('Stadnina Pod Dębem', 'Stajnia Nad Rzeką');
+  if v <> 2 then
+    raise exception 'FAIL: konto z zaproszenia czyta % z 2 osrodkow katalogu', v;
+  end if;
+  raise notice 'PASS: konto z zaproszenia czyta katalog osrodkow jak jezdziec';
 end $$;
 
 reset role;

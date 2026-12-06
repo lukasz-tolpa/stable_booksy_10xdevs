@@ -13,15 +13,24 @@ sama pilnować, który koń jest o danej godzinie wolny i czy zapisy się nie zd
 Przydział koni to nie jest zwykły kalendarz, tylko alokacja zasobu z ograniczeniami,
 której Kalendarz Google ani Booksy nie pilnują. Stąd ta aplikacja.
 
-## Dwie role
+## Konto i przestrzenie
 
-| Rola         | Co robi                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------- |
-| **Ośrodek**  | Zakłada stadninę, prowadzi stado koni, układa grafik dnia, widzi listę zapisów na dzień |
-| **Jeździec** | Przegląda ośrodki, zapisuje się na miejsce u instruktora o danej godzinie i odwołuje    |
+Jedna osoba ma jedno konto. To, kim jest w ośrodku — jeźdźcem, instruktorem czy właścicielem —
+wynika z jej zapisów i powiązań, nie z rodzaju konta. Konto ma przestrzenie:
 
-Rola jest wybierana przy rejestracji i zapisywana w profilu przez trigger bazy. Pośrednik
-(`src/middleware.ts`) pilnuje tras: konto ośrodka nie wejdzie na ekrany jeźdźca i odwrotnie.
+| Przestrzeń  | Kto ją ma                               | Co w niej robi                                                                       |
+| ----------- | --------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Jeżdżę**  | każde konto osoby                       | przegląda ośrodki, zapisuje się na miejsce u instruktora o danej godzinie i odwołuje |
+| **Uczę**    | konto powiązane z aktywnym instruktorem | widzi swoje sloty z zapisanymi, przyjmuje zapisy, przydziela konie                   |
+| **Ośrodek** | właściciel                              | prowadzi stado koni, układa grafik dnia, widzi listę zapisów na dzień, rozlicza      |
+
+Konto z dwiema przestrzeniami przełącza się między nimi w górnym pasku i wraca do ostatnio używanej.
+
+Rejestracja ma dwa wejścia: „Załóż konto” dla każdej osoby i „Załóż ośrodek” dla tego, kto prowadzi
+ośrodek; formularz nie pyta o rodzaj konta, a rodzaj wynikający z wejścia zapisuje w profilu trigger bazy.
+Instruktor nie rejestruje się osobno: zakłada zwykłe konto, a „Uczę” dostaje z zaproszenia właściciela.
+Pośrednik (`src/middleware.ts`) pilnuje tras według przestrzeni konta (`src/lib/auth/account.ts`): spod adresu
+przestrzeni, której konto nie ma, trafia na swoją stronę startową.
 
 ## Jak to działa
 
@@ -85,18 +94,19 @@ Do obejrzenia aplikacji bez zakładania konta. Hasło dla obu: `sekret123`
 | Jeździec | `jezdziec.demo@example.com` | Katalog ośrodków z wolnymi slotami do zapisania           |
 
 Rejestracja jest otwarta i nie wymaga potwierdzania adresu, więc równie dobrze możesz
-założyć własne konto w dowolnej roli.
+założyć własne konto albo własny ośrodek.
 
 ### Konta demo — lokalnie
 
 Po `npx supabase db reset`, hasło dla wszystkich: `sekret123`
 
-| Rola     | Adres                       |
-| -------- | --------------------------- |
-| Ośrodek  | `osrodek.debem@example.com` |
-| Ośrodek  | `osrodek.rzeka@example.com` |
-| Jeździec | `anna.kowalska@example.com` |
-| Jeździec | `piotr.nowak@example.com`   |
+| Rola                  | Adres                       |
+| --------------------- | --------------------------- |
+| Ośrodek               | `osrodek.debem@example.com` |
+| Ośrodek               | `osrodek.rzeka@example.com` |
+| Jeździec              | `anna.kowalska@example.com` |
+| Jeździec              | `piotr.nowak@example.com`   |
+| Instruktor i jeździec | `joanna.wrona@example.com`  |
 
 Dane z seeda układają grafik na **jutro**, więc po dobie bez `db reset` ekran slotów
 będzie pusty. Skrypty testowe wykrywają to i podpowiadają ponowne załadowanie.

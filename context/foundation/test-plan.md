@@ -149,7 +149,9 @@ the relevant rollout phase ships; before that, the sub-section reads
 
 - **Location**: `supabase/tests/`. One `.sql` file per guarantee area
   (single-connection assertions). A `.sh` only when the proof needs several
-  connections (concurrency). Shared psql detection lives in `_psql.sh`; the
+  connections (concurrency) or a second file (`instructor_account_conversion.sh` replays a
+  statement cut out of a migration — a `.sql` proof goes to psql through stdin and cannot
+  include one). Shared psql detection lives in `_psql.sh`; the
   runner is `run_all.sh` (with `run_all.mjs` as the cross-platform shim behind
   `npm run test:db`).
 - **Naming**: `<area>_<scenario>.sql` (e.g. `rls_isolation.sql`,
@@ -201,13 +203,18 @@ local role authenticated; set local request.jwt.claims =
 - **Seed personas**: `1111…` owner of stable A (Stadnina Pod Dębem, instructor
   Marek Dębowski), `2222…` owner of stable B (Stajnia Nad Rzeką, instructor Ewa
   Rzecka) — both `instructor` accounts linked to their owner instructor (ADR-0004),
-  `9999…` Joanna Wrona — instructor account at stable A that is not the owner (#72),
+  `9999…` Joanna Wrona — a person account (`rider`) linked to the instructor at stable A that is not the owner
+  (#72, #168): it teaches and it rides, so it has two spaces,
+  `7373…` Wiktor Sowa — a person account linked to an instructor at stable B, boarder (horse Wicher), reserved
+  for `stop-teaching.spec.ts` (#173; detaching proof `instructor_detach.sql` builds its own account instead),
   `3333…` rider Anna, `4444…` rider Piotr, `1212…` boarder Katarzyna Zając (no bookings; boarding horse Hrabia at stable A, open stay since 90 days before the seed day — `boarding_horses.sql`, #114); password
   `sekret123`. Identity ids of stables, horses, days and bookings are not fixed
   — resolve them by name or owner uuid, never hardcode. Owner rules (create_stable,
   SB012, context from the instructor link): `stable_owner_account.sql`; what a
-  non-owner instructor reads and cannot change, and how the owner's deactivation cuts it off and
-  reactivation restores it (#73), and that nobody reads `instructors.account_id`
+  non-owner instructor's person account reads (the catalogue like a rider, booking data only for its own slots),
+  cannot change and books (another instructor of its stable and another stable; its own slot `SB087`), how the
+  owner's deactivation cuts off what was the instructor's and leaves the catalogue, and how reactivation restores
+  it (#73, #168), and that nobody reads `instructors.account_id`
   directly (rider, other stable, anon: `42501`; `my_instructor` / `list_instructor_accounts`
   instead): `instructor_account_access.sql` — as `authenticated`, read the link through
   those functions, never `select account_id`. Instructor
@@ -217,7 +224,44 @@ local role authenticated; set local request.jwt.claims =
   does not depend on who has an account in the seed. Accepting an invitation at sign-up
   (anonymous read by token, `SB016`–`SB022`, no account left after a refusal):
   `instructor_invitation_acceptance.sql` — it signs up as GoTrue does, by inserting
-  into `auth.users` with `invitation_token` in the metadata (temp accounts `aaaa…`–`eeee…`).
+  into `auth.users` with `invitation_token` in the metadata (temp accounts `aaaa…`–`eeee…`); the account it
+  creates is a person account whatever kind the metadata names (#168). Accepting an invitation from the session
+  of an account that already exists (#171): `instructor_invitation_session_acceptance.sql` — the link and
+  `accepted_at`, the address taken from `auth.users` and compared without case, every refusal on its own
+  (`SB016`–`SB022`; `SB021` is reached by un-revoking the invitation as `postgres` after the deactivation),
+  `SB092` for a founder-kind account, for an owner and for an owner whose kind was flipped to `rider`, `SB093`
+  for an account linked to another instructor (active or deactivated, without `p_confirmed`), `42501`
+  for `anon`, and `email_registered` of the anonymous read; temp accounts `1710…`, helpers `pg_temp.invite` /
+  `pg_temp.accept_as` (`accept_as` returns the SQLSTATE and clears `request.jwt.claims` afterwards — a leftover
+  `sub` makes `profiles_role_immutable` take the next setup statement for a session). Parallel acceptances:
+  `concurrent_invitation_acceptance.sh` — one link accepted by N sessions of its account (exactly one wins, the
+  rest get `SB019`) and two links accepted at once by one account (one wins, the other gets `SB093` and stays
+  live); temp accounts `171c0de0-…`, temp instructors „Rownolegle zaproszenie 1–3” in both seed stables, deleted
+  in its cleanup. Changing the stable with `p_confirmed` (#172): `instructor_change_of_stable.sql` — Joanna Wrona
+  with the schedule permission and a pending booking on her slot is invited by Stajnia Nad Rzeką: `SB093` without
+  consent changes nothing; with consent she is linked to the new instructor, the old one stays active without an
+  account or the permission, its slots and bookings unchanged, and the account reads none of the old stable's
+  bookings, „Uczę” RPCs or notifications while the owner re-invites and decides; a failure injected after the
+  unlink (a throwaway trigger on `instructors`) undoes the unlink; a deactivated instructor's account (temp
+  `1720…`) changes stable the same way. e2e `instructor-change-of-stable.spec.ts` builds two fresh stables and a
+  fresh person account, so it reserves nothing in the seed. Converting the old instructor accounts,
+  account kind immutable from a session and a founder-kind account still not booking:
+  `instructor_account_conversion.sh` — a shell proof because it cuts the conversion statement out of migration
+  `20261220090000` (markers `>>> przeniesienie-kont` / `<<< przeniesienie-kont`) and runs it inside a rolled-back
+  transaction on temporary accounts (`a1a1…`–`a3a3…`); keep the markers when touching that migration. Fixtures
+  that give a non-owner instructor an account create a person account (`"role":"rider"`), never an `instructor` one.
+  An instructor who is a boarder (#169): `instructor_boarder.sql`. Joanna has NO boarding horse in the seed —
+  `place_occupancy.sql` step 6 and `settlement_rates.sql` step 19 prove what an instructor without a horse is
+  refused — so the script has the owner add her horse (arrival 10 days back) inside its rolled-back transaction
+  and asserts each rule before and after the horse: the e-mail lookup finds a person account linked to an
+  instructor and answers `SB040` for three existing founder-kind accounts (another stable's owner, the calling
+  owner — himself an instructor of his stable — and an account without a stable; the setup checks they exist, so
+  the refusal is not the "nobody there" one), „Zajętość placów” inside the stay, a pending booking with her
+  horse on another instructor's training slot (`SB050` before the horse, `SB087` on her own training slot,
+  `SB049` on a recreational slot of her stable), the individual rate (`42501` before the horse), and the month
+  summary on a day it inserts at `current_date - 3`: `get_my_month_bookings` from her session returns the rides on
+  her slots without her own ride, and from the instructor she rides with returns her as a boarder. It uses the
+  seed slots of `current_date + 4` and `+ 5` and needs a fresh seed (no rates, no demo history).
 
 ### 6.3 Adding an e2e test
 
@@ -285,21 +329,74 @@ local role authenticated; set local request.jwt.claims =
   `instructor-invitation-signup.spec.ts`: the owner `osrodek.rzeka` invites him and the
   invitee signs up and reads Piotr@10. Linking cannot be undone through the app, so the
   spec's `beforeAll` deletes, as superuser, the `e2e-instructor-…@example.com` accounts linked
-  to Tomasz — it reruns without `db reset`. `instructor-deactivation.spec.ts` deactivates Joanna
-  Wrona's instructor (owner session) and reactivates her in a flag-guarded `finally`; a run that
-  dies before that leaves her inactive and `instructor-slots.spec.ts` red — repair with
-  `npx supabase db reset`. `schedule-permission.spec.ts` toggles Joanna's „Układa grafik” switch
+  to Tomasz — it reruns without `db reset`. Piotr Nowak (`piotr.nowak@example.com`, signed in through the form)
+  is reserved for `instructor-invitation-existing-account.spec.ts` (#171): a fresh owner and stable per run
+  (`signUpOwnerWithStable`) invite a fresh instructor on Piotr's address; rider B opens the link read-only
+  („Zaproszenie na inny adres”), an anonymous context gets the sign-in form under the invitation link, signs in
+  as Piotr, returns to the invitation („Dołącz do ośrodka” → „Przyjmij zaproszenie”), lands on „Moje sloty” and
+  still reads Tomasz Lis@10 in „Moje zapisy”; then it posts crafted sign-ins with outside `powrot` values, and
+  the last step detaches Piotr through the app („Przestań uczyć”, `/konto/przestan-uczyc`, #173). Its `beforeAll`
+  unlinks Piotr as superuser (`instructors.account_id = null`) in case an earlier run broke off, and `afterAll` does
+  the same only when the scenario did not reach the detach — outside that spec Piotr is a plain rider, as in the seed. On the invitation
+  screens of a signed-in account the top bar repeats the account's address: scope address and reason assertions to
+  `getByRole("main")`; the labels „Dołącz do ośrodka” and „Zaproszenie do ośrodka” are `getByText(…, { exact: true })`
+  because the lead under them starts with the same words.
+  `instructor-deactivation.spec.ts` (#170) first gives Joanna
+  Wrona „Układa grafik” and lets her use „Uczę” last, then deactivates her instructor (owner session): her
+  person account lands on Start in „Jeżdżę” with no switcher and with the one sentence about the deactivation,
+  the „Uczę”, stable and former `/instruktor/konto-nieaktywne` addresses lead to Start, and she books Karol
+  Jasny@8 on `bothSpacesDay()`; reactivation brings back the switcher and „Moje sloty” without the schedule
+  permission. Its flag-guarded cleanup reactivates her, switches the permission off and cancels her booking. A run
+  that dies before that leaves her inactive and `instructor-slots.spec.ts` red — repair with
+  `npx supabase db reset`. Joanna's account has two spaces and a fresh context lands in „Jeżdżę”: a spec that
+  needs her instructor pages signs in with `signInToTeaching(page, INSTRUCTOR_EMAIL)` (form, then the switcher —
+  or straight to „Moje sloty” when the context remembers „Uczę”), moves between spaces with
+  `switchSpace(page, "Jeżdżę" | "Uczę")` and signs out with `signOutFromFrame(page)` (account menu „Konto”). `schedule-permission.spec.ts` toggles Joanna's „Układa grafik” switch
   (`getByRole("switch", { name: "Układa grafik — Joanna Wrona" })`, state in `aria-checked`) and
   deactivates her once; its `finally` reactivates her and switches the permission off. Its second
   scenario (#79) grants the permission, signs Joanna in (empty storage state) and has her raise her
   own limit at 15:00 on the seed day 1 → 2 in the „Grafik” tab (`/instruktor/grafik`, tabs in
-  `getByRole("navigation", { name: "Przestrzeń instruktora" })`), then the owner revokes it while
+  `spaceTabs(page, "Uczę")` — the `navigation` „Sekcje: Uczę” of the shared account frame), then the owner revokes it while
   her form is open — her save lands on `/instruktor?error=` — and the owner's form sets 15:00 back
   to 1; a flag-guarded `finally` repeats both. Joanna Wrona@15 is reserved for it, and shared with
   `booking-acceptance.spec.ts` and `booking-notifications.spec.ts` (rider B; both cancel what they booked). The
-  notifications scenario opens „Powiadomienia” for both sides first, so its bell counts are exact. The same scenario (#80) has her lower
+  notifications scenario opens „Powiadomienia” for both sides first, so its bell counts are exact.
+  The schedule-permission scenario (#80) also has her lower
   Joanna@11 to 0 under Anna's booking and asserts the SB010 refusal text with the owner hint — a refusal writes nothing, so it
-  needs no cleanup. Do not run `npm run test:db` and `npm run test:e2e` against the
+  needs no cleanup. A second seed day belongs to the person on both sides (#168): Stadnina Pod Dębem on
+  `current_date + 4` (`bothSpacesDay()`), open 8–10 with Bella and Kasztan — Karol Jasny@8 and Joanna Wrona@9, one
+  seat each, zero elsewhere, no seed bookings. `instructor-both-spaces.spec.ts` reserves both: Joanna books Karol@8
+  from „Jeżdżę” (cancelled in its cleanup) and reads her own slot Joanna@9 on „Moje sloty” and as „To Twój slot”
+  on the stable page. `instructor-deactivation.spec.ts` books the same Karol@8 as the deactivated Joanna and
+  cancels it in its cleanup. `notification-spaces.spec.ts` (#166, #168) plays the account on both sides with the same
+  account and slots, with no superuser write: Joanna signs in through the form, rider B books Joanna@9 (pending,
+  cancelled in the cleanup) and Joanna books Karol@8, which the owner accepts and cancels (the cancelled row stays
+  in that day's „Odwołane” region and in Joanna's „Historia” — find it by the anchor `#zapis-<id>`, not by its text).
+  Its counts are relative to what Joanna had before the scenario, read from the list itself (items with the badge
+  „Jeżdżę” / „Uczę”); rider B is its one-space account. She loses „Uczę” the way the app allows: the owner
+  deactivates her (`setInstructorActive`), which deletes her „Uczę” notifications for good, and a flag-guarded
+  cleanup reactivates her — a run that dies in between leaves her inactive, as with `instructor-deactivation.spec.ts`.
+  A third seed day belongs to the instructor who is a boarder (#169): Stadnina Pod Dębem on `current_date + 5`
+  (`boarderInstructorDay()`), open 16–18, training slots only, on „Duży plac”, no working horses — Karol Jasny@16
+  and Joanna Wrona@17, one seat each, zero elsewhere, no seed bookings. `instructor-boarder.spec.ts` reserves
+  both: Joanna books Karol@16 on her boarding horse (the owner accepts it) and reads her own slot Joanna@17 as
+  „To Twój slot” and on „Moje sloty”. Its second test also takes the owner's training slot at 11:00 on the latest
+  demo-history day with training slots (0 seats in the history): the superuser raises it to 1, inserts Joanna's
+  past ride there and sets it back. Joanna is not a boarder in the seed, so the scenario creates her horse
+  `E2E Iskierka` — through the owner's form in the first test, as superuser with a past arrival day in the second —
+  and a superuser cleanup before each test and after all removes the bookings on that horse and Joanna's bookings
+  of that day, the stable's rates, fees and costs, then the horse (fees first: a fee in force blocks the cascade,
+  `SB061`). While the horse exists she is a boarder of stable A: she cannot book its recreational slots (`SB049`
+  — `instructor-both-spaces.spec.ts`, `notification-spaces.spec.ts`) and the settlements have a second boarder
+  card (`settlements-sections.spec.ts` counts one), so after a run killed mid-way rerun this spec or
+  `npx supabase db reset`.
+  `current_date + 2` (training slots) and `current_date + 3` (`supabase/demo/history.sql`)
+  stay as they are. Wiktor Sowa (`73737373…`, `wiktor.sowa@example.com`, #173) belongs to
+  `stop-teaching.spec.ts` alone: a person account linked to the instructor Wiktor Sowa at Stajnia Nad Rzeką, boarder
+  with the horse Wicher and an accepted booking on Ewa Rzecka's training slot @10 on `current_date + 5` (the only
+  slot of that day). The spec detaches the account („Przestań uczyć w tym ośrodku”) and once more after the owner
+  deactivates the instructor; nothing in the app links it again, so each test's cleanup restores the link and
+  `active = true` as superuser (`runSql`). No other spec may use Wiktor, his instructor, Wicher or that day. Do not run `npm run test:db` and `npm run test:e2e` against the
   same database at the same time.
 - **Past data**: the seed schedules only tomorrow and the past cannot be
   clicked together in a browser, so the `setup` project loads
@@ -321,27 +418,62 @@ local role authenticated; set local request.jwt.claims =
   name alone; the cancelled chip's entire text is `odwołany`; the search
   field's label is `Szukaj ośrodka`; each upcoming-booking `<li>` holds the
   cancel button, the stable name, the instructor name and the horse label
-  together; the stable's day-list row holds the hour, instructor, rider and
+  together; „Moje zapisy” opens on „Nadchodzące” and keeps the history (the `h2`
+  „Minione i odwołane”, cancelled rows) under the no-JavaScript switch „Historia (n)” —
+  `display: none` until chosen, so role locators find nothing there before
+  `openBookingHistory(page)`, which clicks the label (the radio itself is invisible and
+  cannot be clicked; both radios sit in the `radiogroup` „Pokaż zapisy”); the notifications list is the `list` „Powiadomienia” for every account —
+  in the shared account frame („Jeżdżę” and „Uczę”, #167) the page has one per group (`region` „Nowe” above „Wcześniej”) and marks a new
+  notification by the group, the owner's page by the tag `nowe` in the item; an account with more than one space (#166)
+  also has the filter — the `navigation` „Pokaż powiadomienia” with links named `"{Wszystkie|Jeżdżę|Uczę|Ośrodek} ({n})"`,
+  `aria-current="page"` on the chosen one, address `?filtr=jezdze|ucze|osrodek` — and in every item a space badge whose
+  entire text is the space name; an account with one space has neither (`toHaveCount(0)`); a rider's notification links to
+  `/jezdziec/zapisy?zapis=<id>#zapis-<id>`, and „Moje zapisy” then opens on the list that booking stands on („Historia”
+  checked for a cancelled or past one), every booking `<li>` carrying `id="zapis-<id>"`;
+  the shared account frame (`AccountLayout`, #167 — every page of „Jeżdżę” and „Uczę” and the shared „Powiadomienia”)
+  names the tabs of the current space `navigation` „Sekcje: Jeżdżę” / „Sekcje: Uczę” (helper `spaceTabs(page, space)`,
+  exact name — the owner's pages have „Sekcje ośrodka”); a tab link is named by the full section name („Moje zapisy”,
+  „Zapisy do przyjęcia”): on a phone the visible short label („Zapisy”, „Przyjęcia”) is `aria-hidden` and the count
+  beside a tab is the link's description, never part of its name; the tabs live inside the `banner`, so
+  `getByRole("banner").getByRole("link", …)` sees them too; the space switcher is the `navigation` „Przestrzeń”
+  (helper `spaceSwitcher(page)`) and exists only for an account with two spaces — for any other account assert
+  `toHaveCount(0)`; the account menu is a `summary` labelled „Konto” (`getByLabel("Konto", { exact: true })`) with
+  the `Wyloguj się` button inside; the frame has no account-kind pill — the text „Instruktor” in the `banner` exists
+  only on the `Topbar` screen of a founder-kind account (setting up a stable), and the owner's
+  frame („Ośrodek” pill, „Menu konta”, „Sekcje ośrodka”) is unchanged;
+  the stable's day-list row holds the hour, instructor, rider and
   horse or `bez konia`; on „Moje sloty” (`/instruktor`, `instructor-slots.spec.ts`)
   each slot `<li>` holds the hour `"{h}:00"`, `"zajęte {taken} z {seats}"` and nested
   rider `<li>`s with the name, the horse or `bez konia` and the horse form — a select labelled
   `Koń — {rider}` (first option `bez konia`, a horse taken this hour reads `{horse} — zajęty`
   and is disabled) and the button `Zapisz konia`; `bez konia` thus appears twice in the rider
   `<li>`, take `.first()` (or the sentence `Nikt jeszcze
-się nie zapisał.`); the inactive-account screen (`/instruktor/konto-nieaktywne`) has the h1
-  `Konto nieaktywne` and its own `Wyloguj się` button next to the top bar's one — scope it to
-  `main`; the sign-up page with `?zaproszenie=` has the stable name as its only `h1`, no
-  radios and a read-only „Adres e-mail”; a refused link is a NoticeCard with the `h1`
+się nie zapisał.`); at the account's own booking made before the link the rider `<li>` has the sentence
+  `To Twój zapis — konia przydziela właściciel ośrodka.` in place of the horse form (#168); the sentence on Start for an
+  account linked to an inactive instructor (#170 —
+  `Ośrodek {stable} dezaktywował instruktora, z którym było powiązane Twoje konto ({instructor}). Konto działa dalej — do jazd.`,
+  with ` i pensjonatu` before the full stop for a boarder) is a plain paragraph with no `status`/`alert` role —
+  find it with `getByText(sentence, { exact: true })` (text matching ignores the non-breaking spaces `tidy()`
+  puts in) and assert `toHaveCount(0)` where it must be absent; the screen „Konto nieaktywne” is gone and its
+  address redirects to Start; the sign-up page with `?zaproszenie=` has the stable name as its only `h1`, no
+  door switch and a read-only „Adres e-mail”; the plain sign-up page (#174) has no account-kind radios: the
+  `navigation` „Wejście” holds the links „Załóż konto” / „Załóż ośrodek” (the open one has `aria-current="page"`
+  and names the `h1`; the submit button is „Załóż konto” on both), so take the door by role `link` inside that
+  navigation; the sign-in page's doors are links whose names contain who and text, take them by `hasText` or by
+  `href` (`/auth/signup`, `?wejscie=osrodek`, `?wejscie=ucze`); a refused link is a NoticeCard with the `h1`
   `Link zaproszenia nie działa`; the statistics summary is the
   region "Podsumowanie okresu" with four `<dd>` tiles in the order rides,
   ride hours, occupancy, cancellations; the month summary (`/osrodek/podsumowanie`,
   `month-summary-owner.spec.ts`) has the month switcher `navigation` „Wybór miesiąca” (links
   `Poprzedni` / `Następny`, the latter a plain span in the current month), the riders `list`
   „Jeźdźcy” (one `listitem` per rider: name and `"{n} jazd…"`, „Usunięci jeźdźcy” last) and,
-  inside an expanded rider, the `list` „Jazdy — {rider}” with one `listitem` per ride; the instructor's
+  inside an expanded rider, the `list` „Jazdy — {rider}” with one `listitem` per ride — find the row of a
+  rider who is also an instructor by the start of the row's text (`^\s*{name}\s+\d+ jazd`), not by
+  `has: getByText(name)`: her name also stands, as the instructor, in the collapsed rides of other riders'
+  rows (`instructor-boarder.spec.ts`, #169); the instructor's
   (`/instruktor/podsumowanie`, `month-summary-instructor.spec.ts`) is the same without instructor names and
-  with dates as plain text, behind the tab „Podsumowanie miesiąca” in the `navigation` „Przestrzeń instruktora”
-  (now shown to every instructor with an account; „Grafik” only with the schedule permission). The settlements page (`/osrodek/rozliczenia`,
+  with dates as plain text, behind the tab „Podsumowanie miesiąca” in the `navigation` „Sekcje: Uczę”
+  (shown to every instructor with an account; „Grafik” only with the schedule permission). The settlements page (`/osrodek/rozliczenia`,
   `settlements-owner.spec.ts`) has the region „Stawka ośrodka” (field „Nowa stawka (zł)”, radios `Od tego miesiąca (…)` /
   `Od następnego miesiąca (…)` — take them by role `radio`, a `^`-anchored `getByLabel` misses the wrapped label —, buttons
   `Zapisz stawkę` and `Usuń zaplanowaną zmianę`), the same month switcher and, per section (#118: `region` „Rekreacja” /
@@ -374,11 +506,11 @@ się nie zapisał.`); the inactive-account screen (`/instruktor/konto-nieaktywne
   from the current month to the first one that has the section, so the test passes alone right after `db reset` + `db:demo`; a `<summary>` — click it by text,
   `otherRidersToggle`; then the `list` „Pozostali jeźdźcy ośrodka”, `otherRiders`, links named `{rider} Dopisz koszt →`); „Do zapłaty” is read from its `paragraph`, because cost amounts are
   amount-only elements too; it deletes the stable's rates and extra costs as superuser before and after. `settlements-pdf.spec.ts` (spec #100) opens Anna's settlement for the month of the database's `current_date - 7` (demo rides there even early in a month), checks there is no link „Pobierz PDF” without a stable rate (nor on the list page), then clicks it with `page.waitForEvent("download")` and checks `suggestedFilename()` and the leading `%PDF-` bytes — the PDF text is not read (Vitest `document.test.ts` covers the content). Two describes: without a stable rate (beforeAll clears) and with one (beforeAll clears and sets it), one `test` per outcome. Its edges (#102): the PDF address without a stable rate lands on the rider page (no alert), the PDF address of the next month (database's `private.warsaw_month_start() + 1 month`, with a rate) lands on the rider page of that month instead of downloading (a download would fail `page.goto` with „Download is starting”), an unknown or malformed rider key lands on the rider page's „Nie ma takiego jeźdźca.”, and access is checked with `request.get(…, { maxRedirects: 0 })` (rider account → 302 outside the stable area, no session → 302 to sign-in). Multi-page output and „strona X z Y” are Vitest (`pdf/render.test.ts` counts `/Type /Page` objects and spies on `pageLabel`). Boarding horses (`boarding-horses.spec.ts`, #114): the owner's „Pensjonariusze” (`/osrodek/pensjonariusze`) has the `list` „Pensjonariusze” (one `listitem` per boarder: `h2` name, e-mail) and the `form` „Dodaj konia pensjonatowego” (fields „Imię konia”, „Adres e-mail pensjonariusza”, „Dzień przyjazdu”; its `h2` has the button's text — take the button by role); each horse is an `article` named by the horse with the pill `w ośrodku` / `wyjechał`, the `list` „Pobyty — {horse}” (period text, then „dzień wyjazdu wpisany przez …” in its own span — match with `toContainText`), the `form` „Zakończ pobyt — {horse}” / „Popraw dzień wyjazdu — {horse}” (date field „Dzień wyjazdu”) and, for a horse that left, the `<details>` „Nowy pobyt” with the `form` „Nowy pobyt — {horse}”. The boarder's „Moje konie” (`/jezdziec/konie`, link „Moje konie” on `/jezdziec` only with a boarding horse) uses the same `article`. The spec signs in the seed boarder `katarzyna.zajac@example.com`, names its horse `E2E Pensjonat …` and deletes such horses as superuser before and after. Boarder settlement (`settlements-boarder.spec.ts`, #117): the owner saves the training rate in the `region` „Stawka treningowa” on „Rozliczenia” (field „Nowa stawka treningowa (zł)”, button „Zapisz stawkę treningową”, hidden `rodzaj=treningowa`; the region „Stawka ośrodka” is the recreational rate, unchanged) and the boarding fee in the horse's `form` „Opłata za pensjonat — {horse}” on „Pensjonariusze” (field „Nowa opłata (zł)”, radios, button „Zapisz opłatę”, back to `?sukces=oplata#horse-{id}`); the boarder's settlement card has one element per fee „Opłata za pensjonat — {horse}: {amount | brak kwoty}” and, without an amount, the link „Ustaw opłatę za pensjonat — {horse}” and no „Do zapłaty”; the rides tag is „stawka treningowa ośrodka”. The spec uses the current month (Hrabia's open stay always covers it, rides or not). `clearStableRates*` also delete the stable's `boarding_fees`, and `settlementRiders`/`settlementRows`/`pricedSettlementRows` read the section „Rekreacja” by default (pass „Pensjonariusze” for the boarder's card, #118) because her amount is not rides × stable rate; `settlements-sections.spec.ts` (#118) checks both sections (boarder only in „Pensjonariusze”, also with 0 rides two months back; section sum = its cards, „Razem” = sections; phone document order) and the owner's month summary sections (`list` „Jeźdźcy — Rekreacja” / „Jeźdźcy — Pensjonariusze”; the month total „N jazd · M jeźdźców” stays the only text of that shape, sections say „M jeźdźców · N jazd”). Demo history has no rates and no boarding fees (#112): every scenario sets what it needs as superuser and deletes it after. Because Hrabia's open stay gives the boarder a card every current month and a section or month total exists only when every card has „Do zapłaty” (#112, never a partial sum), scenarios that check „Razem” against recreational cards also call `priceBoarderAtZero()` (training rate and Hrabia's fee 0,00 zł); a scenario without the fee sees „—” and no „Razem:”. The owner's „Pensjonariusze” also has the `region` „Konie bez właściciela” (#112) — horses whose boarder deleted the account, an `article` each, the pill `bez pobytu` for a horse without any stay; the spec creates such a horse as superuser (`E2E Pensjonat bez właściciela …`). On a training slot the horse `select` „Koń” has no „bez konia” (#112, `SB063`); selects are checked with `toHaveValue` (the option value is the id, read as superuser), never `option:checked`. The landing page (`landing.spec.ts`,
-  guest, no storage state) repeats link names: "Załóż konto jeźdźca" and
-  "Załóż konto ośrodka" (and "Mój panel" when signed in) stand twice, once in
+  guest, no storage state) repeats link names: "Załóż konto" and
+  "Załóż ośrodek" (and "Mój panel" when signed in) stand twice, once in
   a half and once in the closing of the "Jeden dzień" section, and the top bar
-  has its own "Zaloguj się" and "Załóż konto". A bare
-  `getByRole("link", { name: "Załóż konto ośrodka" })` is therefore a
+  has its own "Zaloguj się" and an alternate entry. A bare
+  `getByRole("link", { name: "Załóż ośrodek" })` is therefore a
   strict-mode violation: scope it to the region named by its heading —
   `getByRole("region", { name: "Jeżdżę konno." })`, `"Prowadzę ośrodek."`,
   `"Jeden dzień z getona.horse"`, `"Jutro może tak wyglądać Twój dzień."`

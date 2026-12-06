@@ -766,6 +766,10 @@ export type Database = {
     };
     Functions: {
       accept_booking: { Args: { p_booking_id: number }; Returns: string };
+      accept_instructor_invitation: {
+        Args: { p_confirmed?: boolean; p_token: string };
+        Returns: number;
+      };
       add_boarding_horse: {
         Args: { p_arrival: string; p_name: string; p_rider_email: string };
         Returns: number;
@@ -782,6 +786,13 @@ export type Database = {
       create_stable: {
         Args: { p_city: string; p_instructor_name: string; p_name: string };
         Returns: number;
+      };
+      detach_my_instructor: {
+        Args: never;
+        Returns: {
+          instructor_name: string;
+          stable_name: string;
+        }[];
       };
       find_rider_by_email: { Args: { p_email: string }; Returns: string };
       get_my_month_bookings: {
@@ -820,6 +831,7 @@ export type Database = {
           horse_id: number;
           horse_name: string;
           hour: number;
+          own: boolean;
           rider_name: string;
         }[];
       };
@@ -889,6 +901,7 @@ export type Database = {
         Args: { p_token: string };
         Returns: {
           email: string;
+          email_registered: boolean;
           stable_name: string;
           state: string;
         }[];

@@ -2,30 +2,31 @@ import React, { useState } from "react";
 import { Mail, Lock, User, UserPlus } from "lucide-react";
 import { FormField } from "@/components/auth/FormField";
 import { PasswordToggle } from "@/components/auth/PasswordToggle";
-import { RoleSelect } from "@/components/auth/RoleSelect";
 import { SubmitButton } from "@/components/auth/SubmitButton";
 import { ServerError } from "@/components/auth/ServerError";
-import { MIN_PASSWORD_LENGTH } from "@/lib/auth/constants";
+import { MIN_PASSWORD_LENGTH, SIGNUP_DOOR_PARAM } from "@/lib/auth/constants";
+import type { SignupDoorValue } from "@/lib/auth/signup-doors";
 import { INVITATION_PARAM } from "@/lib/instructors/invitations";
-import type { UserRole } from "@/types";
 
 interface Props {
   serverError?: string | null;
-  /** Rodzaj konta zaznaczony na starcie (z adresu rejestracji); `null` = bez zaznaczenia. */
-  initialRole?: UserRole | null;
   /**
-   * Tryb zaproszenia (#75): bez wyboru rodzaju konta (konto z zaproszenia jest kontem instruktora),
-   * z zablokowanym adresem zaproszenia; token jedzie ukrytym polem do endpointu rejestracji.
+   * Wejście rejestracji (#174), wybrane linkiem nad formularzem: jedzie ukrytym polem, formularz nie pyta o rodzaj
+   * konta. `accent` — przycisk na kasztanie, jak wybrane wejście „Załóż konto”.
+   */
+  door?: { value: SignupDoorValue; accent: boolean } | null;
+  /**
+   * Tryb zaproszenia (#75): konto zakładane na adres zaproszenia, z zablokowanym adresem; token jedzie ukrytym
+   * polem do endpointu rejestracji.
    */
   invitation?: { token: string; email: string } | null;
 }
 
-export default function SignUpForm({ serverError, initialRole, invitation }: Props) {
+export default function SignUpForm({ serverError, door, invitation }: Props) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState(invitation?.email ?? "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState<UserRole | "">(initialRole ?? "");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<{
@@ -33,18 +34,13 @@ export default function SignUpForm({ serverError, initialRole, invitation }: Pro
     email?: string;
     password?: string;
     confirmPassword?: string;
-    role?: string;
   }>({});
 
   function validate() {
     const next: typeof errors = {};
 
-    // Komunikat musi brzmieć tak samo jak w schemacie zod - inaczej użytkownik zobaczy
+    // Komunikaty muszą brzmieć tak samo jak w schemacie zod - inaczej użytkownik zobaczy
     // inne zdanie zależnie od tego, czy ma włączony JavaScript.
-    if (!invitation && !role) {
-      next.role = "Wybierz rodzaj konta";
-    }
-
     if (!fullName.trim()) {
       next.fullName = "Podaj imię i nazwisko";
     }
@@ -90,16 +86,9 @@ export default function SignUpForm({ serverError, initialRole, invitation }: Pro
     <form method="POST" action="/api/auth/signup" className="space-y-4" onSubmit={handleSubmit} noValidate>
       {invitation ? (
         <input type="hidden" name={INVITATION_PARAM} value={invitation.token} />
-      ) : (
-        <RoleSelect
-          value={role}
-          onChange={(v) => {
-            setRole(v);
-            clearError("role");
-          }}
-          error={errors.role}
-        />
-      )}
+      ) : door ? (
+        <input type="hidden" name={SIGNUP_DOOR_PARAM} value={door.value} />
+      ) : null}
 
       <FormField
         id="fullName"
@@ -177,7 +166,12 @@ export default function SignUpForm({ serverError, initialRole, invitation }: Pro
 
       <ServerError message={serverError} />
 
-      <SubmitButton pendingText="Zakładanie konta..." icon={<UserPlus className="size-4" />}>
+      {/* Przycisk w kolorze wybranego wejścia, jak jego segment nad formularzem: „Załóż konto” — kasztan. */}
+      <SubmitButton
+        pendingText="Zakładanie konta..."
+        icon={<UserPlus className="size-4" />}
+        variant={door?.accent ? "accent" : "default"}
+      >
         Załóż konto
       </SubmitButton>
     </form>

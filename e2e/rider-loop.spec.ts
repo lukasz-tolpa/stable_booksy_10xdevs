@@ -11,6 +11,7 @@ import {
   cancelledRow,
   dayBookingRow,
   hourSection,
+  openBookingHistory,
   openStable,
   seedDay,
   slotItem,
@@ -187,6 +188,7 @@ test("jeździec przechodzi pełną pętlę: grafik ośrodka → slot instruktora
     await test.step("jeździec widzi odwołanie przez ośrodek i zapisuje się ponownie na zwolnione miejsce", async () => {
       await page.goto("/jezdziec/zapisy");
       await expect(page.getByText("Nie masz nadchodzących zapisów.")).toBeVisible();
+      await openBookingHistory(page);
       await expect(
         cancelledRow(page, STABLE_NAME, INSTRUCTOR).filter({ hasText: "przez ośrodek" }).first(),
       ).toBeVisible();
@@ -216,6 +218,7 @@ test("jeździec przechodzi pełną pętlę: grafik ośrodka → slot instruktora
       await expect(page.getByText("Zapis został odwołany.")).toBeVisible();
       state.booked = false;
       await expect(page.getByText("Nie masz nadchodzących zapisów.")).toBeVisible();
+      await openBookingHistory(page);
       await expect(page.getByRole("heading", { level: 2, name: "Minione i odwołane" })).toBeVisible();
       // W historii jest też odwołanie przez ośrodek z tego samego slotu; powtórka bez
       // `db reset` zostawia wcześniejsze — stąd `filter` + `first()`.

@@ -16,9 +16,13 @@ export const PASSWORD = "sekret123";
 export const STABLE_EMAIL = "osrodek.debem@example.com";
 /**
  * Instruktorka z kontem z seeda (nie właścicielka) w Stadninie Pod Dębem — „Moje sloty” (#72).
- * Jutro 1 miejsce w każdej godzinie 10–15; Anna Kowalska zapisana o 11 bez konia.
+ * Jutro 1 miejsce w każdej godzinie 10–15; Anna Kowalska zapisana o 11 bez konia. Jej konto jest kontem osoby
+ * powiązanym z instruktorką (#168): ma „Jeżdżę” i „Uczę”, a bez zapamiętanej przestrzeni loguje się do „Jeżdżę” —
+ * do „Uczę” scenariusze wchodzą przez `signInToTeaching`.
  */
 export const INSTRUCTOR_EMAIL = "joanna.wrona@example.com";
+/** Imię i nazwisko instruktorki z seeda — tak nazywa się jej instruktor i jej konto. */
+export const INSTRUCTOR_NAME = "Joanna Wrona";
 
 export const AUTH_DIR = "playwright/.auth";
 export const RIDER_A_STATE = `${AUTH_DIR}/rider-a.json`;
@@ -54,17 +58,73 @@ export async function waitForIslands(page: Page): Promise<void> {
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
 }
 
-/**
- * Logowanie przez prawdziwy formularz w świeżym kontekście — dla scenariuszy, które grają drugą
- * osobą obok sesji z `storageState`. Czeka na trasę startową konta (`home`, np. `/instruktor`).
- */
-export async function signIn(page: Page, email: string, home: string): Promise<void> {
+/** Wypełnia i wysyła prawdziwy formularz logowania; na trasę startową czeka wołający. */
+async function submitSignIn(page: Page, email: string): Promise<void> {
   await page.goto("/auth/signin");
   await waitForIslands(page);
   await page.getByLabel("Adres e-mail").fill(email);
   await page.getByLabel("Hasło", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Zaloguj się" }).click();
+}
+
+/**
+ * Logowanie przez prawdziwy formularz w świeżym kontekście — dla scenariuszy, które grają drugą
+ * osobą obok sesji z `storageState`. Czeka na trasę startową konta (`home`, np. `/jezdziec`).
+ */
+export async function signIn(page: Page, email: string, home: string): Promise<void> {
+  await submitSignIn(page, email);
   await page.waitForURL(`**${home}`);
+}
+
+/** Ekran startowy „Jeżdżę” (Start) i „Uczę” („Moje sloty”). */
+export const RIDING_HOME = "/jezdziec";
+export const TEACHING_HOME = "/instruktor";
+
+/**
+ * Przejście przełącznikiem przestrzeni w górnym pasku ramy konta — tak, jak robi to osoba po obu stronach.
+ * Czeka na ekran startowy wybranej przestrzeni.
+ */
+export async function switchSpace(page: Page, space: "Jeżdżę" | "Uczę"): Promise<void> {
+  await spaceSwitcher(page).getByRole("link", { name: space, exact: true }).click();
+  await page.waitForURL(`**${space === "Uczę" ? TEACHING_HOME : RIDING_HOME}`);
+  await expect(spaceSwitcher(page).getByRole("link", { name: space, exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+}
+
+/**
+ * Logowanie konta po obu stronach do „Uczę” (#168). Świeży kontekst nie pamięta przestrzeni, więc konto ląduje
+ * na Starcie w „Jeżdżę” i przechodzi do „Uczę” przełącznikiem; kontekst, który „Uczę” już pamięta (ciasteczko
+ * `przestrzen`), ląduje od razu na „Moich slotach”.
+ */
+export async function signInToTeaching(page: Page, email: string): Promise<void> {
+  await submitSignIn(page, email);
+  await page.waitForURL((url) => url.pathname === RIDING_HOME || url.pathname === TEACHING_HOME);
+  if (new URL(page.url()).pathname !== TEACHING_HOME) {
+    await switchSpace(page, "Uczę");
+  }
+}
+
+/** Wylogowanie z menu konta we wspólnej ramie („Konto” → „Wyloguj się”); kończy na stronie głównej. */
+export async function signOutFromFrame(page: Page): Promise<void> {
+  await page.getByLabel("Konto", { exact: true }).click();
+  await page.getByRole("button", { name: "Wyloguj się", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/");
+}
+
+/**
+ * Zakładki bieżącej przestrzeni we wspólnej ramie konta (#167): `navigation` „Sekcje: Jeżdżę” albo „Sekcje: Uczę”.
+ * Dokładna nazwa — na stronach właściciela jest osobny pasek „Sekcje ośrodka”. Link zakładki nazywa się pełną
+ * nazwą sekcji („Moje sloty”, „Zapisy do przyjęcia”); liczba przy zakładce jest jego opisem, nie częścią nazwy.
+ */
+export function spaceTabs(page: Page, space: "Jeżdżę" | "Uczę"): Locator {
+  return page.getByRole("navigation", { name: `Sekcje: ${space}`, exact: true });
+}
+
+/** Przełącznik przestrzeni „Jeżdżę | Uczę” w górnym pasku ramy konta — ma go tylko konto z dwiema przestrzeniami. */
+export function spaceSwitcher(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Przestrzeń", exact: true });
 }
 
 /**
@@ -137,6 +197,27 @@ export async function acceptPendingBooking(
   await expect(pendingBookingRow(stablePage, booking.hour, booking.instructor, booking.rider)).toHaveCount(0);
 }
 
+/** Karta instruktora na stronie „Instruktorzy” ośrodka. */
+export function instructorCard(owner: Page, instructor: string): Locator {
+  return owner.getByRole("article").filter({ has: owner.getByRole("heading", { name: instructor, exact: true }) });
+}
+
+/**
+ * Właściciel dezaktywuje albo aktywuje instruktora na stronie „Instruktorzy” (#73). Dowód z bazy: po
+ * przekierowaniu karta ma już przycisk odwrotnej akcji. Dezaktywacja odbiera kontu instruktora „Uczę”
+ * i kasuje jego powiadomienia o slotach (#166) — scenariusz, który jej używa, aktywuje instruktora w sprzątaniu.
+ */
+export async function setInstructorActive(owner: Page, instructor: string, active: boolean): Promise<void> {
+  await owner.goto("/osrodek/instruktorzy");
+  await instructorCard(owner, instructor)
+    .getByRole("button", { name: active ? "Aktywuj" : "Dezaktywuj", exact: true })
+    .click();
+  await owner.waitForURL("**/osrodek/instruktorzy");
+  await expect(
+    instructorCard(owner, instructor).getByRole("button", { name: active ? "Dezaktywuj" : "Aktywuj", exact: true }),
+  ).toBeVisible();
+}
+
 /** Nadchodzący zapis w „Moje zapisy" — wiersz z przyciskiem „Odwołaj". */
 export function upcomingRow(page: Page, stable: string, instructor: string): Locator {
   return page
@@ -146,7 +227,18 @@ export function upcomingRow(page: Page, stable: string, instructor: string): Loc
     .filter({ hasText: instructor });
 }
 
-/** Wiersz w „Minione i odwołane" oznaczony jako odwołany. */
+/**
+ * „Moje zapisy” jeźdźca otwierają się na „Nadchodzących”; minione i odwołane są pod przełącznikiem
+ * „Historia (n)” i dopóki nie jest wybrany, lokatory po roli ich nie widzą (`display: none`). Przełącznik to
+ * pola radio bez JavaScriptu, a samo pole jest niewidoczne — klikamy etykietę, tak jak jeździec. Wyrażenie bez
+ * kotwic `^…$`: `getByText` z wyrażeniem regularnym czyta surowy tekst, razem z białymi znakami szablonu.
+ */
+export async function openBookingHistory(page: Page): Promise<void> {
+  await page.getByText(/Historia\s*\(\d+\)/).click();
+  await expect(page.getByRole("radio", { name: /^Historia/ })).toBeChecked();
+}
+
+/** Wiersz w „Minione i odwołane" oznaczony jako odwołany — widoczny po `openBookingHistory`. */
 export function cancelledRow(page: Page, stable: string, instructor: string): Locator {
   return page
     .getByRole("listitem")
@@ -182,6 +274,15 @@ export interface OpenedStable {
 }
 
 /**
+ * Dzień seeda `current_date + offsetDays`, liczony w strefie kontenera Postgresa (UTC) — tak jak w seedzie.
+ */
+export function seedDayAt(offsetDays: number, now: Date = new Date()): string {
+  const day = new Date(now);
+  day.setUTCDate(day.getUTCDate() + offsetDays);
+  return day.toISOString().slice(0, 10);
+}
+
+/**
  * Dzień, na który seed układa grafik: `current_date + 1` liczone w strefie
  * kontenera Postgresa (UTC). Strona ośrodka domyślnie pokazuje jutro w
  * Europe/Warsaw, a to między 22:00 a 24:00 UTC jest o dzień dalej niż dzień
@@ -189,24 +290,38 @@ export interface OpenedStable {
  * UTC-jutro nigdy nie jest dla aplikacji dniem minionym (Warszawa wyprzedza UTC).
  */
 export function seedDay(now: Date = new Date()): string {
-  const day = new Date(now);
-  day.setUTCDate(day.getUTCDate() + 1);
-  return day.toISOString().slice(0, 10);
+  return seedDayAt(1, now);
 }
 
 /**
- * Z katalogu przez filtr do strony ośrodka, potem jawnie na dzień seeda.
+ * Dzień instruktorki po obu stronach (#168): `current_date + 4` w Stadninie Pod Dębem, 8–10 — Karol Jasny
+ * o 8:00 i Joanna Wrona o 9:00, po 1 miejscu, bez zapisów. Sloty `instructor-both-spaces.spec.ts`.
  */
-export async function openStable(page: Page, name: string): Promise<OpenedStable> {
+export function bothSpacesDay(now: Date = new Date()): string {
+  return seedDayAt(4, now);
+}
+
+/**
+ * Dzień instruktorki, która jest pensjonariuszką (#169): `current_date + 5` w Stadninie Pod Dębem, 16–18, same
+ * sloty treningowe — Karol Jasny o 16:00 i Joanna Wrona o 17:00, po 1 miejscu, bez zapisów. Sloty
+ * `instructor-boarder.spec.ts`; konia pensjonatowego Joanny dodaje i usuwa sam scenariusz.
+ */
+export function boarderInstructorDay(now: Date = new Date()): string {
+  return seedDayAt(5, now);
+}
+
+/**
+ * Z katalogu przez filtr do strony ośrodka, potem jawnie na dzień seeda (`day` — inny dzień z grafikiem w seedzie).
+ */
+export async function openStable(page: Page, name: string, day: string = seedDay()): Promise<OpenedStable> {
   await page.goto("/jezdziec");
-  await expect(page.getByRole("heading", { level: 1, name: "Ośrodki" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Ośrodki", exact: true })).toBeVisible();
   await page.getByLabel("Szukaj ośrodka").fill(name);
   await page.getByRole("button", { name: "Szukaj" }).click();
   await page.getByRole("link", { name }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 
   const path = new URL(page.url()).pathname;
-  const day = seedDay();
   await page.goto(`${path}?dzien=${day}`);
   await expect(page.getByLabel("Wybierz dzień")).toHaveValue(day);
   await assertSlotsRendered(page);
@@ -215,14 +330,13 @@ export async function openStable(page: Page, name: string): Promise<OpenedStable
 }
 
 /**
- * Świeży właściciel przez prawdziwe formularze: rejestracja z wyborem „Ośrodek”, potem
+ * Świeży właściciel przez prawdziwe formularze: rejestracja z wejścia „Załóż ośrodek”, potem
  * założenie stadniny z domyślną nazwą instruktora (imię i nazwisko). Własny ośrodek per
  * uruchomienie — scenariusz nie zostawia instruktorów ani zaproszeń w ośrodku z seeda.
  */
 export async function signUpOwnerWithStable(page: Page, fullName: string, email: string): Promise<void> {
-  await page.goto("/auth/signup");
+  await page.goto("/auth/signup?wejscie=osrodek");
   await waitForIslands(page);
-  await page.getByRole("radio", { name: "Ośrodek" }).check();
   await page.getByLabel("Imię i nazwisko").fill(fullName);
   await page.getByLabel("Adres e-mail").fill(email);
   await page.getByLabel("Hasło", { exact: true }).fill(PASSWORD);

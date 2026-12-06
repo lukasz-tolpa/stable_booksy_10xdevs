@@ -13,7 +13,7 @@ import type { UserRole } from "@/types";
 
 interface Props {
   role: UserRole;
-  /** Etykieta zamiast nazwy roli — konto instruktora bez praw właściciela to „Instruktor” (#72). */
+  /** Etykieta zamiast nazwy roli (`accountBadge` w @/lib/auth/account). */
   label?: string;
   class?: string;
 }

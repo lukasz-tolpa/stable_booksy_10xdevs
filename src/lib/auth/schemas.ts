@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { INVITATION_TOKEN_PATTERN, MIN_PASSWORD_LENGTH, USER_ROLES } from "@/lib/auth/constants";
+import { INVITATION_TOKEN_PATTERN, MIN_PASSWORD_LENGTH } from "@/lib/auth/constants";
+import { SIGNUP_DOOR_VALUES, signupDoorOfValue } from "@/lib/auth/signup-doors";
 
 /**
  * Schematy walidacji wejścia z formularzy. Komunikaty są po polsku i są jedynym
@@ -25,15 +26,19 @@ const passwordsMatch = {
   params: { error: "Hasła nie są takie same", path: ["confirmPassword"] },
 };
 
+/** Odmowa schematu dla wejścia spoza dwóch — tylko przy formularzu wysłanym poza stroną rejestracji. */
+export const SIGNUP_DOOR_MESSAGE = "Wybierz „Załóż konto” albo „Załóż ośrodek”";
+
 export const signUpSchema = z
   .object({
     fullName: accountFields.fullName,
     email: emailField,
     password: accountFields.password,
     confirmPassword: accountFields.confirmPassword,
-    // Nieznana rola odpada tutaj. Gdyby przeszła dalej, trigger bazy zamieniłby ją
-    // po cichu na jeźdźca, a roli nie da się potem zmienić z poziomu sesji.
-    role: z.enum(USER_ROLES, { error: "Wybierz rodzaj konta" }),
+    // Formularz nie pyta o rodzaj konta (#174): wejście („Załóż konto” albo „Załóż ośrodek”) przychodzi ukrytym
+    // polem ze strony, którą otworzył link wejścia, i dopiero endpoint zamienia je na rodzaj w metadanych.
+    // Wartość spoza dwóch odpada tutaj, zamiast zamienić się po cichu w któreś wejście.
+    door: z.enum(SIGNUP_DOOR_VALUES, { error: SIGNUP_DOOR_MESSAGE }).transform((value) => signupDoorOfValue(value)),
   })
   .refine(passwordsMatch.check, passwordsMatch.params);
 

@@ -4,7 +4,7 @@ import { BOARDER, RIDER_A_STATE, STABLE_NAME, STABLE_STATE, runSql, signIn } fro
 /**
  * Konie pensjonatowe i pobyt (#114, spec #112): właściciel dodaje konia pensjonatowego, wskazując
  * pensjonariuszkę z seeda (Katarzyna Zając) po adresie e-mail jej konta; ona widzi konia w „Moich koniach”
- * i kończy pobyt; właściciel widzi dzień wyjazdu i to, kto go wpisał. Adres bez konta jeźdźca daje polską
+ * i kończy pobyt; właściciel widzi dzień wyjazdu i to, kto go wpisał. Adres bez konta daje polską
  * odmowę. Jeździec bez konia pensjonatowego nie ma „Moich koni” w nawigacji.
  *
  * Koń scenariusza ma imię z prefiksem `E2E Pensjonat`; superuser usuwa takie konie przed i po scenariuszu
@@ -63,13 +63,13 @@ test("właściciel dodaje konia pensjonatowego po e-mailu, pensjonariuszka końc
     await expect(staysOf(page, "Hrabia").first()).toContainText("— trwa");
   });
 
-  await test.step("adres bez konta jeźdźca daje odmowę: pensjonariusz musi najpierw założyć konto", async () => {
+  await test.step("adres bez konta daje odmowę: pensjonariusz musi najpierw założyć konto", async () => {
     await page.getByLabel("Imię konia").fill(horse);
     await page.getByLabel("Adres e-mail pensjonariusza").fill("nikt-taki@example.com");
     await page.getByRole("button", { name: "Dodaj konia pensjonatowego" }).click();
     await page.waitForURL(/error=/);
     await expect(page.getByRole("alert")).toHaveText(
-      "Pod tym adresem e-mail nie ma konta jeźdźca. Pensjonariusz musi najpierw założyć konto w getona.horse.",
+      "Pod tym adresem e-mail nie ma konta. Pensjonariusz musi najpierw założyć konto w getona.horse.",
     );
     await expect(horseCard(page, horse)).toHaveCount(0);
   });
@@ -154,7 +154,7 @@ test("jeździec bez konia pensjonatowego nie ma „Moich koni” w nawigacji", a
   const page = await context.newPage();
   try {
     await page.goto("/jezdziec");
-    await expect(page.getByRole("heading", { level: 1, name: "Ośrodki" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Ośrodki", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Moje zapisy", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Moje konie", exact: true })).toHaveCount(0);
   } finally {

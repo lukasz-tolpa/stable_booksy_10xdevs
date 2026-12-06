@@ -202,17 +202,18 @@ describe("signUpOutcome", () => {
 
   // #75: zaproszenie przyjmuje trigger `handle_new_user` przy zakładaniu konta, więc token
   // z linku musi dotrzeć w metadanych — bez niego powstałoby zwykłe konto bez instruktora.
-  it("przekazuje token zaproszenia w metadanych konta instruktora", async () => {
+  // #168: konto z zaproszenia jest kontem osoby, więc rodzaj w metadanych to `rider`.
+  it("przekazuje token zaproszenia w metadanych konta osoby", async () => {
     const signUpCalls: SignUpArgs[] = [];
     const client = stubClient({
       signUp: { data: { user: fakeUser("u3"), session: {} }, error: null },
       signUpCalls,
     });
 
-    await signUpOutcome(client, { ...input, role: "instructor", invitationToken: "ab".repeat(32) });
+    await signUpOutcome(client, { ...input, role: "rider", invitationToken: "ab".repeat(32) });
 
     expect(signUpCalls[0]?.options?.data).toEqual({
-      role: "instructor",
+      role: "rider",
       full_name: "Anna Kowalska",
       invitation_token: "ab".repeat(32),
     });

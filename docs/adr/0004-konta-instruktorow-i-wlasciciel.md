@@ -20,3 +20,4 @@ Dotąd ośrodek był jednym kontem o roli `stable` (`unique(owner_id)`), a instr
 - Istniejące konta ośrodków można skasować zamiast migrować — produkt nie ma jeszcze danych produkcyjnych.
 - Konto instruktora powstaje wyłącznie z zaproszenia właściciela i łączy się z istniejącym instruktorem ośrodka.
 - Dezaktywacja instruktora odbiera dostęp do konta i uprawnienie do układania grafiku; właściciela nie można dezaktywować.
+- Częściowo zastąpione przez ADR-0007: konto nie ma niezmiennej roli ani nie należy do jednego ośrodka, a dezaktywacja odbiera tylko to, co instruktorskie.

@@ -1,13 +1,9 @@
 ---
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Hourglass, MapPin } from "lucide-react";
-import Banner from "@/components/Banner.astro";
-import Topbar from "@/components/Topbar.astro";
-import Card from "@/components/ui/Card.astro";
-import DayNav from "@/components/ui/DayNav.astro";
-import EmptyState from "@/components/ui/EmptyState.astro";
-import FailureState from "@/components/ui/FailureState.astro";
-import Tag from "@/components/ui/Tag.astro";
-import Layout from "@/layouts/Layout.astro";
+import { ArrowLeft, CalendarSearch, Check, ChevronLeft, ChevronRight, Hourglass, MapPin } from "lucide-react";
+import { dayNumber, daysFrom, monthShort, relativeDay, weekdayShort } from "@/components/rider/dates";
+import RiderEmpty from "@/components/rider/RiderEmpty.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
+import RiderNote from "@/components/rider/RiderNote.astro";
 import Art from "../../prototyp/strona-glowna/_Art.astro";
 import { ART } from "../../prototyp/strona-glowna/_content";
 import { ROLE_HOME } from "@/lib/auth/roles";
@@ -22,19 +18,29 @@ import {
   type SlotHour,
 } from "@/lib/bookings/slots";
 import { formatSlotWaiting } from "@/lib/bookings/waiting";
-import { SLOT_KIND, TRAINING_SLOT_TAG } from "@/lib/schedule/kind";
-import { formatClockHour, formatFreeSeats, formatLongDateWithYear } from "@/lib/format";
-import { listStableInstructors } from "@/lib/instructors/queries";
+import {
+  capitalize,
+  formatClockHour,
+  formatCount,
+  formatFreeSeats,
+  formatLongDateWithYear,
+  type PluralForms,
+} from "@/lib/format";
+import { getOwnInstructorId, listStableInstructors } from "@/lib/instructors/queries";
+import { logError } from "@/lib/log";
 import { listStablePlaces } from "@/lib/places/queries";
 import { addDays, defaultScheduleDate, isPastDate, parseScheduleDate, todayIso } from "@/lib/schedule/dates";
+import { SLOT_KIND, TRAINING_SLOT_TAG } from "@/lib/schedule/kind";
 import { getScheduleDay, type ScheduleDayData } from "@/lib/schedule/queries";
 import { getStableById, type StableListItem } from "@/lib/stables/queries";
 import { parseStableId } from "@/lib/stables/search";
 import { createClient } from "@/lib/supabase";
-import { logError } from "@/lib/log";
 
 // Trasa leży pod prefiksem /jezdziec, więc dostęp pilnuje middleware (mapa tras
-// w @/lib/auth/roles) - konto ośrodka jest stąd przekierowywane do siebie.
+// w @/lib/auth/roles) - konto ośrodka jest stąd przekierowywane do siebie. Widok: zwarty nagłówek ośrodka (nazwa,
+// miejscowość, mała ilustracja), poziomo przewijany pasek dziesięciu dni („dziś”, „jutro”, „pon 8”) ze strzałkami
+// i „Wybierz dzień” z polem daty — wszystko przez `?dzien=`, bez dni minionych. Sloty dnia pogrupowane po godzinie
+// w kartach; na telefonie „Zapisz się” na całą szerokość.
 const { user } = Astro.locals;
 const id = parseStableId(Astro.params.id);
 const error = Astro.url.searchParams.get("error");
@@ -67,15 +73,18 @@ if (id !== null && supabase && user) {
       scheduleDay = day_ && riderSeesDay(day_.seats, standing) ? day_ : null;
 
       if (scheduleDay) {
-        const [instructors, places, occupancy, myBookings] = await Promise.all([
+        const [instructors, places, occupancy, myBookings, ownInstructorId] = await Promise.all([
           listStableInstructors(supabase, id),
           listStablePlaces(supabase, id),
           getSlotOccupancy(supabase, id, day),
           getMyBookings(supabase, scheduleDay.id, user.id),
+          // Instruktor powiązany z kontem, także nieaktywny (#165) — przy jego slotach nie ma „Zapisz się”.
+          // Konto bez powiązania (stan konta policzony w tym żądaniu przez middleware) nie ma własnych slotów.
+          Astro.locals.account?.standing === "none" ? null : getOwnInstructorId(supabase),
         ]);
 
         // Sloty = instruktor × godzina z limitem miejsc (ADR-0002); reguła odczytu — także rodzaju slotu wobec
-        // jeźdźca (#115) — żyje w `computeSlotHours` (czysta, testowana jednostkowo).
+        // jeźdźca (#115) i własnego slotu (#165) — żyje w `computeSlotHours` (czysta, testowana jednostkowo).
         hours = computeSlotHours({
           openHour: scheduleDay.openHour,
           closeHour: scheduleDay.closeHour,
@@ -86,6 +95,7 @@ if (id !== null && supabase && user) {
           myBookings,
           currentHour: day === today ? currentWarsawHour() : null,
           standing,
+          ownInstructorId,
         });
       }
     }
@@ -103,469 +113,553 @@ const previousDay = addDays(day, -1);
 const canGoBack = !isPastDate(previousDay);
 
 const dayLabel = formatLongDateWithYear(day);
+const nextDay = addDays(day, 1);
+
+const base = `/jezdziec/osrodki/${String(id)}`;
+const dayHref = (target: string) => `${base}?dzien=${target}`;
+
+// Pasek dni: dziesięć dni od dziś; dzień dalej w przyszłości — pasek zaczyna się trzy dni przed nim.
+const WINDOW = 10;
+const start = day <= addDays(today, WINDOW - 1) ? today : addDays(day, -3);
+const strip = daysFrom(start, WINDOW);
+
+const FREE_FORMS: PluralForms = { one: "wolny slot", few: "wolne sloty", many: "wolnych slotów" };
+const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.status === "free").length, 0);
 ---
 
-<Layout title={stable ? stable.name : "Nie znaleziono ośrodka"}>
-  <Topbar />
-  <main class="container-narrow page">
-    <a href={ROLE_HOME.rider} class="back">
-      <ArrowLeft className="size-4" />
-      Wróć do listy ośrodków
-    </a>
+<AccountLayout title={stable ? stable.name : "Nie znaleziono ośrodka"}>
+  <a href={ROLE_HOME.rider} class="rider-link back">
+    <ArrowLeft size={18} aria-hidden="true" />
+    Ośrodki
+  </a>
 
-    {
-      loadFailed ? (
-        <FailureState>
-          <p>Nie udało się wczytać ośrodka.</p>
-          <p>Odśwież stronę za chwilę.</p>
-        </FailureState>
-      ) : stable ? (
-        <div>
-          {/* Nagłówek ośrodka w języku strony głównej: na papierze nazwa krojem tytułów i ilustracja stajni o poranku
-              (ta sama stajnia co pod 08:00 na stronie głównej) — jeździec widzi miejsce, zanim wybierze godzinę. */}
-          <div class="stable">
-            <div class="stable__copy">
-              <p class="stable__label">Ośrodek</p>
-              <h1>{stable.name}</h1>
-              <p class="city">
-                <MapPin className="size-4" />
-                {stable.city}
-              </p>
-              {stable.description && <p class="desc">{stable.description}</p>}
-            </div>
-            <Art art={ART.stable} sizes="(width >= 880px) 440px, calc(100vw - 36px)" class="stable__art" />
+  {
+    loadFailed ? (
+      <RiderEmpty fail title="Nie udało się wczytać ośrodka." text={["Odśwież stronę za chwilę."]} />
+    ) : stable === null ? (
+      <RiderEmpty
+        title="Nie znaleziono takiego ośrodka."
+        text={["Być może został usunięty albo adres jest nieprawidłowy."]}
+        icon={CalendarSearch}
+      >
+        <a href={ROLE_HOME.rider} class="rider-link">
+          Wróć do listy ośrodków
+        </a>
+      </RiderEmpty>
+    ) : (
+      <div class="rider-stack">
+        <header class="sh rider-card">
+          <div class="sh__copy">
+            <p class="label rider-head__label">Ośrodek</p>
+            <h1 class="sh__title">{stable.name}</h1>
+            <p class="sh__city">
+              <MapPin size={16} aria-hidden="true" />
+              {stable.city}
+            </p>
+            {stable.description && <p class="sh__desc">{stable.description}</p>}
+          </div>
+          <Art art={ART.stable} sizes="(width >= 900px) 260px, 34vw" class="sh__art" />
+        </header>
+
+        {success && (
+          <RiderNote kind="ok">
+            Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twój slot jest oznaczony poniżej.
+          </RiderNote>
+        )}
+        {error && <RiderNote kind="error">{error}</RiderNote>}
+
+        <nav class="days" aria-label="Wybór dnia">
+          {canGoBack ? (
+            <a href={dayHref(previousDay)} class="days__arrow" aria-label="Poprzedni dzień">
+              <ChevronLeft size={20} aria-hidden="true" />
+            </a>
+          ) : (
+            <span class="days__arrow days__arrow--off" aria-hidden="true">
+              <ChevronLeft size={20} />
+            </span>
+          )}
+          <ul class="days__strip" data-rider-strip>
+            {strip.map((day, index) => {
+              const relative = relativeDay(day, today);
+              return (
+                <li>
+                  <a
+                    href={dayHref(day)}
+                    class="chip"
+                    aria-current={day === day ? "date" : undefined}
+                    aria-label={capitalize(
+                      `${relative ? `${relative}, ` : ""}${weekdayShort(day)} ${dayNumber(day)} ${monthShort(day)}`,
+                    )}
+                  >
+                    <span class="chip__wd">{relative ?? weekdayShort(day)}</span>
+                    <span class="chip__n">{dayNumber(day)}</span>
+                    <span class="chip__m">{index === 0 || day.endsWith("-01") ? monthShort(day) : " "}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+          <a href={dayHref(nextDay)} class="days__arrow" aria-label="Następny dzień">
+            <ChevronRight size={20} aria-hidden="true" />
+          </a>
+        </nav>
+
+        <form method="get" class="pick">
+          <label for="rider-dzien">Wybierz dzień</label>
+          <input type="date" id="rider-dzien" name="dzien" value={day} min={today} />
+          <button type="submit" class="rider-btn rider-btn--ghost">
+            Pokaż
+          </button>
+        </form>
+
+        <section class="day" aria-labelledby="rider-day">
+          <div class="rider-section__head">
+            <hgroup class="day__head">
+              <h2 class="rider-h2" id="rider-day">
+                Wolne sloty
+              </h2>
+              <p class="day__date">{capitalize(dayLabel)}</p>
+            </hgroup>
+            {scheduleDay && hours.length > 0 && (
+              <span class="rider-pill rider-pill--count">{formatCount(free, FREE_FORMS)}</span>
+            )}
           </div>
 
-          {success && (
-            <div class="notice">
-              <Banner variant="success">
-                Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twój slot jest oznaczony poniżej.
-              </Banner>
-            </div>
-          )}
-          {error && (
-            <div class="notice">
-              <Banner variant="error">{error}</Banner>
-            </div>
-          )}
-
-          <DayNav>
-            {canGoBack ? (
-              <a slot="prev" href={`/jezdziec/osrodki/${id}?dzien=${previousDay}`}>
-                <ChevronLeft className="size-4" />
-                Poprzedni
-              </a>
-            ) : (
-              <span slot="prev" class="off">
-                <ChevronLeft className="size-4" />
-                Poprzedni
-              </span>
-            )}
-            <Fragment slot="date">{dayLabel}</Fragment>
-            <a slot="next" href={`/jezdziec/osrodki/${id}?dzien=${addDays(day, 1)}`}>
-              Następny
-              <ChevronRight className="size-4" />
-            </a>
-          </DayNav>
-
-          <form method="get" class="daypick">
-            <label for="dzien">Wybierz dzień:</label>
-            <input type="date" id="dzien" name="dzien" value={day} min={today} />
-            <button type="submit">Pokaż</button>
-          </form>
-
-          <Card>
-            <h2 class="section">Wolne sloty</h2>
-            {!scheduleDay ? (
-              <EmptyState>
-                <p>Ośrodek nie ułożył grafiku na ten dzień.</p>
-                <p>Wybierz inny dzień albo zajrzyj tu później.</p>
-              </EmptyState>
-            ) : hours.length === 0 ? (
-              <EmptyState>
-                <p>Ośrodek nie wystawił miejsc na ten dzień.</p>
-                <p>Wszystkie godziny już minęły albo żaden instruktor nie ma wolnych miejsc w grafiku.</p>
-              </EmptyState>
-            ) : (
-              <ul class="hours">
-                {hours.map((entry) => (
-                  <li>
-                    {/* Cały tekst tego elementu to sama godzina - scenariusze e2e
-                        zawężają wiersz przez dokładne dopasowanie "11:00". */}
-                    <span class="hours__label">{formatClockHour(entry.hour)}</span>
-                    <ul class="slots">
-                      {entry.slots.map((slot) => {
-                        const label = slotStatusLabel(slot.status);
-                        return (
-                          <li class:list={["slot", `slot--${slot.status}`]}>
+          {!scheduleDay ? (
+            <RiderEmpty
+              title="Ośrodek nie ułożył grafiku na ten dzień."
+              text={["Wybierz inny dzień albo zajrzyj tu później."]}
+              icon={CalendarSearch}
+            />
+          ) : hours.length === 0 ? (
+            <RiderEmpty
+              title="Ośrodek nie wystawił miejsc na ten dzień."
+              text={["Wszystkie godziny już minęły albo żaden instruktor nie ma wolnych miejsc w grafiku."]}
+              icon={CalendarSearch}
+            />
+          ) : (
+            <ol class="hours">
+              {hours.map((entry) => (
+                <li class="hour rider-card">
+                  <h3 class="hour__label">{formatClockHour(entry.hour)}</h3>
+                  <ul class="slots">
+                    {entry.slots.map((slot) => {
+                      const label = slotStatusLabel(slot.status);
+                      return (
+                        <li class:list={["slot", label !== null && "slot--taken"]}>
+                          <div class="slot__info">
                             <span class="slot__who">{slot.instructorName}</span>
-                            <span class="slot__place">
-                              <MapPin className="size-3.5" aria-hidden="true" />
-                              {slot.placeName}
+                            <span class="slot__meta">
+                              <span class="slot__place">
+                                <MapPin size={14} aria-hidden="true" />
+                                {slot.placeName}
+                              </span>
+                              <span class="slot__seats">{formatFreeSeats(slot.freeSeats, slot.seats)}</span>
                             </span>
-                            <span class="slot__seats">{formatFreeSeats(slot.freeSeats, slot.seats)}</span>
-                            {/* Liczba czekających — tylko pensjonariusz przy slocie treningowym (#128, ADR 0006). */}
-                            {slot.waiting !== null && (
-                              <span class="slot__waiting">{formatSlotWaiting(slot.waiting)}</span>
-                            )}
-                            {slot.kind === SLOT_KIND.training && <Tag variant="primary">{TRAINING_SLOT_TAG}</Tag>}
-                            {label === null ? (
-                              <form method="post" action="/api/bookings/create">
-                                <input type="hidden" name="stableId" value={id} />
-                                <input type="hidden" name="day" value={day} />
-                                <input type="hidden" name="instructorId" value={slot.instructorId} />
-                                <input type="hidden" name="hour" value={entry.hour} />
-                                {/* Slot treningowy: jedyny koń pensjonariusza jedzie od razu, przy kilku — wybór. */}
-                                {slot.horses.length === 1 && (
-                                  <span class="slot__horse">na koniu {slot.horses[0].name}</span>
+                            {(slot.kind === SLOT_KIND.training || slot.waiting !== null) && (
+                              <span class="slot__extra">
+                                {slot.kind === SLOT_KIND.training && (
+                                  <span class="rider-pill rider-pill--primary">{TRAINING_SLOT_TAG}</span>
                                 )}
-                                {slot.horses.length > 1 && (
-                                  <label class="slot__horse">
-                                    Koń
-                                    <select
-                                      name="horseId"
-                                      aria-label={`Koń — ${slot.instructorName}, ${formatClockHour(entry.hour)}`}
-                                    >
-                                      {slot.horses.map((horse) => (
-                                        <option value={horse.id}>{horse.name}</option>
-                                      ))}
-                                    </select>
-                                  </label>
+                                {slot.waiting !== null && (
+                                  <span class="slot__waiting">{formatSlotWaiting(slot.waiting)}</span>
                                 )}
-                                <button type="submit" class="slot__book">
-                                  Zapisz się
-                                </button>
-                              </form>
-                            ) : (
-                              <span
-                                class:list={[
-                                  "slot__tag",
-                                  slot.status === "mine" && "slot__tag--mine",
-                                  slot.status === "pending" && "slot__tag--pending",
-                                ]}
-                              >
-                                {slot.status === "mine" && <Check className="size-[15px]" aria-hidden="true" />}
-                                {slot.status === "pending" && <Hourglass className="size-[15px]" aria-hidden="true" />}
-                                {label}
                               </span>
                             )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </div>
-      ) : (
-        /* Niepoprawny identyfikator i brak wiersza to dla użytkownika ta sama sytuacja,
-           więc nie rozróżniamy ich w komunikacie. */
-        <Card>
-          <EmptyState>
-            <p>Nie znaleziono takiego ośrodka.</p>
-            <p>Być może został usunięty albo adres jest nieprawidłowy.</p>
-          </EmptyState>
-        </Card>
-      )
-    }
-  </main>
-</Layout>
+                          </div>
+                          {label === null ? (
+                            <form method="post" action="/api/bookings/create" class="slot__form">
+                              <input type="hidden" name="stableId" value={id} />
+                              <input type="hidden" name="day" value={day} />
+                              <input type="hidden" name="instructorId" value={slot.instructorId} />
+                              <input type="hidden" name="hour" value={entry.hour} />
+                              {slot.horses.length === 1 && (
+                                <span class="slot__horse">na koniu {slot.horses[0].name}</span>
+                              )}
+                              {slot.horses.length > 1 && (
+                                <label class="slot__horse">
+                                  Koń
+                                  <select
+                                    name="horseId"
+                                    aria-label={`Koń — ${slot.instructorName}, ${formatClockHour(entry.hour)}`}
+                                  >
+                                    {slot.horses.map((horse) => (
+                                      <option value={horse.id}>{horse.name}</option>
+                                    ))}
+                                  </select>
+                                </label>
+                              )}
+                              <button type="submit" class="rider-btn rider-btn--primary slot__book">
+                                Zapisz się
+                              </button>
+                            </form>
+                          ) : (
+                            <span
+                              class:list={[
+                                "rider-pill",
+                                "slot__state",
+                                slot.status === "mine" && "rider-pill--mine",
+                                slot.status === "pending" && "rider-pill--warn",
+                              ]}
+                            >
+                              {slot.status === "mine" && <Check size={16} aria-hidden="true" />}
+                              {slot.status === "pending" && <Hourglass size={16} aria-hidden="true" />}
+                              {label}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
+    )
+  }
+</AccountLayout>
+
+<script is:inline>
+  (() => {
+    // Wybrany dzień na środku paska — także gdy leży dalej niż kilka pierwszych dni.
+    const strip = document.querySelector("[data-rider-strip]");
+    const chip = strip && strip.querySelector("[aria-current]");
+    if (!strip || !chip) return;
+    const li = chip.parentElement;
+    strip.scrollLeft = li.offsetLeft - strip.offsetLeft - (strip.clientWidth - li.clientWidth) / 2;
+  })();
+</script>
 
 <style>
-  .page {
-    padding-block: 24px 56px;
-  }
-
   .back {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    margin-bottom: 12px;
-    font-size: 14.5px;
-    font-weight: 600;
-    color: var(--primary);
-  }
-  .back:hover {
-    color: var(--primary-strong);
-    text-decoration: underline;
-  }
-  .back:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
-    border-radius: 8px;
+    margin: -0.5rem 0 0.5rem;
   }
 
-  /* Banner sam nie nosi marginesu - odstęp należy do miejsca, w którym stoi. */
-  .notice {
-    margin-top: 16px;
-  }
-
-  /* ── Nagłówek ośrodka ─────────────────────────────────────────────────── */
-  .stable {
+  /* ── Nagłówek ośrodka ────────────────────────────────────────────────── */
+  .sh {
     display: grid;
-    gap: 18px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1rem;
+    overflow: hidden;
   }
-  .stable__label {
+  .sh__copy {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+  .sh__title {
     margin: 0;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--primary);
-  }
-  .stable h1 {
-    margin-top: 10px;
-    font-size: clamp(2.25rem, 1.5rem + 2.6vw, 3.5rem);
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.3rem + 2vw, 3rem);
+    font-weight: 800;
     line-height: 1.02;
     letter-spacing: -0.045em;
+    word-spacing: var(--ws);
     text-wrap: balance;
   }
-  .stable .city {
-    margin: 12px 0 0;
-    display: flex;
+  .sh__city {
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 15px;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
-  .stable .desc {
-    margin: 10px 0 0;
-    max-width: 46ch;
+  .sh__desc {
+    display: -webkit-box;
+    max-width: 52ch;
+    margin: 0.25rem 0 0;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
-  .stable :global(.stable__art img) {
+  .sh :global(.sh__art img) {
     display: block;
-    width: 100%;
+    width: clamp(6rem, 28vw, 16rem);
     height: auto;
-  }
-  /* Na telefonie niski kadr (koń i stajenny), żeby wolne sloty — sedno strony — zaczynały się bliżej góry. */
-  @media (width < 880px) {
-    .stable :global(.stable__art img) {
-      aspect-ratio: 2 / 1;
-      object-fit: cover;
-      object-position: 40% 75%;
-    }
-  }
-  @media (width >= 880px) {
-    .stable {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 27.5rem);
-      align-items: end;
-      gap: 28px;
-    }
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    object-position: 35% 70%;
+    border-radius: var(--r-lg);
   }
 
-  /* ── Wybór dnia ───────────────────────────────────────────────────────── */
-  .daypick {
+  /* ── Pasek dni ───────────────────────────────────────────────────────── */
+  .days {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .days__arrow {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    color: var(--fg);
+  }
+  a.days__arrow:hover {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+  }
+  .days__arrow--off {
+    color: var(--faint);
+  }
+  .days__strip {
+    display: flex;
+    flex: 1;
+    gap: 0.375rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.25rem 0.125rem;
+    overflow-x: auto;
+    list-style: none;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .days__strip::-webkit-scrollbar {
+    display: none;
+  }
+  .days__strip li {
+    flex: none;
+    scroll-snap-align: start;
+  }
+  .chip {
+    display: grid;
+    justify-items: center;
+    width: 3.5rem;
+    padding: 0.5rem 0 0.375rem;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    color: var(--fg);
+    line-height: 1.1;
+    text-decoration: none;
+    transition:
+      background-color var(--dur-fast),
+      border-color var(--dur-fast);
+  }
+  .chip:hover {
+    border-color: var(--primary);
+  }
+  .chip__wd {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .chip__n {
+    margin-top: 0.15rem;
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .chip__m {
+    min-height: 1em;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    color: var(--muted);
+  }
+  .chip[aria-current="date"] {
+    background: var(--night);
+    border-color: var(--night);
+    color: var(--on-night);
+  }
+  .chip[aria-current="date"] .chip__wd,
+  .chip[aria-current="date"] .chip__m {
+    color: var(--on-night-muted);
+  }
+
+  /* ── Wybierz dzień ──────────────────────────────────────────────────────── */
+  .pick {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 22px;
+    gap: 0.5rem 0.75rem;
   }
-  .daypick label {
-    font-size: 14.5px;
-    font-weight: 600;
+  .pick label {
+    font-size: var(--fs-small);
+    font-weight: 700;
   }
-  .daypick input {
-    min-height: 44px;
-    padding: 10px 14px;
-    background: var(--surface);
+  .pick input {
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
     border: 1px solid var(--border-2);
-    border-radius: var(--r);
+    border-radius: 999px;
+    background: var(--surface);
     font-family: var(--font-mono);
+    font-size: 0.9375rem;
     font-variant-numeric: tabular-nums;
-    font-size: 14.5px;
     color: var(--fg);
     color-scheme: light;
-    transition:
-      border-color 0.15s,
-      box-shadow 0.15s;
   }
-  .daypick input:focus {
+  .pick input:focus {
     outline: none;
     border-color: var(--primary);
     box-shadow: 0 0 0 3px var(--primary-soft);
   }
-  .daypick button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 11px 18px;
-    border-radius: 999px;
-    border: 1px solid var(--border-2);
-    background: var(--surface);
-    font-family: var(--font-display);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1;
-    color: var(--fg);
-    cursor: pointer;
-    transition:
-      background 0.15s,
-      border-color 0.15s;
-  }
-  .daypick button:hover {
-    background: var(--surface-2);
-  }
-  .daypick button:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-  }
 
-  /* ── Siatka slotów — DESIGN.md §5 ─────────────────────────────────────── */
-  h2.section {
-    font-size: 22px;
-    margin-bottom: 14px;
+  /* ── Sloty dnia ──────────────────────────────────────────────────────── */
+  .day {
+    display: grid;
+    gap: 0.875rem;
+    margin-top: 0.5rem;
+  }
+  .day__head {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+  }
+  .day__date {
+    margin: 0;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--muted);
   }
   .hours {
-    list-style: none;
+    display: grid;
+    gap: 0.75rem;
     margin: 0;
     padding: 0;
+    list-style: none;
+  }
+  .hour {
     display: grid;
-    gap: 12px;
+    gap: 0.5rem;
   }
-  .hours > li {
-    padding: 14px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--r);
-  }
-  .hours__label {
-    display: block;
-    margin-bottom: 10px;
+  .hour__label {
+    margin: 0;
     font-family: var(--font-mono);
+    font-size: 1.5rem;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--fg);
+    letter-spacing: -0.03em;
   }
   .slots {
-    list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: 8px;
+    list-style: none;
   }
-  /* Slot = instruktor × godzina: nazwa, plac, wolne miejsca, akcja albo stan. */
   .slot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-    padding: 8px 8px 8px 14px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r);
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.875rem 0;
+    border-top: 1px solid var(--border);
+  }
+  .slot:first-child {
+    padding-top: 0.25rem;
+    border-top: 0;
+  }
+  .slot:last-child {
+    padding-bottom: 0;
+  }
+  .slot__info {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
   }
   .slot__who {
-    font-weight: 600;
-    font-size: 14.5px;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    word-spacing: var(--ws);
+  }
+  .slot__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.875rem;
+    font-size: var(--fs-small);
+    color: var(--muted);
   }
   .slot__place {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    font-size: 13.5px;
-    color: var(--muted);
+    gap: 0.25rem;
   }
   .slot__seats {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-size: 13.5px;
-    color: var(--muted);
   }
-  .slot__waiting {
-    font-size: 13.5px;
-    color: var(--muted);
-  }
-  .slot form {
-    margin-left: auto;
+  .slot__extra {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
-    gap: 8px 12px;
+    gap: 0.375rem 0.75rem;
+    margin-top: 0.25rem;
+  }
+  .slot__waiting {
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .slot__form {
+    display: grid;
+    gap: 0.5rem;
   }
   .slot__horse {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 13.5px;
+    gap: 0.5rem;
+    font-size: var(--fs-small);
+    font-weight: 600;
     color: var(--muted);
   }
   .slot__horse select {
-    min-height: 44px;
-    padding: 8px 12px;
-    background: var(--surface);
+    flex: 1;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
     border: 1px solid var(--border-2);
     border-radius: var(--r);
-    font-family: var(--font-body);
-    font-size: 14.5px;
+    background: var(--surface);
+    font: inherit;
     color: var(--fg);
-  }
-  .slot__horse select:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-  }
-  .slot__book,
-  .slot__tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    /* 44 px to minimalny cel dotykowy - PRD wymaga wygody na telefonie. */
-    min-height: 44px;
-    padding: 0 16px;
-    border-radius: 999px;
-    font-family: var(--font-body);
-    font-size: 14.5px;
-    font-weight: 600;
-    line-height: 1.2;
-    white-space: nowrap;
-    border: 1px solid transparent;
-  }
-  .slot__tag {
-    margin-left: auto;
-    color: var(--muted);
-    /* Dłuższy stan („Slot rekreacyjny — nie dla pensjonariuszy”, #115) zawija się na telefonie. */
-    white-space: normal;
   }
   .slot__book {
-    background: var(--surface);
-    color: var(--fg);
-    border-color: var(--border-2);
-    box-shadow: var(--shadow-sm);
-    cursor: pointer;
-    transition:
-      background 0.15s,
-      border-color 0.15s,
-      color 0.15s;
+    width: 100%;
   }
-  .slot__book:hover {
-    background: var(--primary-soft);
-    border-color: var(--primary);
-    color: var(--primary-strong);
+  .slot__state {
+    justify-self: start;
+    min-height: 2.5rem;
+    padding-inline: 1rem;
   }
-  .slot__book:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
+  .slot--taken .slot__who {
+    color: var(--muted);
   }
-  .slot--full,
-  .slot--unavailable {
-    background: var(--surface-2);
-  }
-  /* Jedyne wystąpienie kasztanu na tym ekranie (DESIGN.md §7). */
-  .slot__tag--mine {
-    background: var(--accent-soft);
-    color: var(--accent-ink);
-  }
-  /* Zapis oczekujący (#124): jeszcze nie „Twój zapis” — miodowy stan „czeka”, nie kasztan. */
-  .slot__tag--pending {
-    background: var(--warn-soft);
-    color: var(--warn-ink);
+
+  @media (width >= 720px) {
+    .hour {
+      grid-template-columns: 6rem minmax(0, 1fr);
+      align-items: start;
+      gap: 1rem;
+    }
+    .hour__label {
+      padding-top: 0.125rem;
+    }
+    .slot {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.5rem 1.5rem;
+    }
+    .slot:first-child {
+      padding-top: 0;
+    }
+    .slot__form {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .slot__book {
+      width: auto;
+      min-width: 9.5rem;
+    }
+    .slot__state {
+      justify-self: end;
+    }
   }
 </style>

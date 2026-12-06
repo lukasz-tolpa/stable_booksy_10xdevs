@@ -1,11 +1,9 @@
 ---
-import { ArrowLeft } from "lucide-react";
-import Layout from "@/layouts/Layout.astro";
-import Topbar from "@/components/Topbar.astro";
-import MonthSummaryBody from "@/components/month-summary/MonthSummaryBody.astro";
-import StableRides from "@/components/month-summary/StableRides.astro";
-import { ROLE_HOME } from "@/lib/auth/roles";
+import { ChartColumn, ChevronLeft, ChevronRight } from "lucide-react";
+import RiderEmpty from "@/components/rider/RiderEmpty.astro";
+import AccountLayout from "@/components/account/AccountLayout.astro";
 import { getRiderBookings } from "@/lib/bookings/queries";
+import { capitalize, pluralForm, RIDE_FORMS, type PluralForms } from "@/lib/format";
 import { logError } from "@/lib/log";
 import { MONTH_PARAM, resolveSummaryMonth } from "@/lib/month-summary/month";
 import { composeRiderMonthSummary, riderMonthHref, type RiderMonthSummaryView } from "@/lib/month-summary/rider";
@@ -16,7 +14,11 @@ import { createClient } from "@/lib/supabase";
 
 // Podsumowanie miesiąca jeźdźca (#91). Dostęp pilnuje middleware (mapa tras w @/lib/auth/roles):
 // przestrzeń jeźdźca jest tylko dla jeźdźca. Liczy `@/lib/month-summary/rider`; tu tylko odczyt
-// i render. Odczyt to zapisy z „Moje zapisy” z jawnym filtrem po `rider_id`, zawężone do miesiąca.
+// i render. Odczyt to zapisy z „Moje zapisy” z jawnym filtrem po `rider_id`, zawężone do miesiąca. Na górze
+// przełącznik miesięcy (‹ Listopad 2026 ›, następny tylko do bieżącego), kafelki liczb miesiąca (jazdy, ośrodki, konie,
+// instruktorzy — policzone z wierszy widoku), potem karta na każdy ośrodek z udziałem w jazdach miesiąca i jazdami.
+//
+// KONTRAKT e2e: karta ośrodka to `region` o nazwie ośrodka, lista jazd — `list` „Jazdy — {ośrodek}”.
 const { user } = Astro.locals;
 const SCOPE = "page:jezdziec/podsumowanie";
 const texts = MONTH_SUMMARY_TEXTS;
@@ -41,49 +43,262 @@ if (supabase && user) {
 
 // Przełącznik miesięcy zostaje także przy awarii odczytu — da się przejść do innego miesiąca.
 const nav = view?.nav ?? composeMonthNav(month, riderMonthHref);
+const summary = view;
+const STABLE_FORMS: PluralForms = { one: "ośrodek", few: "ośrodki", many: "ośrodków" };
+const HORSE_FORMS: PluralForms = { one: "koń", few: "konie", many: "koni" };
+const INSTRUCTOR_FORMS: PluralForms = { one: "instruktor", few: "instruktorzy", many: "instruktorów" };
+
+const rows = summary?.stables.flatMap((stable) => stable.list) ?? [];
+const total = summary?.stables.reduce((sum, stable) => sum + stable.rides, 0) ?? 0;
+const horses = new Set(rows.filter((row) => !row.withoutHorse).map((row) => row.horseName)).size;
+const instructors = new Set(rows.map((row) => row.instructorName).filter((name) => name !== null)).size;
+const stats = [
+  { value: total, label: pluralForm(total, RIDE_FORMS) },
+  { value: summary?.stables.length ?? 0, label: pluralForm(summary?.stables.length ?? 0, STABLE_FORMS) },
+  { value: horses, label: pluralForm(horses, HORSE_FORMS) },
+  { value: instructors, label: pluralForm(instructors, INSTRUCTOR_FORMS) },
+];
+const share = (rides: number) => `${String(total > 0 ? Math.round((rides / total) * 100) : 0)}%`;
 ---
 
-<Layout title={texts.heading}>
-  <Topbar />
-  <main class="container-narrow page">
-    <a href={ROLE_HOME.rider} class="back">
-      <ArrowLeft className="size-4" />
-      {texts.rider.back}
-    </a>
+<AccountLayout title={texts.heading}>
+  <header class="rider-head">
+    <p class="label rider-head__label">Miesiąc</p>
+    <h1 class="rider-head__title">{texts.heading}</h1>
+    <p class="rider-head__lead">{texts.rider.lead}</p>
+  </header>
 
-    <MonthSummaryBody lead={texts.rider.lead} nav={nav} view={view}>
-      <div class="stables">
-        {view?.stables.map((stable) => <StableRides stable={stable} />)}
-      </div>
-    </MonthSummaryBody>
-  </main>
-</Layout>
+  <div class="rider-stack sum">
+    <nav class="rider-seg month" aria-label={texts.navLabel}>
+      <a href={nav.previousHref} class="rider-seg__item month__arrow" aria-label={`${texts.previous} miesiąc`}>
+        <ChevronLeft size={20} aria-hidden="true" />
+      </a>
+      <span class="rider-seg__item is-on month__label">{capitalize(nav.label)}</span>
+      {
+        nav.nextHref ? (
+          <a href={nav.nextHref} class="rider-seg__item month__arrow" aria-label={`${texts.next} miesiąc`}>
+            <ChevronRight size={20} aria-hidden="true" />
+          </a>
+        ) : (
+          <span class="rider-seg__item rider-seg__item--off month__arrow" aria-hidden="true">
+            <ChevronRight size={20} />
+          </span>
+        )
+      }
+    </nav>
+
+    {
+      summary === null ? (
+        <RiderEmpty fail title={texts.failure} text={[texts.retry]} />
+      ) : summary.isEmpty ? (
+        <RiderEmpty title={summary.emptyText} text={[texts.emptyHint]} icon={ChartColumn} />
+      ) : (
+        <>
+          <ul class="stats" aria-label="Miesiąc w liczbach">
+            {stats.map((stat) => (
+              <li class="stat rider-card">
+                <span class="stat__value">{stat.value}</span>
+                <span class="stat__label">{stat.label}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div class="stables">
+            {summary.stables.map((stable) => {
+              const headingId = `stable-${String(stable.stableId)}`;
+              return (
+                <section class="st rider-card" aria-labelledby={headingId}>
+                  <div class="st__head">
+                    <h2 id={headingId} class="rider-h2 st__name">
+                      {stable.name}
+                    </h2>
+                    <span class="rider-pill rider-pill--count">{stable.ridesText}</span>
+                  </div>
+                  {summary.stables.length > 1 && (
+                    <div class="st__share" style={`--share: ${share(stable.rides)}`}>
+                      <span class="st__bar" aria-hidden="true" />
+                      <span class="st__pct">{share(stable.rides)} jazd miesiąca</span>
+                    </div>
+                  )}
+                  <ol class="rides" aria-label={`${texts.ridesOf} — ${stable.name}`}>
+                    {stable.list.map((row) => (
+                      <li class="ride">
+                        <span class="ride__date">{row.date}</span>
+                        <span class="ride__hour">{row.hour}</span>
+                        <span class="ride__who">
+                          {row.instructorName}
+                          <span class:list={["ride__horse", row.withoutHorse && "ride__horse--none"]}>
+                            {row.horseName}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              );
+            })}
+          </div>
+        </>
+      )
+    }
+  </div>
+</AccountLayout>
 
 <style>
-  .page {
-    padding-block: 24px 56px;
+  .sum {
+    margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
   }
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    margin-bottom: 12px;
-    font-size: 14.5px;
-    font-weight: 600;
-    color: var(--primary);
+
+  /* ── Przełącznik miesięcy ────────────────────────────────────────────── */
+  .month {
+    justify-self: start;
   }
-  .back:hover {
-    color: var(--primary-strong);
-    text-decoration: underline;
+  .month__arrow {
+    width: 2.75rem;
+    padding: 0;
   }
-  .back:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
-    border-radius: 8px;
+  .month__label {
+    min-width: 10.5rem;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    word-spacing: var(--ws);
+    cursor: default;
   }
+
+  /* ── Liczby miesiąca ─────────────────────────────────────────────────── */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (width >= 800px) {
+    .stats {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .stat {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .stat__value {
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 1.75rem + 2vw, 3.5rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: -0.05em;
+  }
+  .stat:first-child {
+    background: var(--night);
+    border-color: var(--night);
+    color: var(--on-night);
+  }
+  .stat__label {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .stat:first-child .stat__label {
+    color: var(--on-night-muted);
+  }
+
+  /* ── Ośrodki ─────────────────────────────────────────────────────────── */
   .stables {
     display: grid;
-    gap: 22px;
+    gap: 0.75rem;
+  }
+  @media (width >= 1100px) {
+    .stables {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+  .st {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .st__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+  .st__share {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .st__bar {
+    height: 0.5rem;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--primary) var(--share), var(--surface-3) var(--share));
+  }
+  .st__pct {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    color: var(--muted);
+  }
+  .rides {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ride {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "date hour"
+      "who who";
+    gap: 0.15rem 0.75rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--border);
+  }
+  .ride:last-child {
+    padding-bottom: 0;
+  }
+  .ride__date {
+    grid-area: date;
+    font-weight: 700;
+  }
+  .ride__hour {
+    grid-area: hour;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .ride__who {
+    grid-area: who;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .ride__horse {
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .ride__horse::before {
+    content: "· ";
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .ride__horse--none {
+    font-weight: 400;
+    font-style: italic;
+    color: var(--muted);
+  }
+  @media (width >= 560px) {
+    .ride {
+      grid-template-columns: 7.5rem 3.75rem minmax(0, 1fr);
+      grid-template-areas: "date hour who";
+      align-items: baseline;
+    }
   }
 </style>

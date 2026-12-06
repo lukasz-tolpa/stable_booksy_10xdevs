@@ -4,13 +4,21 @@ import { FormField } from "@/components/auth/FormField";
 import { PasswordToggle } from "@/components/auth/PasswordToggle";
 import { SubmitButton } from "@/components/auth/SubmitButton";
 import { ServerError } from "@/components/auth/ServerError";
+import { RETURN_PARAM } from "@/lib/instructors/invitations";
 
 interface Props {
   serverError?: string | null;
+  /** Adres wpisany z góry — adres zaproszenia, na którego konto osoba się loguje (#171). */
+  initialEmail?: string;
+  /**
+   * Adres zaproszenia w aplikacji, pod który konto wraca po zalogowaniu (#171). Jedzie w polu `powrot`; serwer
+   * przyjmuje wyłącznie adres zaproszenia, każdy inny porzuca.
+   */
+  returnTo?: string;
 }
 
-export default function SignInForm({ serverError }: Props) {
-  const [email, setEmail] = useState("");
+export default function SignInForm({ serverError, initialEmail = "", returnTo }: Props) {
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
@@ -76,6 +84,8 @@ export default function SignInForm({ serverError }: Props) {
           />
         }
       />
+
+      {returnTo && <input type="hidden" name={RETURN_PARAM} value={returnTo} />}
 
       <ServerError message={serverError} />
 

@@ -5,8 +5,8 @@
 --     pensjonatowego i nie zmieni rodzaju (42501),
 --   * wlasciciela konia i pobyty widza tylko wlasciciel osrodka i sam pensjonariusz - inny jezdziec,
 --     inny osrodek i instruktor bez praw wlasciciela: zero wierszy; zapis wprost: 42501,
---   * wyszukanie jezdzca po adresie e-mail: tylko konto jezdzca (SB040 dla braku konta i adresu
---     instruktora), tylko dla wlasciciela (42501),
+--   * wyszukanie jezdzca po adresie e-mail: tylko konto osoby - takze powiazane z instruktorem, #168
+--     (SB040 dla braku konta i adresu konta do prowadzenia osrodka), tylko dla wlasciciela (42501),
 --   * dzien wyjazdu ustawia kazda ze stron: nie pozniej niz dzis (SB043), nie wczesniej niz przyjazd
 --     (SB044) ani ostatnia jazda konia w pobycie (SB045); kto ostatnio ustawil; cudzy pobyt SB041,
 --   * pobyty jednego konia nie zachodza na siebie (SB042), nowy pobyt konia, ktory wrocil,
@@ -165,12 +165,17 @@ begin
     raise exception 'FAIL 3: brak konta nie zostal odmowiony';
   exception when sqlstate 'SB040' then null;
   end;
+  -- Instruktorka ma konto osoby (#168), wiec wyszukanie ja znajduje jak kazdego jezdzca; konto zalozone do
+  -- prowadzenia osrodka (wlascicielka Nad Rzeką) - nie.
+  if public.find_rider_by_email('joanna.wrona@example.com') <> '99999999-9999-9999-9999-999999999999' then
+    raise exception 'FAIL 3: wyszukanie nie zwrocilo konta osoby powiazanego z instruktorka';
+  end if;
   begin
-    v_id := public.find_rider_by_email('joanna.wrona@example.com');
-    raise exception 'FAIL 3: adres instruktora zwrocil konto jezdzca';
+    v_id := public.find_rider_by_email('osrodek.rzeka@example.com');
+    raise exception 'FAIL 3: adres konta do prowadzenia osrodka zwrocil konto jezdzca';
   exception when sqlstate 'SB040' then null;
   end;
-  raise notice 'PASS 3: wyszukanie zwraca tylko konto jezdzca (SB040 dla braku konta i instruktora)';
+  raise notice 'PASS 3: wyszukanie zwraca tylko konto osoby - takze instruktorki (SB040 dla braku konta i konta do prowadzenia osrodka)';
 
   -- Kon pensjonatowy tylko przez funkcje; rodzaj niezmienny.
   begin
@@ -297,8 +302,12 @@ do $$
 declare
   v int;
 begin
-  select (select count(*) from public.horse_owners) + (select count(*) from public.horse_stays)
-       + (select count(*) from public.get_stable_boarding_horses()) into v;
+  -- Tylko konie Pod Dębem: wlasnego konia pensjonatowego Nad Rzeką (Wicher, seed #173) wlascicielka widzi slusznie.
+  select (select count(*) from public.horse_owners where stable_id = current_setting('app.debem')::bigint)
+       + (select count(*) from public.horse_stays where stable_id = current_setting('app.debem')::bigint)
+       + (select count(*) from public.get_stable_boarding_horses() g
+          join public.horses h on h.id = g.horse_id
+          where h.stable_id = current_setting('app.debem')::bigint) into v;
   if v <> 0 then
     raise exception 'FAIL 9: inny osrodek widzi % wierszy koni pensjonatowych Pod Dębem', v;
   end if;
