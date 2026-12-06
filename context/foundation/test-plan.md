@@ -334,9 +334,10 @@ local role authenticated; set local request.jwt.claims =
   (`signUpOwnerWithStable`) invite a fresh instructor on Piotr's address; rider B opens the link read-only
   („Zaproszenie na inny adres”), an anonymous context gets the sign-in form under the invitation link, signs in
   as Piotr, returns to the invitation („Dołącz do ośrodka” → „Przyjmij zaproszenie”), lands on „Moje sloty” and
-  still reads Tomasz Lis@10 in „Moje zapisy”; the last step posts crafted sign-ins with outside `powrot` values.
-  The link is not undone through the app, so its `beforeAll` and `afterAll` unlink Piotr as superuser
-  (`instructors.account_id = null`) — outside that spec Piotr is a plain rider, as in the seed. On the invitation
+  still reads Tomasz Lis@10 in „Moje zapisy”; then it posts crafted sign-ins with outside `powrot` values, and
+  the last step detaches Piotr through the app („Przestań uczyć”, `/konto/przestan-uczyc`, #173). Its `beforeAll`
+  unlinks Piotr as superuser (`instructors.account_id = null`) in case an earlier run broke off, and `afterAll` does
+  the same only when the scenario did not reach the detach — outside that spec Piotr is a plain rider, as in the seed. On the invitation
   screens of a signed-in account the top bar repeats the account's address: scope address and reason assertions to
   `getByRole("main")`; the labels „Dołącz do ośrodka” and „Zaproszenie do ośrodka” are `getByText(…, { exact: true })`
   because the lead under them starts with the same words.

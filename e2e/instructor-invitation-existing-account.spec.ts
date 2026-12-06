@@ -27,9 +27,10 @@ import {
  * (`signUpOwnerWithStable`), więc w ośrodkach z seeda nie przybywa instruktorów ani zaproszeń. Konto o innym
  * adresie to jeździec B z setupu — pod linkiem tylko czyta.
  *
- * Powtarzalność bez `db reset`: powiązania konta z instruktorem aplikacja w tym zadaniu nie cofa, a konto
- * powiązane nie przyjmie następnego zaproszenia (SB093). Dlatego przed scenariuszem i po nim odłączamy konto
- * Piotra jako superuser — seed zostaje taki, jak był: Piotr jest samym jeźdźcem.
+ * Powtarzalność bez `db reset`: konto powiązane nie przyjmie następnego zaproszenia (SB093), więc scenariusz kończy
+ * się tak, jak zaczął — Piotr odłącza konto od instruktora drogą aplikacji („Przestań uczyć w tym ośrodku”, #173)
+ * i znów jest samym jeźdźcem. Odłączenie jako superuser zostaje tylko na wypadek przerwanego przebiegu: przed
+ * scenariuszem zawsze, po nim — gdy scenariusz nie doszedł do odłączenia.
  */
 const INVITEE_EMAIL = "piotr.nowak@example.com";
 const BOOKED_STABLE = "Stajnia Nad Rzeką";
@@ -47,8 +48,15 @@ function releaseInvitee(): void {
   );
 }
 
+/** Czy scenariusz odłączył konto drogą aplikacji — wtedy sprzątanie po nim nie pisze do bazy. */
+const state = { detached: false };
+
 test.beforeAll(releaseInvitee);
-test.afterAll(releaseInvitee);
+test.afterAll(() => {
+  if (!state.detached) {
+    releaseInvitee();
+  }
+});
 
 /** Adres strony to adres tego zaproszenia — bez dopisków. */
 function onInvitation(link: string) {
@@ -217,6 +225,30 @@ test("osoba z kontem i zapisami przyjmuje zaproszenie: loguje się z linku, doł
       expect(`${target.origin}${target.pathname}${target.search}`, `adres powrotu ${outside} przepada`).toBe(
         `${app.origin}${RIDING_HOME}`,
       );
+    }
+  });
+
+  await test.step("konto przestaje uczyć w ośrodku i znów ma samą „Jeżdżę” — jak przed zaproszeniem", async () => {
+    const app = new URL(baseURL ?? "");
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    try {
+      const response = await context.request.post("/api/auth/signin", {
+        form: { email: INVITEE_EMAIL, password: PASSWORD },
+        headers: { Origin: app.origin },
+        maxRedirects: 0,
+      });
+      expect(response.status(), "logowanie odpowiada przekierowaniem").toBe(302);
+      const inviteePage = await context.newPage();
+      await inviteePage.goto("/konto/przestan-uczyc");
+      await inviteePage.getByRole("button", { name: "Przestań uczyć", exact: true }).click();
+      state.detached = true;
+      await inviteePage.waitForURL((url) => url.pathname === RIDING_HOME);
+      await expect(
+        inviteePage.getByText(`Konto nie jest już powiązane z instruktorem w ośrodku ${stable}.`, { exact: false }),
+      ).toBeVisible();
+      await expect(spaceSwitcher(inviteePage).getByRole("link")).toHaveCount(0);
+    } finally {
+      await context.close();
     }
   });
 });
