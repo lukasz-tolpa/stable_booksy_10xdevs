@@ -235,7 +235,7 @@ describe("sessionInvitation", () => {
       stableName: STABLE,
       previousStableName: OLD_STABLE,
       lead: "Zaczynasz uczyć w ośrodku Stajnia Nad Rzeką, przestajesz w ośrodku Stadnina Pod Dębem. Konto uczy w jednym ośrodku naraz.",
-      note: "Instruktor (Joanna Wrona) zostaje w ośrodku Stadnina Pod Dębem — aktywny, bez konta; o jego grafiku i zapisach decyduje ośrodek. Z dawnego ośrodka nie zobaczysz już slotów, zapisów ani powiadomień. Twoje jazdy, konie i podsumowania zostają.",
+      note: "Instruktor (Joanna Wrona) zostaje w ośrodku Stadnina Pod Dębem jako nieaktywny; o zapisach na jego sloty decyduje ośrodek. Z dawnego ośrodka nie zobaczysz już slotów, zapisów ani powiadomień. Twoje jazdy, konie i podsumowania zostają.",
       homeHref: HOME,
     });
   });

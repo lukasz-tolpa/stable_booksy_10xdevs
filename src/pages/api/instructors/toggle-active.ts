@@ -4,8 +4,8 @@ import { formValue } from "@/lib/form-data";
 import {
   INSTRUCTOR_FORM_INVALID,
   INSTRUCTOR_NOT_FOUND,
-  INSTRUCTOR_OWNER_STAYS_ACTIVE,
   instructorToggleErrorMessage,
+  isExpectedToggleRefusal,
 } from "@/lib/instructors/errors";
 import { ownerRequest } from "@/lib/stables/owner-request";
 import { backToInstructors } from "@/lib/instructors/redirect";
@@ -17,7 +17,8 @@ export const prerender = false;
 /**
  * Dezaktywacja i ponowna aktywacja instruktora. Dezaktywacja nie rusza dni już ułożonych
  * (ADR-0002) — to sama flaga; baza odmawia jej wyłącznie dla właściciela (SB012). Żywe
- * zaproszenie instruktora wycofuje przy dezaktywacji baza, w tej samej transakcji.
+ * zaproszenie instruktora wycofuje przy dezaktywacji baza, w tej samej transakcji. Aktywacji baza
+ * odmawia, gdy osoba uczy już w innym ośrodku (SB102) albo sama przestała uczyć (SB103, #180).
  */
 export const POST: APIRoute = async (context) => {
   const form = await context.request.formData();
@@ -52,7 +53,7 @@ export const POST: APIRoute = async (context) => {
 
   if (error) {
     const code = errorCode(error);
-    if (code !== INSTRUCTOR_OWNER_STAYS_ACTIVE) {
+    if (!isExpectedToggleRefusal(code)) {
       logError("api:instructors/toggle-active", error);
     }
     return backToInstructors(context, instructorToggleErrorMessage(code));

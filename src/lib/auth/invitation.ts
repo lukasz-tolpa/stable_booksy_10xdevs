@@ -244,7 +244,7 @@ const WHAT_STAYS =
 
 /**
  * Ekran zmiany ośrodka (#172): konto uczy w najwyżej jednym ośrodku naraz, więc przyjęcie zaproszenia odłącza je od
- * dotychczasowego instruktora. Nazwy są pokazywane tak, jak je zapisano — po rzeczowniku albo w nawiasie, bez
+ * dotychczasowego instruktora, który staje się tam nieaktywny (#180). Nazwy są pokazywane tak, jak je zapisano — po rzeczowniku albo w nawiasie, bez
  * odmiany. Zdezaktywowany instruktor przechodzi tą samą drogą; jego ośrodek już go nie prowadzi, więc zdanie mówi
  * tylko o końcu powiązania.
  */
@@ -253,7 +253,7 @@ function changeOfStable(token: string, stableName: string, link: CurrentLink, ho
     ? `Zaczynasz uczyć w ośrodku ${stableName}, przestajesz w ośrodku ${link.stableName}. Konto uczy w jednym ośrodku naraz.`
     : `Zaczynasz uczyć w ośrodku ${stableName}. Konto przestaje być powiązane z instruktorem (${link.name}) dezaktywowanym w ośrodku ${link.stableName}.`;
   const note = link.active
-    ? `Instruktor (${link.name}) zostaje w ośrodku ${link.stableName} — aktywny, bez konta; o jego grafiku i zapisach decyduje ośrodek. ${WHAT_STAYS}`
+    ? `Instruktor (${link.name}) zostaje w ośrodku ${link.stableName} jako nieaktywny; o zapisach na jego sloty decyduje ośrodek. ${WHAT_STAYS}`
     : WHAT_STAYS;
   return { kind: "change", token, stableName, previousStableName: link.stableName, lead, note, homeHref: home };
 }

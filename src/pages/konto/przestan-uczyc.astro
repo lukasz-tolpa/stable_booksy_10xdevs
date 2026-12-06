@@ -8,7 +8,7 @@ import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
 
 // Ekran potwierdzenia „Przestać uczyć w ośrodku …?” (#173, wariant A prototypu, stan `odlaczenie`): co znika
-// z konta, co zostaje, i dopisek o instruktorze, który zostaje w ośrodku bez konta. „Przestań uczyć” wysyła
+// z konta, co zostaje, i dopisek o instruktorze, który zostaje w ośrodku jako nieaktywny (#180). „Przestań uczyć” wysyła
 // formularz bez pól — baza odłącza tylko powiązanie konta z sesji. Konto bez karty „Uczysz” (bez powiązania,
 // właściciel, nieudany odczyt) wraca na stronę „Konto”, która mówi dlaczego.
 // Przekierowanie bez `return` we frontmatterze (ESLint go nie parsuje): 303 z nagłówkiem Location i pusta treść.

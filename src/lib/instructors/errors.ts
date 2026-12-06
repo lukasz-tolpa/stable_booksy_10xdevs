@@ -25,14 +25,34 @@ export const INSTRUCTOR_TOGGLE_FAILED = "Nie udało się zmienić stanu instrukt
 /** Dezaktywacja instruktora właściciela — wyzwalacz `instructors_owner_stays_active` (#71). */
 export const INSTRUCTOR_OWNER_STAYS_ACTIVE = "SB012";
 
+/** Aktywacja instruktora, którego konto ma aktywnego instruktora w innym ośrodku — `instructors_activation_by_account` (#180). */
+export const INSTRUCTOR_TEACHES_ELSEWHERE = "SB102";
+/** Aktywacja instruktora, od którego osoba odłączyła konto („Przestań uczyć”, zmiana ośrodka) — (#180). */
+export const INSTRUCTOR_DETACHED = "SB103";
+
 /**
- * Odmowa przełączenia stanu instruktora. Strona nie pokazuje właścicielowi przełącznika,
- * więc SB012 dociera tu tylko ze starej strony albo spreparowanego formularza.
+ * Odmowy przełączenia stanu instruktora. Strona nie pokazuje właścicielowi przełącznika, więc SB012 dociera tu
+ * tylko ze starej strony albo spreparowanego formularza; SB102 i SB103 to odmowy aktywacji z reguł konta (#180).
  */
+const TOGGLE_REFUSALS = new Map<string, string>([
+  [INSTRUCTOR_OWNER_STAYS_ACTIVE, "Właściciela ośrodka nie można dezaktywować."],
+  [
+    INSTRUCTOR_TEACHES_ELSEWHERE,
+    "Nie można aktywować: ta osoba uczy już w innym ośrodku. Zaproś ją ponownie, gdy skończy tam uczyć.",
+  ],
+  [
+    INSTRUCTOR_DETACHED,
+    "Nie można aktywować: ta osoba przestała uczyć w Twoim ośrodku. Do uczenia wraca z nowego zaproszenia.",
+  ],
+]);
+
 export function instructorToggleErrorMessage(code: string | undefined): string {
-  return code === INSTRUCTOR_OWNER_STAYS_ACTIVE
-    ? "Właściciela ośrodka nie można dezaktywować."
-    : INSTRUCTOR_TOGGLE_FAILED;
+  return (code === undefined ? undefined : TOGGLE_REFUSALS.get(code)) ?? INSTRUCTOR_TOGGLE_FAILED;
+}
+
+/** Odmowa przełączenia stanu wynikająca z reguł, nie awaria — endpoint jej nie loguje. */
+export function isExpectedToggleRefusal(code: string | undefined): boolean {
+  return code !== undefined && TOGGLE_REFUSALS.has(code);
 }
 
 export function instructorErrorMessage(code: string | undefined): string {
