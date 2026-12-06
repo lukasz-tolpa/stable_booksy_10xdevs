@@ -1,18 +1,69 @@
 ---
 import SignInForm from "@/components/auth/SignInForm";
+import { returnInvitationToken } from "@/lib/auth/invitation";
+import { RETURN_PARAM, invitationRoute } from "@/lib/instructors/invitations";
+import { getInvitationByToken } from "@/lib/instructors/queries";
+import { logError } from "@/lib/log";
+import { createClient } from "@/lib/supabase";
 import AuthDoors from "../prototyp/strona-glowna/_AuthDoors.astro";
 import AuthShell from "../prototyp/strona-glowna/_AuthShell.astro";
 
 const error = Astro.url.searchParams.get("error");
+
+// Logowanie z zaproszenia. Adres powrotu (`?powrot=`) przyjmujemy wyłącznie wtedy, gdy jest adresem zaproszenia
+// w aplikacji — zostaje z niego token, a pole formularza dostaje adres złożony z tego tokenu, nie wartość z paska
+// adresu. Każdy inny adres powrotu przepada i strona jest zwykłym logowaniem.
+const invitationToken = returnInvitationToken(Astro.url.searchParams.get(RETURN_PARAM));
+
+// Nazwa ośrodka i adres zaproszenia do podpowiedzi nad formularzem. Tylko żywe zaproszenie — o każdym innym
+// powie strona zaproszenia po zalogowaniu; nieudany odczyt zostawia logowanie z samym powrotem.
+let invited: { stableName: string; email: string } | null = null;
+if (invitationToken !== null) {
+  try {
+    const supabase = createClient(Astro.request.headers, Astro.cookies);
+    const result = supabase ? await getInvitationByToken(supabase, invitationToken) : null;
+    if (result?.error) {
+      throw result.error;
+    }
+    if (result?.invitation?.state === "live") {
+      invited = { stableName: result.invitation.stable_name, email: result.invitation.email };
+    }
+  } catch (cause) {
+    logError("page:auth/signin", cause);
+  }
+}
 ---
 
-<AuthShell
-  title="Logowanie"
-  label="Mam konto"
-  heading="Zaloguj się"
-  lead="Wróć do swojego grafiku albo zapisów."
-  scene="doors"
->
-  <SignInForm serverError={error} client:load />
-  <AuthDoors slot="side" />
-</AuthShell>
+{
+  invitationToken !== null ? (
+    <AuthShell
+      title="Logowanie"
+      label="Zaproszenie do ośrodka"
+      heading="Zaloguj się"
+      lead={
+        invited
+          ? `Zaproszenie do ośrodka ${invited.stableName} wystawiono na adres ${invited.email}. Zaloguj się na konto z tym adresem — wrócisz do zaproszenia.`
+          : "Po zalogowaniu wrócisz do zaproszenia."
+      }
+      scene="stable"
+    >
+      <SignInForm
+        serverError={error}
+        initialEmail={invited?.email}
+        returnTo={invitationRoute(invitationToken)}
+        client:load
+      />
+    </AuthShell>
+  ) : (
+    <AuthShell
+      title="Logowanie"
+      label="Mam konto"
+      heading="Zaloguj się"
+      lead="Wróć do swojego grafiku albo zapisów."
+      scene="doors"
+    >
+      <SignInForm serverError={error} client:load />
+      <AuthDoors slot="side" />
+    </AuthShell>
+  )
+}
