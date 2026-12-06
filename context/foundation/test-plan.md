@@ -205,6 +205,8 @@ local role authenticated; set local request.jwt.claims =
   Rzecka) — both `instructor` accounts linked to their owner instructor (ADR-0004),
   `9999…` Joanna Wrona — a person account (`rider`) linked to the instructor at stable A that is not the owner
   (#72, #168): it teaches and it rides, so it has two spaces,
+  `7373…` Wiktor Sowa — a person account linked to an instructor at stable B, boarder (horse Wicher), reserved
+  for `stop-teaching.spec.ts` (#173; detaching proof `instructor_detach.sql` builds its own account instead),
   `3333…` rider Anna, `4444…` rider Piotr, `1212…` boarder Katarzyna Zając (no bookings; boarding horse Hrabia at stable A, open stay since 90 days before the seed day — `boarding_horses.sql`, #114); password
   `sekret123`. Identity ids of stables, horses, days and bookings are not fixed
   — resolve them by name or owner uuid, never hardcode. Owner rules (create_stable,
@@ -332,7 +334,12 @@ local role authenticated; set local request.jwt.claims =
   deactivates her (`setInstructorActive`), which deletes her „Uczę” notifications for good, and a flag-guarded
   cleanup reactivates her — a run that dies in between leaves her inactive, as with `instructor-deactivation.spec.ts`.
   `current_date + 2` (training slots) and `current_date + 3` (`supabase/demo/history.sql`)
-  stay as they are. Do not run `npm run test:db` and `npm run test:e2e` against the
+  stay as they are. Wiktor Sowa (`73737373…`, `wiktor.sowa@example.com`, #173) belongs to
+  `stop-teaching.spec.ts` alone: a person account linked to the instructor Wiktor Sowa at Stajnia Nad Rzeką, boarder
+  with the horse Wicher and an accepted booking on Ewa Rzecka's training slot @10 on `current_date + 5` (the only
+  slot of that day). The spec detaches the account („Przestań uczyć w tym ośrodku”) and once more after the owner
+  deactivates the instructor; nothing in the app links it again, so each test's cleanup restores the link and
+  `active = true` as superuser (`runSql`). No other spec may use Wiktor, his instructor, Wicher or that day. Do not run `npm run test:db` and `npm run test:e2e` against the
   same database at the same time.
 - **Past data**: the seed schedules only tomorrow and the past cannot be
   clicked together in a browser, so the `setup` project loads
