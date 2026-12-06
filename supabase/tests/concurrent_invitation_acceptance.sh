@@ -86,6 +86,8 @@ accept_sql() {
 }
 
 cleanup() {
+  # Instruktorzy kont tymczasowych najpierw: ich nazwe moze nadpisac konto, wiec nie zawsze pasuja do prefiksu.
+  psql_run -q -c "delete from public.instructors where account_id::text like '171c0de0-0000-4000-8000-%'" >/dev/null
   psql_run -q -c "delete from auth.users where id::text like '171c0de0-0000-4000-8000-%'" >/dev/null
   psql_run -q -c "delete from public.instructors where name like '$NAME_PREFIX %'" >/dev/null
 }
@@ -129,7 +131,7 @@ I3="$(instructor_id 3)"
 T1="$(invite "$OWNER_A" "$I1" "$ONE_LINK_EMAIL")"
 T2="$(invite "$OWNER_A" "$I2" "$TWO_LINKS_EMAIL")"
 T3="$(invite "$OWNER_B" "$I3" "$TWO_LINKS_EMAIL")"
-I4="$(instructor_id 4)"
+I4="$(q "select id from public.instructors where account_id = '$REACTIVATED'")"
 I5="$(instructor_id 5)"
 T5="$(invite "$OWNER_A" "$I5" "$REACTIVATED_EMAIL")"
 for token in "$T1" "$T2" "$T3" "$T5"; do

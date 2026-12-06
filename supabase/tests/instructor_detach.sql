@@ -554,6 +554,7 @@ do $$ begin perform pg_temp.detach_setup(); end $$;
 do $$
 declare
   v_rzeka bigint := (select id from public.stables where owner_id = '22222222-2222-2222-2222-222222222222');
+  v_former bigint;
 begin
   -- Nawet z pominieciem funkcji (jako postgres) drugi aktywny instruktor tego samego konta sie nie zapisze.
   begin
@@ -566,12 +567,14 @@ begin
 
   -- Dawny instruktor tego konta w innym osrodku - nieaktywny i odlaczony - moze istniec obok aktywnego.
   insert into public.instructors (stable_id, name, account_id, active, detached_at)
-  values (v_rzeka, 'Karol dawny', '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a', false, now());
+  values (v_rzeka, 'Karol dawny', '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a', false, now())
+  returning id into v_former;
+  perform set_config('app.karol_dawny', v_former::text, true);
   raise notice 'PASS: konto moze miec obok aktywnego dawnych instruktorow - nieaktywnych i odlaczonych';
 
   begin
     update public.instructors set detached_at = null
-     where stable_id = v_rzeka and account_id = '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a';
+     where id = v_former;
     raise exception 'FAIL: konto dostalo drugie powiazanie z instruktorem';
   exception when unique_violation then
     raise notice 'PASS: drugie powiazanie (nieodlaczony instruktor) jednego konta - 23505';
@@ -594,12 +597,12 @@ declare
   v int;
 begin
   begin
-    update public.instructors set active = true where name = 'Karol dawny';
+    update public.instructors set active = true where id = current_setting('app.karol_dawny')::bigint;
     raise exception 'FAIL: wlascicielka aktywowala instruktora, ktorego konto uczy w innym osrodku';
   exception when sqlstate 'SB102' then
     raise notice 'PASS: aktywacja instruktora, ktorego konto uczy gdzie indziej - SB102';
   end;
-  select count(*) into v from public.instructors where name = 'Karol dawny' and not active;
+  select count(*) into v from public.instructors where id = current_setting('app.karol_dawny')::bigint and not active;
   if v <> 1 then
     raise exception 'FAIL: po odmowie dawny instruktor nie jest nieaktywny';
   end if;
