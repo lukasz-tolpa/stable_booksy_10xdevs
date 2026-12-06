@@ -10,7 +10,7 @@ import {
   bookButton,
   openStable,
   pendingBookingRow,
-  signIn,
+  signInToTeaching,
   slotItem,
   spaceTabs,
   upcomingRow,
@@ -53,7 +53,7 @@ test("instruktorka z kontem przyjmuje zapis oczekujący na swój slot", async ({
     });
 
     await test.step("instruktorka ma „Zapisy do przyjęcia” w zakładkach, z „Przyjmij” i „Odrzuć”", async () => {
-      await signIn(instructorPage, INSTRUCTOR_EMAIL, "/instruktor");
+      await signInToTeaching(instructorPage, INSTRUCTOR_EMAIL);
       await spaceTabs(instructorPage, "Uczę").getByRole("link", { name: "Zapisy do przyjęcia" }).click();
       await instructorPage.waitForURL(`**${INSTRUCTOR_PENDING_BOOKINGS_ROUTE}`);
       await expect(instructorPage.getByRole("heading", { level: 1, name: "Zapisy do przyjęcia" })).toBeVisible();

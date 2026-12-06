@@ -16,9 +16,13 @@ export const PASSWORD = "sekret123";
 export const STABLE_EMAIL = "osrodek.debem@example.com";
 /**
  * Instruktorka z kontem z seeda (nie właścicielka) w Stadninie Pod Dębem — „Moje sloty” (#72).
- * Jutro 1 miejsce w każdej godzinie 10–15; Anna Kowalska zapisana o 11 bez konia.
+ * Jutro 1 miejsce w każdej godzinie 10–15; Anna Kowalska zapisana o 11 bez konia. Jej konto jest kontem osoby
+ * powiązanym z instruktorką (#168): ma „Jeżdżę” i „Uczę”, a bez zapamiętanej przestrzeni loguje się do „Jeżdżę” —
+ * do „Uczę” scenariusze wchodzą przez `signInToTeaching`.
  */
 export const INSTRUCTOR_EMAIL = "joanna.wrona@example.com";
+/** Imię i nazwisko instruktorki z seeda — tak nazywa się jej instruktor i jej konto. */
+export const INSTRUCTOR_NAME = "Joanna Wrona";
 
 export const AUTH_DIR = "playwright/.auth";
 export const RIDER_A_STATE = `${AUTH_DIR}/rider-a.json`;
@@ -54,17 +58,59 @@ export async function waitForIslands(page: Page): Promise<void> {
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
 }
 
-/**
- * Logowanie przez prawdziwy formularz w świeżym kontekście — dla scenariuszy, które grają drugą
- * osobą obok sesji z `storageState`. Czeka na trasę startową konta (`home`, np. `/instruktor`).
- */
-export async function signIn(page: Page, email: string, home: string): Promise<void> {
+/** Wypełnia i wysyła prawdziwy formularz logowania; na trasę startową czeka wołający. */
+async function submitSignIn(page: Page, email: string): Promise<void> {
   await page.goto("/auth/signin");
   await waitForIslands(page);
   await page.getByLabel("Adres e-mail").fill(email);
   await page.getByLabel("Hasło", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Zaloguj się" }).click();
+}
+
+/**
+ * Logowanie przez prawdziwy formularz w świeżym kontekście — dla scenariuszy, które grają drugą
+ * osobą obok sesji z `storageState`. Czeka na trasę startową konta (`home`, np. `/jezdziec`).
+ */
+export async function signIn(page: Page, email: string, home: string): Promise<void> {
+  await submitSignIn(page, email);
   await page.waitForURL(`**${home}`);
+}
+
+/** Ekran startowy „Jeżdżę” (Start) i „Uczę” („Moje sloty”). */
+export const RIDING_HOME = "/jezdziec";
+export const TEACHING_HOME = "/instruktor";
+
+/**
+ * Przejście przełącznikiem przestrzeni w górnym pasku ramy konta — tak, jak robi to osoba po obu stronach.
+ * Czeka na ekran startowy wybranej przestrzeni.
+ */
+export async function switchSpace(page: Page, space: "Jeżdżę" | "Uczę"): Promise<void> {
+  await spaceSwitcher(page).getByRole("link", { name: space, exact: true }).click();
+  await page.waitForURL(`**${space === "Uczę" ? TEACHING_HOME : RIDING_HOME}`);
+  await expect(spaceSwitcher(page).getByRole("link", { name: space, exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+}
+
+/**
+ * Logowanie konta po obu stronach do „Uczę” (#168). Świeży kontekst nie pamięta przestrzeni, więc konto ląduje
+ * na Starcie w „Jeżdżę” i przechodzi do „Uczę” przełącznikiem; kontekst, który „Uczę” już pamięta (ciasteczko
+ * `przestrzen`), ląduje od razu na „Moich slotach”.
+ */
+export async function signInToTeaching(page: Page, email: string): Promise<void> {
+  await submitSignIn(page, email);
+  await page.waitForURL((url) => url.pathname === RIDING_HOME || url.pathname === TEACHING_HOME);
+  if (new URL(page.url()).pathname !== TEACHING_HOME) {
+    await switchSpace(page, "Uczę");
+  }
+}
+
+/** Wylogowanie z menu konta we wspólnej ramie („Konto” → „Wyloguj się”); kończy na stronie głównej. */
+export async function signOutFromFrame(page: Page): Promise<void> {
+  await page.getByLabel("Konto", { exact: true }).click();
+  await page.getByRole("button", { name: "Wyloguj się", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/");
 }
 
 /**
@@ -207,6 +253,15 @@ export interface OpenedStable {
 }
 
 /**
+ * Dzień seeda `current_date + offsetDays`, liczony w strefie kontenera Postgresa (UTC) — tak jak w seedzie.
+ */
+export function seedDayAt(offsetDays: number, now: Date = new Date()): string {
+  const day = new Date(now);
+  day.setUTCDate(day.getUTCDate() + offsetDays);
+  return day.toISOString().slice(0, 10);
+}
+
+/**
  * Dzień, na który seed układa grafik: `current_date + 1` liczone w strefie
  * kontenera Postgresa (UTC). Strona ośrodka domyślnie pokazuje jutro w
  * Europe/Warsaw, a to między 22:00 a 24:00 UTC jest o dzień dalej niż dzień
@@ -214,15 +269,21 @@ export interface OpenedStable {
  * UTC-jutro nigdy nie jest dla aplikacji dniem minionym (Warszawa wyprzedza UTC).
  */
 export function seedDay(now: Date = new Date()): string {
-  const day = new Date(now);
-  day.setUTCDate(day.getUTCDate() + 1);
-  return day.toISOString().slice(0, 10);
+  return seedDayAt(1, now);
 }
 
 /**
- * Z katalogu przez filtr do strony ośrodka, potem jawnie na dzień seeda.
+ * Dzień instruktorki po obu stronach (#168): `current_date + 4` w Stadninie Pod Dębem, 8–10 — Karol Jasny
+ * o 8:00 i Joanna Wrona o 9:00, po 1 miejscu, bez zapisów. Sloty `instructor-both-spaces.spec.ts`.
  */
-export async function openStable(page: Page, name: string): Promise<OpenedStable> {
+export function bothSpacesDay(now: Date = new Date()): string {
+  return seedDayAt(4, now);
+}
+
+/**
+ * Z katalogu przez filtr do strony ośrodka, potem jawnie na dzień seeda (`day` — inny dzień z grafikiem w seedzie).
+ */
+export async function openStable(page: Page, name: string, day: string = seedDay()): Promise<OpenedStable> {
   await page.goto("/jezdziec");
   await expect(page.getByRole("heading", { level: 2, name: "Ośrodki", exact: true })).toBeVisible();
   await page.getByLabel("Szukaj ośrodka").fill(name);
@@ -231,7 +292,6 @@ export async function openStable(page: Page, name: string): Promise<OpenedStable
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 
   const path = new URL(page.url()).pathname;
-  const day = seedDay();
   await page.goto(`${path}?dzien=${day}`);
   await expect(page.getByLabel("Wybierz dzień")).toHaveValue(day);
   await assertSlotsRendered(page);

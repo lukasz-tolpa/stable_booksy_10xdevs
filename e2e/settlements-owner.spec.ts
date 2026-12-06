@@ -21,7 +21,7 @@ import {
   priceBoarderAtZero,
   setStableRate,
   showAllRides,
-  signIn,
+  signInToTeaching,
   STABLE_STATE,
 } from "./helpers";
 
@@ -280,7 +280,8 @@ test.describe("Rozliczenia tylko dla właściciela", () => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     try {
-      await signIn(page, INSTRUCTOR_EMAIL, "/instruktor");
+      // Konto osoby po obu stronach: po wejściu do „Uczę” adres ośrodka odsyła na „Moje sloty”.
+      await signInToTeaching(page, INSTRUCTOR_EMAIL);
       await page.goto(SETTLEMENTS_ROUTE);
       await page.waitForURL("**/instruktor");
       await expect(page.getByRole("heading", { level: 1, name: "Rozliczenia" })).toHaveCount(0);

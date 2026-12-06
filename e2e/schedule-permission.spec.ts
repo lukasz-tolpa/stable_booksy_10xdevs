@@ -1,5 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { INSTRUCTOR_EMAIL, STABLE_STATE, asError, seedDay, signIn, spaceTabs, waitForIslands } from "./helpers";
+import {
+  INSTRUCTOR_EMAIL,
+  STABLE_STATE,
+  asError,
+  seedDay,
+  signInToTeaching,
+  spaceTabs,
+  waitForIslands,
+} from "./helpers";
 
 /**
  * Uprawnienie do układania grafiku (#78, US 1–6): właściciel Stadniny Pod Dębem włącza i wyłącza
@@ -103,7 +111,7 @@ test("instruktorka z uprawnieniem układa grafik w zakładce „Grafik”, po od
 
   try {
     await test.step("bez uprawnienia Joanna nie ma zakładki „Grafik”, a jej adres przenosi do „Moje sloty”", async () => {
-      await signIn(joanna, INSTRUCTOR_EMAIL, "/instruktor");
+      await signInToTeaching(joanna, INSTRUCTOR_EMAIL);
       await expect(scheduleTab(joanna)).toHaveCount(0);
       await joanna.goto(INSTRUCTOR_SCHEDULE);
       await expect(joanna).toHaveURL((url) => url.pathname === "/instruktor");
