@@ -374,6 +374,7 @@ export type Database = {
           active: boolean;
           arranges_schedule: boolean;
           created_at: string;
+          detached_at: string | null;
           id: number;
           name: string;
           stable_id: number;
@@ -383,6 +384,7 @@ export type Database = {
           active?: boolean;
           arranges_schedule?: boolean;
           created_at?: string;
+          detached_at?: string | null;
           id?: never;
           name: string;
           stable_id: number;
@@ -392,6 +394,7 @@ export type Database = {
           active?: boolean;
           arranges_schedule?: boolean;
           created_at?: string;
+          detached_at?: string | null;
           id?: never;
           name?: string;
           stable_id?: number;
@@ -400,7 +403,7 @@ export type Database = {
           {
             foreignKeyName: "instructors_account_id_fkey";
             columns: ["account_id"];
-            isOneToOne: true;
+            isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
