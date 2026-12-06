@@ -35,11 +35,11 @@ export const CREATE_STABLE_ENDPOINT = "/api/stables/create";
 export const INSTRUCTOR_HOME_ROUTE = "/instruktor";
 
 /**
- * Ekran komunikatu dla konta instruktora zdezaktywowanego przez właściciela (#73) — jedyna
- * trasa chroniona, na którą takie konto wchodzi. Leży pod adresem przestrzeni instruktora, ale
- * do „Uczę” nie należy (straż tras w @/lib/auth/account).
+ * Dawny adres ekranu „Konto nieaktywne” (#73). Ekranu już nie ma (#170): dezaktywacja instruktora odbiera kontu
+ * tylko „Uczę”, a konto działa dalej w „Jeżdżę”. Adres zostaje wyłącznie po to, żeby stare zakładki i historia
+ * przeglądarki prowadziły na Start, a nie na stronę 404 (straż tras w @/lib/auth/account).
  */
-export const INACTIVE_INSTRUCTOR_ROUTE = `${INSTRUCTOR_HOME_ROUTE}/konto-nieaktywne`;
+export const FORMER_INACTIVE_ACCOUNT_ROUTE = `${INSTRUCTOR_HOME_ROUTE}/konto-nieaktywne`;
 
 /** Grafik dnia właściciela — w przestrzeni ośrodka. */
 export const OWNER_SCHEDULE_ROUTE = `${ROLE_HOME.instructor}/grafik`;

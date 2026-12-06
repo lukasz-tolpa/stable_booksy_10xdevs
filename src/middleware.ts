@@ -47,8 +47,8 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
       // idą razem, dla każdego konta i na każdej trasie, nie tylko chronionej: górny pasek pokazuje „Mój
       // panel” i pigułkę według tego, kim konto jest. Strony czytają z profilu `id`, więc bierzemy cały
       // wiersz, a klasyfikację (rola / brak roli / awaria) robi ten sam helper co przy logowaniu.
-      // Swojego instruktora konto widzi zawsze (`my_instructor`), ośrodek - gdy instruktor aktywny;
-      // `active` odróżnia instruktora zdezaktywowanego (#73).
+      // Swojego instruktora konto widzi zawsze (`my_instructor`), także zdezaktywowanego (#73) - odróżnia
+      // go `active`; właściciela jego ośrodka - tylko gdy instruktor jest aktywny.
       const [loaded, link] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", session.user.id).maybeSingle(),
         getOwnInstructor(supabase),
@@ -104,10 +104,10 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
 
     // Straż tras (`routeRedirect`): stary adres panelu przenosi na stronę startową konta; spod adresu
     // przestrzeni, której konto nie ma, konto trafia na swoją stronę startową (jeździec z „Ośrodka” na
-    // Start, instruktor z „Ośrodka” na „Moje sloty”, #72); konto bez przestrzeni nie wychodzi poza swój
-    // jedyny ekran - zakładanie ośrodka albo ekran nieaktywnego konta (#73). Reguła mieszka tutaj, a nie
-    // w plikach stron, bo cały routing według stanu konta jest w jednym miejscu (i bo
-    // `return Astro.redirect()` we frontmatterze wywala ESLinta).
+    // Start, instruktor z „Ośrodka” na „Moje sloty”, #72; zdezaktywowany instruktor spod adresów „Uczę”
+    // na Start, #170); konto bez przestrzeni nie wychodzi poza swój jedyny ekran - zakładanie ośrodka.
+    // Reguła mieszka tutaj, a nie w plikach stron, bo cały routing według stanu konta jest w jednym
+    // miejscu (i bo `return Astro.redirect()` we frontmatterze wywala ESLinta).
     const target = routeRedirect(account, context.url.pathname, context.locals.rememberedSpace);
     if (target) {
       return context.redirect(target);

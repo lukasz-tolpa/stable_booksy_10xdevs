@@ -15,7 +15,8 @@ import type { UserRole } from "@/types";
 // Odpowiedzi daje teraz moduł stanu konta (@/lib/auth/account), więc funkcje o dawnych nazwach są adapterami:
 // zamieniają parę „rodzaj konta + stan powiązania” na stan konta i pytają moduł. Dotąd stan `null` oznaczał
 // powiązanie niewczytane (jeździec, awaria odczytu) — w module to `unknown`. Nowe kombinacje (konto osoby
-// z powiązaniem) sprawdza `account.test.ts`.
+// z powiązaniem) sprawdza `account.test.ts`. Jeden wyjątek: oczekiwania wobec zdezaktywowanego instruktora odwróciło
+// #170 — jego konto jest kontem osoby (#168), ekranu „Konto nieaktywne” nie ma, a konto trafia na Start (`DEACTIVATED`).
 type Standing = Exclude<account.InstructorStanding, typeof account.LINK_UNKNOWN>;
 
 function accountOf(role: UserRole, standing: Standing | null): account.AccountState {
@@ -25,6 +26,8 @@ function accountOf(role: UserRole, standing: Standing | null): account.AccountSt
 const founded = (standing: Standing | null) => accountOf("instructor", standing);
 /** Jeździec: konto osoby bez powiązania z instruktorem. */
 const RIDER = accountOf("rider", "none");
+/** Zdezaktywowany instruktor: konto osoby powiązane z nieaktywnym instruktorem (#168, #170). */
+const DEACTIVATED = accountOf("rider", "inactive");
 
 const homeRouteForAccount = (role: UserRole, standing: Standing | null) =>
   account.homeRouteOf(accountOf(role, standing));
@@ -213,8 +216,8 @@ describe("homeRouteForAccount", () => {
     expect(homeRouteForAccount("instructor", "none")).toBe("/osrodek/nowa-stadnina");
   });
 
-  it("kieruje zdezaktywowanego instruktora na ekran nieaktywnego konta", () => {
-    expect(homeRouteForAccount("instructor", "inactive")).toBe("/instruktor/konto-nieaktywne");
+  it("kieruje zdezaktywowanego instruktora na Start w „Jeżdżę”", () => {
+    expect(homeRouteForAccount("rider", "inactive")).toBe("/jezdziec");
   });
 
   it("kieruje jeźdźca do jego przestrzeni niezależnie od powiązań", () => {
@@ -223,7 +226,8 @@ describe("homeRouteForAccount", () => {
 });
 
 // Oracle: #129 — strona „Powiadomienia” jest wspólna dla wszystkich ról: wymaga sesji bez konkretnej roli,
-// właściciel i instruktor z kontem na niej zostają, konto bez ośrodka i zdezaktywowany instruktor — nie.
+// właściciel i instruktor z kontem na niej zostają, konto bez ośrodka — nie. Zdezaktywowany instruktor zostaje
+// (#170): jego konto działa dalej w „Jeżdżę” i ma tam swoje powiadomienia.
 describe("strona „Powiadomienia” — każda rola", () => {
   it("wymaga sesji bez konkretnej roli", () => {
     expect(isProtectedRoute("/powiadomienia")).toBe(true);
@@ -236,9 +240,9 @@ describe("strona „Powiadomienia” — każda rola", () => {
     expect(instructorRedirect("/powiadomienia", "arranging-instructor")).toBeNull();
   });
 
-  it("konto bez ośrodka i zdezaktywowany instruktor trafiają na swój ekran", () => {
+  it("konto bez ośrodka trafia na swój ekran, zdezaktywowany instruktor zostaje na stronie", () => {
     expect(instructorRedirect("/powiadomienia", "none")).toBe("/osrodek/nowa-stadnina");
-    expect(instructorRedirect("/powiadomienia", "inactive")).toBe("/instruktor/konto-nieaktywne");
+    expect(routeRedirect(DEACTIVATED, "/powiadomienia")).toBeNull();
   });
 });
 
@@ -271,8 +275,10 @@ describe("instructorRedirect", () => {
   });
 });
 
-describe("instructorRedirect — zdezaktywowany instruktor", () => {
-  it("z każdej trasy chronionej przenosi na ekran nieaktywnego konta", () => {
+// Oracle: #170 — dezaktywacja odbiera kontu tylko „Uczę”: ekran „Konto nieaktywne” jest usunięty, konto zostaje
+// w „Jeżdżę”, a spod adresów „Uczę”, „Ośrodka” i dawnego ekranu trafia na Start.
+describe("routeRedirect — zdezaktywowany instruktor", () => {
+  it("z tras „Uczę”, „Ośrodka” i starego adresu panelu przenosi na Start", () => {
     for (const pathname of [
       "/instruktor",
       "/osrodek",
@@ -281,15 +287,18 @@ describe("instructorRedirect — zdezaktywowany instruktor", () => {
       "/osrodek/nowa-stadnina",
       "/dashboard",
     ]) {
-      expect(instructorRedirect(pathname, "inactive")).toBe("/instruktor/konto-nieaktywne");
+      expect(routeRedirect(DEACTIVATED, pathname), pathname).toBe("/jezdziec");
     }
   });
 
-  it("zostawia go na ekranie nieaktywnego konta", () => {
-    expect(instructorRedirect("/instruktor/konto-nieaktywne", "inactive")).toBeNull();
+  it("zostawia go w „Jeżdżę”", () => {
+    for (const pathname of ["/jezdziec", "/jezdziec/zapisy", "/jezdziec/osrodki/5"]) {
+      expect(routeRedirect(DEACTIVATED, pathname), pathname).toBeNull();
+    }
   });
 
-  it("nie trzyma aktywnego konta na ekranie nieaktywnego konta", () => {
+  it("dawny adres ekranu nieaktywnego konta przenosi go na Start, a konta bez „Jeżdżę” — na ich stronę startową", () => {
+    expect(routeRedirect(DEACTIVATED, "/instruktor/konto-nieaktywne")).toBe("/jezdziec");
     expect(instructorRedirect("/instruktor/konto-nieaktywne", "instructor")).toBe("/instruktor");
     expect(instructorRedirect("/instruktor/konto-nieaktywne", "owner")).toBe("/osrodek");
     expect(instructorRedirect("/instruktor/konto-nieaktywne", "none")).toBe("/osrodek/nowa-stadnina");
@@ -406,8 +415,8 @@ describe("instruktor z uprawnieniem do układania grafiku", () => {
     expect(instructorRedirect("/instruktor/grafik", "owner")).toBe("/osrodek");
   });
 
-  it("zdezaktywowanego instruktora strona grafiku przenosi na ekran nieaktywnego konta", () => {
-    expect(instructorRedirect("/instruktor/grafik", "inactive")).toBe("/instruktor/konto-nieaktywne");
+  it("zdezaktywowanego instruktora strona grafiku przenosi na Start", () => {
+    expect(routeRedirect(DEACTIVATED, "/instruktor/grafik")).toBe("/jezdziec");
   });
 });
 
@@ -454,9 +463,9 @@ describe("instructorRedirect — Podsumowanie miesiąca instruktora", () => {
     expect(instructorRedirect("/instruktor/podsumowanie", "arranging-instructor")).toBeNull();
   });
 
-  it("właściciela przenosi do przestrzeni ośrodka, zdezaktywowanego — na ekran nieaktywnego konta", () => {
+  it("właściciela przenosi do przestrzeni ośrodka, zdezaktywowanego — na Start", () => {
     expect(instructorRedirect("/instruktor/podsumowanie", "owner")).toBe("/osrodek");
-    expect(instructorRedirect("/instruktor/podsumowanie", "inactive")).toBe("/instruktor/konto-nieaktywne");
+    expect(routeRedirect(DEACTIVATED, "/instruktor/podsumowanie")).toBe("/jezdziec");
     expect(instructorRedirect("/instruktor/podsumowanie", "none")).toBe("/osrodek/nowa-stadnina");
   });
 
@@ -472,9 +481,9 @@ describe("instructorRedirect — Zapisy do przyjęcia instruktora (#126)", () =>
     expect(instructorRedirect("/instruktor/zapisy-do-przyjecia", "arranging-instructor")).toBeNull();
   });
 
-  it("właściciela przenosi do przestrzeni ośrodka (ma tam własne „Zapisy do przyjęcia”), zdezaktywowanego — na ekran nieaktywnego konta", () => {
+  it("właściciela przenosi do przestrzeni ośrodka (ma tam własne „Zapisy do przyjęcia”), zdezaktywowanego — na Start", () => {
     expect(instructorRedirect("/instruktor/zapisy-do-przyjecia", "owner")).toBe("/osrodek");
-    expect(instructorRedirect("/instruktor/zapisy-do-przyjecia", "inactive")).toBe("/instruktor/konto-nieaktywne");
+    expect(routeRedirect(DEACTIVATED, "/instruktor/zapisy-do-przyjecia")).toBe("/jezdziec");
   });
 
   it("„Zapisy do przyjęcia” ośrodka zostają przy właścicielu — instruktora przenosi do „Moje sloty”", () => {
@@ -488,7 +497,7 @@ describe("instructorRedirect — Rozliczenia (#94)", () => {
     expect(instructorRedirect("/osrodek/rozliczenia", "owner")).toBeNull();
     expect(instructorRedirect("/osrodek/rozliczenia", "instructor")).toBe("/instruktor");
     expect(instructorRedirect("/osrodek/rozliczenia", "arranging-instructor")).toBe("/instruktor");
-    expect(instructorRedirect("/osrodek/rozliczenia", "inactive")).toBe("/instruktor/konto-nieaktywne");
+    expect(routeRedirect(DEACTIVATED, "/osrodek/rozliczenia")).toBe("/jezdziec");
   });
 
   it("strona wymaga konta instruktora — jeźdźca strażnik tras przenosi do jego przestrzeni", () => {

@@ -55,7 +55,7 @@ describe("spacesOf — przestrzenie konta", () => {
     ["właściciel", founded("owner"), ["stable"]],
     ["dzisiejsze konto instruktora", founded("teaching"), ["teaching"]],
     ["dzisiejsze konto instruktora z uprawnieniem do układania grafiku", founded("arranging"), ["teaching"]],
-    ["dzisiejsze konto instruktora zdezaktywowanego", founded("inactive"), []],
+    ["konto do prowadzenia ośrodka powiązane z nieaktywnym instruktorem", founded("inactive"), []],
   ])("%s", (_name, account, spaces) => {
     expect(spacesOf(account)).toEqual(spaces);
   });
@@ -70,8 +70,9 @@ describe("spacesOf — przestrzenie konta", () => {
 });
 
 // Oracle: spec #162 „Stan konta i przestrzenie” — ekrany startowe: Start w „Jeżdżę”, Moje sloty w „Uczę”; konto po obu
-// stronach zaczyna w „Jeżdżę”. Dzisiejsze konta — jak dotąd (#72, #73): właściciel w przestrzeni ośrodka, instruktor
-// na „Moich slotach”, konto bez ośrodka na zakładaniu ośrodka, zdezaktywowany na ekranie nieaktywnego konta.
+// stronach zaczyna w „Jeżdżę”. Dzisiejsze konta — jak dotąd (#72): właściciel w przestrzeni ośrodka, instruktor
+// na „Moich slotach”, konto bez ośrodka na zakładaniu ośrodka. Zadanie #170: ekranu „Konto nieaktywne” nie ma —
+// konto do prowadzenia ośrodka, które ośrodka nie prowadzi, ma jeden ekran: zakładanie ośrodka.
 describe("homeRouteOf — strona startowa konta", () => {
   it.each([
     ["jeździec — Start", person("none"), "/jezdziec"],
@@ -87,9 +88,9 @@ describe("homeRouteOf — strona startowa konta", () => {
     ["dzisiejsze konto instruktora — „Moje sloty”", founded("teaching"), "/instruktor"],
     ["dzisiejsze konto instruktora z uprawnieniem — „Moje sloty”", founded("arranging"), "/instruktor"],
     [
-      "dzisiejsze konto instruktora zdezaktywowanego — ekran nieaktywnego konta",
+      "konto do prowadzenia ośrodka powiązane z nieaktywnym instruktorem — zakładanie ośrodka",
       founded("inactive"),
-      "/instruktor/konto-nieaktywne",
+      "/osrodek/nowa-stadnina",
     ],
   ])("%s", (_name, account, home) => {
     expect(homeRouteOf(account)).toBe(home);
@@ -129,7 +130,7 @@ describe("homeRouteOf — strona startowa konta", () => {
 
     it("konto bez żadnej przestrzeni zostaje przy swoim jedynym ekranie", () => {
       expect(homeRouteOf(founded("none"), "riding")).toBe("/osrodek/nowa-stadnina");
-      expect(homeRouteOf(founded("inactive"), "teaching")).toBe("/instruktor/konto-nieaktywne");
+      expect(homeRouteOf(founded("inactive"), "teaching")).toBe("/osrodek/nowa-stadnina");
     });
   });
 });
@@ -205,7 +206,7 @@ describe("enteredSpaceOf — przestrzeń, do której konto weszło", () => {
     expect(enteredSpaceOf(person("none"), "/instruktor")).toBeNull();
     expect(enteredSpaceOf(person("inactive"), "/instruktor/podsumowanie")).toBeNull();
     expect(enteredSpaceOf(person("teaching"), "/osrodek")).toBeNull();
-    expect(enteredSpaceOf(founded("inactive"), "/instruktor/konto-nieaktywne")).toBeNull();
+    expect(enteredSpaceOf(founded("inactive"), "/instruktor")).toBeNull();
     expect(enteredSpaceOf(founded("none"), "/osrodek/nowa-stadnina")).toBeNull();
     expect(enteredSpaceOf(null, "/jezdziec")).toBeNull();
   });
@@ -236,7 +237,7 @@ describe("frameSpaceOf — przestrzeń, w której ramie stoi strona", () => {
 
   it("konto bez przestrzeni i konto o nieustalonym stanie nie mają ramy przestrzeni", () => {
     expect(frameSpaceOf(founded("none"), "/osrodek/nowa-stadnina", null)).toBeNull();
-    expect(frameSpaceOf(founded("inactive"), "/instruktor/konto-nieaktywne", "teaching")).toBeNull();
+    expect(frameSpaceOf(founded("inactive"), "/osrodek/nowa-stadnina", "teaching")).toBeNull();
     expect(frameSpaceOf(null, "/powiadomienia", "riding")).toBeNull();
   });
 });
@@ -275,14 +276,14 @@ describe("isProtectedRoute — trasy wymagające sesji", () => {
 });
 
 // Oracle: zadanie #164 — konto wchodzi na trasy swoich przestrzeni; spec #162 historyjka 18 — osoba bez „Uczę” spod
-// jej adresu trafia do „Jeżdżę”. Dzisiejsze konta jak dotąd: #72 (instruktor poza przestrzenią ośrodka), #73
-// (zdezaktywowany tylko na ekranie nieaktywnego konta), #79 (grafik instruktora tylko z uprawnieniem), #129
-// („Powiadomienia” wspólne). `null` — konto zostaje na trasie.
+// jej adresu trafia do „Jeżdżę”. Dzisiejsze konta jak dotąd: #72 (instruktor poza przestrzenią ośrodka), #79 (grafik
+// instruktora tylko z uprawnieniem), #129 („Powiadomienia” wspólne). Zadanie #170: ekran „Konto nieaktywne” jest
+// usunięty, a jego dawny adres prowadzi na Start. `null` — konto zostaje na trasie.
 describe("routeRedirect — straże tras", () => {
   const RIDING = ["/jezdziec", "/jezdziec/zapisy", "/jezdziec/osrodki/5"];
   const TEACHING = ["/instruktor", "/instruktor/zapisy-do-przyjecia", "/instruktor/podsumowanie"];
   const TEACHING_SCHEDULE = "/instruktor/grafik";
-  const INACTIVE_SCREEN = "/instruktor/konto-nieaktywne";
+  const FORMER_INACTIVE_SCREEN = "/instruktor/konto-nieaktywne";
   const STABLE = ["/osrodek", "/osrodek/grafik", "/osrodek/zapisy-do-przyjecia", "/osrodek/rozliczenia"];
   const STABLE_SETUP = "/osrodek/nowa-stadnina";
   const NOTIFICATIONS = "/powiadomienia";
@@ -291,7 +292,7 @@ describe("routeRedirect — straże tras", () => {
     ...RIDING,
     ...TEACHING,
     TEACHING_SCHEDULE,
-    INACTIVE_SCREEN,
+    FORMER_INACTIVE_SCREEN,
     ...STABLE,
     STABLE_SETUP,
     NOTIFICATIONS,
@@ -315,14 +316,12 @@ describe("routeRedirect — straże tras", () => {
 
   it("konto osoby powiązane z aktywnym instruktorem wchodzi do „Jeżdżę” i do „Uczę”, bez grafiku", () => {
     expectGuards(person("teaching"), [...RIDING, ...TEACHING, NOTIFICATIONS], (pathname) =>
-      pathname === TEACHING_SCHEDULE || pathname === INACTIVE_SCREEN ? "/instruktor" : "/jezdziec",
+      pathname === TEACHING_SCHEDULE ? "/instruktor" : "/jezdziec",
     );
   });
 
   it("konto osoby z uprawnieniem do układania grafiku wchodzi także na grafik w „Uczę”", () => {
-    expectGuards(person("arranging"), [...RIDING, ...TEACHING, TEACHING_SCHEDULE, NOTIFICATIONS], (pathname) =>
-      pathname === INACTIVE_SCREEN ? "/instruktor" : "/jezdziec",
-    );
+    expectGuards(person("arranging"), [...RIDING, ...TEACHING, TEACHING_SCHEDULE, NOTIFICATIONS], () => "/jezdziec");
   });
 
   it("konto osoby powiązane z nieaktywnym instruktorem nie ma „Uczę”: spod jej adresów trafia na Start", () => {
@@ -351,8 +350,36 @@ describe("routeRedirect — straże tras", () => {
     expectGuards(founded("arranging"), [...TEACHING, TEACHING_SCHEDULE, NOTIFICATIONS], () => "/instruktor");
   });
 
-  it("dzisiejsze konto instruktora zdezaktywowanego widzi wyłącznie ekran nieaktywnego konta", () => {
-    expectGuards(founded("inactive"), [INACTIVE_SCREEN], () => "/instruktor/konto-nieaktywne");
+  it("konto do prowadzenia ośrodka powiązane z nieaktywnym instruktorem nie wychodzi poza zakładanie ośrodka", () => {
+    expectGuards(founded("inactive"), [STABLE_SETUP], () => "/osrodek/nowa-stadnina");
+  });
+
+  // Oracle: zadanie #170 — „Ekran »Konto nieaktywne« jest usunięty, a jego dawny adres przekierowuje na Start”.
+  // Start ma konto z „Jeżdżę”; konto bez niej trafia stamtąd tam, dokąd z każdego adresu, na który nie wchodzi.
+  describe("dawny adres ekranu „Konto nieaktywne”", () => {
+    it("prowadzi konto osoby na Start — zdezaktywowanego instruktora, jeźdźca i instruktora aktywnego", () => {
+      for (const link of ["inactive", "none", "teaching", "arranging"] as const) {
+        expect(routeRedirect(person(link), FORMER_INACTIVE_SCREEN), link).toBe("/jezdziec");
+        expect(routeRedirect(person(link), `${FORMER_INACTIVE_SCREEN}/`), link).toBe("/jezdziec");
+      }
+    });
+
+    it("prowadzi na Start także konto, które ostatnio używało „Uczę”", () => {
+      expect(routeRedirect(person("inactive"), FORMER_INACTIVE_SCREEN, "teaching")).toBe("/jezdziec");
+      expect(routeRedirect(person("teaching"), FORMER_INACTIVE_SCREEN, "teaching")).toBe("/jezdziec");
+    });
+
+    it("konto bez „Jeżdżę” trafia stamtąd na swoją stronę startową", () => {
+      expect(routeRedirect(founded("owner"), FORMER_INACTIVE_SCREEN)).toBe("/osrodek");
+      expect(routeRedirect(founded("teaching"), FORMER_INACTIVE_SCREEN)).toBe("/instruktor");
+      expect(routeRedirect(founded("none"), FORMER_INACTIVE_SCREEN)).toBe("/osrodek/nowa-stadnina");
+      expect(routeRedirect(founded("inactive"), FORMER_INACTIVE_SCREEN)).toBe("/osrodek/nowa-stadnina");
+    });
+
+    it("wymaga sesji jak każdy adres „Uczę” i niczego nie zapamiętuje", () => {
+      expect(isProtectedRoute(FORMER_INACTIVE_SCREEN)).toBe(true);
+      expect(enteredSpaceOf(person("inactive"), FORMER_INACTIVE_SCREEN)).toBeNull();
+    });
   });
 
   // Oracle: zadanie #167 — spod adresu przestrzeni, której konto nie ma, i ze starego adresu panelu konto trafia na
@@ -584,7 +611,7 @@ describe("grafik konta", () => {
     expect(scheduleHomeRoute(person("none"))).toBe("/jezdziec");
     expect(scheduleHomeRoute(person("inactive"))).toBe("/jezdziec");
     expect(scheduleHomeRoute(founded("none"))).toBe("/osrodek/nowa-stadnina");
-    expect(scheduleHomeRoute(founded("inactive"))).toBe("/instruktor/konto-nieaktywne");
+    expect(scheduleHomeRoute(founded("inactive"))).toBe("/osrodek/nowa-stadnina");
   });
 });
 
@@ -654,7 +681,11 @@ describe("accountBadge — pigułka konta w górnym pasku", () => {
     ["właściciel", founded("owner"), { role: "instructor", label: "Ośrodek" }],
     ["dzisiejsze konto instruktora", founded("teaching"), { role: "instructor", label: "Instruktor" }],
     ["dzisiejsze konto instruktora z uprawnieniem", founded("arranging"), { role: "instructor", label: "Instruktor" }],
-    ["dzisiejsze konto instruktora zdezaktywowanego", founded("inactive"), { role: "instructor", label: "Instruktor" }],
+    [
+      "konto do prowadzenia ośrodka powiązane z nieaktywnym instruktorem",
+      founded("inactive"),
+      { role: "instructor", label: "Instruktor" },
+    ],
   ])("%s", (_name, account, badge) => {
     expect(accountBadge(account)).toEqual(badge);
   });
