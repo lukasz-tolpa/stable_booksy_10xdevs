@@ -1,4 +1,4 @@
-import { formatDayMonth } from "@/lib/format";
+import { formatDayMonth, formatDayMonthTime } from "@/lib/format";
 import { countDaysWithOpenSeats, openSeatsNote, type OpenSeatRow } from "@/lib/instructors/open-seats";
 import type { InstructorAccount, InstructorListItem, PendingInvitation } from "@/lib/instructors/queries";
 
@@ -39,6 +39,8 @@ export interface PendingInvitationItem {
   email: string;
   expiresLabel: string;
   expired: boolean;
+  /** Czy i kiedy dostawca poczty przyjął e-mail z zaproszeniem (#186). */
+  emailLabel: string;
 }
 
 /** Model widoku strony instruktorów: aktywni, pod nimi nieaktywni z notką, osobno zaproszenia oczekujące. */
@@ -65,6 +67,9 @@ function pendingInvitation(invitation: PendingInvitation, now: Date): PendingInv
     email: invitation.email,
     expiresLabel: expired ? `Wygasło ${day}` : `Ważne do ${day}`,
     expired,
+    emailLabel: invitation.email_sent_at
+      ? `E-mail wysłany ${formatDayMonthTime(new Date(invitation.email_sent_at))}`
+      : "E-mail niewysłany — przekaż link",
   };
 }
 

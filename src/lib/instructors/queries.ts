@@ -37,8 +37,13 @@ export async function listStableInstructors(client: Client, stableId: number): P
   return data;
 }
 
+type PendingInvitationRow = Database["public"]["Functions"]["list_instructor_invitations"]["Returns"][number];
+
 /** Zaproszenie oczekujące ośrodka (#181), także wygasłe — bez tokenu i jego skrótu. */
-export type PendingInvitation = Database["public"]["Functions"]["list_instructor_invitations"]["Returns"][number];
+export type PendingInvitation = Omit<PendingInvitationRow, "email_sent_at"> & {
+  /** Kiedy dostawca przyjął e-mail (#186); `null` — niewysłany. Wygenerowane typy funkcji nie znają NULL. */
+  email_sent_at: string | null;
+};
 
 /**
  * Zaproszenia oczekujące ośrodka właściciela: nieprzyjęte i niewycofane. Ośrodek wybiera baza z sesji
@@ -62,6 +67,15 @@ export async function listPendingInvitations(client: Client): Promise<PendingInv
 export async function inviteInstructor(client: Client, email: string) {
   const { data, error } = await client.rpc("invite_instructor", { p_email: email }).single();
   return { invitation: data, error };
+}
+
+/**
+ * Zapis, że dostawca przyjął e-mail z zaproszeniem (#186) — chwilę bierze baza. `marked: false` — ośrodek właściciela
+ * nie ma takiego zaproszenia.
+ */
+export async function markInvitationEmailSent(client: Client, invitationId: number) {
+  const { data, error } = await client.rpc("mark_invitation_email_sent", { p_invitation_id: invitationId });
+  return { marked: data === true, error };
 }
 
 /** „Wycofaj” zaproszenie oczekujące (#181); `revoked: false` — ośrodek nie ma takiego otwartego zaproszenia. */

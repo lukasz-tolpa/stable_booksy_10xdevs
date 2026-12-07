@@ -80,14 +80,20 @@ describe("composeInstructorList — przełącznik „Układa grafik”", () => {
 
 describe("composeInstructorList — zaproszenia oczekujące (#181)", () => {
   // Wygasają o 0:30 czasu warszawskiego (w UTC dzień wcześniej).
-  const live = { id: 81, email: "nowa@example.com", expires_at: "2030-05-20T22:30:00Z" };
-  const expired = { id: 82, email: "stara@example.com", expires_at: "2030-05-13T22:30:00Z" };
+  const live = { id: 81, email: "nowa@example.com", expires_at: "2030-05-20T22:30:00Z", email_sent_at: null };
+  const expired = { id: 82, email: "stara@example.com", expires_at: "2030-05-13T22:30:00Z", email_sent_at: null };
 
   it("zaproszenie jest w osobnej sekcji z adresem i ważnością, a nie instruktorem", () => {
     const list = composeInstructorList([joanna], [], [live], ACCOUNTS, NOW);
 
     expect(list.pending).toEqual([
-      { id: 81, email: "nowa@example.com", expiresLabel: "Ważne do 21 maja", expired: false },
+      {
+        id: 81,
+        email: "nowa@example.com",
+        expiresLabel: "Ważne do 21 maja",
+        expired: false,
+        emailLabel: "E-mail niewysłany — przekaż link",
+      },
     ]);
     expect(list.active.map((i) => i.name)).toEqual(["Joanna Wrona"]);
     expect(list.inactive).toEqual([]);
@@ -100,6 +106,15 @@ describe("composeInstructorList — zaproszenia oczekujące (#181)", () => {
       ["nowa@example.com", "Ważne do 21 maja", false],
       ["stara@example.com", "Wygasło 14 maja", true],
     ]);
+  });
+
+  it.each([
+    ["czas zimowy", "2026-12-07T14:20:31.123456+00:00", "E-mail wysłany 7 grudnia, 15:20"],
+    ["czas letni, w UTC dzień wcześniej", "2030-05-13T22:05:00+00:00", "E-mail wysłany 14 maja, 00:05"],
+  ])("pokazuje, kiedy dostawca przyjął e-mail, w czasie polskim: %s (#186)", (_, sentAt, label) => {
+    const list = composeInstructorList([], [], [{ ...live, email_sent_at: sentAt }], [], NOW);
+
+    expect(list.pending[0]?.emailLabel).toBe(label);
   });
 });
 

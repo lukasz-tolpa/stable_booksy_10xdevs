@@ -195,6 +195,18 @@ export function formatDayMonth(at: Date): string {
   return DAY_MONTH.format(at);
 }
 
+const CLOCK_TIME = new Intl.DateTimeFormat("pl-PL", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: SCHEDULE_TIME_ZONE,
+});
+
+/** Dzień, miesiąc i godzina chwili w strefie ośrodka, np. `7 grudnia, 15:20` — kiedy wysłano e-mail z zaproszeniem. */
+export function formatDayMonthTime(at: Date): string {
+  return `${formatDayMonth(at)}, ${CLOCK_TIME.format(at)}`;
+}
+
 const DAY_MONTH_YEAR = new Intl.DateTimeFormat("pl-PL", {
   day: "numeric",
   month: "long",

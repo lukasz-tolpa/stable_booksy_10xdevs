@@ -12,6 +12,8 @@
 --     funkcjami, a funkcji wlasciciela nie wola instruktor nie-wlasciciel ani jezdziec (42501),
 --   * public.list_instructor_invitations() oddaje zaproszenia oczekujace z id, adresem i waznoscia (takze
 --     wygasle); public.revoke_invitation(id) wycofuje tylko zaproszenie wlasnego osrodka,
+--   * public.mark_invitation_email_sent(id) zapisuje, kiedy dostawca przyjal e-mail (#186): tylko wlasciciel osrodka
+--     zaproszenia, raz; nowe zaproszenie na adres zaczyna bez e-maila,
 --   * przyjecie (z sesji i z rejestracji z linku) tworzy instruktora konta z nazwa z profilu; konto, ktore bylo
 --     instruktorem tego osrodka (odlaczone „Przestań uczyć” albo zdezaktywowane przez wlasciciela), wraca jako
 --     TEN SAM instruktor, aktywny; konto uczace w innym osrodku przechodzi tylko z potwierdzeniem (SB093),
@@ -289,6 +291,99 @@ begin
   perform pg_temp.expect(v_count = 1, 'wygasle zaproszenie samym adresem zostaje na liscie oczekujacych');
   perform pg_temp.expect(pg_temp.invite('renew', '11111111-1111-1111-1111-111111111111', 'wygasle@example.com') is null,
     'wygasle zaproszenie da sie odnowic');
+end $$;
+
+rollback;
+
+\echo '=== Stan wysylki e-maila: zapisuje go tylko wlasciciel osrodka zaproszenia (#186) ==='
+
+begin;
+
+-- Zapis stanu z sesji konta p_account: 'true' / 'false' (wynik funkcji) albo SQLSTATE odmowy.
+create function pg_temp.mark_sent(p_account uuid, p_invitation bigint) returns text
+language plpgsql
+as $$
+declare
+  v_result text;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', p_account, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    v_result := public.mark_invitation_email_sent(p_invitation)::text;
+  exception when others then
+    get stacked diagnostics v_result = returned_sqlstate;
+  end;
+  perform pg_temp.back_to_postgres();
+  return v_result;
+end;
+$$;
+
+-- Stan wysylki na liscie zaproszen wlasciciela Pod Dębem.
+create function pg_temp.listed_sent_at(p_invitation bigint) returns timestamptz
+language plpgsql
+as $$
+declare
+  v_sent timestamptz;
+begin
+  perform set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
+  set local role authenticated;
+  select l.email_sent_at into strict v_sent from public.list_instructor_invitations() l where l.id = p_invitation;
+  perform pg_temp.back_to_postgres();
+  return v_sent;
+end;
+$$;
+
+do $$
+declare
+  v_owner uuid := '11111111-1111-1111-1111-111111111111';
+  v_id bigint;
+  v_again bigint;
+  v_result text;
+begin
+  perform pg_temp.expect(pg_temp.invite('mail', v_owner, 'stan.wysylki@example.com') is null, 'zaproszenie do stanu wysylki');
+  v_id := current_setting('app.v_mail')::bigint;
+  perform pg_temp.expect(pg_temp.listed_sent_at(v_id) is null, 'nowe zaproszenie nie ma wyslanego e-maila');
+
+  v_result := pg_temp.mark_sent('22222222-2222-2222-2222-222222222222', v_id);
+  perform pg_temp.expect(v_result = 'false', 'wlasciciel innego osrodka nie zapisze stanu (false)');
+  v_result := pg_temp.mark_sent('99999999-9999-9999-9999-999999999999', v_id);
+  perform pg_temp.expect(v_result = '42501', 'instruktorka nie-wlascicielka nie zapisze stanu (42501)');
+  v_result := pg_temp.mark_sent('33333333-3333-3333-3333-333333333333', v_id);
+  perform pg_temp.expect(v_result = '42501', 'jezdziec nie zapisze stanu (42501)');
+  set local role anon;
+  begin
+    perform public.mark_invitation_email_sent(v_id);
+    raise exception 'FAIL: anonim zapisal stan wysylki';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+  perform pg_temp.expect(pg_temp.listed_sent_at(v_id) is null, 'po odmowach zaproszenie nadal jest bez e-maila');
+
+  -- Tabela jest zamknieta takze dla wlasciciela: stan zapisuje tylko funkcja.
+  perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    update public.instructor_invitations set email_sent_at = now();
+    raise exception 'FAIL: wlasciciel zapisal stan wprost w tabeli';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.back_to_postgres();
+
+  v_result := pg_temp.mark_sent(v_owner, v_id);
+  perform pg_temp.expect(v_result = 'true' and pg_temp.listed_sent_at(v_id) = now(),
+    'wlasciciel zapisuje chwile przyjecia e-maila przez dostawce i widzi ja na liscie');
+
+  update public.instructor_invitations
+     set created_at = now() - interval '2 hours', email_sent_at = now() - interval '1 hour'
+   where id = v_id;
+  v_result := pg_temp.mark_sent(v_owner, v_id);
+  perform pg_temp.expect(v_result = 'true' and pg_temp.listed_sent_at(v_id) = now() - interval '1 hour',
+    'ponowny zapis nie przesuwa chwili wysylki');
+
+  perform pg_temp.expect(pg_temp.invite('mail2', v_owner, 'stan.wysylki@example.com') is null, '„Zaproś ponownie”');
+  v_again := current_setting('app.v_mail2')::bigint;
+  perform pg_temp.expect(pg_temp.listed_sent_at(v_again) is null,
+    '„Zaproś ponownie” zaczyna bez e-maila - nie dziedziczy stanu poprzedniej wysylki');
 end $$;
 
 rollback;

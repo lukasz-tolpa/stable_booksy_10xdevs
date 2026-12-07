@@ -174,6 +174,7 @@ const { active, inactive, pending } = list;
                             <p class:list={["pending__expiry", { "pending__expiry--expired": invitation.expired }]}>
                               {invitation.expiresLabel}
                             </p>
+                            <p class="pending__email">{invitation.emailLabel}</p>
                           </div>
                           <div class="pending__actions">
                             <form method="POST" action="/api/instructors/invite">
@@ -371,7 +372,8 @@ const { active, inactive, pending } = list;
   .pending .instructor__head {
     flex-wrap: wrap;
   }
-  .pending__expiry {
+  .pending__expiry,
+  .pending__email {
     margin: 4px 0 0;
     font-size: 13px;
     color: var(--muted);

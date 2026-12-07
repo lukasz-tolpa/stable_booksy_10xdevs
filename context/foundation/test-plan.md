@@ -218,7 +218,7 @@ local role authenticated; set local request.jwt.claims =
   directly (rider, other stable, anon: `42501`; `my_instructor` / `list_instructor_accounts`
   instead): `instructor_account_access.sql` — as `authenticated`, read the link through
   those functions, never `select account_id`. Instructor
-  invitations (issue / revoke / list, hash-only token, 7-day expiry, one open per address):
+  invitations (issue / revoke / list, hash-only token, 7-day expiry, one open per address, e-mail state #186):
   `instructor_invitation_by_email.sql`. No instructor without an account, also as `postgres` (`SB108`), and what
   deleting an account leaves behind: `instructor_requires_account.sql`. Accepting an invitation at sign-up
   (anonymous read by token, `SB016`–`SB020`, no account left after a refusal):

@@ -322,6 +322,7 @@ export type Database = {
           accepted_at: string | null;
           created_at: string;
           email: string;
+          email_sent_at: string | null;
           expires_at: string;
           id: number;
           instructor_id: number | null;
@@ -333,6 +334,7 @@ export type Database = {
           accepted_at?: string | null;
           created_at?: string;
           email: string;
+          email_sent_at?: string | null;
           expires_at?: string;
           id?: never;
           instructor_id?: number | null;
@@ -344,6 +346,7 @@ export type Database = {
           accepted_at?: string | null;
           created_at?: string;
           email?: string;
+          email_sent_at?: string | null;
           expires_at?: string;
           id?: never;
           instructor_id?: number | null;
@@ -931,9 +934,14 @@ export type Database = {
         Args: never;
         Returns: {
           email: string;
+          email_sent_at: string;
           expires_at: string;
           id: number;
         }[];
+      };
+      mark_invitation_email_sent: {
+        Args: { p_invitation_id: number };
+        Returns: boolean;
       };
       mark_notifications_seen: { Args: never; Returns: string };
       my_instructor: {

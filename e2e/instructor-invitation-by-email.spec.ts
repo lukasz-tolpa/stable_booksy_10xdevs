@@ -4,6 +4,7 @@ import {
   instructorCard,
   inviteInstructorByEmail,
   pendingInvitation,
+  runSql,
   signUpOwnerWithStable,
   waitForIslands,
 } from "./helpers";
@@ -14,7 +15,7 @@ import { emailsTo, invitationLinkIn } from "./mailbox";
  * w formularzu „Zaproś instruktora”, aplikacja wysyła na niego e-mail z linkiem (#185, odczyt z Mailpit), link jako
  * zapas widać raz, a zaproszenie czeka w sekcji „Zaproszenia oczekujące” z adresem i terminem ważności — nie jest
  * instruktorem. „Zaproś ponownie” wysyła nowy link i unieważnia poprzedni,
- * „Wycofaj” zamyka zaproszenie. Adres właściciela jest odmawiany polskim komunikatem. Przyjęcie zaproszenia:
+ * „Wycofaj” zamyka zaproszenie. Przy zaproszeniu stoi, czy i kiedy wysłano e-mail (#186). Adres właściciela jest odmawiany polskim komunikatem. Przyjęcie zaproszenia:
  * instructor-invitation-signup.spec.ts (rejestracja z linku) i instructor-invitation-existing-account.spec.ts
  * (istniejące konto, odmowa dla aktywnego instruktora, ponowne zaproszenie dawnego instruktora).
  *
@@ -22,12 +23,23 @@ import { emailsTo, invitationLinkIn } from "./mailbox";
  */
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-/** Termin zaproszenia wystawionego teraz: ważne 7 dni, dzień w strefie ośrodka. */
-function validUntil(): string {
-  const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+/** Dzień i miesiąc za `days` dni, w strefie ośrodka. */
+function dayMonth(days: number): string {
   const day = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "Europe/Warsaw" });
-  return `Ważne do ${day.format(expires)}`;
+  return day.format(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
 }
+
+/** Termin zaproszenia wystawionego teraz: ważne 7 dni. */
+function validUntil(): string {
+  return `Ważne do ${dayMonth(7)}`;
+}
+
+/** Stan e-maila wysłanego dziś (#186); godzinę w czasie polskim sprawdza Vitest. */
+function sentToday(): RegExp {
+  return new RegExp(`^E-mail wysłany ${dayMonth(0)}, \\d{2}:\\d{2}$`);
+}
+
+const NOT_SENT = "E-mail niewysłany — przekaż link";
 
 test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycofuje zaproszenie", async ({
   page,
@@ -95,6 +107,10 @@ test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycof
     await page.reload();
     await expect(page.getByRole("region", { name: "Link zaproszenia" })).toHaveCount(0);
     await expect(pendingInvitation(page, email)).toBeVisible();
+    await expect(
+      pendingInvitation(page, email).getByText(sentToday()),
+      "stan wysyłki zostaje po odświeżeniu",
+    ).toBeVisible();
   });
 
   await test.step("„Zaproś ponownie” — e-mail z nowym linkiem, link z poprzedniego e-maila nie działa", async () => {
@@ -134,6 +150,42 @@ test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycof
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 });
+
+test("bez zapisanej wysyłki właściciel ma link i „E-mail niewysłany”, a „Zaproś ponownie” pokazuje nową wysyłkę", async ({
+  page,
+}) => {
+  const stamp = String(Date.now());
+  const email = `stan.wysylki.${stamp}@example.com`;
+  await signUpOwnerWithStable(page, `Właściciel Stanu ${stamp}`, `e2e-stan-owner-${stamp}@example.com`);
+  await page.goto("/osrodek/instruktorzy");
+
+  // Worker ma pocztę na stałe z `.dev.vars`, więc zawodzi tu zapis stanu po wysłaniu e-maila: dla listy to ten sam
+  // brak chwili wysyłki co przy awarii poczty, a zaproszenie i link mają ten błąd przetrwać.
+  setMarkingAllowed(false);
+  try {
+    await inviteInstructorByEmail(page, email);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(pendingInvitation(page, email).getByText(NOT_SENT, { exact: true })).toBeVisible();
+  } finally {
+    setMarkingAllowed(true);
+  }
+
+  await page.reload();
+  await expect(pendingInvitation(page, email).getByText(NOT_SENT, { exact: true })).toBeVisible();
+
+  await pendingInvitation(page, email).getByRole("button", { name: "Zaproś ponownie", exact: true }).click();
+  await expect(pendingInvitation(page, email).getByText(sentToday())).toBeVisible();
+  await expect(page.getByText(NOT_SENT, { exact: true })).toHaveCount(0);
+});
+
+/** Prawo aplikacji do zapisu stanu wysyłki; po przebiegu przerwanym w środku przywraca je `npx supabase db reset`. */
+function setMarkingAllowed(allowed: boolean): void {
+  const [verb, preposition] = allowed ? ["grant", "to"] : ["revoke", "from"];
+  runSql(
+    `${verb} execute on function public.mark_invitation_email_sent(bigint) ${preposition} authenticated;`,
+    "zmienić prawa do zapisu stanu wysyłki",
+  );
+}
 
 async function inviteRefused(page: import("@playwright/test").Page, email: string): Promise<void> {
   await waitForIslands(page);

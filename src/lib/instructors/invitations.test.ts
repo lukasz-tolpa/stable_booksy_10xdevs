@@ -45,8 +45,8 @@ describe("invitationNotice", () => {
     [],
     [],
     [
-      { id: 81, email: "nowa@example.com", expires_at: "2030-05-21T10:00:00Z" },
-      { id: 82, email: "stara@example.com", expires_at: "2030-05-13T10:00:00Z" },
+      { id: 81, email: "nowa@example.com", expires_at: "2030-05-21T10:00:00Z", email_sent_at: null },
+      { id: 82, email: "stara@example.com", expires_at: "2030-05-13T10:00:00Z", email_sent_at: null },
     ],
     [],
     NOW,
