@@ -112,10 +112,6 @@ begin;
 do $$
 begin
   perform set_config('app.stable_a', (select id::text from public.stables where owner_id = '11111111-1111-1111-1111-111111111111'), true);
-  -- Karol jest tu instruktorem bez konta (jak przed #178): konto z seeda usuwamy w transakcji
-  -- (profil znika, instructors.account_id -> null, adres karol.jasny@example.com wolny).
-  delete from auth.users where id = '13131313-1313-1313-1313-131313131313';
-  -- Karol Jasny - instruktor bez konta (Joanna Wrona ma konto od #72).
   perform set_config('app.karol', (select i.id::text from public.instructors i join public.stables s on s.id = i.stable_id where s.owner_id = '11111111-1111-1111-1111-111111111111' and i.name = 'Karol Jasny'), true);
 end $$;
 
@@ -139,9 +135,10 @@ begin
     update public.instructors set account_id = '33333333-3333-3333-3333-333333333333' where id = v_karol;
     raise exception 'FAIL: wlasciciel powiazal instruktora z kontem';
   exception when insufficient_privilege then
-    -- Wlasciciel nie czyta account_id wprost - tylko, czy instruktor ma konto.
-    if exists (select 1 from public.list_instructor_accounts() where instructor_id = v_karol) then
-      raise exception 'FAIL: po odmowie Karol ma konto';
+    -- Wlasciciel nie czyta account_id wprost - tylko adres konta instruktora.
+    if not exists (select 1 from public.list_instructor_accounts()
+                   where instructor_id = v_karol and email = 'karol.jasny@example.com') then
+      raise exception 'FAIL: po odmowie Karol ma inne konto';
     end if;
     raise notice 'PASS: zmiana powiazania instruktora z kontem odrzucona (42501), bez zmian';
   end;
@@ -153,12 +150,12 @@ rollback;
 
 begin;
 
--- Konto nadal zapisane jako wlasciciel w stables.owner_id, ale bez instruktora - jak gdyby
--- powiazanie zniknelo. Kontekst osrodka ma byc pusty.
+-- Konto nadal zapisane jako wlasciciel w stables.owner_id, ale bez swojego instruktora (ten nalezy do konta
+-- Piotra 4444...) - jak gdyby powiazanie zniknelo. Kontekst osrodka ma byc pusty.
 do $$
 begin
   perform set_config('app.stable_a', (select id::text from public.stables where owner_id = '11111111-1111-1111-1111-111111111111'), true);
-  update public.instructors set account_id = null where account_id = '11111111-1111-1111-1111-111111111111';
+  update public.instructors set account_id = '44444444-4444-4444-4444-444444444444' where account_id = '11111111-1111-1111-1111-111111111111';
 end $$;
 
 set local role authenticated;

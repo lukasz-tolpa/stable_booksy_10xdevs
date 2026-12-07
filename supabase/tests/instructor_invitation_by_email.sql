@@ -7,6 +7,9 @@
 --     otwarte zaproszenie na adres w osrodku (bez wielkosci liter i spacji) - ponowne wystawienie wycofuje
 --     poprzednie (stary link: SB018); odmowy SB104 (adres aktywnego instruktora osrodka), SB105 (adres
 --     wlasciciela), 23514 (zly adres), 42501 (nie-wlasciciel); niczego wtedy nie zmienia,
+--   * baza przechowuje tylko skrot tokenu (sha256), token zwraca funkcja raz; zaproszenie nieprzyjete nie wskazuje
+--     instruktora, a przyjete wskazuje zawsze (CHECK); tabeli zaproszen nie czyta ani nie zmienia nikt poza
+--     funkcjami, a funkcji wlasciciela nie wola instruktor nie-wlasciciel ani jezdziec (42501),
 --   * public.list_instructor_invitations() oddaje zaproszenia oczekujace z id, adresem i waznoscia (takze
 --     wygasle); public.revoke_invitation(id) wycofuje tylko zaproszenie wlasnego osrodka,
 --   * przyjecie (z sesji i z rejestracji z linku) tworzy instruktora konta z nazwa z profilu; konto, ktore bylo
@@ -112,6 +115,7 @@ declare
   v_state text;
   v_count int;
   v_first text;
+  v_email text;
 begin
   if v_stable is null then
     raise exception 'Brak danych demo albo seed nieaktualny - uruchom npx supabase db reset';
@@ -122,9 +126,14 @@ begin
     'wlasciciel wystawia zaproszenie samym adresem i dostaje token');
   perform pg_temp.expect(
     (select instructor_id is null and email = 'nowa.osoba@example.com' and stable_id = v_stable
-            and expires_at > now() + interval '6 days'
+            and expires_at - created_at = interval '7 days'
        from public.instructor_invitations where id = current_setting('app.v_a')::bigint),
     'zaproszenie nalezy do osrodka i adresu (malymi literami), bez instruktora, wazne 7 dni');
+  perform pg_temp.expect(
+    (select token_hash = sha256(convert_to(current_setting('app.t_a'), 'UTF8'))
+            and to_jsonb(i)::text not like '%' || current_setting('app.t_a') || '%'
+       from public.instructor_invitations i where id = current_setting('app.v_a')::bigint),
+    'baza przechowuje tylko skrot tokenu (sha256)');
   perform pg_temp.expect((select count(*) from public.instructors) = v_instructors,
     'zaproszenie oczekujace nie jest instruktorem (nie ma go w grafiku)');
 
@@ -132,9 +141,16 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
   set local role authenticated;
   select count(*) into v_count from public.list_instructor_invitations() l
-  where l.id = current_setting('app.v_a')::bigint and l.instructor_id is null and l.email = 'nowa.osoba@example.com';
+  where l.id = current_setting('app.v_a')::bigint and l.email = 'nowa.osoba@example.com';
   perform pg_temp.back_to_postgres();
   perform pg_temp.expect(v_count = 1, 'lista zaproszen oczekujacych pokazuje zaproszenie z id i adresem');
+
+  -- Cudzy osrodek nie widzi tego zaproszenia.
+  perform set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
+  set local role authenticated;
+  select count(*) into v_count from public.list_instructor_invitations() l where l.id = current_setting('app.v_a')::bigint;
+  perform pg_temp.back_to_postgres();
+  perform pg_temp.expect(v_count = 0, 'wlasciciel innego osrodka nie widzi cudzego zaproszenia');
 
   -- „Zaproś ponownie”: nowy link, poprzedni wycofany; otwarte jest jedno.
   v_first := current_setting('app.t_a');
@@ -157,12 +173,63 @@ begin
     'adres wlasciciela - SB105');
   perform pg_temp.expect(pg_temp.invite('x', v_owner, 'JOANNA.WRONA@example.com') = 'SB104',
     'adres aktywnego instruktora osrodka - SB104');
-  perform pg_temp.expect(pg_temp.invite('x', v_owner, 'bez-malpy') = '23514', 'zly adres - 23514');
-  perform pg_temp.expect(pg_temp.invite('x', '33333333-3333-3333-3333-333333333333', 'ktos@example.com') = '42501',
-    'jezdziec nie wystawia zaproszen - 42501');
+  foreach v_email in array array['', '   ', 'bez-malpy', 'dwa slowa@example.com', '@example.com'] loop
+    perform pg_temp.expect(pg_temp.invite('x', v_owner, v_email) = '23514', format('adres "%s" - 23514', v_email));
+  end loop;
   -- Adres aktywnej instruktorki Pod Dębem w innym osrodku jest zwyklym adresem (przyjecie zapyta o zmiane osrodka).
   perform pg_temp.expect(pg_temp.invite('y', '22222222-2222-2222-2222-222222222222', 'joanna.wrona@example.com') is null,
     'adres instruktora innego osrodka da sie zaprosic');
+end $$;
+
+-- Instruktorka nie-wlascicielka tego osrodka i jezdziec: zadnej funkcji wlasciciela; tabela zamknieta.
+do $$
+declare
+  v_sub text;
+  v_sql text;
+  v_state text;
+begin
+  foreach v_sub in array array['99999999-9999-9999-9999-999999999999', '33333333-3333-3333-3333-333333333333'] loop
+    foreach v_sql in array array[
+      $q$select public.invite_instructor('przejete@example.com')$q$,
+      format('select public.revoke_invitation(%s)', current_setting('app.v_b')),
+      'select public.list_instructor_invitations()',
+      'select 1 from public.instructor_invitations',
+      'update public.instructor_invitations set revoked_at = now()',
+      'delete from public.instructor_invitations'
+    ] loop
+      perform set_config('request.jwt.claims', json_build_object('sub', v_sub, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_state := null;
+      begin
+        execute v_sql;
+      exception when others then
+        get stacked diagnostics v_state = returned_sqlstate;
+      end;
+      perform pg_temp.back_to_postgres();
+      if v_state is distinct from '42501' then
+        raise exception 'FAIL: % jako % - % zamiast 42501', v_sql, v_sub, coalesce(v_state, 'bez odmowy');
+      end if;
+    end loop;
+  end loop;
+  raise notice 'PASS: instruktor nie-wlasciciel i jezdziec nie wystawiaja, nie wycofuja, nie listuja; tabela zamknieta (42501)';
+end $$;
+
+-- Zaproszenie wskazuje instruktora wtedy i tylko wtedy, gdy jest przyjete.
+do $$
+declare
+  v_joanna bigint := (select id from public.instructors where account_id = '99999999-9999-9999-9999-999999999999');
+begin
+  begin
+    update public.instructor_invitations set instructor_id = v_joanna where id = current_setting('app.v_b')::bigint;
+    raise exception 'FAIL: nieprzyjete zaproszenie wskazuje instruktora';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.instructor_invitations set accepted_at = now() where id = current_setting('app.v_b')::bigint;
+    raise exception 'FAIL: przyjete zaproszenie bez instruktora';
+  exception when check_violation then null;
+  end;
+  raise notice 'PASS: zaproszenie wskazuje instruktora wtedy i tylko wtedy, gdy jest przyjete (23514)';
 end $$;
 
 -- Wycofanie: tylko wlasne zaproszenie.
@@ -196,8 +263,13 @@ begin
     raise exception 'FAIL: anonim wycofal zaproszenie';
   exception when insufficient_privilege then null;
   end;
+  begin
+    perform public.list_instructor_invitations();
+    raise exception 'FAIL: anonim wylistowal zaproszenia';
+  exception when insufficient_privilege then null;
+  end;
   reset role;
-  raise notice 'PASS: niezalogowany nie wystawia ani nie wycofuje zaproszen';
+  raise notice 'PASS: niezalogowany nie wystawia, nie wycofuje i nie listuje zaproszen';
 end $$;
 
 -- Wygasle zaproszenie zostaje na liscie oczekujacych (oznaczone przez aplikacje) i da sie zaprosic ponownie.

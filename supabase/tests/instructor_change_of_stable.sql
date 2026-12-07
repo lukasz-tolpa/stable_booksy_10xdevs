@@ -16,7 +16,7 @@
 --
 -- Persony z seeda: Joanna Wrona 9999... (konto osoby powiazane z instruktorka Joanna Wrona, Stadnina Pod Dębem,
 -- wlasciciel 1111...), wlascicielka Stajni Nad Rzeką 2222..., Anna 3333... (aktywny zapis u Joanny o 11 jutro),
--- Piotr 4444.... Instruktor zapraszajacy i konto tymczasowe (1720...) powstaja w transakcjach z ROLLBACK.
+-- Piotr 4444.... Zaproszenia i konto tymczasowe (1720...) powstaja w transakcjach z ROLLBACK.
 --
 -- Uzycie:  npm run test:db
 --          docker exec -i supabase_db_<project_id> psql -U postgres -d postgres -q < supabase/tests/instructor_change_of_stable.sql
@@ -43,28 +43,31 @@ begin
 end;
 $$;
 
--- Instruktor bez konta w osrodku wlasciciela p_owner i zaproszenie na p_email, wystawione z sesji tego
--- wlasciciela. Id instruktora zostaje w app.i_<klucz>, token w app.t_<klucz>.
+-- Zaproszenie na p_email, wystawione z sesji wlasciciela p_owner; token zostaje w app.t_<klucz>.
 create function pg_temp.invite(p_key text, p_owner uuid, p_email text) returns void
 language plpgsql
 as $$
 declare
-  v_stable bigint := (select id from public.stables where owner_id = p_owner);
-  v_id bigint;
   v_token text;
 begin
-  if v_stable is null then
+  if not exists (select 1 from public.stables where owner_id = p_owner) then
     raise exception 'Brak danych demo albo seed nieaktualny - uruchom npx supabase db reset';
   end if;
-  insert into public.instructors (stable_id, name) values (v_stable, 'Zmiana ' || p_key) returning id into v_id;
 
   perform pg_temp.as_account(p_owner);
-  select token into v_token from public.issue_instructor_invitation(v_id, p_email);
+  select token into v_token from public.invite_instructor(p_email);
   perform pg_temp.back_to_postgres();
 
-  perform set_config('app.i_' || p_key, v_id::text, true);
   perform set_config('app.t_' || p_key, v_token, true);
 end;
+$$;
+
+-- Instruktor, ktorego utworzylo albo aktywowalo przyjecie zaproszenia (NULL przed przyjeciem), czytany jako postgres.
+create function pg_temp.invited_instructor(p_key text) returns bigint
+language sql
+as $$
+  select instructor_id from public.instructor_invitations
+  where token_hash = sha256(convert_to(current_setting('app.t_' || p_key), 'UTF8'));
 $$;
 
 -- Przyjecie z sesji konta p_account. Zwraca SQLSTATE odmowy albo NULL, gdy funkcja oddala instruktora
@@ -125,8 +128,8 @@ as $$
 $$;
 
 -- Wspolne przygotowanie: Joanna ma uprawnienie do ukladania grafiku, Piotr czeka na decyzje o zapisie u niej
--- jutro o 13 (powiadomienie „Uczę” dla Joanny), a wlascicielka Stajni Nad Rzeką zaprasza ja jako nowego
--- instruktora (klucz `nowy`).
+-- jutro o 13 (powiadomienie „Uczę” dla Joanny), a wlascicielka Stajni Nad Rzeką zaprasza ja do siebie
+-- (klucz `nowy`).
 create function pg_temp.change_setup() returns void
 language plpgsql
 as $$
@@ -185,7 +188,7 @@ begin
         coalesce(v_confirmed::text, 'brak argumentu'), coalesce(v_state, 'przyjecie');
     end if;
     if pg_temp.instructor_of(v_joanna) is distinct from current_setting('app.old')::bigint
-       or (select account_id from public.instructors where id = current_setting('app.i_nowy')::bigint) is not null
+       or pg_temp.invited_instructor('nowy') is not null
        or pg_temp.accepted('nowy')
        or not (select arranges_schedule from public.instructors where id = current_setting('app.old')::bigint)
        or (select count(*) from public.notifications where recipient_id = v_joanna) <> v_notifications
@@ -227,10 +230,11 @@ begin
   if v_state is not null then
     raise exception 'FAIL: przyjecie z potwierdzeniem - odmowa %', v_state;
   end if;
-  if current_setting('app.accepted_instructor') <> current_setting('app.i_nowy') then
+  if current_setting('app.accepted_instructor')::bigint in (v_old, 0) then
     raise exception 'FAIL: funkcja oddala instruktora % zamiast nowego', current_setting('app.accepted_instructor');
   end if;
-  if pg_temp.instructor_of(v_joanna) is distinct from current_setting('app.i_nowy')::bigint
+  if pg_temp.instructor_of(v_joanna) is distinct from current_setting('app.accepted_instructor')::bigint
+     or pg_temp.invited_instructor('nowy') is distinct from pg_temp.instructor_of(v_joanna)
      or not pg_temp.accepted('nowy') then
     raise exception 'FAIL: konto nie jest powiazane z nowym instruktorem albo zaproszenie nie jest przyjete';
   end if;
@@ -253,7 +257,7 @@ begin
   -- Konto po zmianie: nic z dawnego osrodka w „Uczę” ani w powiadomieniach.
   perform pg_temp.as_account(v_joanna);
   select count(*) as n, min(id) as id, min(stable_name) as stable_name into r from public.my_instructor();
-  if r.n <> 1 or r.id <> current_setting('app.i_nowy')::bigint or r.stable_name is distinct from 'Stajnia Nad Rzeką' then
+  if r.n <> 1 or r.id <> current_setting('app.accepted_instructor')::bigint or r.stable_name is distinct from 'Stajnia Nad Rzeką' then
     raise exception 'FAIL: my_instructor po zmianie: %', row_to_json(r);
   end if;
   v_seen := (select count(*) from public.get_my_slot_bookings(current_date))
@@ -302,16 +306,13 @@ rollback;
 
 begin;
 
--- Awaria wstrzyknieta po odlaczeniu: powiazanie konta z NOWYM instruktorem konczy sie bledem. Wyzwalacz zyje
+-- Awaria wstrzyknieta po odlaczeniu: utworzenie NOWEGO instruktora konta konczy sie bledem. Wyzwalacz zyje
 -- tylko w tej transakcji.
 create function public.zmiana_osrodka_awaria() returns trigger
 language plpgsql
 as $$
 begin
-  if new.id = current_setting('app.i_nowy')::bigint and new.account_id is not null then
-    raise exception 'wstrzyknieta awaria powiazania' using errcode = 'P0001';
-  end if;
-  return new;
+  raise exception 'wstrzyknieta awaria powiazania' using errcode = 'P0001';
 end;
 $$;
 
@@ -323,7 +324,7 @@ declare
 begin
   perform pg_temp.change_setup();
   v_notifications := (select count(*) from public.notifications where recipient_id = v_joanna);
-  create trigger zmiana_osrodka_awaria before update on public.instructors
+  create trigger zmiana_osrodka_awaria before insert on public.instructors
     for each row execute function public.zmiana_osrodka_awaria();
 
   v_state := pg_temp.accept_as(v_joanna, current_setting('app.t_nowy'), true);
@@ -331,7 +332,7 @@ begin
     raise exception 'FAIL: wstrzyknieta awaria nie przerwala przyjecia (%)', coalesce(v_state, 'przyjecie');
   end if;
   if pg_temp.instructor_of(v_joanna) is distinct from current_setting('app.old')::bigint
-     or (select account_id from public.instructors where id = current_setting('app.i_nowy')::bigint) is not null
+     or pg_temp.invited_instructor('nowy') is not null
      or pg_temp.accepted('nowy')
      or not (select arranges_schedule from public.instructors where id = current_setting('app.old')::bigint)
      or (select count(*) from public.notifications where recipient_id = v_joanna) <> v_notifications then
@@ -371,7 +372,7 @@ begin
   if v_state is not null then
     raise exception 'FAIL: zdezaktywowany z potwierdzeniem - odmowa %', v_state;
   end if;
-  if pg_temp.instructor_of(v_former) is distinct from current_setting('app.i_pod_debem')::bigint then
+  if pg_temp.instructor_of(v_former) is distinct from pg_temp.invited_instructor('pod_debem') then
     raise exception 'FAIL: konto zdezaktywowanego nie jest powiazane z nowym instruktorem';
   end if;
   select i.active, i.account_id, i.detached_at into r from public.instructors i where i.id = v_former_instructor;

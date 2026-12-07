@@ -905,6 +905,7 @@ export type Database = {
         Returns: {
           email: string;
           email_registered: boolean;
+          own_stable: boolean;
           stable_name: string;
           state: string;
         }[];
@@ -914,13 +915,6 @@ export type Database = {
         Returns: {
           expires_at: string;
           invitation_id: number;
-          token: string;
-        }[];
-      };
-      issue_instructor_invitation: {
-        Args: { p_email: string; p_instructor_id: number };
-        Returns: {
-          expires_at: string;
           token: string;
         }[];
       };
@@ -939,7 +933,6 @@ export type Database = {
           email: string;
           expires_at: string;
           id: number;
-          instructor_id: number;
         }[];
       };
       mark_notifications_seen: { Args: never; Returns: string };
@@ -957,10 +950,6 @@ export type Database = {
       reject_booking: {
         Args: { p_booking_id: number; p_reason: string };
         Returns: string;
-      };
-      revoke_instructor_invitation: {
-        Args: { p_instructor_id: number };
-        Returns: boolean;
       };
       revoke_invitation: { Args: { p_invitation_id: number }; Returns: boolean };
       save_schedule_day: {

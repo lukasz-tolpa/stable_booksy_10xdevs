@@ -14,7 +14,7 @@
 --
 -- Konta po obu stronach nie da sie jeszcze utworzyc z aplikacji (#168, #171) - skrypt buduje je sam, tak jak
 -- booking_both_sides.sql: jako postgres, `update instructors set account_id`. Persony: konto osoby 0a0a0a0a...
--- (tylko w transakcji) powiazane z Karolem Jasnym (Stadnina Pod Dębem, w seedzie bez konta i bez grafiku),
+-- (tylko w transakcji) powiazane z Karolem Jasnym (Stadnina Pod Dębem, w seedzie z kontem 1313... i bez grafiku),
 -- wlasciciel 1111..., jezdzcy Anna 3333... i Piotr 4444..., Joanna Wrona 9999... (inny instruktor tego samego
 -- osrodka), Tomasz Lis i wlascicielka 2222... (Stajnia Nad Rzeką - inny osrodek). Kazdy scenariusz we wlasnej
 -- transakcji z ROLLBACK.
@@ -44,11 +44,8 @@ begin
   select id into v_day from public.schedule_days where stable_id = v_stable and day = current_date + 1;
   select id into v_day_b from public.schedule_days where stable_id = v_stable_b and day = current_date + 1;
   select id into v_joanna from public.instructors where stable_id = v_stable and name = 'Joanna Wrona';
-  -- Karol jest tu instruktorem bez konta (jak przed #178): konto z seeda usuwamy w transakcji
-  -- (profil znika, instructors.account_id -> null, adres karol.jasny@example.com wolny).
-  delete from auth.users where id = '13131313-1313-1313-1313-131313131313';
   select id into v_karol from public.instructors
-  where stable_id = v_stable and name = 'Karol Jasny' and account_id is null and active;
+  where stable_id = v_stable and name = 'Karol Jasny' and active;
   select id into v_tomasz from public.instructors where stable_id = v_stable_b and name = 'Tomasz Lis';
   if v_day is null or v_day_b is null or v_joanna is null or v_karol is null or v_tomasz is null then
     raise exception 'Brak danych seeda albo seed nieaktualny - uruchom npx supabase db reset';
@@ -60,7 +57,7 @@ begin
   -- Konto osoby: rejestracja jak z formularza „Jeździec” (profil tworzy handle_new_user).
   insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
   values ('00000000-0000-0000-0000-000000000000', '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a', 'authenticated',
-          'authenticated', 'karol.jasny@example.com', '{"role":"rider","full_name":"Karol Jasny"}', now(), now());
+          'authenticated', 'karol.testowy@example.com', '{"role":"rider","full_name":"Karol Jasny"}', now(), now());
   if (select role from public.profiles where id = '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a') is distinct from 'rider' then
     raise exception 'Konto testowe nie jest kontem osoby (profiles.role <> rider)';
   end if;
@@ -84,7 +81,7 @@ begin
 end;
 $$;
 
--- Powiazanie jak w seedzie (Joanna): z sesji kolumny account_id nie da sie zapisac. NULL - instruktor bez konta.
+-- Powiazanie jak w seedzie (Joanna): z sesji kolumny account_id nie da sie zapisac.
 create function pg_temp.link_karol_to(p_account uuid) returns void
 language sql
 as $$
@@ -573,8 +570,8 @@ begin
   end if;
   v_owner_before := pg_temp.side_count(v_owner, 'stable');
 
-  -- Odlaczenie konta od instruktora (#173 zrobi to funkcja wolana z sesji); instruktor zostaje aktywny, bez konta.
-  perform pg_temp.link_karol_to(null);
+  -- Odlaczenie konta od instruktora (rdzen „Przestań uczyć”, #173); z sesji: instructor_detach.sql.
+  perform private.detach_account_from_instructor(v_account);
 
   if pg_temp.side_count(v_account, 'stable') <> 0 then
     raise exception 'FAIL: po odlaczeniu konto ma dalej % powiadomien o slotach instruktora',
@@ -583,14 +580,12 @@ begin
   if pg_temp.side_count(v_account, 'rider') <> 1 or pg_temp.side_count(v_owner, 'stable') <> v_owner_before then
     raise exception 'FAIL: odlaczenie skasowalo powiadomienia konta o wlasnych zapisach albo powiadomienia wlasciciela';
   end if;
-  if not (select active from public.instructors where id = current_setting('app.karol')::bigint) then
-    raise exception 'FAIL: odlaczenie konta zdezaktywowalo instruktora';
-  end if;
   raise notice 'PASS: odlaczenie konta od instruktora kasuje jego powiadomienia o slotach; wlasne i wlasciciela zostaja';
 end $$;
 
--- Instruktor przechodzi na inne konto: dotychczasowe traci powiadomienia, nowe ich nie dziedziczy.
-do $$ begin perform pg_temp.link_karol_to('0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a'); end $$;
+-- Konto wraca do swojego instruktora (jak przyjecie ponownego zaproszenia), a potem instruktor przechodzi na inne
+-- konto (tylko jako postgres): dotychczasowe traci powiadomienia, nowe ich nie dziedziczy.
+update public.instructors set active = true, detached_at = null where id = current_setting('app.karol')::bigint;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
@@ -619,7 +614,7 @@ begin
 end $$;
 
 -- Wlasciciel dostaje powiadomienia jako wlasciciel osrodka, nie przez powiazanie z instruktorem: gdyby je stracil
--- (z aplikacji sie nie da - tu jako postgres), jego powiadomienia zostaja.
+-- (z aplikacji sie nie da - tu jako postgres, na rzecz Anny), jego powiadomienia zostaja.
 do $$
 declare
   v_owner constant uuid := '11111111-1111-1111-1111-111111111111';
@@ -629,7 +624,7 @@ begin
   if v_before = 0 then
     raise exception 'FAIL: wlasciciel nie ma powiadomien, na ktorych dowod mialby sie oprzec';
   end if;
-  update public.instructors set account_id = null where account_id = v_owner;
+  update public.instructors set account_id = '33333333-3333-3333-3333-333333333333' where account_id = v_owner;
   get diagnostics v = row_count;
   if v <> 1 or pg_temp.side_count(v_owner, 'stable') <> v_before then
     raise exception 'FAIL: utrata powiazania wlasciciela (% wierszy) zmienila liczbe jego powiadomien z % na %',

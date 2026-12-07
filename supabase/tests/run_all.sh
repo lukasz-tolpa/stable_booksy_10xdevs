@@ -80,7 +80,6 @@ run_one "booking_seats.sql" run_sql booking_seats.sql
 run_one "stable_booking_actions.sql" run_sql stable_booking_actions.sql
 run_one "stable_owner_account.sql" run_sql stable_owner_account.sql
 run_one "instructor_account_access.sql" run_sql instructor_account_access.sql
-run_one "instructor_invitations.sql" run_sql instructor_invitations.sql
 run_one "instructor_invitation_acceptance.sql" run_sql instructor_invitation_acceptance.sql
 run_one "instructor_horse_assignment.sql" run_sql instructor_horse_assignment.sql
 run_one "schedule_permission.sql" run_sql schedule_permission.sql
@@ -111,6 +110,7 @@ run_one "instructor_change_of_stable.sql" run_sql instructor_change_of_stable.sq
 run_one "instructor_detach.sql" run_sql instructor_detach.sql
 run_one "instructor_name_from_account.sql" run_sql instructor_name_from_account.sql
 run_one "instructor_invitation_by_email.sql" run_sql instructor_invitation_by_email.sql
+run_one "instructor_requires_account.sql" run_sql instructor_requires_account.sql
 run_one "concurrent_seat_booking.sh" bash "$SCRIPT_DIR/concurrent_seat_booking.sh"
 run_one "concurrent_invitation_acceptance.sh" bash "$SCRIPT_DIR/concurrent_invitation_acceptance.sh"
 

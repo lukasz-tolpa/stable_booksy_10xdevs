@@ -7,9 +7,8 @@
 #
 #   1. Jeden link, N jednoczesnych przyjec z sesji konta, na ktorego adres wystawiono zaproszenie (dwa klikniecia,
 #      dwie karty): wygrywa DOKLADNIE jedno, pozostale widza zaproszenie wykorzystane (SB019). To blokada wiersza
-#      zaproszenia (FOR UPDATE) - bez niej przegrany doszedlby do instruktora i dostal SB022 albo powiazal konto
-#      drugi raz.
-#   2. Dwa linki do dwoch instruktorow (dwa osrodki), jedno konto, przyjecia jednoczesne: wygrywa jedno, drugie
+#      zaproszenia (FOR UPDATE) - bez niej przegrany utworzylby drugiego instruktora.
+#   2. Dwa linki dwoch osrodkow, jedno konto, przyjecia jednoczesne: wygrywa jedno, drugie
 #      dostaje SB093 (konto powiazane juz z innym instruktorem) i jego zaproszenie zostaje zywe. To blokada
 #      wiersza konta - bez niej przegrany wpadlby na unikalnosc instructors.account_id (23505), czyli aplikacja
 #      pokazalaby awarie zamiast powodu.
@@ -19,14 +18,14 @@
 #      aktywacja przechodzi, a przyjecie dezaktywuje go jako dawnego, albo aktywacja dostaje SB102 (konto uczy
 #      juz gdzie indziej).
 #
-# Odmowa z innym kodem (SB020, SB022, 23505, zakleszczenie 40P01) to blad - FAIL.
+# Odmowa z innym kodem (SB020, 23505, zakleszczenie 40P01) to blad - FAIL.
 #
-# Jako kto: zaproszenia wystawiaja wlasciciele z seeda ze swoich sesji (issue_instructor_invitation), przyjecia
+# Jako kto: zaproszenia wystawiaja wlasciciele z seeda ze swoich sesji (invite_instructor), przyjecia
 # ida z sesji kont tymczasowych (auth.users - profil zaklada handle_new_user). Przygotowanie i odczyt kontrolny
 # jako postgres.
 #
-# Sprzatanie (takze po bledzie): usuniecie kont tymczasowych zeruje powiazania (FK on delete set null),
-# usuniecie tymczasowych instruktorow kasuje ich zaproszenia (FK on delete cascade).
+# Sprzatanie (takze po bledzie): usuniecie instruktorow kont tymczasowych kasuje ich przyjete zaproszenia (FK on
+# delete cascade), otwarte kasujemy po adresie, na koncu konta.
 #
 # Wymaga uruchomionego lokalnego stacku (`npx supabase start`) i swiezego seeda.
 # Uzycie:  npm run test:db                                         (wszystkie dowody, z runnerem)
@@ -72,7 +71,6 @@ ONE_LINK_EMAIL="jeden.link@example.com"
 TWO_LINKS_EMAIL="dwa.linki@example.com"
 REACTIVATED="171c0de0-0000-4000-8000-000000000003"
 REACTIVATED_EMAIL="aktywacja.naraz@example.com"
-NAME_PREFIX="Rownolegle zaproszenie"
 
 # Polecenie z sesji konta: SET ROLE + claims + wlasciwe SQL w jednym `-c`, czyli w jednej transakcji.
 as_account_sql() {
@@ -86,10 +84,9 @@ accept_sql() {
 }
 
 cleanup() {
-  # Instruktorzy kont tymczasowych najpierw: ich nazwe moze nadpisac konto, wiec nie zawsze pasuja do prefiksu.
   psql_run -q -c "delete from public.instructors where account_id::text like '171c0de0-0000-4000-8000-%'" >/dev/null
+  psql_run -q -c "delete from public.instructor_invitations where email in ('$ONE_LINK_EMAIL', '$TWO_LINKS_EMAIL', '$REACTIVATED_EMAIL')" >/dev/null
   psql_run -q -c "delete from auth.users where id::text like '171c0de0-0000-4000-8000-%'" >/dev/null
-  psql_run -q -c "delete from public.instructors where name like '$NAME_PREFIX %'" >/dev/null
 }
 cleanup
 
@@ -104,39 +101,32 @@ psql_run -v ON_ERROR_STOP=1 -q -c "
      '{\"role\":\"rider\",\"full_name\":\"Dwa Linki\"}', now(), now()),
     ('00000000-0000-0000-0000-000000000000', '$REACTIVATED', 'authenticated', 'authenticated', '$REACTIVATED_EMAIL',
      '{\"role\":\"rider\",\"full_name\":\"Aktywacja Naraz\"}', now(), now());
-  insert into public.instructors (stable_id, name) values
-    ($STABLE_A, '$NAME_PREFIX 1'), ($STABLE_A, '$NAME_PREFIX 2'), ($STABLE_B, '$NAME_PREFIX 3'),
-    ($STABLE_A, '$NAME_PREFIX 5');
   -- Instruktor konta zdezaktywowany przez wlasciciela B (powiazanie zostaje).
   insert into public.instructors (stable_id, name, account_id, active) values
-    ($STABLE_B, '$NAME_PREFIX 4', '$REACTIVATED', false);
-" >/dev/null || { echo "BLAD: nie udalo sie zalozyc kont i instruktorow tymczasowych" >&2; exit 1; }
-
-instructor_id() { q "select id from public.instructors where name = '$NAME_PREFIX $1'"; }
+    ($STABLE_B, '', '$REACTIVATED', false);
+" >/dev/null || { echo "BLAD: nie udalo sie zalozyc kont tymczasowych" >&2; exit 1; }
 
 # Zaproszenie wystawione z sesji wlasciciela; token zwraca baza raz - trzymamy go tylko w tym procesie.
 invite() {
-  local owner="$1" instructor="$2" email="$3"
+  local owner="$1" email="$2"
   psql_run -v ON_ERROR_STOP=1 -tAq -c \
-    "$(as_account_sql "$owner" "select token from public.issue_instructor_invitation($instructor, '$email');")" | tr -d '\r\n'
+    "$(as_account_sql "$owner" "select token from public.invite_instructor('$email');")" | tr -d '\r\n'
 }
 
-linked_account() { q "select coalesce(account_id::text, '') from public.instructors where id = $1"; }
-accepted() { q "select count(*) from public.instructor_invitations where instructor_id = $1 and accepted_at is not null"; }
-live() { q "select count(*) from public.instructor_invitations where instructor_id = $1 and accepted_at is null and revoked_at is null and expires_at > now()"; }
+# Stan zaproszen osrodka na adres: konto instruktora z przyjetego zaproszenia, liczba przyjetych i zywych.
+linked_account() { q "select coalesce(string_agg(i.account_id::text, ','), '') from public.instructor_invitations v join public.instructors i on i.id = v.instructor_id where v.email = '$1'"; }
+accepted() { q "select count(*) from public.instructor_invitations where email = '$1' and accepted_at is not null"; }
+live() { q "select count(*) from public.instructor_invitations where email = '$1' and accepted_at is null and revoked_at is null and expires_at > now()"; }
+links() { q "select count(*) from public.instructors where account_id = '$1'"; }
 
-I1="$(instructor_id 1)"
-I2="$(instructor_id 2)"
-I3="$(instructor_id 3)"
-T1="$(invite "$OWNER_A" "$I1" "$ONE_LINK_EMAIL")"
-T2="$(invite "$OWNER_A" "$I2" "$TWO_LINKS_EMAIL")"
-T3="$(invite "$OWNER_B" "$I3" "$TWO_LINKS_EMAIL")"
+T1="$(invite "$OWNER_A" "$ONE_LINK_EMAIL")"
+T2="$(invite "$OWNER_A" "$TWO_LINKS_EMAIL")"
+T3="$(invite "$OWNER_B" "$TWO_LINKS_EMAIL")"
 I4="$(q "select id from public.instructors where account_id = '$REACTIVATED'")"
-I5="$(instructor_id 5)"
-T5="$(invite "$OWNER_A" "$I5" "$REACTIVATED_EMAIL")"
+T5="$(invite "$OWNER_A" "$REACTIVATED_EMAIL")"
 for token in "$T1" "$T2" "$T3" "$T5"; do
   case "$token" in
-    ''|*[!0-9a-f]*) echo "BLAD: nie udalo sie wystawic zaproszen tymczasowym instruktorom" >&2; exit 1 ;;
+    ''|*[!0-9a-f]*) echo "BLAD: nie udalo sie wystawic zaproszen" >&2; exit 1 ;;
   esac
 done
 
@@ -165,7 +155,7 @@ for pid in "${pids[@]}"; do
 done
 wrong="$(wrong_refusals "$TMP/one_err_*" "SB019")"
 
-echo "Jeden link: prob $ATTEMPTS | przyjecia: $successes | odmowy: $((ATTEMPTS - successes)) | instruktor powiazany z: $(linked_account "$I1") | zaproszenie przyjete: $(accepted "$I1")"
+echo "Jeden link: prob $ATTEMPTS | przyjecia: $successes | odmowy: $((ATTEMPTS - successes)) | instruktor konta: $(linked_account "$ONE_LINK_EMAIL") | zaproszenie przyjete: $(accepted "$ONE_LINK_EMAIL")"
 
 if [ "$successes" -ne 1 ]; then
   echo "FAIL: z $ATTEMPTS rownoleglych przyjec jednego linku oczekiwano dokladnie 1, bylo $successes" >&2
@@ -176,12 +166,13 @@ if [ "$wrong" -gt 0 ]; then
   cat "$TMP"/one_err_* >&2
   status=1
 fi
-if [ "$(linked_account "$I1")" != "$ONE_LINK" ] || [ "$(accepted "$I1")" != "1" ]; then
-  echo "FAIL: po rownoleglych przyjeciach instruktor nie jest powiazany z kontem albo zaproszenie nie jest przyjete" >&2
+if [ "$(linked_account "$ONE_LINK_EMAIL")" != "$ONE_LINK" ] || [ "$(accepted "$ONE_LINK_EMAIL")" != "1" ] \
+  || [ "$(links "$ONE_LINK")" != "1" ]; then
+  echo "FAIL: po rownoleglych przyjeciach konto nie ma dokladnie jednego instruktora albo zaproszenie nie jest przyjete" >&2
   status=1
 fi
 
-# --- 2. Dwa linki do dwoch instruktorow, jedno konto, przyjecia jednoczesne. ---
+# --- 2. Dwa linki dwoch osrodkow, jedno konto, przyjecia jednoczesne. ---
 psql_run -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -q -c "$(accept_sql "$TWO_LINKS" "$T2")" >"$TMP/two_out_2" 2>"$TMP/two_err_2" &
 pid_a="$!"
 psql_run -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -q -c "$(accept_sql "$TWO_LINKS" "$T3")" >"$TMP/two_out_3" 2>"$TMP/two_err_3" &
@@ -190,9 +181,9 @@ successes=0
 wait "$pid_a" && successes=$((successes + 1))
 wait "$pid_b" && successes=$((successes + 1))
 wrong="$(wrong_refusals "$TMP/two_err_*" "SB093")"
-links="$(q "select count(*) from public.instructors where account_id = '$TWO_LINKS'")"
-accepted_total="$(( $(accepted "$I2") + $(accepted "$I3") ))"
-live_total="$(( $(live "$I2") + $(live "$I3") ))"
+links="$(links "$TWO_LINKS")"
+accepted_total="$(accepted "$TWO_LINKS_EMAIL")"
+live_total="$(live "$TWO_LINKS_EMAIL")"
 
 echo "Dwa linki: przyjecia: $successes | odmowy: $((2 - successes)) | powiazania konta: $links | zaproszenia przyjete: $accepted_total | zywe: $live_total"
 
@@ -221,7 +212,7 @@ activate_ok=0
 wait "$pid_a" && accept_ok=1
 wait "$pid_b" && activate_ok=1
 active_total="$(q "select count(*) from public.instructors where account_id = '$REACTIVATED' and active")"
-active_at_a="$(q "select count(*) from public.instructors where id = $I5 and active and account_id = '$REACTIVATED'")"
+active_at_a="$(q "select count(*) from public.instructors where stable_id = $STABLE_A and active and account_id = '$REACTIVATED'")"
 
 echo "Aktywacja i zmiana osrodka naraz: przyjecie: $accept_ok | aktywacja: $activate_ok | aktywni instruktorzy konta: $active_total"
 

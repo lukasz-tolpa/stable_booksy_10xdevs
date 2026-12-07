@@ -11,7 +11,7 @@
 --   * instruktor zdezaktywowany traci zapisy do przyjecia i prawo decyzji (SB066)
 --
 -- Seed (jutro, Pod Dębem 10-16): Joanna Wrona (konto 9999..., bez praw wlasciciela) 1 miejsce w kazdej
--- godzinie, Anna u Joanny o 11, Karol bez grafiku i bez konta. Wymaga swiezego seeda (`npx supabase db reset`).
+-- godzinie, Anna u Joanny o 11, Karol bez grafiku. Wymaga swiezego seeda (`npx supabase db reset`).
 -- Calosc w jednej transakcji zakonczonej ROLLBACK - skrypt nie zostawia zmian.
 
 \set ON_ERROR_STOP on

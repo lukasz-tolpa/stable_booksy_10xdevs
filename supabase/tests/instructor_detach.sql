@@ -19,7 +19,7 @@
 --   * wlasciciel widzi instruktora wsrod nieaktywnych swojego osrodka (ponowne zaproszenie - #181).
 --
 -- Persony: konto osoby 0a0a0a0a... (tylko w transakcji) powiazane jako postgres z Karolem Jasnym (Stadnina
--- Pod Dębem, w seedzie bez konta i bez grafiku) - tak jak w person_account_instructor_link.sql; wlasciciel
+-- Pod Dębem, w seedzie z kontem 1313... i bez grafiku) - tak jak w person_account_instructor_link.sql; wlasciciel
 -- 1111..., wlascicielka innego osrodka 2222..., jezdzcy Anna 3333... i Piotr 4444..., Joanna Wrona 9999...
 -- (inne konto powiazane z instruktorem tego samego osrodka). Kazdy scenariusz we wlasnej transakcji z ROLLBACK.
 --
@@ -43,11 +43,8 @@ begin
   select id into v_day from public.schedule_days where stable_id = v_stable and day = current_date + 1;
   select id into v_joanna from public.instructors
   where stable_id = v_stable and name = 'Joanna Wrona' and account_id = '99999999-9999-9999-9999-999999999999';
-  -- Karol jest tu instruktorem bez konta (jak przed #178): konto z seeda usuwamy w transakcji
-  -- (profil znika, instructors.account_id -> null, adres karol.jasny@example.com wolny).
-  delete from auth.users where id = '13131313-1313-1313-1313-131313131313';
   select id into v_karol from public.instructors
-  where stable_id = v_stable and name = 'Karol Jasny' and account_id is null and active;
+  where stable_id = v_stable and name = 'Karol Jasny' and active;
   if v_day is null or v_joanna is null or v_karol is null then
     raise exception 'Brak danych seeda albo seed nieaktualny - uruchom npx supabase db reset';
   end if;
@@ -58,7 +55,7 @@ begin
   -- Konto osoby: rejestracja jak z formularza (profil tworzy handle_new_user).
   insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
   values ('00000000-0000-0000-0000-000000000000', '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a', 'authenticated',
-          'authenticated', 'karol.jasny@example.com', '{"role":"rider","full_name":"Karol Jasny"}', now(), now());
+          'authenticated', 'karol.testowy@example.com', '{"role":"rider","full_name":"Karol Jasny"}', now(), now());
   if (select role from public.profiles where id = '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a') is distinct from 'rider' then
     raise exception 'Konto testowe nie jest kontem osoby (profiles.role <> rider)';
   end if;
@@ -611,16 +608,6 @@ begin
   end if;
 end $$;
 reset role;
-
--- Usuniecie konta osoby dziala takze z dawnym, odlaczonym instruktorem (FK on delete set null).
-do $$
-begin
-  delete from auth.users where id = '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a';
-  if exists (select 1 from public.instructors where account_id = '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a') then
-    raise exception 'FAIL: po usunieciu konta instruktorzy dalej wskazuja konto';
-  end if;
-  raise notice 'PASS: konto osoby z dawnym, odlaczonym instruktorem da sie usunac';
-end $$;
 
 rollback;
 

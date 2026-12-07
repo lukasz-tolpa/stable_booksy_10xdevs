@@ -5,7 +5,7 @@
 --     (zapis z aplikacji, funkcje przyjecia i odrzucenia, „Brak miejsc” przy przyjeciu, zmiana grafiku przez
 --     public.save_schedule_day - #127)
 --   * osrodek: nowy zapis oczekujacy i odwolanie zapisu aktywnego przez jezdzca - odbiorcy: wlasciciel osrodka
---     oraz instruktor z kontem, gdy slot jest jego (wlasciciel prowadzacy slot - jedno powiadomienie)
+--     oraz instruktor slotu (wlasciciel prowadzacy slot - jedno powiadomienie)
 --   * jezdziec: przyjecie, odrzucenie z powodem (reczne, „Brak miejsc”, „Ośrodek zmienił grafik”), odwolanie
 --     zapisu aktywnego przez osrodek; wycofanie wlasnego zapisu oczekujacego nie tworzy powiadomienia
 --   * zapis wstawiony od razu jako aktywny (seed, dane demo) nie tworzy powiadomienia
@@ -17,7 +17,7 @@
 -- Wygasniecie nie jest zapisywane - wyprowadza je odczyt listy w TS (src/lib/notifications/).
 --
 -- Seed (jutro, Pod Dębem 10-16, 2 konie pracujace): Joanna Wrona (konto 9999...) 1 miejsce w kazdej godzinie,
--- Anna (aktywny) u Joanny o 11; Karol Jasny bez konta i bez grafiku; wlasciciel Marek Dębowski (1111...) bez
+-- Anna (aktywny) u Joanny o 11; Karol Jasny (konto 1313...) bez grafiku; wlasciciel Marek Dębowski (1111...) bez
 -- grafiku. Wymaga swiezego seeda (`npx supabase db reset`). Calosc w jednej transakcji zakonczonej ROLLBACK.
 
 \set ON_ERROR_STOP on
@@ -53,9 +53,6 @@ begin
   select id into v_stable from public.stables where owner_id = '11111111-1111-1111-1111-111111111111';
   select id into v_day from public.schedule_days where stable_id = v_stable and day = current_date + 1;
   select id into v_joanna from public.instructors where stable_id = v_stable and name = 'Joanna Wrona';
-  -- Karol jest tu instruktorem bez konta (jak przed #178): konto z seeda usuwamy w transakcji
-  -- (profil znika, instructors.account_id -> null, adres karol.jasny@example.com wolny).
-  delete from auth.users where id = '13131313-1313-1313-1313-131313131313';
   select id into v_karol from public.instructors where stable_id = v_stable and name = 'Karol Jasny';
   select id into v_marek from public.instructors
   where stable_id = v_stable and account_id = '11111111-1111-1111-1111-111111111111';
@@ -63,7 +60,7 @@ begin
     raise exception 'Brak danych seeda albo seed nieaktualny - uruchom npx supabase db reset';
   end if;
 
-  -- Karol (bez konta) o 14 i wlasciciel Marek o 12 dostaja po slocie z 1 miejscem (suma limitow o 12 i 14:
+  -- Karol o 14 i wlasciciel Marek o 12 dostaja po slocie z 1 miejscem (suma limitow o 12 i 14:
   -- 2 = 2 konie). Postgres pisze grafik wprost, jak seed.
   insert into public.schedule_day_instructors (schedule_day_id, instructor_id, stable_id)
   values (v_day, v_karol, v_stable), (v_day, v_marek, v_stable);
@@ -147,13 +144,14 @@ begin
      or pg_temp.notified(v_joanna, 'booking_pending', v_zofia_13) <> 1 then
     raise exception 'FAIL 1: zapis oczekujacy na slot Joanny nie powiadomil wlasciciela i Joanny';
   end if;
-  raise notice 'PASS: zapis oczekujacy na slot instruktorki z kontem - powiadomienie wlasciciela i instruktorki';
+  raise notice 'PASS: zapis oczekujacy na slot instruktorki - powiadomienie wlasciciela i instruktorki';
 
   if pg_temp.notified(v_owner, 'booking_pending', v_zofia_14) <> 1
-     or (select count(*) from public.notifications where booking_id = v_zofia_14) <> 1 then
-    raise exception 'FAIL 2: zapis na slot instruktora bez konta - oczekiwane jedno powiadomienie wlasciciela';
+     or pg_temp.notified('13131313-1313-1313-1313-131313131313', 'booking_pending', v_zofia_14) <> 1
+     or (select count(*) from public.notifications where booking_id = v_zofia_14) <> 2 then
+    raise exception 'FAIL 2: zapis na slot Karola - oczekiwane powiadomienia wlasciciela i Karola, nikogo wiecej';
   end if;
-  raise notice 'PASS: slot instruktora bez konta - powiadomiony tylko wlasciciel';
+  raise notice 'PASS: slot innego instruktora - powiadomiony wlasciciel i ten instruktor, nie Joanna';
 
   if (select count(*) from public.notifications where booking_id = v_zofia_12) <> 1
      or pg_temp.notified(v_owner, 'booking_pending', v_zofia_12) <> 1 then
@@ -397,7 +395,7 @@ begin
   if v_total <> 5 or v_foreign <> 0 then
     raise exception 'FAIL 20: instruktorka widzi % powiadomien, cudzych %', v_total, v_foreign;
   end if;
-  raise notice 'PASS: instruktor z kontem widzi tylko swoje powiadomienia';
+  raise notice 'PASS: instruktor widzi tylko swoje powiadomienia';
 end $$;
 
 reset role;

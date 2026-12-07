@@ -8,7 +8,7 @@
 --     przyjecia (public.get_pending_bookings, public.count_pending_bookings); przyjmuje i odrzuca zapisy na swoje
 --     sloty (public.accept_booking, public.reject_booking), a na cudze nie (SB066); przydziela konia przy zapisie
 --     na swoj slot (public.assign_my_slot_horse); profili jezdzcow wprost nie czyta,
---   * uprawnienie do ukladania grafiku wlasciciel nadaje mu jak kazdemu instruktorowi z kontem
+--   * uprawnienie do ukladania grafiku wlasciciel nadaje mu jak kazdemu instruktorowi
 --     (public.set_schedule_permission) - bez niego zapis grafiku to 42501, z nim konto zapisuje grafik dnia
 --     swojego osrodka (public.save_schedule_day),
 --   * to samo konto powiazane z NIEAKTYWNYM instruktorem nie ma zadnej z tych mozliwosci: nie czyta zapisow na
@@ -20,7 +20,7 @@
 --
 -- Konta osoby z powiazaniem nie da sie jeszcze utworzyc z aplikacji (#168, #171) - skrypt buduje je sam, tak jak
 -- seed wiaze Joanne: jako postgres, `update instructors set account_id`. Persony: konto osoby 0a0a0a0a...
--- (tylko w transakcji) powiazane z Karolem Jasnym (Stadnina Pod Dębem, w seedzie bez konta i bez grafiku),
+-- (tylko w transakcji) powiazane z Karolem Jasnym (Stadnina Pod Dębem, w seedzie z kontem 1313... i bez grafiku),
 -- wlasciciel 1111..., jezdzcy Anna 3333... i Piotr 4444..., Joanna Wrona 9999... (cudze sloty).
 -- Kazdy scenariusz we wlasnej transakcji z ROLLBACK.
 --
@@ -45,11 +45,8 @@ begin
   select id into v_stable from public.stables where name = 'Stadnina Pod Dębem';
   select id into v_day from public.schedule_days where stable_id = v_stable and day = current_date + 1;
   select id into v_joanna from public.instructors where stable_id = v_stable and name = 'Joanna Wrona';
-  -- Karol jest tu instruktorem bez konta (jak przed #178): konto z seeda usuwamy w transakcji
-  -- (profil znika, instructors.account_id -> null, adres karol.jasny@example.com wolny).
-  delete from auth.users where id = '13131313-1313-1313-1313-131313131313';
   select id into v_karol from public.instructors
-  where stable_id = v_stable and name = 'Karol Jasny' and account_id is null and active;
+  where stable_id = v_stable and name = 'Karol Jasny' and active;
   if v_day is null or v_joanna is null or v_karol is null then
     raise exception 'Brak danych seeda albo seed nieaktualny - uruchom npx supabase db reset';
   end if;
@@ -57,7 +54,7 @@ begin
   -- Konto osoby: rejestracja jak z formularza „Jeździec” (profil tworzy handle_new_user).
   insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
   values ('00000000-0000-0000-0000-000000000000', '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a', 'authenticated',
-          'authenticated', 'karol.jasny@example.com', '{"role":"rider","full_name":"Karol Jasny"}', now(), now());
+          'authenticated', 'karol.testowy@example.com', '{"role":"rider","full_name":"Karol Jasny"}', now(), now());
   if (select role from public.profiles where id = '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a') is distinct from 'rider' then
     raise exception 'Konto testowe nie jest kontem osoby (profiles.role <> rider)';
   end if;

@@ -6,15 +6,15 @@
 --     public.set_schedule_permission (42501 dla instruktora nie-wlasciciela i jezdzca;
 --     niezalogowany nie wywola funkcji),
 --   * tylko dla instruktora wlasnego osrodka (SB013 - cudzy i nieistniejacy jednym kodem),
---     z kontem (SB023), aktywnego (SB024), innego niz sam wlasciciel (SB025),
+--     aktywnego (SB024), innego niz sam wlasciciel (SB025),
 --   * bezposredni zapis i odczyt znacznika z aplikacji odrzucony (42501); wlasciciel widzi go
 --     w public.list_instructor_accounts(), instruktor swoj w public.my_instructor(),
 --   * dezaktywacja zeruje znacznik w tej samej transakcji, ponowna aktywacja go nie przywraca;
---     utrata konta (usuniecie profilu) tez go zeruje, a CHECK nie pozwala go trzymac
---     instruktorowi bez konta albo nieaktywnemu nawet jako postgres (23514).
+--     usuniecie konta tez go zeruje, a CHECK nie pozwala go trzymac instruktorowi nieaktywnemu
+--     nawet jako postgres (23514).
 --
 -- Persony z seeda: wlasciciel Stadniny Pod Dębem (1111...), wlascicielka Stajni Nad Rzeką
--- (2222...), Joanna Wrona (9999..., instruktorka z kontem, nie wlascicielka), Anna Kowalska
+-- (2222...), Joanna Wrona (9999..., instruktorka, nie wlascicielka), Anna Kowalska
 -- (3333..., jezdziec). Instruktorzy i konta pomocnicze powstaja w transakcji; kazda persona
 -- we wlasnej transakcji z ROLLBACK.
 --
@@ -22,6 +22,24 @@
 --          docker exec -i supabase_db_<project_id> psql -U postgres -d postgres -q < supabase/tests/schedule_permission.sql
 
 \set ON_ERROR_STOP on
+
+-- Instruktor zawsze ma konto (ADR-0008, SB108): konto tymczasowe i jego instruktor, z nazwa z konta.
+create function pg_temp.instructor(p_stable bigint, p_name text, p_active boolean default true) returns bigint
+language plpgsql
+as $$
+declare
+  v_account uuid := gen_random_uuid();
+  v_id bigint;
+begin
+  insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+  values ('00000000-0000-0000-0000-000000000000', v_account, 'authenticated', 'authenticated',
+          v_account || '@example.com', jsonb_build_object('role', 'rider', 'full_name', p_name), now(), now());
+  insert into public.instructors (stable_id, name, account_id, active)
+  values (p_stable, p_name, v_account, p_active)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
 
 \echo '=== Uprawnienie do ukladania grafiku: wlasciciel nadaje i odbiera ==='
 
@@ -54,7 +72,7 @@ begin
   if v_others <> 0 then
     raise exception 'FAIL: nadanie Joannie objelo % innych instruktorow', v_others;
   end if;
-  raise notice 'PASS: wlasciciel nadaje uprawnienie aktywnej instruktorce z kontem, lista je pokazuje';
+  raise notice 'PASS: wlasciciel nadaje uprawnienie aktywnej instruktorce, lista je pokazuje';
 
   -- Powtorzenie tego samego stanu nie jest bledem (dwie karty, podwojne klikniecie).
   perform public.set_schedule_permission(v_joanna, true);
@@ -91,27 +109,17 @@ end $$;
 
 rollback;
 
-\echo '=== Uprawnienie: odmowy dla wlasciciela (SB013, SB023, SB024, SB025) ==='
+\echo '=== Uprawnienie: odmowy dla wlasciciela (SB013, SB024, SB025) ==='
 
 begin;
-
-insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
-values ('00000000-0000-0000-0000-000000000000', '77777777-7777-7777-7777-777777777777', 'authenticated',
-        'authenticated', 'nieaktywny.z.kontem@example.com', '{"role":"rider","full_name":"Nieaktywny"}', now(), now());
 
 do $$
 declare
   v_a bigint := (select id from public.stables where owner_id = '11111111-1111-1111-1111-111111111111');
   v_b bigint := (select id from public.stables where owner_id = '22222222-2222-2222-2222-222222222222');
-  v_id bigint;
 begin
-  insert into public.instructors (stable_id, name) values (v_a, 'Uprawnienie Bez Konta') returning id into v_id;
-  perform set_config('app.no_account', v_id::text, true);
-  insert into public.instructors (stable_id, name, account_id, active)
-  values (v_a, 'Uprawnienie Nieaktywny', '77777777-7777-7777-7777-777777777777', false) returning id into v_id;
-  perform set_config('app.inactive', v_id::text, true);
-  insert into public.instructors (stable_id, name) values (v_b, 'Uprawnienie Obcy') returning id into v_id;
-  perform set_config('app.foreign', v_id::text, true);
+  perform set_config('app.inactive', pg_temp.instructor(v_a, 'Uprawnienie Nieaktywny', false)::text, true);
+  perform set_config('app.foreign', pg_temp.instructor(v_b, 'Uprawnienie Obcy')::text, true);
   perform set_config('app.owner_instructor',
     (select id::text from public.instructors where account_id = '11111111-1111-1111-1111-111111111111'), true);
 end $$;
@@ -128,7 +136,6 @@ begin
     select * from (values
       ('instruktor innego osrodka', current_setting('app.foreign')::bigint, true, 'SB013'),
       ('nieistniejacy instruktor', -1::bigint, true, 'SB013'),
-      ('instruktor bez konta', current_setting('app.no_account')::bigint, true, 'SB023'),
       ('instruktor nieaktywny', current_setting('app.inactive')::bigint, true, 'SB024'),
       ('instruktor nieaktywny (odebranie)', current_setting('app.inactive')::bigint, false, 'SB024'),
       ('sam wlasciciel', current_setting('app.owner_instructor')::bigint, true, 'SB025')
@@ -281,7 +288,7 @@ end $$;
 
 rollback;
 
-\echo '=== Uprawnienie: utrata konta zeruje, CHECK pilnuje niezmiennika ==='
+\echo '=== Uprawnienie: usuniecie konta zeruje, CHECK pilnuje niezmiennika ==='
 
 begin;
 
@@ -293,8 +300,6 @@ begin
 end $$;
 
 delete from auth.users where id = '99999999-9999-9999-9999-999999999999';
--- Karol jest tu instruktorem bez konta (jak przed #178): konto z seeda usuwamy w transakcji.
-delete from auth.users where id = '13131313-1313-1313-1313-131313131313';
 
 do $$
 declare
@@ -306,13 +311,14 @@ begin
   if v_flag is distinct from false then
     raise exception 'FAIL: po usunieciu konta instruktor trzyma uprawnienie (arranges_schedule = %)', v_flag;
   end if;
-  raise notice 'PASS: utrata konta zeruje uprawnienie';
+  raise notice 'PASS: usuniecie konta zeruje uprawnienie';
 
+  update public.instructors set active = false where id = v_karol;
   begin
     update public.instructors set arranges_schedule = true where id = v_karol;
-    raise exception 'FAIL: instruktor bez konta dostal uprawnienie jako postgres';
+    raise exception 'FAIL: nieaktywny instruktor dostal uprawnienie jako postgres';
   exception when check_violation then
-    raise notice 'PASS: CHECK odrzuca uprawnienie instruktora bez konta nawet jako postgres (23514)';
+    raise notice 'PASS: CHECK odrzuca uprawnienie nieaktywnego instruktora nawet jako postgres (23514)';
   end;
 end $$;
 
