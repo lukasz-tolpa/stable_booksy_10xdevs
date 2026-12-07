@@ -239,6 +239,7 @@ export const PRIVACY: LegalDoc = {
             "Konie: imię i opcjonalna notatka; w przypadku koni pensjonatowych także powiązanie konia z pensjonariuszem wskazanym po adresie e-mail jego konta oraz okres pobytu konia.",
             "Rozliczenia: jazdy jeźdźca w miesiącu, stawka, koszty dodatkowe i opłaty za pensjonat.",
             "Powiadomienia o zdarzeniach przy zapisach, widoczne po zalogowaniu.",
+            "Zaproszenia instruktorów: adres e-mail zaproszonej osoby, który podaje właściciel ośrodka, także gdy ta osoba nie ma konta.",
           ],
         },
         {
@@ -261,8 +262,12 @@ export const PRIVACY: LegalDoc = {
             "obsługa zapisów na jazdy, grafiku i przydziału koni,",
             "rozliczenia miesięczne jeźdźców z ośrodkiem,",
             "statystyki i podsumowanie miesiąca w ośrodku,",
-            "powiadomienia o zdarzeniach przy zapisach.",
+            "powiadomienia o zdarzeniach przy zapisach,",
+            "wysłanie e-maila z zaproszeniem do prowadzenia jazd w ośrodku.",
           ],
+        },
+        {
+          p: "Gdy właściciel zaprasza instruktora, na podany przez niego adres wysyłamy e-mail z linkiem, pod którym można przyjąć zaproszenie. Wiadomość zawiera adres e-mail zaproszonej osoby, nazwę ośrodka oraz imię i nazwisko właściciela. Nie zawiera adresu e-mail właściciela, obrazków śledzących ani śledzenia kliknięć.",
         },
         { p: `Podstawy prawne dla każdego z celów: ${todo("podstawy prawne z art. 6 RODO dla każdego celu")}.` },
         { p: `Inne cele (kontakt, bezpieczeństwo, dochodzenie roszczeń): ${todo("czy i jakie inne cele")}.` },
@@ -280,9 +285,15 @@ export const PRIVACY: LegalDoc = {
           p: "Właściciel widzi adresy e-mail kont instruktorów swojego ośrodka, także nieaktywnych, i adresy, na które wystawił zaproszenia. Jeździec widzi imię i nazwisko instruktora, bez adresu e-mail.",
         },
         {
-          p: `Podmioty przetwarzające (hosting, baza danych, poczta i inne): ${todo("lista podmiotów przetwarzających i umowy powierzenia")}.`,
+          p: "E-maile z zaproszeniami wysyła dostawca poczty Resend. W tym celu otrzymuje adres zaproszonej osoby i treść wiadomości, w tym nazwę ośrodka oraz imię i nazwisko właściciela.",
         },
-        { p: `Przekazywanie danych poza Europejski Obszar Gospodarczy: ${todo("czy dane są przekazywane poza EOG")}.` },
+        { p: `Umowa powierzenia z Resend: ${todo("umowa powierzenia przetwarzania danych z Resend")}.` },
+        {
+          p: `Pozostałe podmioty przetwarzające (hosting, baza danych i inne): ${todo("lista podmiotów przetwarzających i umowy powierzenia")}.`,
+        },
+        {
+          p: `Przekazywanie danych poza Europejski Obszar Gospodarczy, także przez Resend: ${todo("czy dane są przekazywane poza EOG i na jakiej podstawie")}.`,
+        },
       ],
     },
     {
