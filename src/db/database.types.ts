@@ -322,6 +322,7 @@ export type Database = {
           accepted_at: string | null;
           created_at: string;
           email: string;
+          email_reserved_at: string | null;
           email_sent_at: string | null;
           expires_at: string;
           id: number;
@@ -334,6 +335,7 @@ export type Database = {
           accepted_at?: string | null;
           created_at?: string;
           email: string;
+          email_reserved_at?: string | null;
           email_sent_at?: string | null;
           expires_at?: string;
           id?: never;
@@ -346,6 +348,7 @@ export type Database = {
           accepted_at?: string | null;
           created_at?: string;
           email?: string;
+          email_reserved_at?: string | null;
           email_sent_at?: string | null;
           expires_at?: string;
           id?: never;
@@ -418,6 +421,27 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      invitation_email_attempts: {
+        Row: {
+          attempted_at: string;
+          email_hash: string;
+          id: number;
+          stable_id: number;
+        };
+        Insert: {
+          attempted_at?: string;
+          email_hash: string;
+          id?: never;
+          stable_id: number;
+        };
+        Update: {
+          attempted_at?: string;
+          email_hash?: string;
+          id?: never;
+          stable_id?: number;
+        };
+        Relationships: [];
       };
       notification_views: {
         Row: {
@@ -958,6 +982,10 @@ export type Database = {
       reject_booking: {
         Args: { p_booking_id: number; p_reason: string };
         Returns: string;
+      };
+      reserve_invitation_email: {
+        Args: { p_invitation_id: number };
+        Returns: boolean;
       };
       revoke_invitation: { Args: { p_invitation_id: number }; Returns: boolean };
       save_schedule_day: {

@@ -58,6 +58,14 @@ function schedulePermission(account: InstructorAccount | undefined): SchedulePer
   return { granted: account.arranges_schedule };
 }
 
+/** Wygasłe i niewysłane zostaje bez „przekaż link” — ten link już nie działa. */
+function emailLabel(sentAt: string | null, expired: boolean): string {
+  if (sentAt) {
+    return `E-mail wysłany ${formatDayMonthTime(new Date(sentAt))}`;
+  }
+  return expired ? "E-mail niewysłany" : "E-mail niewysłany — przekaż link";
+}
+
 function pendingInvitation(invitation: PendingInvitation, now: Date): PendingInvitationItem {
   const expiresAt = new Date(invitation.expires_at);
   const expired = expiresAt <= now;
@@ -67,9 +75,7 @@ function pendingInvitation(invitation: PendingInvitation, now: Date): PendingInv
     email: invitation.email,
     expiresLabel: expired ? `Wygasło ${day}` : `Ważne do ${day}`,
     expired,
-    emailLabel: invitation.email_sent_at
-      ? `E-mail wysłany ${formatDayMonthTime(new Date(invitation.email_sent_at))}`
-      : "E-mail niewysłany — przekaż link",
+    emailLabel: emailLabel(invitation.email_sent_at, expired),
   };
 }
 

@@ -12,7 +12,7 @@ import {
 } from "@/lib/instructors/invitations";
 import { ownerRequest } from "@/lib/stables/owner-request";
 import { getStableById } from "@/lib/stables/queries";
-import { inviteInstructor, markInvitationEmailSent } from "@/lib/instructors/queries";
+import { inviteInstructor, markInvitationEmailSent, reserveInvitationEmail } from "@/lib/instructors/queries";
 import { backToInstructors, INSTRUCTORS_ROUTE } from "@/lib/instructors/redirect";
 import { inviteByEmailSchema } from "@/lib/instructors/schemas";
 import { logError } from "@/lib/log";
@@ -27,6 +27,7 @@ export const prerender = false;
  * z bazy jeden raz: idzie w linku e-mailem na zaproszony adres (#185) i do krótkiego ciasteczka na ścieżce strony
  * Instruktorzy, która pokazuje link jako zapas i je kasuje. Najpierw powstaje zaproszenie, potem idzie e-mail, więc
  * awaria poczty zaproszenia nie kasuje — właściciel przekazuje wtedy link sam.
+ * Limitu wysyłki pilnuje baza (#187): przed wysłaniem rezerwujemy w niej prawo do e-maila; bez niego zostaje sam link.
  * Przyjęcie e-maila przez dostawcę zapisujemy przy zaproszeniu (#186).
  */
 export const POST: APIRoute = async (context) => {
@@ -80,6 +81,16 @@ export const POST: APIRoute = async (context) => {
       link: invitationLink(context.url.origin, invitation.token),
       expiresAt: invitation.expires_at,
     }),
+    {
+      reserve: async () => {
+        const { reserved, error } = await reserveInvitationEmail(owner.supabase, invitation.invitation_id);
+        if (error) {
+          logError("api:instructors/invite", error);
+          return "failed";
+        }
+        return reserved ? "granted" : "limited";
+      },
+    },
   );
 
   if (delivery === "sent") {

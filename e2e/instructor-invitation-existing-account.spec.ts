@@ -4,6 +4,7 @@ import {
   RIDER_B_STATE,
   RIDING_HOME,
   TEACHING_HOME,
+  ageEmailAttempts,
   instructorCard,
   inviteInstructorByEmail,
   pendingInvitation,
@@ -59,7 +60,11 @@ function releaseInvitee(): void {
 /** Czy scenariusz odłączył konto drogą aplikacji — wtedy sprzątanie po nim nie pisze do bazy. */
 const state = { detached: false };
 
-test.beforeAll(releaseInvitee);
+test.beforeAll(() => {
+  releaseInvitee();
+  // Adres jest stały, więc próba z poprzedniego przebiegu mogłaby jeszcze trzymać limit 5 minut (#187).
+  ageEmailAttempts(INVITEE_EMAIL);
+});
 test.afterAll(() => {
   if (!state.detached) {
     releaseInvitee();
@@ -267,7 +272,9 @@ test("osoba z kontem i zapisami przyjmuje zaproszenie: loguje się z linku, doł
   });
 
   await test.step("ponowne zaproszenie dawnego instruktora przywraca tego samego instruktora", async () => {
+    ageEmailAttempts(INVITEE_EMAIL);
     const again = await inviteInstructorByEmail(page, INVITEE_EMAIL);
+    await expect(page.getByText(`Wysłaliśmy zaproszenie na adres ${INVITEE_EMAIL}`, { exact: true })).toBeVisible();
     state.detached = false;
     const context = await inviteeSession();
     try {

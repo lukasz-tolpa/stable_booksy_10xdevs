@@ -219,7 +219,10 @@ local role authenticated; set local request.jwt.claims =
   instead): `instructor_account_access.sql` — as `authenticated`, read the link through
   those functions, never `select account_id`. Instructor
   invitations (issue / revoke / list, hash-only token, 7-day expiry, one open per address, e-mail state #186):
-  `instructor_invitation_by_email.sql`. No instructor without an account, also as `postgres` (`SB108`), and what
+  `instructor_invitation_by_email.sql`. Limits on invitation e-mails (#187): `instructor_invitation_email_limits.sql`
+  (both limits, their expiry by ageing the register as `postgres`, revocation, deletion, clean-up, closed register)
+  and `concurrent_invitation_email_limits.sh` (N stables reserve one address, N invitations race for a stable's 20th
+  e-mail, one invitation reserved N times — exactly one wins; temp accounts `187c0de0-…`). No instructor without an account, also as `postgres` (`SB108`), and what
   deleting an account leaves behind: `instructor_requires_account.sql`. Accepting an invitation at sign-up
   (anonymous read by token, `SB016`–`SB020`, no account left after a refusal):
   `instructor_invitation_acceptance.sql` — it signs up as GoTrue does, by inserting
@@ -289,7 +292,9 @@ local role authenticated; set local request.jwt.claims =
   (`dist/server/.dev.vars`) — never from `process.env` or `webServer.env`.
   `MAILPIT_URL` in the same file is where the app sends its e-mails and where
   `e2e/mailbox.ts` reads them (`emailsTo(address, count)`, `invitationLinkIn`);
-  the invitation specs fail without it.
+  the invitation specs fail without it. An address gets one e-mail in 5 minutes
+  (#187): before inviting it again call `ageEmailAttempts(address)` from
+  `e2e/helpers.ts`; the app has no switch for the limit.
   `npm run test:e2e:ui` opens the UI mode; failures write `test-results/`
   (trace on first retry in CI; `--trace on` locally, view with
   `npx playwright show-trace <zip>`).

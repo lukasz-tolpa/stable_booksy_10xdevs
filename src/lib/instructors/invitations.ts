@@ -40,7 +40,7 @@ export interface InvitationFlash {
   delivery: EmailOutcome;
 }
 
-const FLASH_PATTERN = /^([1-9]\d*)\.([0-9a-f]{64})\.(sent|failed|off)$/;
+const FLASH_PATTERN = /^([1-9]\d*)\.([0-9a-f]{64})\.(sent|failed|limited|off)$/;
 
 /**
  * Adres zaproszenia w aplikacji: strona rejestracji z tokenem w parametrze `zaproszenie`. Pod tym jednym adresem
@@ -88,6 +88,13 @@ function deliveryNotice(delivery: EmailOutcome, email: string): Pick<InvitationN
       return {
         variant: "warning",
         message: "Nie udało się wysłać e-maila. Przekaż link sam.",
+        hint: `Zaproszenie dla adresu ${email} czeka na przyjęcie.`,
+      };
+    case "limited":
+      // Bez podziału na limit adresu i ośrodka: limit adresu zdradzałby, że zaprosił go inny ośrodek (#187).
+      return {
+        variant: "warning",
+        message: "Nie wysłaliśmy e-maila, bo osiągnięto limit wysyłki. Przekaż link sam.",
         hint: `Zaproszenie dla adresu ${email} czeka na przyjęcie.`,
       };
     case "off":

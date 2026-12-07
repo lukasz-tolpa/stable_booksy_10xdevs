@@ -108,6 +108,12 @@ describe("composeInstructorList — zaproszenia oczekujące (#181)", () => {
     ]);
   });
 
+  it("wygasłe i niewysłane nie każe przekazać linku, który już nie działa (#187)", () => {
+    const list = composeInstructorList([], [], [live, expired], [], NOW);
+
+    expect(list.pending.map((p) => p.emailLabel)).toEqual(["E-mail niewysłany — przekaż link", "E-mail niewysłany"]);
+  });
+
   it.each([
     ["czas zimowy", "2026-12-07T14:20:31.123456+00:00", "E-mail wysłany 7 grudnia, 15:20"],
     ["czas letni, w UTC dzień wcześniej", "2030-05-13T22:05:00+00:00", "E-mail wysłany 14 maja, 00:05"],

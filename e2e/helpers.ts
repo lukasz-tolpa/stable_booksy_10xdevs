@@ -228,6 +228,20 @@ export async function inviteInstructorByEmail(owner: Page, email: string): Promi
 }
 
 /**
+ * Postarza próby wysyłki na adres o 5 minut, żeby limit adresu (#187) przepuścił następny e-mail. Limit działa
+ * w aplikacji jak zawsze — zmienia się tylko czas zapisany w lokalnej bazie.
+ */
+export function ageEmailAttempts(email: string): void {
+  runSql(
+    `
+    update public.invitation_email_attempts set attempted_at = attempted_at - interval '5 minutes'
+    where email_hash = sha256(convert_to('${email}', 'UTF8'));
+  `,
+    "postarzyć prób wysyłki na adres",
+  );
+}
+
+/**
  * Właściciel dezaktywuje albo aktywuje instruktora na stronie „Instruktorzy” (#73). Dowód z bazy: po
  * przekierowaniu karta ma już przycisk odwrotnej akcji. Dezaktywacja odbiera kontu instruktora „Uczę”
  * i kasuje jego powiadomienia o slotach (#166) — scenariusz, który jej używa, aktywuje instruktora w sprzątaniu.

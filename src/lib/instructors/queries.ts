@@ -70,6 +70,15 @@ export async function inviteInstructor(client: Client, email: string) {
 }
 
 /**
+ * Rezerwacja prawa do wysyłki e-maila z zaproszeniem (#187), przed wysłaniem. `reserved: false` — limit wysyłki (na
+ * adres albo na ośrodek; baza nie mówi który) albo zaproszenie zamknięte w międzyczasie.
+ */
+export async function reserveInvitationEmail(client: Client, invitationId: number) {
+  const { data, error } = await client.rpc("reserve_invitation_email", { p_invitation_id: invitationId });
+  return { reserved: data === true, error };
+}
+
+/**
  * Zapis, że dostawca przyjął e-mail z zaproszeniem (#186) — chwilę bierze baza. `marked: false` — ośrodek właściciela
  * nie ma takiego zaproszenia.
  */

@@ -18,7 +18,7 @@ describe("invitationLink", () => {
 
 describe("flash linku zaproszenia", () => {
   it("odczytuje to, co zapisał endpoint", () => {
-    for (const delivery of ["sent", "failed", "off"] as const) {
+    for (const delivery of ["sent", "failed", "limited", "off"] as const) {
       const flash = { invitationId: 7, token: TOKEN, delivery };
       expect(parseInvitationFlash(encodeInvitationFlash(flash))).toEqual(flash);
     }
@@ -66,6 +66,15 @@ describe("invitationNotice", () => {
     expect(invitationNotice(list, { invitationId: 81, token: TOKEN, delivery: "failed" }, ORIGIN)).toMatchObject({
       variant: "warning",
       message: "Nie udało się wysłać e-maila. Przekaż link sam.",
+      hint: "Zaproszenie dla adresu nowa@example.com czeka na przyjęcie.",
+      link: `http://localhost:4173/auth/signup?zaproszenie=${TOKEN}`,
+    });
+  });
+
+  it("po przekroczeniu limitu mówi o limicie i linku, bez szczegółów, które zdradzałyby inny ośrodek (#187)", () => {
+    expect(invitationNotice(list, { invitationId: 81, token: TOKEN, delivery: "limited" }, ORIGIN)).toMatchObject({
+      variant: "warning",
+      message: "Nie wysłaliśmy e-maila, bo osiągnięto limit wysyłki. Przekaż link sam.",
       hint: "Zaproszenie dla adresu nowa@example.com czeka na przyjęcie.",
       link: `http://localhost:4173/auth/signup?zaproszenie=${TOKEN}`,
     });

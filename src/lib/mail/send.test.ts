@@ -198,3 +198,55 @@ describe("sendEmail — Resend", () => {
     expect(entries).toEqual([{ scope: "mail:send", message: "Wysyłka e-maila nie powiodła się: TimeoutError" }]);
   });
 });
+
+describe("sendEmail — rezerwacja prawa do wysyłki (#187)", () => {
+  /** Rezerwacja, która odpowiada `answer` i zapamiętuje, ile żądań do dostawcy wyszło przed nią. */
+  function reservation(requests: unknown[], answer: () => Promise<"granted" | "limited" | "failed">) {
+    const requestsBefore: number[] = [];
+    return {
+      requestsBefore,
+      reserve: () => {
+        requestsBefore.push(requests.length);
+        return answer();
+      },
+    };
+  }
+
+  it("rezerwuje raz, przed wysłaniem", async () => {
+    const { requests, options } = outside(() => Promise.resolve(Response.json({ ID: "abc" })));
+    const { requestsBefore, reserve } = reservation(requests, () => Promise.resolve("granted"));
+
+    expect(await sendEmail(MAILPIT, MESSAGE, { ...options, reserve })).toBe("sent");
+    expect(requestsBefore).toEqual([0]);
+    expect(requests).toHaveLength(1);
+  });
+
+  it.each(["limited", "failed"] as const)("bez prawa do wysyłki (%s) nic nie wychodzi", async (refusal) => {
+    const { requests, entries, options } = outside(() => Promise.resolve(Response.json({ ID: "abc" })));
+
+    expect(await sendEmail(MAILPIT, MESSAGE, { ...options, reserve: () => Promise.resolve(refusal) })).toBe(refusal);
+    expect(requests).toEqual([]);
+    expect(entries).toEqual([]);
+  });
+
+  it("rezerwacja, która rzuca — niewysłany, sendEmail nie rzuca", async () => {
+    const { requests, entries, options } = outside(() => Promise.resolve(Response.json({ ID: "abc" })));
+
+    expect(
+      await sendEmail(MAILPIT, MESSAGE, { ...options, reserve: () => Promise.reject(new TypeError("fetch failed")) }),
+    ).toBe("failed");
+    expect(requests).toEqual([]);
+    expect(entries).toMatchObject([{ scope: "mail:send" }]);
+  });
+
+  it.each([
+    ["poczta bez konfiguracji", {}, REAL_MESSAGE],
+    ["domena zastrzeżona przy Resend", RESEND, MESSAGE],
+  ])("%s nie zużywa limitu", async (_, config, message) => {
+    const { requests, options } = outside(() => Promise.resolve(new Response()));
+    const { requestsBefore, reserve } = reservation(requests, () => Promise.resolve("limited"));
+
+    expect(await sendEmail(config, message, { ...options, reserve })).toBe("off");
+    expect(requestsBefore).toEqual([]);
+  });
+});

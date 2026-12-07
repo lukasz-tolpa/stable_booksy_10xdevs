@@ -110,9 +110,11 @@ run_one "instructor_change_of_stable.sql" run_sql instructor_change_of_stable.sq
 run_one "instructor_detach.sql" run_sql instructor_detach.sql
 run_one "instructor_name_from_account.sql" run_sql instructor_name_from_account.sql
 run_one "instructor_invitation_by_email.sql" run_sql instructor_invitation_by_email.sql
+run_one "instructor_invitation_email_limits.sql" run_sql instructor_invitation_email_limits.sql
 run_one "instructor_requires_account.sql" run_sql instructor_requires_account.sql
 run_one "concurrent_seat_booking.sh" bash "$SCRIPT_DIR/concurrent_seat_booking.sh"
 run_one "concurrent_invitation_acceptance.sh" bash "$SCRIPT_DIR/concurrent_invitation_acceptance.sh"
+run_one "concurrent_invitation_email_limits.sh" bash "$SCRIPT_DIR/concurrent_invitation_email_limits.sh"
 
 echo
 echo "=== Podsumowanie ==="

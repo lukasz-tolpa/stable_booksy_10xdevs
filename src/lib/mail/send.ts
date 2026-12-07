@@ -25,10 +25,13 @@ export interface MailConfig {
 
 /**
  * Wynik wysyłki: `sent` — dostawca przyjął wiadomość (nie znaczy „dostarczona”), `failed` — odmówił, nie odpowiedział
- * na czas albo zawiodła sieć, `off` — aplikacja nie próbowała: poczta nie jest skonfigurowana albo Resend dostałby adres
+ * na czas albo zawiodła sieć lub rezerwacja, `limited` — limit wysyłki (#187) nie pozwolił wysłać, `off` — aplikacja nie próbowała: poczta nie jest skonfigurowana albo Resend dostałby adres
  * w domenie zastrzeżonej.
  */
-export type EmailOutcome = "sent" | "failed" | "off";
+export type EmailOutcome = "sent" | "failed" | "limited" | "off";
+
+/** Odpowiedź rezerwacji: wolno wysłać albo wynik, z którym wysyłka się kończy. */
+export type EmailReservation = "granted" | Extract<EmailOutcome, "limited" | "failed">;
 
 const SENDER = { name: PRODUCT_NAME, email: "zaproszenia@getona.horse" };
 const REPLY_TO = "hello@devtosky.com";
@@ -97,13 +100,18 @@ interface SendOptions {
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
   timeoutMs?: number;
   sink?: LogSink;
+  /**
+   * Rezerwacja prawa do wysyłki tam, gdzie obowiązuje limit (#187). Wołana raz, tuż przed żądaniem do dostawcy,
+   * i tylko gdy aplikacja naprawdę spróbuje wysłać — `off` limitu nie zużywa.
+   */
+  reserve?: () => Promise<EmailReservation>;
 }
 
 /** Wysyła wiadomość i nigdy nie rzuca: awaria poczty jest wynikiem, nie błędem wołającego. */
 export async function sendEmail(
   config: MailConfig,
   message: EmailMessage,
-  { fetch: send = fetch, timeoutMs = TIMEOUT_MS, sink }: SendOptions = {},
+  { fetch: send = fetch, timeoutMs = TIMEOUT_MS, sink, reserve }: SendOptions = {},
 ): Promise<EmailOutcome> {
   const provider = providerFor(config, message.to);
   if (!provider) {
@@ -112,6 +120,10 @@ export async function sendEmail(
 
   try {
     const { url, headers, payload } = provider(message);
+    const reservation = reserve ? await reserve() : "granted";
+    if (reservation !== "granted") {
+      return reservation;
+    }
     const response = await send(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },

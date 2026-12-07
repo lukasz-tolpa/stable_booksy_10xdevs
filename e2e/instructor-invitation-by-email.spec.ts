@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   INVITATION_LINK_PATTERN,
+  ageEmailAttempts,
   instructorCard,
   inviteInstructorByEmail,
   pendingInvitation,
@@ -15,7 +16,9 @@ import { emailsTo, invitationLinkIn } from "./mailbox";
  * w formularzu „Zaproś instruktora”, aplikacja wysyła na niego e-mail z linkiem (#185, odczyt z Mailpit), link jako
  * zapas widać raz, a zaproszenie czeka w sekcji „Zaproszenia oczekujące” z adresem i terminem ważności — nie jest
  * instruktorem. „Zaproś ponownie” wysyła nowy link i unieważnia poprzedni,
- * „Wycofaj” zamyka zaproszenie. Przy zaproszeniu stoi, czy i kiedy wysłano e-mail (#186). Adres właściciela jest odmawiany polskim komunikatem. Przyjęcie zaproszenia:
+ * „Wycofaj” zamyka zaproszenie. Przy zaproszeniu stoi, czy i kiedy wysłano e-mail (#186). „Zaproś ponownie” przed upływem 5 minut
+ * trafia na limit wysyłki (#187): zaproszenie powstaje bez e-maila; pozostałe scenariusze postarzają próby w bazie.
+ * Adres właściciela jest odmawiany polskim komunikatem. Przyjęcie zaproszenia:
  * instructor-invitation-signup.spec.ts (rejestracja z linku) i instructor-invitation-existing-account.spec.ts
  * (istniejące konto, odmowa dla aktywnego instruktora, ponowne zaproszenie dawnego instruktora).
  *
@@ -114,6 +117,7 @@ test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycof
   });
 
   await test.step("„Zaproś ponownie” — e-mail z nowym linkiem, link z poprzedniego e-maila nie działa", async () => {
+    ageEmailAttempts(email);
     await pendingInvitation(page, email).getByRole("button", { name: "Zaproś ponownie", exact: true }).click();
     await page.waitForURL("**/osrodek/instruktorzy");
     const field = page.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
@@ -161,29 +165,76 @@ test("bez zapisanej wysyłki właściciel ma link i „E-mail niewysłany”, a 
 
   // Worker ma pocztę na stałe z `.dev.vars`, więc zawodzi tu zapis stanu po wysłaniu e-maila: dla listy to ten sam
   // brak chwili wysyłki co przy awarii poczty, a zaproszenie i link mają ten błąd przetrwać.
-  setMarkingAllowed(false);
+  setExecuteAllowed("mark_invitation_email_sent", false);
   try {
     await inviteInstructorByEmail(page, email);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(pendingInvitation(page, email).getByText(NOT_SENT, { exact: true })).toBeVisible();
   } finally {
-    setMarkingAllowed(true);
+    setExecuteAllowed("mark_invitation_email_sent", true);
   }
 
   await page.reload();
   await expect(pendingInvitation(page, email).getByText(NOT_SENT, { exact: true })).toBeVisible();
 
+  ageEmailAttempts(email);
   await pendingInvitation(page, email).getByRole("button", { name: "Zaproś ponownie", exact: true }).click();
   await expect(pendingInvitation(page, email).getByText(sentToday())).toBeVisible();
   await expect(page.getByText(NOT_SENT, { exact: true })).toHaveCount(0);
 });
 
-/** Prawo aplikacji do zapisu stanu wysyłki; po przebiegu przerwanym w środku przywraca je `npx supabase db reset`. */
-function setMarkingAllowed(allowed: boolean): void {
+test("„Zaproś ponownie” od razu trafia na limit: zaproszenie i link są, e-maila nie ma", async ({ page, browser }) => {
+  const stamp = String(Date.now());
+  const email = `limit.wysylki.${stamp}@example.com`;
+  await signUpOwnerWithStable(page, `Właściciel Limitu ${stamp}`, `e2e-limit-owner-${stamp}@example.com`);
+  await page.goto("/osrodek/instruktorzy");
+  const firstLink = await inviteInstructorByEmail(page, email);
+  await emailsTo(email, 1);
+
+  await pendingInvitation(page, email).getByRole("button", { name: "Zaproś ponownie", exact: true }).click();
+  const notice = page.getByRole("region", { name: "Link zaproszenia" });
+  await expect(
+    notice.getByText("Nie wysłaliśmy e-maila, bo osiągnięto limit wysyłki. Przekaż link sam.", { exact: true }),
+  ).toBeVisible();
+  const secondLink = await notice.getByLabel("Link zaproszenia").inputValue();
+  expect(secondLink).toMatch(INVITATION_LINK_PATTERN);
+  expect(secondLink).not.toBe(firstLink);
+  await expect(pendingInvitation(page, email).getByText(NOT_SENT, { exact: true })).toBeVisible();
+  expect((await emailsTo(email, 1)).map(invitationLinkIn)).toEqual([firstLink]);
+
+  const invitee = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  try {
+    const inviteePage = await invitee.newPage();
+    await inviteePage.goto(secondLink);
+    await expect(inviteePage.getByRole("button", { name: "Załóż konto" })).toBeVisible();
+  } finally {
+    await invitee.close();
+  }
+});
+
+test("błąd bazy przy rezerwacji wysyłki: e-mail nie wychodzi, zaproszenie i link zostają", async ({ page }) => {
+  const stamp = String(Date.now());
+  const email = `blad.rezerwacji.${stamp}@example.com`;
+  await signUpOwnerWithStable(page, `Właściciel Rezerwacji ${stamp}`, `e2e-rezerwacja-owner-${stamp}@example.com`);
+  await page.goto("/osrodek/instruktorzy");
+
+  setExecuteAllowed("reserve_invitation_email", false);
+  try {
+    await inviteInstructorByEmail(page, email);
+  } finally {
+    setExecuteAllowed("reserve_invitation_email", true);
+  }
+  await expect(page.getByText("Nie udało się wysłać e-maila. Przekaż link sam.", { exact: true })).toBeVisible();
+  await expect(pendingInvitation(page, email).getByText(NOT_SENT, { exact: true })).toBeVisible();
+  await emailsTo(email, 0);
+});
+
+/** Prawo aplikacji do funkcji wysyłki; po przebiegu przerwanym w środku przywraca je `npx supabase db reset`. */
+function setExecuteAllowed(fn: "mark_invitation_email_sent" | "reserve_invitation_email", allowed: boolean): void {
   const [verb, preposition] = allowed ? ["grant", "to"] : ["revoke", "from"];
   runSql(
-    `${verb} execute on function public.mark_invitation_email_sent(bigint) ${preposition} authenticated;`,
-    "zmienić prawa do zapisu stanu wysyłki",
+    `${verb} execute on function public.${fn}(bigint) ${preposition} authenticated;`,
+    `zmienić prawa do funkcji ${fn}`,
   );
 }
 

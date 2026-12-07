@@ -209,6 +209,8 @@ Aplikacja wysyła e-mailem zaproszenia instruktorów (`src/lib/mail`). Dostawcę
   `MAILPIT_URL`, a lokalnie nie wpisuj `RESEND_API_KEY`: bez `MAILPIT_URL` wysłałby prawdziwe e-maile.
 - **Domeny zastrzeżone** (`example.com`, `example.net`, `example.org`, `.test`, `.example`, `.invalid`,
   `.localhost`) Resend pomija: właściciel dostaje link. Mailpit przyjmuje wszystkie adresy.
+- **Limity** pilnuje baza: 1 e-mail na adres na 5 minut, łącznie dla wszystkich ośrodków, i 20 e-maili na ośrodek
+  w ciągu 24 godzin. Po przekroczeniu zaproszenie powstaje bez e-maila, a właściciel dostaje link.
 - **Odmowa dostawcy**, także po wyczerpaniu limitu planu, nie kasuje zaproszenia. Właściciel widzi, że ma przekazać
   link sam, a w logu zostaje status odpowiedzi (`mail:send`).
 
