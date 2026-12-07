@@ -2,13 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   INSTRUCTOR_OWNER_STAYS_ACTIVE,
   INSTRUCTOR_TOGGLE_FAILED,
-  instructorErrorMessage,
   instructorToggleErrorMessage,
   invitationErrorMessage,
   isExpectedInvitationRefusal,
   isExpectedSchedulePermissionRefusal,
   isExpectedToggleRefusal,
-  revokeInvitationErrorMessage,
   schedulePermissionErrorMessage,
 } from "@/lib/instructors/errors";
 
@@ -46,9 +44,6 @@ describe("instructorToggleErrorMessage", () => {
 
 describe("invitationErrorMessage", () => {
   it.each([
-    ["SB013", "Nie znaleziono instruktora w Twojej stadninie."],
-    ["SB014", "Nie można zaprosić nieaktywnego instruktora. Najpierw go aktywuj."],
-    ["SB015", "Ten instruktor ma już konto."],
     ["23514", "Podaj poprawny adres e-mail instruktora"],
     ["SB104", "Ten adres należy do aktywnego instruktora Twojego ośrodka."],
     ["SB105", "To Twój adres — jako właściciel jesteś już instruktorem w swoim ośrodku."],
@@ -56,14 +51,14 @@ describe("invitationErrorMessage", () => {
     expect(invitationErrorMessage(code)).toBe(message);
   });
 
-  it.each([["42501"], ["23505"], [""], ["sb014"], ["SB0140"], ["PGRST202"], [undefined]])(
+  it.each([["42501"], ["23505"], [""], ["sb104"], ["SB1040"], ["SB014"], ["PGRST202"], [undefined]])(
     "kod %j daje dokładnie wariant awarii",
     (code) => {
       expect(invitationErrorMessage(code)).toBe("Nie udało się utworzyć zaproszenia. Spróbuj ponownie.");
     },
   );
 
-  it.each(["SB013", "SB014", "SB015", "23514", "SB104", "SB105"])("odmowa %s jest spodziewana (bez logu)", (code) => {
+  it.each(["23514", "SB104", "SB105"])("odmowa %s jest spodziewana (bez logu)", (code) => {
     expect(isExpectedInvitationRefusal(code)).toBe(true);
   });
 
@@ -72,34 +67,9 @@ describe("invitationErrorMessage", () => {
   });
 });
 
-describe("revokeInvitationErrorMessage", () => {
-  it("cudzy albo nieistniejący instruktor (SB013) — ten sam komunikat co przy przełączaniu", () => {
-    expect(revokeInvitationErrorMessage("SB013")).toBe("Nie znaleziono instruktora w Twojej stadninie.");
-  });
-
-  it.each([["42501"], ["SB014"], [""], [undefined]])("kod %j daje dokładnie wariant awarii", (code) => {
-    expect(revokeInvitationErrorMessage(code)).toBe("Nie udało się wycofać zaproszenia. Spróbuj ponownie.");
-  });
-});
-
-const FALLBACK = "Nie udało się dodać instruktora. Spróbuj ponownie.";
-
-describe("instructorErrorMessage", () => {
-  it.each([["23505"], ["23514"], ["42501"], [""], ["PGRST116"], [undefined]])(
-    "kod %j daje dokładnie wariant domyślny",
-    (code) => {
-      expect(instructorErrorMessage(code)).toBe(FALLBACK);
-    },
-  );
-});
-
 describe("schedulePermissionErrorMessage", () => {
   it.each([
     ["SB013", "Nie znaleziono instruktora w Twojej stadninie."],
-    [
-      "SB023",
-      "Ten instruktor nie ma konta. Uprawnienie do układania grafiku możesz nadać dopiero po przyjęciu zaproszenia.",
-    ],
     [
       "SB024",
       "Ten instruktor jest nieaktywny — dezaktywacja odebrała mu uprawnienie do układania grafiku. Aktywuj go, żeby nadać je ponownie.",

@@ -16,7 +16,7 @@ export const prerender = false;
 const SCOPE = "api:bookings/accept";
 
 /**
- * Przyjęcie zapisu oczekującego przez właściciela albo instruktora z kontem na jego slocie (#124, #126, GLOSSARY
+ * Przyjęcie zapisu oczekującego przez właściciela albo instruktora na jego slocie (#124, #126, GLOSSARY
  * „Przyjęcie zapisu”) z „Zapisów do przyjęcia” albo (#128) z zapisów dnia przy slocie. Reguły (kto decyduje —
  * z sesji, zapis oczekujący, slot się nie zaczął, limit miejsc — także przy dwóch równoczesnych przyjęciach)
  * pilnuje funkcja bazy `accept_booking`; endpoint waliduje formularz przed mutacją, tłumaczy jej kody na zamknięty

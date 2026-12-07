@@ -461,7 +461,7 @@ export async function rejectBooking(client: Client, bookingId: number, reason: s
 
 /**
  * Licznik zapisów do przyjęcia (#128) — RPC `count_pending_bookings`: właściciel liczy cały ośrodek, instruktor
- * z kontem swoje sloty, bez wygasłych. Zakres bierze baza z sesji.
+ * swoje sloty, bez wygasłych. Zakres bierze baza z sesji.
  */
 export async function countPendingBookings(client: Client): Promise<number> {
   const { data, error } = await client.rpc("count_pending_bookings");

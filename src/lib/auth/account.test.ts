@@ -657,7 +657,7 @@ describe("grafik konta", () => {
   });
 });
 
-// Oracle: #126 — instruktor z kontem decyduje o zapisach na swoje sloty na swojej stronie „Zapisy do przyjęcia”;
+// Oracle: #126 — instruktor decyduje o zapisach na swoje sloty na swojej stronie „Zapisy do przyjęcia”;
 // zadanie #164 — konto osoby z aktywnym powiązaniem ma to samo co dzisiejsze konto instruktora.
 describe("strona ośrodka, z której konto ogląda zapisy", () => {
   it("konto osoby powiązane z aktywnym instruktorem ogląda zapisy jako instruktor i wraca na swoje „Zapisy do przyjęcia”", () => {

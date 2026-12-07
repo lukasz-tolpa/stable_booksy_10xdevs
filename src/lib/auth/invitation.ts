@@ -26,13 +26,15 @@ export type InvitationState = "live" | InvitationRefusal;
 
 /**
  * Wiersz `invitation_by_token` ze stanem, który aplikacja zna. `email_registered` — adres żywego zaproszenia
- * ma już konto (#171); o zaproszeniu, które nie jest żywe, baza tego nie mówi.
+ * ma już konto (#171); o zaproszeniu, które nie jest żywe, baza tego nie mówi. `own_stable` — zalogowane konto jest
+ * już powiązane z instruktorem tego ośrodka, więc przyjęcie nie zmienia ośrodka (#182).
  */
 export interface InvitationRow {
   stable_name: string;
   email: string;
   state: InvitationState;
   email_registered: boolean;
+  own_stable: boolean;
 }
 
 /**
@@ -46,7 +48,7 @@ export type SignupInvitation =
   | { kind: "refused"; heading: string; message: string; href: string; linkText: string };
 
 /** Powody, po których ktoś ma już konto — karta prowadzi do logowania zamiast na stronę główną. */
-const SIGN_IN_REFUSALS: ReadonlySet<InvitationRefusal> = new Set<InvitationRefusal>(["accepted", "has_account"]);
+const SIGN_IN_REFUSALS: ReadonlySet<InvitationRefusal> = new Set<InvitationRefusal>(["accepted"]);
 
 function isInvitationState(value: string): value is InvitationState {
   return value === "live" || Object.hasOwn(INVITATION_REFUSAL_MESSAGES, value);
@@ -56,9 +58,7 @@ function isInvitationState(value: string): value is InvitationState {
  * Wiersz z bazy (stan to tekst) jako `InvitationRow`; brak wiersza albo stan, którego aplikacja
  * nie zna, daje `null` — strona traktuje to jak nieznany token.
  */
-export function toInvitationRow(
-  row: { stable_name: string; email: string; state: string; email_registered: boolean } | null,
-): InvitationRow | null {
+export function toInvitationRow(row: (Omit<InvitationRow, "state"> & { state: string }) | null): InvitationRow | null {
   if (!row || !isInvitationState(row.state)) {
     return null;
   }
@@ -67,6 +67,7 @@ export function toInvitationRow(
     email: row.email,
     state: row.state,
     email_registered: row.email_registered,
+    own_stable: row.own_stable,
   };
 }
 
@@ -185,10 +186,12 @@ function sameAddress(invitationEmail: string, accountEmail: string): boolean {
 
 /**
  * Stan zaproszenia dla zalogowanego konta. Kolejność powodów jest ta sama co w bazie
- * (`public.accept_instructor_invitation`): link (SB016–SB019), adres (SB020), instruktor (SB021, SB022), a na
- * końcu samo konto — założone do prowadzenia ośrodka (SB092). Konto powiązane już z innym instruktorem, także
- * zdezaktywowanym, dostaje ekran zmiany ośrodka (`change`, #172) — baza bez tej zgody odmawia (SB093). Widok tylko oszczędza przycisku, który skończyłby się odmową: rozstrzyga baza, dlatego
- * konto z nieustalonym powiązaniem (`unknown`) przycisk dostaje.
+ * (`public.accept_instructor_invitation`): link (SB016–SB019), adres (SB020), a na końcu samo konto — założone do
+ * prowadzenia ośrodka (SB092). Konto powiązane już z instruktorem innego ośrodka, także zdezaktywowanym, dostaje
+ * ekran zmiany ośrodka (`change`, #172) — baza bez tej zgody odmawia (SB093). Konto, które właściciel zdezaktywował
+ * i zaprasza ponownie do tego samego ośrodka, przyjmuje zaproszenie zwyczajnie (#182). Widok tylko oszczędza
+ * przycisku, który skończyłby się odmową: rozstrzyga baza, dlatego konto z nieustalonym powiązaniem (`unknown`)
+ * przycisk dostaje.
  */
 export function sessionInvitation(
   token: string,
@@ -216,7 +219,7 @@ export function sessionInvitation(
   }
 
   const { person } = session.account;
-  const linked = isLinkedPerson(session.account);
+  const linked = isLinkedPerson(session.account) && !invitation.own_stable;
   if (linked && session.link) {
     return changeOfStable(token, invitation.stable_name, session.link, session.home);
   }

@@ -1,5 +1,5 @@
 /**
- * Podsumowanie miesiąca instruktora z kontem (`/instruktor/podsumowanie`, #90): jeźdźcy i jazdy
+ * Podsumowanie miesiąca instruktora (`/instruktor/podsumowanie`, #90): jeźdźcy i jazdy
  * wyłącznie z jego slotów, bez kolumny instruktora (to zawsze on), w sekcjach „Rekreacja” i „Pensjonariusze”
  * (#118). Dane to wiersze funkcji `get_my_month_bookings` (instruktor z sesji, tylko aktywne zapisy na jego
  * sloty w zakresie dat, z regułą „pensjonariusz w miesiącu” z bazy); tu są mapowane na wspólny kształt

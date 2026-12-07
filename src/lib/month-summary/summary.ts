@@ -1,6 +1,6 @@
 /**
  * Podsumowanie miesiąca (GLOSSARY.md, spec #87) — jedyne miejsce, które je liczy. Każda rola
- * (właściciel, instruktor z kontem, jeździec) mapuje swoje wiersze na wspólny kształt zapisu
+ * (właściciel, instruktor, jeździec) mapuje swoje wiersze na wspólny kształt zapisu
  * `SummaryBooking`, a ten moduł odsiewa jazdy (wspólna reguła `isRide` ze Statystykami),
  * grupuje je po jeźdźcu i składa model widoku. Strony tylko wczytują dane i renderują wynik.
  *
