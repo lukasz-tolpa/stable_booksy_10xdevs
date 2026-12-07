@@ -72,8 +72,8 @@ const { active, inactive, pending } = list;
     <h1>Instruktorzy</h1>
     <p class="page-lead">
       Osoby prowadzące jazdy w Twoim ośrodku. Jesteś wśród nich jako właściciel i układasz grafik za wszystkich.
-      Instruktora zapraszasz adresem e-mail — dostaniesz link, który przekażesz mu sam. Po przyjęciu zaproszenia
-      instruktor pojawi się na liście pod imieniem i nazwiskiem ze swojego konta. Możesz mu pozwolić układać grafik.
+      Instruktora zapraszasz adresem e-mail. Po przyjęciu zaproszenia pojawi się na liście pod imieniem i nazwiskiem ze
+      swojego konta. Możesz mu pozwolić układać grafik.
     </p>
 
     {
@@ -91,9 +91,11 @@ const { active, inactive, pending } = list;
             <Card>
               <section class="invitation" aria-labelledby="invitation-heading">
                 <h2 id="invitation-heading">Link zaproszenia</h2>
+                <div class="invitation__delivery">
+                  <Banner variant={notice.variant}>{notice.message}</Banner>
+                </div>
                 <p>
-                  Dla adresu <strong>{notice.email}</strong>. {notice.expiresLabel}. Przekaż go instruktorowi SMS-em,
-                  komunikatorem albo e-mailem — aplikacja niczego nie wysyła.
+                  {notice.hint} {notice.expiresLabel}.
                 </p>
                 <p class="invitation__once">
                   Link widzisz tylko teraz. Jeśli go zgubisz, zaproś instruktora ponownie — poprzedni link przestanie
@@ -275,6 +277,10 @@ const { active, inactive, pending } = list;
   .invitation h2 {
     font-size: 17px;
     margin: 0;
+  }
+  .invitation__delivery {
+    margin-top: 10px;
+    overflow-wrap: anywhere;
   }
   .invitation p {
     margin: 8px 0 0;

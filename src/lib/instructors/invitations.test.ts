@@ -18,18 +18,25 @@ describe("invitationLink", () => {
 
 describe("flash linku zaproszenia", () => {
   it("odczytuje to, co zapisał endpoint", () => {
-    expect(parseInvitationFlash(encodeInvitationFlash({ invitationId: 7, token: TOKEN }))).toEqual({
-      invitationId: 7,
-      token: TOKEN,
-    });
+    for (const delivery of ["sent", "failed", "off"] as const) {
+      const flash = { invitationId: 7, token: TOKEN, delivery };
+      expect(parseInvitationFlash(encodeInvitationFlash(flash))).toEqual(flash);
+    }
   });
 
-  it.each([undefined, "", "7", `x.${TOKEN}`, `7.${TOKEN.slice(1)}`, `7.${TOKEN.toUpperCase()}`, `0.${TOKEN}`])(
-    "odrzuca wartość %j",
-    (value) => {
-      expect(parseInvitationFlash(value)).toBeNull();
-    },
-  );
+  it.each([
+    undefined,
+    "",
+    "7",
+    `7.${TOKEN}`,
+    `7.${TOKEN}.delivered`,
+    `x.${TOKEN}.sent`,
+    `7.${TOKEN.slice(1)}.sent`,
+    `7.${TOKEN.toUpperCase()}.sent`,
+    `0.${TOKEN}.sent`,
+  ])("odrzuca wartość %j", (value) => {
+    expect(parseInvitationFlash(value)).toBeNull();
+  });
 });
 
 describe("invitationNotice", () => {
@@ -45,17 +52,37 @@ describe("invitationNotice", () => {
     NOW,
   );
 
-  it("pokazuje link zaproszenia oczekującego — z adresem i terminem", () => {
-    expect(invitationNotice(list, { invitationId: 81, token: TOKEN }, ORIGIN)).toEqual({
-      email: "nowa@example.com",
+  it("po wysłaniu e-maila potwierdza adres, a link daje jako zapas", () => {
+    expect(invitationNotice(list, { invitationId: 81, token: TOKEN, delivery: "sent" }, ORIGIN)).toEqual({
+      variant: "success",
+      message: "Wysłaliśmy zaproszenie na adres nowa@example.com",
+      hint: "Jeśli e-mail nie dotrze, przekaż link sam.",
       expiresLabel: "Ważne do 21 maja",
+      link: `http://localhost:4173/auth/signup?zaproszenie=${TOKEN}`,
+    });
+  });
+
+  it("po nieudanej wysyłce mówi, że właściciel ma przekazać link sam", () => {
+    expect(invitationNotice(list, { invitationId: 81, token: TOKEN, delivery: "failed" }, ORIGIN)).toMatchObject({
+      variant: "warning",
+      message: "Nie udało się wysłać e-maila. Przekaż link sam.",
+      hint: "Zaproszenie dla adresu nowa@example.com czeka na przyjęcie.",
+      link: `http://localhost:4173/auth/signup?zaproszenie=${TOKEN}`,
+    });
+  });
+
+  it("bez konfiguracji poczty daje link do przekazania, bez słowa o błędzie", () => {
+    expect(invitationNotice(list, { invitationId: 81, token: TOKEN, delivery: "off" }, ORIGIN)).toMatchObject({
+      variant: "info",
+      message: "Zaproszenie dla adresu nowa@example.com jest gotowe.",
+      hint: "Przekaż link tej osobie SMS-em, komunikatorem albo e-mailem.",
       link: `http://localhost:4173/auth/signup?zaproszenie=${TOKEN}`,
     });
   });
 
   it("bez flasha, dla wygasłego i dla zaproszenia, którego nie ma już wśród oczekujących — nic", () => {
     expect(invitationNotice(list, null, ORIGIN)).toBeNull();
-    expect(invitationNotice(list, { invitationId: 82, token: TOKEN }, ORIGIN)).toBeNull();
-    expect(invitationNotice(list, { invitationId: 99, token: TOKEN }, ORIGIN)).toBeNull();
+    expect(invitationNotice(list, { invitationId: 82, token: TOKEN, delivery: "sent" }, ORIGIN)).toBeNull();
+    expect(invitationNotice(list, { invitationId: 99, token: TOKEN, delivery: "sent" }, ORIGIN)).toBeNull();
   });
 });

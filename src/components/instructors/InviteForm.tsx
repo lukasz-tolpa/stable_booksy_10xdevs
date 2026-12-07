@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link, Mail } from "lucide-react";
+import { Mail, Send } from "lucide-react";
 import { FormField } from "@/components/auth/FormField";
 import { SubmitButton } from "@/components/auth/SubmitButton";
 import { INVITE_EMAIL_MESSAGE } from "@/lib/instructors/errors";
@@ -8,8 +8,8 @@ import { INVITE_EMAIL_MESSAGE } from "@/lib/instructors/errors";
 const LOOKS_LIKE_EMAIL = /^[^@\s]+@[^@\s]+$/;
 
 /**
- * „Zaproś instruktora” (#181): adres, dla którego zaproszenie zadziała. Wysyłka tworzy link do skopiowania —
- * aplikacja niczego nie wysyła instruktorowi.
+ * „Zaproś instruktora” (#181): adres, dla którego zaproszenie zadziała. Na ten adres idzie e-mail
+ * z linkiem (#185), a właściciel widzi link jako zapas.
  */
 export default function InviteForm() {
   const [email, setEmail] = useState("");
@@ -40,8 +40,8 @@ export default function InviteForm() {
         hint={<p className="text-muted-foreground text-[12.5px]">Link zadziała tylko dla tego adresu, przez 7 dni.</p>}
         icon={<Mail className="size-4" />}
       />
-      <SubmitButton pendingText="Tworzenie linku..." icon={<Link className="size-4" />}>
-        Utwórz link zaproszenia
+      <SubmitButton pendingText="Zapraszanie..." icon={<Send className="size-4" />}>
+        Zaproś instruktora
       </SubmitButton>
     </form>
   );

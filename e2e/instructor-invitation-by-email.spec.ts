@@ -7,11 +7,13 @@ import {
   signUpOwnerWithStable,
   waitForIslands,
 } from "./helpers";
+import { emailsTo, invitationLinkIn } from "./mailbox";
 
 /**
  * Zaproszenie instruktora samym adresem e-mail (#181, spec #177, US 1–12): właściciel wpisuje tylko adres
- * w formularzu „Zaproś instruktora”, dostaje link raz, a zaproszenie czeka w sekcji „Zaproszenia oczekujące”
- * z adresem i terminem ważności — nie jest instruktorem. „Zaproś ponownie” daje nowy link i unieważnia poprzedni,
+ * w formularzu „Zaproś instruktora”, aplikacja wysyła na niego e-mail z linkiem (#185, odczyt z Mailpit), link jako
+ * zapas widać raz, a zaproszenie czeka w sekcji „Zaproszenia oczekujące” z adresem i terminem ważności — nie jest
+ * instruktorem. „Zaproś ponownie” wysyła nowy link i unieważnia poprzedni,
  * „Wycofaj” zamyka zaproszenie. Adres właściciela jest odmawiany polskim komunikatem. Przyjęcie zaproszenia:
  * instructor-invitation-signup.spec.ts (rejestracja z linku) i instructor-invitation-existing-account.spec.ts
  * (istniejące konto, odmowa dla aktywnego instruktora, ponowne zaproszenie dawnego instruktora).
@@ -51,10 +53,13 @@ test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycof
   });
 
   let firstLink = "";
-  await test.step("„Zaproś instruktora” — sam adres daje link do skopiowania", async () => {
+  await test.step("„Zaproś instruktora” — potwierdzenie wysłania i link do skopiowania jako zapas", async () => {
     firstLink = await inviteInstructorByEmail(page, `  Nowy.Instruktor.${stamp}@Example.com `);
     const notice = page.getByRole("region", { name: "Link zaproszenia" });
-    await expect(notice).toContainText(`Dla adresu ${email}.`);
+    await expect(
+      notice.getByRole("status").getByText(`Wysłaliśmy zaproszenie na adres ${email}`, { exact: true }),
+    ).toBeVisible();
+    await expect(notice).toContainText("Jeśli e-mail nie dotrze, przekaż link sam.");
     await waitForIslands(page);
     await notice.getByRole("button", { name: "Kopiuj link" }).click();
     await expect(notice.getByRole("button", { name: "Skopiowano" })).toBeVisible();
@@ -65,6 +70,19 @@ test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycof
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, "strona z linkiem zaproszenia jest szersza niż ekran 390 px").toBeLessThanOrEqual(0);
     await page.setViewportSize({ width: 1280, height: 720 });
+  });
+
+  await test.step("e-mail mówi, kto i dokąd zaprasza, ma ten sam link i nie zdradza adresu właściciela", async () => {
+    const [received] = await emailsTo(email, 1);
+    expect(received.Subject).toBe(`Ośrodek ${owner} zaprasza Cię do prowadzenia jazd`);
+    expect(received.From).toMatchObject({ Name: "getona.horse", Address: "zaproszenia@getona.horse" });
+    expect(received.ReplyTo.map((reply) => reply.Address)).toEqual(["hello@devtosky.com"]);
+    expect(received.Text).toContain(
+      `${owner} zaprasza Cię jako instruktora do ośrodka Ośrodek ${owner} w getona.horse.`,
+    );
+    expect(received.Text).toContain(`działa tylko dla adresu ${email}.`);
+    expect(invitationLinkIn(received)).toBe(firstLink);
+    expect(JSON.stringify(received)).not.toContain(ownerEmail);
   });
 
   await test.step("zaproszenie czeka w sekcji oczekujących z adresem i ważnością; nie jest instruktorem", async () => {
@@ -79,13 +97,15 @@ test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycof
     await expect(pendingInvitation(page, email)).toBeVisible();
   });
 
-  await test.step("„Zaproś ponownie” — nowy link, poprzedni przestaje działać", async () => {
+  await test.step("„Zaproś ponownie” — e-mail z nowym linkiem, link z poprzedniego e-maila nie działa", async () => {
     await pendingInvitation(page, email).getByRole("button", { name: "Zaproś ponownie", exact: true }).click();
     await page.waitForURL("**/osrodek/instruktorzy");
     const field = page.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
     await expect(field).toHaveValue(INVITATION_LINK_PATTERN);
     const secondLink = await field.inputValue();
     expect(secondLink).not.toBe(firstLink);
+    const links = (await emailsTo(email, 2)).map(invitationLinkIn);
+    expect(links).toEqual([secondLink, firstLink]);
     await expect(page.getByRole("region", { name: "Zaproszenia oczekujące" }).getByRole("article")).toHaveCount(1);
 
     const stranger = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -118,7 +138,7 @@ test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycof
 async function inviteRefused(page: import("@playwright/test").Page, email: string): Promise<void> {
   await waitForIslands(page);
   await page.getByLabel("Adres e-mail instruktora").fill(email);
-  await page.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
+  await page.getByRole("button", { name: "Zaproś instruktora" }).click();
   await page.waitForURL((url) => url.pathname === "/osrodek/instruktorzy" && url.searchParams.has("error"));
   await expect(page.getByRole("region", { name: "Link zaproszenia" })).toHaveCount(0);
 }

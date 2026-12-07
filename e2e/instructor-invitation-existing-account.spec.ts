@@ -187,7 +187,7 @@ test("osoba z kontem i zapisami przyjmuje zaproszenie: loguje się z linku, doł
   await test.step("adres aktywnego instruktora ośrodka nie dostaje drugiego zaproszenia", async () => {
     await waitForIslands(page);
     await page.getByLabel("Adres e-mail instruktora").fill(INVITEE_EMAIL);
-    await page.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
+    await page.getByRole("button", { name: "Zaproś instruktora" }).click();
     await page.waitForURL((url) => url.pathname === "/osrodek/instruktorzy" && url.searchParams.has("error"));
     await expect(page.getByRole("alert")).toContainText("Ten adres należy do aktywnego instruktora Twojego ośrodka.");
     await expect(page.getByRole("region", { name: "Zaproszenia oczekujące" })).toHaveCount(0);

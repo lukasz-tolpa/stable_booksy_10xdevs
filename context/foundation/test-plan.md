@@ -287,12 +287,15 @@ local role authenticated; set local request.jwt.claims =
   `webServer` command is `npm run build && npm run preview`, and the built
   worker reads secrets only from the `.dev.vars` snapshot taken at build
   (`dist/server/.dev.vars`) — never from `process.env` or `webServer.env`.
+  `MAILPIT_URL` in the same file is where the app sends its e-mails and where
+  `e2e/mailbox.ts` reads them (`emailsTo(address, count)`, `invitationLinkIn`);
+  the invitation specs fail without it.
   `npm run test:e2e:ui` opens the UI mode; failures write `test-results/`
   (trace on first retry in CI; `--trace on` locally, view with
   `npx playwright show-trace <zip>`).
 - **Run in CI**: job `e2e` in `.github/workflows/ci.yml` — `npx supabase start
--x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor`
-  (keeps kong + gotrue + postgrest; `db start` has no GoTrue, so no login) →
+-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor`
+  (keeps kong + gotrue + postgrest + mailpit; `db start` has no GoTrue, so no login) →
   writes `.dev.vars` from `supabase status -o env` → `playwright install
 --with-deps chromium` → `npx playwright test`; on failure uploads
   `playwright-report` and prints the auth/db container logs. `e2e` is a

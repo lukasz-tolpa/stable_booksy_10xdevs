@@ -1,5 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+import { devVar } from "./e2e/dev-vars";
 
 /**
  * Suita zakłada konta testowe (hasło `sekret123`) i robi prawdziwe zapisy, więc
@@ -17,14 +18,7 @@ function assertLocalSupabaseTarget(): void {
       "Brak .dev.vars — wskaż lokalny stack Supabase (SUPABASE_URL=http://127.0.0.1:54321) przed testami e2e.",
     );
   }
-  const line = readFileSync(".dev.vars", "utf8")
-    .split(/\r?\n/)
-    .find((entry) => entry.startsWith("SUPABASE_URL="));
-  const url =
-    line
-      ?.slice("SUPABASE_URL=".length)
-      .trim()
-      .replace(/^["']|["']$/g, "") ?? "";
+  const url = devVar("SUPABASE_URL");
   let host = "";
   try {
     host = new URL(url).hostname;

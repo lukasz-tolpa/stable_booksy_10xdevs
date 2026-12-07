@@ -10,10 +10,11 @@ import {
   switchSpace,
   waitForIslands,
 } from "./helpers";
+import { emailsTo, invitationLinkIn } from "./mailbox";
 
 /**
- * Osoba bez konta zakłada je z linku zaproszenia (#75, #181, US 14–16): właściciel świeżego ośrodka zaprasza samym
- * adresem e-mail, nowa sesja otwiera link, widzi formularz bez wyboru rodzaju konta z zablokowanym adresem i nazwą
+ * Osoba bez konta zakłada je z linku z e-maila z zaproszeniem (#75, #181, #185, US 14–16): właściciel świeżego ośrodka zaprasza samym
+ * adresem e-mail, nowa sesja otwiera link z wiadomości w Mailpit, widzi formularz bez wyboru rodzaju konta z zablokowanym adresem i nazwą
  * ośrodka, zakłada konto i trafia do „Moje sloty”. Przyjęcie tworzy instruktora, którego nazwą jest imię i nazwisko
  * z formularza rejestracji (#179) — właściciel widzi go na liście z adresem konta, a zaproszenie znika
  * z oczekujących. Konto z zaproszenia jest kontem osoby (#168): ma przełącznik przestrzeni i w „Jeżdżę” Start
@@ -34,14 +35,16 @@ test("osoba zakłada konto z linku zaproszenia i zostaje instruktorem z nazwą z
   await test.step("właściciel świeżego ośrodka zaprasza samym adresem", async () => {
     await signUpOwnerWithStable(page, owner, `e2e-signup-owner-${stamp}@example.com`);
     await page.goto("/osrodek/instruktorzy");
-    link = await inviteInstructorByEmail(page, email);
+    await inviteInstructorByEmail(page, email);
+    const [received] = await emailsTo(email, 1);
+    link = invitationLinkIn(received);
   });
 
   const invitee = await browser.newContext();
   try {
     const instructorPage = await invitee.newPage();
 
-    await test.step("link otwiera rejestrację bez wyboru roli, z adresem i nazwą ośrodka", async () => {
+    await test.step("link z e-maila otwiera rejestrację bez wyboru roli, z adresem i nazwą ośrodka", async () => {
       await instructorPage.goto(link);
       await waitForIslands(instructorPage);
       await expect(instructorPage.getByRole("heading", { level: 1, name: stable })).toBeVisible();

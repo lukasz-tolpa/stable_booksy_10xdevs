@@ -220,7 +220,7 @@ export function pendingInvitation(owner: Page, email: string): Locator {
 export async function inviteInstructorByEmail(owner: Page, email: string): Promise<string> {
   await waitForIslands(owner);
   await owner.getByLabel("Adres e-mail instruktora").fill(email);
-  await owner.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
+  await owner.getByRole("button", { name: "Zaproś instruktora" }).click();
   await owner.waitForURL("**/osrodek/instruktorzy");
   const field = owner.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
   await expect(field).toHaveValue(INVITATION_LINK_PATTERN);

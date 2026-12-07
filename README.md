@@ -76,6 +76,8 @@ npx supabase db reset       # schemat z migracji + dane demo z seed.sql
 `npx supabase start` uruchamia pełny zestaw, razem ze Studiem, i zajmuje około 1 GB pamięci więcej.
 
 Skopiuj `.env.example` do `.dev.vars` i wpisz adres oraz klucz z `npx supabase status`.
+E-maile z zaproszeniami trafiają lokalnie do skrzynki Mailpit pod `MAILPIT_URL` (http://127.0.0.1:54324);
+bez tej zmiennej aplikacja nie wysyła e-maili, a właściciel dostaje tylko link do przekazania.
 Sekrety czyta zbudowany worker ze snapshotu zrobionego przy `astro build`, nie ze
 zmiennych procesu.
 
