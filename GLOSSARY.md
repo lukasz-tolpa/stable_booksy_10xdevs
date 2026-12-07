@@ -50,7 +50,7 @@ Instruktor, który ma w ośrodku wszystkie uprawnienia. Każdy ośrodek ma dokł
 _Avoid_: admin, administrator, kierownik
 
 **Zaproszenie**:
-Link, którym właściciel dodaje instruktora do swojego ośrodka, wystawiony na adres e-mail osoby; dopóki nikt go nie przyjmie, instruktora nie ma i nie da się mu ułożyć grafiku. Przyjąć je może tylko konto o tym adresie — istniejące albo zakładane z linku; przyjęcie przez konto, które uczy w innym ośrodku, odłącza je od tamtego instruktora.
+Propozycja uczenia w ośrodku, którą właściciel kieruje na adres e-mail osoby; osoba dostaje link e-mailem, a właściciel może go też przekazać sam. Brak e-maila nie unieważnia zaproszenia. Dopóki nikt go nie przyjmie, instruktora nie ma i nie da się mu ułożyć grafiku. Przyjąć je może tylko konto o tym adresie — istniejące albo zakładane z linku; przyjęcie przez konto, które uczy w innym ośrodku, odłącza je od tamtego instruktora.
 
 **Uprawnienie do układania grafiku**:
 Zgoda właściciela dla instruktora na układanie całego grafiku dnia ośrodka — koni pracujących i limitów miejsc wszystkich instruktorów — tak jak robi to właściciel. Właściciel może je w każdej chwili odebrać.
