@@ -612,7 +612,7 @@ export const PRICING = {
     openHeading: "Warunki do potwierdzenia",
     open: [
       `Konta pensjonariuszy: ${todo("czy są bezpłatne")}`,
-      `Instruktorzy z kontem: ${todo("czy konto jest dla nich bezpłatne")}`,
+      `Konta instruktorów: ${todo("czy są bezpłatne")}`,
       `Liczba koni, instruktorów i jeźdźców: ${todo("czy cena od niej zależy")}`,
       `Po ${String(PRICE.trialMonths)} bezpłatnych miesiącach: ${todo("jak wygląda płatność i czy przy rejestracji podaje się kartę")}`,
     ],
@@ -627,7 +627,7 @@ export const START = {
   steps: [
     {
       title: "Załóż ośrodek",
-      text: "Podajesz imię i nazwisko, e-mail i hasło, a potem nazwę ośrodka, miejscowość i swoją nazwę instruktora.",
+      text: "Podajesz imię i nazwisko, e-mail i hasło, a potem nazwę ośrodka i miejscowość.",
     },
     {
       title: "Dodaj konie i instruktorów",
@@ -786,7 +786,7 @@ export const FAQ = {
       group: "start",
       question: `Kto widzi dane jeźdźców w ${PRODUCT_NAME}?`,
       answer:
-        "Każdy widzi tylko to, czego potrzebuje. Jeździec zna liczbę wolnych miejsc, ale nie wie, kto jeszcze jest zapisany; ośrodek widzi imię i nazwisko swoich jeźdźców, a adres e-mail — przy zapisie czekającym na przyjęcie i przy pensjonariuszu; instruktor z kontem widzi wyłącznie zapisy na swoje sloty, a przy czekających na przyjęcie także e-mail jeźdźca. Ośrodek nie ma wglądu w zapisy, jeźdźców ani rozliczenia innych ośrodków. Przy rejestracji aplikacja prosi o imię i nazwisko, e-mail i hasło — numeru telefonu nie zbiera.",
+        "Każdy widzi tylko to, czego potrzebuje. Jeździec zna liczbę wolnych miejsc, ale nie wie, kto jeszcze jest zapisany; ośrodek widzi imię i nazwisko swoich jeźdźców, a adres e-mail — przy zapisie czekającym na przyjęcie i przy pensjonariuszu; instruktor widzi wyłącznie zapisy na swoje sloty, a przy czekających na przyjęcie także e-mail jeźdźca. Ośrodek nie ma wglądu w zapisy, jeźdźców ani rozliczenia innych ośrodków. Przy rejestracji aplikacja prosi o imię i nazwisko, e-mail i hasło — numeru telefonu nie zbiera.",
       targets: ["czy dane klientów stajni są bezpieczne w aplikacji", "kto widzi dane jeźdźców"],
     },
   ] satisfies FaqItem[],

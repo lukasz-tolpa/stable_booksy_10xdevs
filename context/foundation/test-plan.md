@@ -218,17 +218,16 @@ local role authenticated; set local request.jwt.claims =
   directly (rider, other stable, anon: `42501`; `my_instructor` / `list_instructor_accounts`
   instead): `instructor_account_access.sql` — as `authenticated`, read the link through
   those functions, never `select account_id`. Instructor
-  invitations (issue / revoke / list, hash-only token, 7-day expiry, one open per
-  instructor, deactivation revokes the open one): `instructor_invitations.sql` — it creates its instructors and a
-  non-owner instructor account (`7777…`) inside the rolled-back transaction, so it
-  does not depend on who has an account in the seed. Accepting an invitation at sign-up
-  (anonymous read by token, `SB016`–`SB022`, no account left after a refusal):
+  invitations (issue / revoke / list, hash-only token, 7-day expiry, one open per address):
+  `instructor_invitation_by_email.sql`. No instructor without an account, also as `postgres` (`SB108`), and what
+  deleting an account leaves behind: `instructor_requires_account.sql`. Accepting an invitation at sign-up
+  (anonymous read by token, `SB016`–`SB020`, no account left after a refusal):
   `instructor_invitation_acceptance.sql` — it signs up as GoTrue does, by inserting
   into `auth.users` with `invitation_token` in the metadata (temp accounts `aaaa…`–`eeee…`); the account it
   creates is a person account whatever kind the metadata names (#168). Accepting an invitation from the session
   of an account that already exists (#171): `instructor_invitation_session_acceptance.sql` — the link and
   `accepted_at`, the address taken from `auth.users` and compared without case, every refusal on its own
-  (`SB016`–`SB022`; `SB021` is reached by un-revoking the invitation as `postgres` after the deactivation),
+  (`SB016`–`SB020`),
   `SB092` for a founder-kind account, for an owner and for an owner whose kind was flipped to `rider`, `SB093`
   for an account linked to another instructor (active or deactivated, without `p_confirmed`), `42501`
   for `anon`, and `email_registered` of the anonymous read; temp accounts `1710…`, helpers `pg_temp.invite` /
@@ -239,8 +238,8 @@ local role authenticated; set local request.jwt.claims =
   live); temp accounts `171c0de0-…`, temp instructors „Rownolegle zaproszenie 1–3” in both seed stables, deleted
   in its cleanup. Changing the stable with `p_confirmed` (#172): `instructor_change_of_stable.sql` — Joanna Wrona
   with the schedule permission and a pending booking on her slot is invited by Stajnia Nad Rzeką: `SB093` without
-  consent changes nothing; with consent she is linked to the new instructor, the old one stays active without an
-  account or the permission, its slots and bookings unchanged, and the account reads none of the old stable's
+  consent changes nothing; with consent she is linked to the new instructor, the old one is inactive and detached,
+  without the permission, its slots and bookings unchanged, and the account reads none of the old stable's
   bookings, „Uczę” RPCs or notifications while the owner re-invites and decides; a failure injected after the
   unlink (a throwaway trigger on `instructors`) undoes the unlink; a deactivated instructor's account (temp
   `1720…`) changes stable the same way. e2e `instructor-change-of-stable.spec.ts` builds two fresh stables and a
@@ -326,20 +325,16 @@ local role authenticated; set local request.jwt.claims =
   tomorrow. Anna holds Joanna@11 (`instructor-horse-assignment.spec.ts` gives it Kasztan through
   Joanna and takes it off again in a flag-guarded `finally`), Piotr holds Tomasz Lis@10 at Stajnia Nad Rzeką;
   seed bookings have no horse. Every seed instructor has an account (#178): Karol Jasny `karol.jasny@example.com`, Tomasz Lis
-  `tomasz.lis@example.com`; seed data finds instructors by account, not by name. A DB proof that needs an
-  instructor without an account deletes Karol's seed account inside its transaction. Tomasz Lis is reserved for
-  `instructor-invitation-signup.spec.ts`: the owner `osrodek.rzeka` invites him and the
-  invitee signs up and reads Piotr@10. Linking cannot be undone through the app, so the
-  spec's `beforeAll` unlinks Tomasz's seed account and deletes, as superuser, the `e2e-instructor-…@example.com`
-  accounts linked to Tomasz — it reruns without `db reset`. `schedule-permission.spec.ts` unlinks Karol for the
-  file (`beforeAll`) to show the instructor without an account, and links him back in `afterAll`. Piotr Nowak (`piotr.nowak@example.com`, signed in through the form)
+  `tomasz.lis@example.com`; seed data finds instructors by account, not by name. `instructor-invitation-signup.spec.ts`
+  and `instructor-invitation-by-email.spec.ts` use a fresh owner and a fresh address per run, so they need no
+  cleanup. Piotr Nowak (`piotr.nowak@example.com`, signed in through the form)
   is reserved for `instructor-invitation-existing-account.spec.ts` (#171): a fresh owner and stable per run
-  (`signUpOwnerWithStable`) invite a fresh instructor on Piotr's address; rider B opens the link read-only
+  (`signUpOwnerWithStable`) invite Piotr's address; rider B opens the link read-only
   („Zaproszenie na inny adres”), an anonymous context gets the sign-in form under the invitation link, signs in
   as Piotr, returns to the invitation („Dołącz do ośrodka” → „Przyjmij zaproszenie”), lands on „Moje sloty” and
   still reads Tomasz Lis@10 in „Moje zapisy”; then it posts crafted sign-ins with outside `powrot` values, and
   the last step detaches Piotr through the app („Przestań uczyć”, `/konto/przestan-uczyc`, #173). Its `beforeAll`
-  unlinks Piotr as superuser (`instructors.account_id = null`) in case an earlier run broke off, and `afterAll` does
+  detaches Piotr as superuser (`active = false`, `detached_at`; the account is never taken away, `SB108`) in case an earlier run broke off, and `afterAll` does
   the same only when the scenario did not reach the detach — outside that spec Piotr is a plain rider, as in the seed. On the invitation
   screens of a signed-in account the top bar repeats the account's address: scope address and reason assertions to
   `getByRole("main")`; the labels „Dołącz do ośrodka” and „Zaproszenie do ośrodka” are `getByText(…, { exact: true })`

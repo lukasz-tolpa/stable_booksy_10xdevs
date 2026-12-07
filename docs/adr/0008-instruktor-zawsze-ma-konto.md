@@ -17,5 +17,6 @@ Dotąd właściciel dodawał instruktora pod wpisaną nazwą, a konto wiązał z
 - Zastępuje w ADR-0007: „instruktor bez konta działa jak dotąd”, „w drugim ośrodku osoba jest instruktorem bez konta” i „po odłączeniu instruktor zostaje aktywny, bez konta”.
 - Odłączenie konta (przez osobę albo przez przyjęcie zaproszenia z innego ośrodka) dezaktywuje instruktora. Zostaje w ułożonych dniach i przy dawnych zapisach.
 - Zaproszenie konta, które było już instruktorem w tym ośrodku, przywraca tego samego instruktora, aktywnego, z jego historią. Instruktor nie przechodzi na inną osobę, więc znika przypadek „dawne sloty widzi nowa osoba” z ADR-0007.
+- Usunięcia konta instruktora się nie odmawia i nie kasuje ono historii ośrodka (ADR-0001). Instruktor staje się nieaktywny jak po odłączeniu, traci powiązanie z kontem, zachowuje nazwę i zostaje w ułożonych dniach oraz przy zapisach; nikt go już nie aktywuje, a nowe konto tej samej osoby jest nowym instruktorem. To jedyny instruktor bez konta, jakiego dopuszcza baza.
 - Przed przyjęciem zaproszenia instruktora nie ma: ośrodek widzi zaproszenie oczekujące (adres, ważność), nie układa mu grafiku.
 - Produkt nie ma danych produkcyjnych: dane demo budujemy od nowa, z kontem dla każdego instruktora; istniejących instruktorów bez konta nie przenosimy.
