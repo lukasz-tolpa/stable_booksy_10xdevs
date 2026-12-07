@@ -37,15 +37,19 @@ export async function listStableInstructors(client: Client, stableId: number): P
   return data;
 }
 
-/** Żywe zaproszenie instruktora do konta (#74) — bez tokenu i jego skrótu. */
-export type LiveInvitation = Database["public"]["Functions"]["list_instructor_invitations"]["Returns"][number];
+type PendingInvitationRow = Database["public"]["Functions"]["list_instructor_invitations"]["Returns"][number];
+
+/** Zaproszenie oczekujące ośrodka (#181), także wygasłe — bez tokenu i jego skrótu. */
+export type PendingInvitation = Omit<PendingInvitationRow, "email_sent_at"> & {
+  /** Kiedy dostawca przyjął e-mail (#186); `null` — niewysłany. Wygenerowane typy funkcji nie znają NULL. */
+  email_sent_at: string | null;
+};
 
 /**
- * Żywe zaproszenia ośrodka właściciela: nieprzyjęte, niewycofane, niewygasłe, tylko instruktorzy
- * aktywni i bez konta. Ośrodek wybiera baza z sesji (`list_instructor_invitations`, 42501 dla
- * nie-właściciela), więc filtra po stadninie nie ma tu czym podać.
+ * Zaproszenia oczekujące ośrodka właściciela: nieprzyjęte i niewycofane. Ośrodek wybiera baza z sesji
+ * (`list_instructor_invitations`, 42501 dla nie-właściciela), więc filtra po stadninie nie ma tu czym podać.
  */
-export async function listLiveInvitations(client: Client): Promise<LiveInvitation[]> {
+export async function listPendingInvitations(client: Client): Promise<PendingInvitation[]> {
   const { data, error } = await client.rpc("list_instructor_invitations");
 
   if (error) {
@@ -56,20 +60,36 @@ export async function listLiveInvitations(client: Client): Promise<LiveInvitatio
 }
 
 /**
- * Wystawienie zaproszenia: token (jedyny raz — baza zna tylko jego skrót) i wygaśnięcie.
- * Odmowy (42501, SB013–SB015, 23514) wracają w `error` do tłumaczenia przez
+ * „Zaproś instruktora” samym adresem (#181): id zaproszenia, token (jedyny raz) i wygaśnięcie. Poprzednie otwarte
+ * zaproszenie na adres baza wycofuje. Odmowy (42501, SB104, SB105, 23514) wracają w `error` do tłumaczenia przez
  * `invitationErrorMessage`.
  */
-export async function issueInvitation(client: Client, instructorId: number, email: string) {
-  const { data, error } = await client
-    .rpc("issue_instructor_invitation", { p_instructor_id: instructorId, p_email: email })
-    .single();
+export async function inviteInstructor(client: Client, email: string) {
+  const { data, error } = await client.rpc("invite_instructor", { p_email: email }).single();
   return { invitation: data, error };
 }
 
-/** Wycofanie żywego zaproszenia instruktora; `revoked: false` — nie było czego wycofać. */
-export async function revokeInvitation(client: Client, instructorId: number) {
-  const { data, error } = await client.rpc("revoke_instructor_invitation", { p_instructor_id: instructorId });
+/**
+ * Rezerwacja prawa do wysyłki e-maila z zaproszeniem (#187), przed wysłaniem. `reserved: false` — limit wysyłki (na
+ * adres albo na ośrodek; baza nie mówi który) albo zaproszenie zamknięte w międzyczasie.
+ */
+export async function reserveInvitationEmail(client: Client, invitationId: number) {
+  const { data, error } = await client.rpc("reserve_invitation_email", { p_invitation_id: invitationId });
+  return { reserved: data === true, error };
+}
+
+/**
+ * Zapis, że dostawca przyjął e-mail z zaproszeniem (#186) — chwilę bierze baza. `marked: false` — ośrodek właściciela
+ * nie ma takiego zaproszenia.
+ */
+export async function markInvitationEmailSent(client: Client, invitationId: number) {
+  const { data, error } = await client.rpc("mark_invitation_email_sent", { p_invitation_id: invitationId });
+  return { marked: data === true, error };
+}
+
+/** „Wycofaj” zaproszenie oczekujące (#181); `revoked: false` — ośrodek nie ma takiego otwartego zaproszenia. */
+export async function revokePendingInvitation(client: Client, invitationId: number) {
+  const { data, error } = await client.rpc("revoke_invitation", { p_invitation_id: invitationId });
   return { revoked: data === true, error };
 }
 
@@ -99,8 +119,8 @@ export async function listOpenSeatRows(client: Client, stableId: number, today: 
 
 /**
  * Zaproszenie po tokenie z linku dla strony zaproszenia, logowania z zaproszenia i endpointu rejestracji (#75,
- * #171): nazwa ośrodka, adres, stan i to, czy adres żywego zaproszenia ma już konto — `invitation_by_token`
- * działa także bez sesji. `invitation: null` — baza nie zna tokenu (albo podała stan, którego aplikacja nie zna).
+ * #171): nazwa ośrodka, adres, stan, to, czy adres żywego zaproszenia ma już konto, i to, czy zalogowane konto
+ * jest już powiązane z tym ośrodkiem (#182) — `invitation_by_token` działa także bez sesji. `invitation: null` — baza nie zna tokenu (albo podała stan, którego aplikacja nie zna).
  */
 export async function getInvitationByToken(client: Client, token: string) {
   const { data, error } = await client.rpc("invitation_by_token", { p_token: token }).maybeSingle();
@@ -109,7 +129,7 @@ export async function getInvitationByToken(client: Client, token: string) {
 
 /**
  * Przyjęcie zaproszenia przez zalogowane konto (#171). Konto i jego adres baza bierze z sesji — stąd idzie sam
- * token. `instructorId` to instruktor, z którym konto zostało powiązane; odmowy (42501, SB016–SB022, SB092,
+ * token. `instructorId` to instruktor, z którym konto zostało powiązane; odmowy (42501, SB016–SB020, SB092,
  * SB093) wracają w `error` do tłumaczenia przez `invitationAcceptErrorMessage`. `confirmed` — zgoda na zmianę
  * ośrodka (#172): konto powiązane z innym instruktorem zostaje od niego odłączone w tej samej transakcji.
  */
@@ -120,7 +140,7 @@ export async function acceptInvitation(client: Client, token: string, confirmed 
 
 /**
  * Nadanie (`granted: true`) albo odebranie uprawnienia do układania grafiku (#78). Ośrodek bierze
- * baza z sesji; odmowy (42501, SB013, SB023–SB025) wracają w `error` do tłumaczenia przez
+ * baza z sesji; odmowy (42501, SB013, SB024, SB025) wracają w `error` do tłumaczenia przez
  * `schedulePermissionErrorMessage`.
  */
 export async function setSchedulePermission(client: Client, instructorId: number, granted: boolean) {
@@ -129,14 +149,14 @@ export async function setSchedulePermission(client: Client, instructorId: number
 }
 
 /**
- * Instruktor ośrodka właściciela, który ma konto; `owner` — konto samego właściciela,
- * `arranges_schedule` — uprawnienie do układania grafiku.
+ * Konto instruktora ośrodka właściciela; `owner` — konto samego właściciela,
+ * `arranges_schedule` — uprawnienie do układania grafiku, `email` — adres konta (#181; widzi go tylko właściciel).
  */
 export type InstructorAccount = Database["public"]["Functions"]["list_instructor_accounts"]["Returns"][number];
 
 /**
- * Którzy instruktorzy ośrodka właściciela mają konto i który z nich to on (kolumna stanu konta
- * na stronie Instruktorzy) — bez identyfikatorów kont. Ośrodek bierze baza z sesji
+ * Konta instruktorów ośrodka właściciela: adres e-mail, uprawnienie do układania grafiku i to, który z nich to on —
+ * bez identyfikatorów kont. Nie ma tu tylko instruktora, którego konto usunięto (#182). Ośrodek bierze baza z sesji
  * (`list_instructor_accounts`, 42501 dla nie-właściciela).
  */
 export async function listInstructorAccounts(client: Client): Promise<InstructorAccount[]> {

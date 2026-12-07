@@ -85,8 +85,8 @@ export const TERMS: LegalDoc = {
         {
           ul: [
             "Ośrodek: stadnina, w której pracują instruktorzy; jeden z nich jest jej właścicielem.",
-            "Właściciel: instruktor z kontem, który ma w ośrodku wszystkie uprawnienia; każdy ośrodek ma dokładnie jednego właściciela.",
-            "Instruktor: osoba prowadząca jazdy w ośrodku. Z zaproszenia właściciela może zostać powiązany z kontem osoby.",
+            "Właściciel: instruktor, który ma w ośrodku wszystkie uprawnienia; każdy ośrodek ma dokładnie jednego właściciela.",
+            "Instruktor: osoba z kontem prowadząca jazdy w ośrodku. Instruktorem zostaje się przez przyjęcie zaproszenia właściciela.",
             "Jeździec: osoba z kontem, która zapisuje się na jazdy w ośrodkach. Jeźdźcem może być każda osoba z kontem, także instruktor.",
             "Pensjonariusz: jeździec, który ma w ośrodku co najmniej jednego konia pensjonatowego.",
             "Koń ośrodka: koń należący do ośrodka, przydzielany jeźdźcom do jazd.",
@@ -112,11 +112,11 @@ export const TERMS: LegalDoc = {
         },
         { h3: "Prowadzenie ośrodka" },
         {
-          p: "Ośrodek zakłada jego właściciel przez wejście „Załóż ośrodek”, podając imię i nazwisko, e-mail i hasło, a potem nazwę ośrodka, miejscowość i swoją nazwę instruktora. Właściciel zarządza wyłącznie własnym ośrodkiem. Ustawia godziny pracy, konie i instruktorów pracujących w danym dniu oraz limity miejsc, widzi zapisy, przydziela do nich konie i może je odwołać.",
+          p: "Ośrodek zakłada jego właściciel przez wejście „Załóż ośrodek”, podając imię i nazwisko, e-mail i hasło, a potem nazwę ośrodka i miejscowość. Właściciel zarządza wyłącznie własnym ośrodkiem. Ustawia godziny pracy, konie i instruktorów pracujących w danym dniu oraz limity miejsc, widzi zapisy, przydziela do nich konie i może je odwołać.",
         },
         { h3: "Uczenie jazdy" },
         {
-          p: "Konto osoby zostaje powiązane z instruktorem ośrodka przez zaproszenie właściciela, wystawione na adres tego konta; konto jest powiązane z najwyżej jednym instruktorem naraz. Instruktor z kontem widzi swoje sloty z zapisanymi jeźdźcami i przydziela im konie. Instruktor bez konta też prowadzi jazdy, a jego grafik układa ośrodek.",
+          p: "Instruktorem ośrodka zostaje osoba, która przyjmie zaproszenie właściciela wystawione na adres e-mail jej konta; konto jest powiązane z najwyżej jednym instruktorem naraz. Nazwą instruktora jest imię i nazwisko z konta. Instruktor widzi swoje sloty z zapisanymi jeźdźcami i przydziela im konie.",
         },
         { h3: "Jazdy" },
         {
@@ -142,7 +142,7 @@ export const TERMS: LegalDoc = {
         },
         { p: faqAnswer("przyjecie-zapisu") },
         {
-          p: "Konia do zapisu przydziela ośrodek albo instruktor z kontem, gdy zapis jest na jego slot; zapis może pozostać bez konia.",
+          p: "Konia do zapisu przydziela ośrodek albo instruktor, gdy zapis jest na jego slot; zapis może pozostać bez konia.",
         },
         { p: `Zasady dotyczące nieobecności i spóźnień jeźdźców: ${todo("czy regulamin ma je określać")}.` },
       ],
@@ -234,15 +234,20 @@ export const PRIVACY: LegalDoc = {
         { p: "Zakres danych wynika z funkcji aplikacji. Obejmuje następujące kategorie:" },
         {
           ul: [
-            "Dane konta: imię i nazwisko, adres e-mail i hasło; w koncie ośrodka także nazwa ośrodka, miejscowość i nazwa instruktora.",
+            "Dane konta: imię i nazwisko, adres e-mail i hasło; w koncie ośrodka także nazwa ośrodka i miejscowość.",
             "Zapisy na jazdy: slot, godzina, status zapisu (oczekujący, aktywny, odrzucony z powodem, odwołany, wygasły) oraz przydzielony koń.",
             "Konie: imię i opcjonalna notatka; w przypadku koni pensjonatowych także powiązanie konia z pensjonariuszem wskazanym po adresie e-mail jego konta oraz okres pobytu konia.",
             "Rozliczenia: jazdy jeźdźca w miesiącu, stawka, koszty dodatkowe i opłaty za pensjonat.",
             "Powiadomienia o zdarzeniach przy zapisach, widoczne po zalogowaniu.",
+            "Zaproszenia instruktorów: adres e-mail zaproszonej osoby, który podaje właściciel ośrodka, także gdy ta osoba nie ma konta.",
+            "Rejestr prób wysyłki e-maili z zaproszeniami: skrót adresu e-mail zaproszonej osoby (SHA-256), identyfikator ośrodka i czas próby. Samego adresu w rejestrze nie ma.",
           ],
         },
         {
           p: "Po usunięciu konta jeździec staje się zanonimizowany: jego jazdy zostają w statystykach ośrodka, ale bez powiązania z osobą.",
+        },
+        {
+          p: "Po usunięciu konta instruktora jego imię i nazwisko zostaje w ośrodku przy ułożonych dniach grafiku i przy zapisach, bez powiązania z kontem i adresem e-mail.",
         },
         { p: `Dane techniczne (logi serwera, adresy IP): ${todo("jakie dane techniczne są zbierane")}.` },
       ],
@@ -258,8 +263,13 @@ export const PRIVACY: LegalDoc = {
             "obsługa zapisów na jazdy, grafiku i przydziału koni,",
             "rozliczenia miesięczne jeźdźców z ośrodkiem,",
             "statystyki i podsumowanie miesiąca w ośrodku,",
-            "powiadomienia o zdarzeniach przy zapisach.",
+            "powiadomienia o zdarzeniach przy zapisach,",
+            "wysłanie e-maila z zaproszeniem do prowadzenia jazd w ośrodku,",
+            "ograniczenie nadużyć przy wysyłce zaproszeń: na podstawie rejestru prób aplikacja ogranicza liczbę e-maili na jeden adres i z jednego ośrodka.",
           ],
+        },
+        {
+          p: "Gdy właściciel zaprasza instruktora, na podany przez niego adres wysyłamy e-mail z linkiem, pod którym można przyjąć zaproszenie. Wiadomość zawiera adres e-mail zaproszonej osoby, nazwę ośrodka oraz imię i nazwisko właściciela. Nie zawiera adresu e-mail właściciela, obrazków śledzących ani śledzenia kliknięć.",
         },
         { p: `Podstawy prawne dla każdego z celów: ${todo("podstawy prawne z art. 6 RODO dla każdego celu")}.` },
         { p: `Inne cele (kontakt, bezpieczeństwo, dochodzenie roszczeń): ${todo("czy i jakie inne cele")}.` },
@@ -271,18 +281,34 @@ export const PRIVACY: LegalDoc = {
       blocks: [
         { p: faqAnswer("dane-jezdzcow") },
         {
-          p: "Instruktor z kontem widzi jeźdźców ze swoich slotów, a jeździec w podsumowaniu miesiąca widzi tylko siebie.",
+          p: "Instruktor widzi jeźdźców ze swoich slotów, a jeździec w podsumowaniu miesiąca widzi tylko siebie.",
         },
         {
-          p: `Podmioty przetwarzające (hosting, baza danych, poczta i inne): ${todo("lista podmiotów przetwarzających i umowy powierzenia")}.`,
+          p: "Właściciel widzi adresy e-mail kont instruktorów swojego ośrodka, także nieaktywnych, i adresy, na które wystawił zaproszenia. Jeździec widzi imię i nazwisko instruktora, bez adresu e-mail.",
         },
-        { p: `Przekazywanie danych poza Europejski Obszar Gospodarczy: ${todo("czy dane są przekazywane poza EOG")}.` },
+        {
+          p: "E-maile z zaproszeniami wysyła dostawca poczty Resend. W tym celu otrzymuje adres zaproszonej osoby i treść wiadomości, w tym nazwę ośrodka oraz imię i nazwisko właściciela.",
+        },
+        { p: `Umowa powierzenia z Resend: ${todo("umowa powierzenia przetwarzania danych z Resend")}.` },
+        {
+          p: `Pozostałe podmioty przetwarzające (hosting, baza danych i inne): ${todo("lista podmiotów przetwarzających i umowy powierzenia")}.`,
+        },
+        {
+          p: `Przekazywanie danych poza Europejski Obszar Gospodarczy, także przez Resend: ${todo("czy dane są przekazywane poza EOG i na jakiej podstawie")}.`,
+        },
       ],
     },
     {
       id: privacyIds.retention,
       title: "5. Jak długo przechowujemy dane",
-      blocks: [{ p: `Okresy przechowywania danych: ${todo("okresy przechowywania dla każdej kategorii danych")}.` }],
+      blocks: [
+        {
+          p: "Wpisy w rejestrze prób wysyłki zaproszeń zostają po usunięciu konta i ośrodka. Wpisy starsze niż 24 godziny usuwa następna próba wysyłki zaproszenia z dowolnego ośrodka; do tego czasu pozostają w rejestrze.",
+        },
+        {
+          p: `Okresy przechowywania pozostałych danych: ${todo("okresy przechowywania dla każdej kategorii danych")}.`,
+        },
+      ],
     },
     {
       id: privacyIds.rights,
@@ -314,12 +340,13 @@ export const PRIVACY: LegalDoc = {
           p: `${PRODUCT_NAME} ustawia pliki cookie sesji logowania; obsługuje je uwierzytelnianie Supabase (biblioteka @supabase/ssr).`,
         },
         {
-          p: `${PRODUCT_NAME} ustawia też dwa własne pliki cookie, niezbędne do działania konta i niedostępne dla skryptów na stronie (httpOnly):`,
+          p: `${PRODUCT_NAME} ustawia też trzy własne pliki cookie, niezbędne do działania konta i niedostępne dla skryptów na stronie (httpOnly):`,
         },
         {
           ul: [
             "„przestrzen” — zapamiętuje ostatnio używaną przestrzeń konta („Jeżdżę”, „Uczę” albo „Ośrodek”), żeby po zalogowaniu wrócić do niej; przechowywany przez rok, zostaje po wylogowaniu i nie zawiera danych osobowych,",
-            "„odlaczono” — jednorazowy: po odłączeniu konta od instruktora przenosi nazwę instruktora i ośrodka do zdania na stronie startowej; przechowywany najwyżej 2 minuty i usuwany zaraz po wyświetleniu zdania.",
+            "„odlaczono” — jednorazowy: po odłączeniu konta od instruktora przenosi nazwę instruktora i ośrodka do zdania na stronie startowej; przechowywany najwyżej 2 minuty i usuwany zaraz po wyświetleniu zdania,",
+            "„zaproszenie_link” — jednorazowy: po wystawieniu zaproszenia instruktora przenosi na stronę „Instruktorzy” identyfikator zaproszenia, kod z jego linku i wynik wysyłki e-maila, żeby pokazać je właścicielowi; przechowywany najwyżej 2 minuty i usuwany przy wyświetleniu tej strony.",
           ],
         },
         { p: `Nazwy i czas życia plików cookie sesji logowania: ${todo("nazwy i czas życia plików cookie sesji")}.` },

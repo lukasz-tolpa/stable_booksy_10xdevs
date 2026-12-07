@@ -23,7 +23,7 @@
 -- Persony z seeda: wlasciciel Pod Dębem Marek Dębowski (1111..., takze instruktor swojego osrodka),
 -- wlascicielka Nad Rzeką (2222...), Joanna Wrona (9999..., konto osoby powiazane z instruktorka Pod Dębem,
 -- w seedzie bez konia pensjonatowego), Anna (3333...), Katarzyna Zając (1212..., pensjonariuszka, Hrabia),
--- Karol Jasny i Tomasz Lis (instruktorzy bez kont). Sloty seeda: za 5 dni Pod Dębem sloty treningowe Karola
+-- Karol Jasny i Tomasz Lis (inni instruktorzy). Sloty seeda: za 5 dni Pod Dębem sloty treningowe Karola
 -- o 16 i Joanny o 17 (blok #169), za 4 dni slot rekreacyjny Karola o 8 (blok #168), jutro Nad Rzeką slot
 -- Tomasza o 11. Skrypt dokleja dzien sprzed 3 dni: slot treningowy Marka o 10 i slot rekreacyjny Joanny o 11.
 --
@@ -97,7 +97,7 @@ begin
   select id into v_marek from public.instructors
   where stable_id = v_debem and account_id = '11111111-1111-1111-1111-111111111111';
   select id into v_karol from public.instructors
-  where stable_id = v_debem and name = 'Karol Jasny' and account_id is null and active;
+  where stable_id = v_debem and name = 'Karol Jasny' and active;
   select id into v_tomasz from public.instructors where stable_id = v_rzeka and name = 'Tomasz Lis';
   select id into v_bella from public.horses where stable_id = v_debem and name = 'Bella';
   select id into v_training from public.schedule_days where stable_id = v_debem and day = current_date + 5;

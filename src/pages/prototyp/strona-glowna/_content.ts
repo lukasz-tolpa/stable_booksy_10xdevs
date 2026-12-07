@@ -1,6 +1,6 @@
 import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
 import { signupDoorLabel, signupRoute } from "@/lib/auth/signup-doors";
-import { PRODUCT_NAME } from "@/lib/brand";
+import { CONTACT_EMAIL, PRODUCT_NAME } from "@/lib/brand";
 import { DAY_MOMENTS, type DayShot } from "@/lib/landing/day";
 import dayShots from "@/lib/landing/day-shots.json";
 import type { UserRole } from "@/types";
@@ -61,7 +61,7 @@ export const RIDER_ACCOUNT_NOTE = `${RIDER_ACCOUNT_LABEL}.`;
 export const OPERATOR = {
   name: "Dev to Sky",
   url: "https://devtosky.com/",
-  email: "hello@devtosky.com",
+  email: CONTACT_EMAIL,
   phone: { label: "+48 503 525 003", href: "tel:+48503525003" },
 } as const;
 
@@ -570,7 +570,7 @@ export const AUDIENCES = {
     {
       id: AUDIENCE_IDS.instructor,
       title: "Dla instruktora jazdy konnej",
-      text: "Właściciel przekazuje Ci link z zaproszeniem, a Ty zakładasz własne konto, w którym masz swoje jazdy z listą jeźdźców i koni, zapisy do przyjęcia i podsumowanie miesiąca. Z uprawnieniem od właściciela układasz też grafik całego ośrodka.",
+      text: "Zaproszenie od właściciela dostajesz e-mailem. Przyjmujesz je na swoje konto albo zakładasz konto z linku. Masz w nim swoje jazdy z listą jeźdźców i koni, zapisy do przyjęcia i podsumowanie miesiąca. Z uprawnieniem od właściciela układasz też grafik całego ośrodka.",
       moment: "11:00",
     },
     {
@@ -612,7 +612,7 @@ export const PRICING = {
     openHeading: "Warunki do potwierdzenia",
     open: [
       `Konta pensjonariuszy: ${todo("czy są bezpłatne")}`,
-      `Instruktorzy z kontem: ${todo("czy konto jest dla nich bezpłatne")}`,
+      `Konta instruktorów: ${todo("czy są bezpłatne")}`,
       `Liczba koni, instruktorów i jeźdźców: ${todo("czy cena od niej zależy")}`,
       `Po ${String(PRICE.trialMonths)} bezpłatnych miesiącach: ${todo("jak wygląda płatność i czy przy rejestracji podaje się kartę")}`,
     ],
@@ -627,11 +627,11 @@ export const START = {
   steps: [
     {
       title: "Załóż ośrodek",
-      text: "Podajesz imię i nazwisko, e-mail i hasło, a potem nazwę ośrodka, miejscowość i swoją nazwę instruktora.",
+      text: "Podajesz imię i nazwisko, e-mail i hasło, a potem nazwę ośrodka i miejscowość.",
     },
     {
       title: "Dodaj konie i instruktorów",
-      text: "Koń to imię i opcjonalna notatka. Instruktora dodajesz po nazwie; jeśli ma mieć własne konto, przekazujesz mu link z zaproszeniem.",
+      text: "Koń to imię i opcjonalna notatka. Instruktora zapraszasz adresem e-mail: wysyłamy mu link z zaproszeniem, a Ty możesz też przekazać go sam.",
     },
     {
       title: "Ułóż pierwszy dzień",
@@ -683,7 +683,7 @@ export const FAQ = {
       id: "przyjecie-zapisu",
       group: "zapisy",
       question: "Skąd jeździec wie, że stajnia przyjęła jego zapis na jazdę?",
-      answer: `Jeździec dostaje w aplikacji powiadomienie „Ośrodek przyjął Twój zapis”, a przy tej godzinie w grafiku ośrodka widzi oznaczenie „Twój zapis” zamiast „Czekasz na przyjęcie”. Gdy ośrodek zapis odrzuci, jeździec widzi podany powód, a zapis, o którym ośrodek nie zdecyduje przed rozpoczęciem jazdy, wygasa. ${PRODUCT_NAME} nie wysyła SMS-ów ani e-maili: powiadomienia są widoczne po zalogowaniu.`,
+      answer: `Jeździec dostaje w aplikacji powiadomienie „Ośrodek przyjął Twój zapis”, a przy tej godzinie w grafiku ośrodka widzi oznaczenie „Twój zapis” zamiast „Czekasz na przyjęcie”. Gdy ośrodek zapis odrzuci, jeździec widzi podany powód, a zapis, o którym ośrodek nie zdecyduje przed rozpoczęciem jazdy, wygasa. O zapisach ${PRODUCT_NAME} nie wysyła SMS-ów ani e-maili: powiadomienia są widoczne po zalogowaniu.`,
       targets: [
         "skąd wiem że stajnia potwierdziła mój zapis na jazdę",
         "potwierdzenie zapisu na jazdę konną",
@@ -786,7 +786,7 @@ export const FAQ = {
       group: "start",
       question: `Kto widzi dane jeźdźców w ${PRODUCT_NAME}?`,
       answer:
-        "Każdy widzi tylko to, czego potrzebuje. Jeździec zna liczbę wolnych miejsc, ale nie wie, kto jeszcze jest zapisany; ośrodek widzi imię i nazwisko swoich jeźdźców, a adres e-mail — przy zapisie czekającym na przyjęcie i przy pensjonariuszu; instruktor z kontem widzi wyłącznie zapisy na swoje sloty, a przy czekających na przyjęcie także e-mail jeźdźca. Ośrodek nie ma wglądu w zapisy, jeźdźców ani rozliczenia innych ośrodków. Przy rejestracji aplikacja prosi o imię i nazwisko, e-mail i hasło — numeru telefonu nie zbiera.",
+        "Każdy widzi tylko to, czego potrzebuje. Jeździec zna liczbę wolnych miejsc, ale nie wie, kto jeszcze jest zapisany; ośrodek widzi imię i nazwisko swoich jeźdźców, a adres e-mail — przy zapisie czekającym na przyjęcie i przy pensjonariuszu; instruktor widzi wyłącznie zapisy na swoje sloty, a przy czekających na przyjęcie także e-mail jeźdźca. Ośrodek nie ma wglądu w zapisy, jeźdźców ani rozliczenia innych ośrodków. Przy rejestracji aplikacja prosi o imię i nazwisko, e-mail i hasło — numeru telefonu nie zbiera.",
       targets: ["czy dane klientów stajni są bezpieczne w aplikacji", "kto widzi dane jeźdźców"],
     },
   ] satisfies FaqItem[],

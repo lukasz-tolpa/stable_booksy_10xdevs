@@ -16,9 +16,12 @@ const TOKEN = "0123456789abcdef".repeat(4);
 const STABLE = "Stajnia Nad Rzeką";
 const EMAIL = "tomasz.lis@example.com";
 
-/** Wiersz zaproszenia; `registered` — czy adres zaproszenia ma już konto (baza mówi to tylko o żywym). */
-function row(state: InvitationState, registered = false) {
-  return { stable_name: STABLE, email: EMAIL, state, email_registered: registered };
+/**
+ * Wiersz zaproszenia; `registered` — czy adres zaproszenia ma już konto (baza mówi to tylko o żywym), `ownStable` —
+ * czy zaprasza ośrodek, z którego instruktorem zalogowane konto jest już powiązane.
+ */
+function row(state: InvitationState, registered = false, ownStable = false) {
+  return { stable_name: STABLE, email: EMAIL, state, email_registered: registered, own_stable: ownStable };
 }
 
 describe("isInvitationToken", () => {
@@ -38,21 +41,19 @@ describe("isInvitationToken", () => {
 // daje jasny powód i prośbę o nowy link od właściciela.
 describe("toInvitationRow", () => {
   it("przepuszcza wiersz ze znanym stanem", () => {
-    expect(toInvitationRow({ stable_name: STABLE, email: EMAIL, state: "expired", email_registered: false })).toEqual(
-      row("expired"),
-    );
+    expect(toInvitationRow({ ...row("expired"), state: "expired" })).toEqual(row("expired"));
   });
 
   it("przenosi informację, że adres żywego zaproszenia ma już konto", () => {
-    expect(toInvitationRow({ stable_name: STABLE, email: EMAIL, state: "live", email_registered: true })).toEqual(
-      row("live", true),
-    );
+    expect(toInvitationRow(row("live", true))).toEqual(row("live", true));
+  });
+
+  it("przenosi informację, że zaprasza ośrodek, z którym konto jest już powiązane", () => {
+    expect(toInvitationRow(row("live", true, true))).toEqual(row("live", true, true));
   });
 
   it("stan, którego aplikacja nie zna, i brak wiersza dają nieznane zaproszenie", () => {
-    expect(
-      toInvitationRow({ stable_name: STABLE, email: EMAIL, state: "cos-nowego", email_registered: false }),
-    ).toBeNull();
+    expect(toInvitationRow({ ...row("live"), state: "cos-nowego" })).toBeNull();
     expect(toInvitationRow(null)).toBeNull();
   });
 });
@@ -82,11 +83,9 @@ describe("signupInvitation", () => {
     ["wygasłe", row("expired"), "Ten link zaproszenia wygasł"],
     ["wycofane", row("revoked"), "Ten link zaproszenia został wycofany"],
     ["wykorzystane", row("accepted"), "Ten link zaproszenia został już wykorzystany"],
-    ["instruktor nieaktywny", row("inactive"), "nieaktywny"],
-    ["instruktor z kontem", row("has_account"), "ma już konto"],
     [
       "nieznany stan",
-      toInvitationRow({ stable_name: STABLE, email: EMAIL, state: "cos-nowego", email_registered: false }),
+      toInvitationRow({ ...row("live"), state: "cos-nowego" }),
       "Ten link zaproszenia jest nieprawidłowy",
     ],
   ])("%s — powód i prośba o nowy link od właściciela", (_name, invitation, reason) => {
@@ -99,7 +98,7 @@ describe("signupInvitation", () => {
   });
 
   it("odmowy to zamknięty zbiór polskich zdań bez tekstu dostawcy", () => {
-    const refusals: InvitationState[] = ["expired", "revoked", "accepted", "inactive", "has_account"];
+    const refusals: InvitationState[] = ["expired", "revoked", "accepted"];
     const states = [null, ...refusals.map((state) => row(state))];
     const messages = states.map((invitation) => {
       const result = signupInvitation(TOKEN, invitation);
@@ -107,17 +106,16 @@ describe("signupInvitation", () => {
     });
     expect(new Set(messages).size).toBe(states.length);
     for (const message of messages) {
-      expect(message).not.toMatch(/SB0|expired|revoked|accepted|has_account|null/);
+      expect(message).not.toMatch(/SB0|expired|revoked|accepted|null/);
     }
   });
 
-  it("wykorzystany link i instruktor z kontem prowadzą do logowania, pozostałe na stronę główną", () => {
+  it("wykorzystany link prowadzi do logowania, pozostałe na stronę główną", () => {
     const target = (invitation: ReturnType<typeof row> | null) => {
       const result = signupInvitation(TOKEN, invitation);
       return result.kind === "refused" ? result.href : null;
     };
     expect(target(row("accepted"))).toBe("/auth/signin");
-    expect(target(row("has_account"))).toBe("/auth/signin");
     expect(target(row("expired"))).toBe("/");
     expect(target(null)).toBe("/");
   });
@@ -235,7 +233,7 @@ describe("sessionInvitation", () => {
       stableName: STABLE,
       previousStableName: OLD_STABLE,
       lead: "Zaczynasz uczyć w ośrodku Stajnia Nad Rzeką, przestajesz w ośrodku Stadnina Pod Dębem. Konto uczy w jednym ośrodku naraz.",
-      note: "Instruktor (Joanna Wrona) zostaje w ośrodku Stadnina Pod Dębem — aktywny, bez konta; o jego grafiku i zapisach decyduje ośrodek. Z dawnego ośrodka nie zobaczysz już slotów, zapisów ani powiadomień. Twoje jazdy, konie i podsumowania zostają.",
+      note: "Instruktor (Joanna Wrona) zostaje w ośrodku Stadnina Pod Dębem jako nieaktywny; o zapisach na jego sloty decyduje ośrodek. Z dawnego ośrodka nie zobaczysz już slotów, zapisów ani powiadomień. Twoje jazdy, konie i podsumowania zostają.",
       homeHref: HOME,
     });
   });
@@ -249,6 +247,17 @@ describe("sessionInvitation", () => {
       lead: "Zaczynasz uczyć w ośrodku Stajnia Nad Rzeką. Konto przestaje być powiązane z instruktorem (Joanna Wrona) dezaktywowanym w ośrodku Stadnina Pod Dębem.",
       note: "Z dawnego ośrodka nie zobaczysz już slotów, zapisów ani powiadomień. Twoje jazdy, konie i podsumowania zostają.",
       homeHref: HOME,
+    });
+  });
+
+  // Ticket #182: właściciel zdezaktywował instruktora i zaprasza tę samą osobę ponownie. Ośrodka nikt nie zmienia,
+  // więc osoba przyjmuje zaproszenie zwyczajnie — baza bez zgody na zmianę aktywuje tego samego instruktora.
+  it("konto zdezaktywowane w ośrodku, który zaprasza je ponownie, dostaje „Dołącz do ośrodka”, nie zmianę ośrodka", () => {
+    expect(sessionInvitation(TOKEN, row("live", true, true), linked("inactive", false))).toEqual({
+      kind: "join",
+      token: TOKEN,
+      stableName: STABLE,
+      email: EMAIL,
     });
   });
 
@@ -283,8 +292,6 @@ describe("sessionInvitation", () => {
     ["wygasłe", row("expired"), "Ten link zaproszenia wygasł"],
     ["wycofane", row("revoked"), "Ten link zaproszenia został wycofany"],
     ["wykorzystane", row("accepted"), "Ten link zaproszenia został już wykorzystany"],
-    ["instruktor nieaktywny", row("inactive"), "nieaktywny"],
-    ["instruktor z kontem", row("has_account"), "ma już konto"],
   ])("link, który nie działa (%s), pokazuje powód i wyjście na stronę startową konta", (_name, invitation, reason) => {
     // Także konto o innym adresie i konto do prowadzenia ośrodka czytają powód linku, nie powód dla siebie.
     for (const account of [session(), session(person(), "anna.kowalska@example.com"), session(founded("owner"))]) {

@@ -1,29 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  instructorIdSchema,
-  inviteInstructorSchema,
-  newInstructorSchema,
+  invitationIdSchema,
+  inviteByEmailSchema,
   schedulePermissionSchema,
   toggleInstructorSchema,
 } from "@/lib/instructors/schemas";
-
-describe("newInstructorSchema", () => {
-  it("przepuszcza nazwę i przycina spacje na brzegach", () => {
-    const result = newInstructorSchema.safeParse({ name: "  Ania Nowicka  " });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.name).toBe("Ania Nowicka");
-    }
-  });
-
-  it.each(["", "   ", "\t\n"])("odrzuca pustą nazwę %j z czytelnym komunikatem", (name) => {
-    const result = newInstructorSchema.safeParse({ name });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0]?.message).toBe("Podaj nazwę instruktora");
-    }
-  });
-});
 
 describe("toggleInstructorSchema", () => {
   it("zamienia tekstowy stan na wartość logiczną", () => {
@@ -51,10 +32,9 @@ describe("toggleInstructorSchema", () => {
   });
 });
 
-describe("inviteInstructorSchema", () => {
-  it("przepuszcza instruktora i adres, zapisując adres małymi literami bez spacji na brzegach", () => {
-    expect(inviteInstructorSchema.safeParse({ instructorId: "7", email: "  Joanna.Wrona@Example.COM " }).data).toEqual({
-      instructorId: 7,
+describe("inviteByEmailSchema", () => {
+  it("przepuszcza adres, zapisując go małymi literami bez spacji na brzegach", () => {
+    expect(inviteByEmailSchema.safeParse({ email: "  Joanna.Wrona@Example.COM " }).data).toEqual({
       email: "joanna.wrona@example.com",
     });
   });
@@ -62,25 +42,20 @@ describe("inviteInstructorSchema", () => {
   it.each(["", "   ", "joanna", "joanna@", "@example.com", "jo anna@example.com"])(
     "odrzuca adres %j polskim komunikatem pola",
     (email) => {
-      const result = inviteInstructorSchema.safeParse({ instructorId: "7", email });
+      const result = inviteByEmailSchema.safeParse({ email });
       expect(result.success).toBe(false);
       expect(result.error?.issues[0]?.message).toBe("Podaj poprawny adres e-mail instruktora");
     },
   );
-
-  it.each(["0", "abc", ""])("odrzuca identyfikator instruktora %j", (instructorId) => {
-    const result = inviteInstructorSchema.safeParse({ instructorId, email: "joanna@example.com" });
-    expect(result.error?.issues[0]?.message).toBe("Nieprawidłowy instruktor");
-  });
 });
 
-describe("instructorIdSchema", () => {
-  it("przepuszcza identyfikator instruktora", () => {
-    expect(instructorIdSchema.safeParse({ instructorId: " 12 " }).data).toEqual({ instructorId: 12 });
+describe("invitationIdSchema", () => {
+  it("przepuszcza identyfikator zaproszenia", () => {
+    expect(invitationIdSchema.safeParse({ invitationId: " 12 " }).data).toEqual({ invitationId: 12 });
   });
 
-  it.each(["0", "-1", "x", ""])("odrzuca identyfikator %j", (instructorId) => {
-    expect(instructorIdSchema.safeParse({ instructorId }).error?.issues[0]?.message).toBe("Nieprawidłowy instruktor");
+  it.each(["0", "-1", "x", ""])("odrzuca identyfikator %j", (invitationId) => {
+    expect(invitationIdSchema.safeParse({ invitationId }).success).toBe(false);
   });
 });
 

@@ -69,11 +69,15 @@ w kontenerach.
 
 ```bash
 npm install
-npx supabase start          # wymaga Dockera
+npm run db:start            # wymaga Dockera; bez Studia, logów i innych nieużywanych usług
 npx supabase db reset       # schemat z migracji + dane demo z seed.sql
 ```
 
+`npx supabase start` uruchamia pełny zestaw, razem ze Studiem, i zajmuje około 1 GB pamięci więcej.
+
 Skopiuj `.env.example` do `.dev.vars` i wpisz adres oraz klucz z `npx supabase status`.
+Zostaw w nim `MAILPIT_URL=http://127.0.0.1:54324` (w starszym `.dev.vars` dopisz tę linię): e-maile
+z zaproszeniami trafiają wtedy do lokalnej skrzynki Mailpit pod tym adresem. Szczegóły: [E-maile](#e-maile).
 Sekrety czyta zbudowany worker ze snapshotu zrobionego przy `astro build`, nie ze
 zmiennych procesu.
 
@@ -107,6 +111,8 @@ Po `npx supabase db reset`, hasło dla wszystkich: `sekret123`
 | Jeździec              | `anna.kowalska@example.com` |
 | Jeździec              | `piotr.nowak@example.com`   |
 | Instruktor i jeździec | `joanna.wrona@example.com`  |
+| Instruktor            | `karol.jasny@example.com`   |
+| Instruktor            | `tomasz.lis@example.com`    |
 
 Dane z seeda układają grafik na **jutro**, więc po dobie bez `db reset` ekran slotów
 będzie pusty. Skrypty testowe wykrywają to i podpowiadają ponowne załadowanie.
@@ -188,6 +194,38 @@ i przeglądem implementacji.
   npx astro dev --port 4400
   SHOTS_BASE_URL=http://localhost:4400 npm run og-image
   ```
+
+## E-maile
+
+Aplikacja wysyła e-mailem zaproszenia instruktorów (`src/lib/mail`). Dostawcę wybierają opcjonalne sekrety serwera:
+
+| Sekret           | Gdzie                        | Co robi                                                        |
+| ---------------- | ---------------------------- | -------------------------------------------------------------- |
+| `MAILPIT_URL`    | `.dev.vars`, lokalnie i w CI | Wiadomości trafiają do Mailpit, żadna nie wychodzi na zewnątrz |
+| `RESEND_API_KEY` | sekret Workera, produkcja    | Wiadomości wychodzą przez Resend do prawdziwych skrzynek       |
+
+- **Bez obu sekretów** aplikacja nie wysyła, a właściciel dostaje link do przekazania.
+- **Gdy ustawione są oba**, działa tylko Mailpit, także gdy nie odpowiada. Na produkcji nie ustawiaj więc
+  `MAILPIT_URL`, a lokalnie nie wpisuj `RESEND_API_KEY`: bez `MAILPIT_URL` wysłałby prawdziwe e-maile.
+- **Domeny zastrzeżone** (`example.com`, `example.net`, `example.org`, `.test`, `.example`, `.invalid`,
+  `.localhost`) Resend pomija: właściciel dostaje link. Mailpit przyjmuje wszystkie adresy.
+- **Limity** pilnuje baza: 1 e-mail na adres na 5 minut, łącznie dla wszystkich ośrodków, i 20 e-maili na ośrodek
+  w ciągu 24 godzin. Po przekroczeniu zaproszenie powstaje bez e-maila, a właściciel dostaje link.
+- **Odmowa dostawcy**, także po wyczerpaniu limitu planu, nie kasuje zaproszenia. Właściciel widzi, że ma przekazać
+  link sam, a w logu zostaje status odpowiedzi (`mail:send`).
+
+Włączenie na produkcji:
+
+1. W Resend dodaj domenę `getona.horse` i ustaw w DNS podane rekordy SPF i DKIM. Nadawcą jest
+   `zaproszenia@getona.horse`. Śledzenie otwarć i kliknięć zostaw wyłączone.
+2. Utwórz klucz API z uprawnieniem tylko do wysyłki (`Sending access`).
+3. Zapisz go jako sekret Workera; polecenie zapyta o wartość, więc klucz nie trafi do historii terminala:
+
+   ```bash
+   npx wrangler secret put RESEND_API_KEY
+   ```
+
+Wyłączenie: `npx wrangler secret delete RESEND_API_KEY`.
 
 ## Wdrożenie i CI
 

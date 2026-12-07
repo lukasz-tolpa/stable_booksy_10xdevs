@@ -2,20 +2,21 @@
 -- GLOSSARY „Zaproszenie”, „Konto”, „Instruktor”, „Właściciel”).
 --
 -- Gwarancje w bazie, nie w aplikacji - public.accept_instructor_invitation(token) wolane z sesji:
---   * wiaze konto z sesji z instruktorem zaproszenia i oznacza zaproszenie jako przyjete; adres zaproszenia
+--   * tworzy instruktora konta z sesji w osrodku zaproszenia i oznacza zaproszenie jako przyjete; adres zaproszenia
 --     porownuje z adresem konta z sesji (auth.users) bez wielkosci liter i spacji na brzegach - wolajacy
 --     adresu nie podaje; bez sesji funkcji nie da sie wywolac (42501),
 --   * odmawia tak samo jak przyjecie przy rejestracji, kazdym powodem osobno: SB016 nieznany token,
---     SB017 wygaslo, SB018 wycofane, SB019 wykorzystane, SB020 inny adres, SB021 instruktor nieaktywny,
---     SB022 instruktor ma juz konto - i niczego wtedy nie zmienia,
+--     SB017 wygaslo, SB018 wycofane, SB019 wykorzystane, SB020 inny adres - i niczego wtedy nie zmienia,
 --   * SB092: konto zalozone do prowadzenia osrodka (rodzaj `instructor`) nie przyjmuje zaproszenia - takze
 --     wlasciciel, ktorego rozpoznaje sie po osrodku, nie tylko po rodzaju konta,
 --   * SB093: konto powiazane juz z innym instruktorem (aktywnym albo zdezaktywowanym) dostaje osobny kod
 --     i nic sie nie zmienia, gdy brak potwierdzenia (zmiana osrodka z potwierdzeniem: instructor_change_of_stable.sql, #172),
 --   * odczyt po tokenie (public.invitation_by_token, dostepny anonimowo) mowi dodatkowo, czy adres zywego
 --     zaproszenia ma juz konto - po tym strona rozroznia rejestracje od logowania; nic wiecej nie ujawnia.
+--     Zalogowanemu mowi tez, czy zaprasza go osrodek, z ktorego instruktorem jest juz powiazany (own_stable, #182):
+--     przyjecie nie jest wtedy zmiana osrodka.
 --
--- Instruktorzy, zaproszenia i konta tymczasowe (1710...) powstaja w transakcjach z ROLLBACK. Konta z seeda:
+-- Zaproszenia i konta tymczasowe (1710...) powstaja w transakcjach z ROLLBACK. Konta z seeda:
 -- wlasciciele 1111... (Stadnina Pod Dębem) i 2222... (Stajnia Nad Rzeką), Joanna Wrona 9999... (konto osoby
 -- powiazane z instruktorka Pod Dębem). Rownolegle przyjecia jednego linku: concurrent_invitation_acceptance.sh.
 --
@@ -44,27 +45,24 @@ begin
 end;
 $$;
 
--- Instruktor bez konta w osrodku wlasciciela p_owner i zaproszenie na p_email, wystawione z sesji tego
--- wlasciciela. Id instruktora zostaje w app.i_<klucz>, token w app.t_<klucz>.
+-- Zaproszenie na p_email, wystawione z sesji wlasciciela p_owner: token w app.t_<klucz>, id w app.v_<klucz>.
 create function pg_temp.invite(p_key text, p_owner uuid, p_email text) returns void
 language plpgsql
 as $$
 declare
-  v_stable bigint := (select id from public.stables where owner_id = p_owner);
   v_id bigint;
   v_token text;
 begin
-  if v_stable is null then
+  if not exists (select 1 from public.stables where owner_id = p_owner) then
     raise exception 'Brak danych demo albo seed nieaktualny - uruchom npx supabase db reset';
   end if;
-  insert into public.instructors (stable_id, name) values (v_stable, 'Sesja ' || p_key) returning id into v_id;
 
   perform set_config('request.jwt.claims', json_build_object('sub', p_owner, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  select token into v_token from public.issue_instructor_invitation(v_id, p_email);
+  select invitation_id, token into v_id, v_token from public.invite_instructor(p_email);
   perform pg_temp.back_to_postgres();
 
-  perform set_config('app.i_' || p_key, v_id::text, true);
+  perform set_config('app.v_' || p_key, v_id::text, true);
   perform set_config('app.t_' || p_key, v_token, true);
 end;
 $$;
@@ -99,11 +97,19 @@ begin
 end;
 $$;
 
--- Stan po probie, czytany jako postgres: z kim powiazany jest instruktor zaproszenia i czy zaproszenie przyjeto.
+-- Instruktor, ktorego utworzylo albo aktywowalo przyjecie zaproszenia (NULL przed przyjeciem), czytany jako postgres.
+create function pg_temp.invited_instructor(p_key text) returns bigint
+language sql
+as $$
+  select instructor_id from public.instructor_invitations
+  where token_hash = sha256(convert_to(current_setting('app.t_' || p_key), 'UTF8'));
+$$;
+
+-- Stan po probie, czytany jako postgres: konto instruktora z zaproszenia (NULL - nieprzyjete).
 create function pg_temp.linked_account(p_key text) returns uuid
 language sql
 as $$
-  select account_id from public.instructors where id = current_setting('app.i_' || p_key)::bigint;
+  select account_id from public.instructors where id = pg_temp.invited_instructor(p_key);
 $$;
 
 create function pg_temp.accepted(p_key text) returns boolean
@@ -164,9 +170,9 @@ begin
   if v_state is not null then
     raise exception 'FAIL: przyjecie z sesji konta o adresie zaproszenia - odmowa %', v_state;
   end if;
-  if current_setting('app.accepted_instructor') <> current_setting('app.i_anna') then
+  if current_setting('app.accepted_instructor')::bigint is distinct from pg_temp.invited_instructor('anna') then
     raise exception 'FAIL: funkcja oddala instruktora % zamiast %',
-      current_setting('app.accepted_instructor'), current_setting('app.i_anna');
+      current_setting('app.accepted_instructor'), pg_temp.invited_instructor('anna');
   end if;
   if pg_temp.linked_account('anna') is distinct from '33333333-3333-3333-3333-333333333333' then
     raise exception 'FAIL: instruktor zaproszenia powiazany z %', pg_temp.linked_account('anna');
@@ -180,24 +186,24 @@ begin
   if (select count(*) from public.bookings where rider_id = '33333333-3333-3333-3333-333333333333') <> v_bookings then
     raise exception 'FAIL: przyjecie zmienilo zapisy konta';
   end if;
-  raise notice 'PASS: przyjecie z sesji wiaze konto z instruktorem i oznacza zaproszenie jako przyjete; zapisy konta zostaja';
+  raise notice 'PASS: przyjecie z sesji tworzy instruktora konta i oznacza zaproszenie jako przyjete; zapisy konta zostaja';
 
-  -- Konto widzi swojego instruktora i osrodek, wlasciciel - instruktora z kontem.
+  -- Konto widzi swojego instruktora i osrodek, wlasciciel - tego instruktora.
   perform set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', true);
   set local role authenticated;
   select count(*) as n, min(id) as id, bool_and(active) as active, min(stable_name) as stable_name into r
   from public.my_instructor();
-  if r.n <> 1 or r.id <> current_setting('app.i_anna')::bigint or r.active is distinct from true
+  if r.n <> 1 or r.id <> current_setting('app.accepted_instructor')::bigint or r.active is distinct from true
      or r.stable_name is distinct from 'Stajnia Nad Rzeką' then
     raise exception 'FAIL: my_instructor konta po przyjeciu: %', row_to_json(r);
   end if;
   perform set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
   if not exists (select 1 from public.list_instructor_accounts()
-                 where instructor_id = current_setting('app.i_anna')::bigint and not owner) then
-    raise exception 'FAIL: wlasciciel nie widzi instruktora z kontem';
+                 where instructor_id = current_setting('app.accepted_instructor')::bigint and not owner) then
+    raise exception 'FAIL: wlasciciel nie widzi nowego instruktora';
   end if;
   perform pg_temp.back_to_postgres();
-  raise notice 'PASS: konto ma swojego instruktora w osrodku zaproszenia, wlasciciel widzi instruktora z kontem';
+  raise notice 'PASS: konto ma swojego instruktora w osrodku zaproszenia, wlasciciel widzi nowego instruktora';
 end $$;
 
 do $$
@@ -226,36 +232,24 @@ declare
   v_owner uuid := '11111111-1111-1111-1111-111111111111';
   v_key text;
 begin
-  -- Wolajacy wszystkich odmow: konto osoby bez instruktora. Konto, ktore zuzywa link „used”, i konto, ktore
-  -- „juz ma” instruktor „taken”.
+  -- Wolajacy wszystkich odmow: konto osoby bez instruktora. Drugie konto zuzywa link „used”.
   perform pg_temp.account('17100000-0000-4000-8000-000000000002', 'odmowa.sesja@example.com', 'rider');
   perform pg_temp.account('17100000-0000-4000-8000-000000000003', 'used.sesja@example.com', 'rider');
-  perform pg_temp.account('17100000-0000-4000-8000-000000000004', 'taken.sesja@example.com', 'rider');
 
-  foreach v_key in array array['expired', 'revoked', 'inactive', 'taken'] loop
-    perform pg_temp.invite(v_key, v_owner, 'odmowa.sesja@example.com');
+  foreach v_key in array array['expired', 'revoked', 'used'] loop
+    perform pg_temp.invite(v_key, v_owner, v_key || '.sesja@example.com');
   end loop;
   perform pg_temp.invite('other', v_owner, 'ktos.inny@example.com');
-  perform pg_temp.invite('used', v_owner, 'used.sesja@example.com');
 
-  -- Wygaslo dzien temu; wycofane przez wlasciciela; instruktor powiazany z kontem po zaproszeniu.
+  -- Wygaslo dzien temu; wycofane przez wlasciciela.
   update public.instructor_invitations
   set created_at = now() - interval '8 days', expires_at = now() - interval '1 day'
-  where instructor_id = current_setting('app.i_expired')::bigint;
+  where id = current_setting('app.v_expired')::bigint;
 
   perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  perform public.revoke_instructor_invitation(current_setting('app.i_revoked')::bigint);
+  perform public.revoke_invitation(current_setting('app.v_revoked')::bigint);
   perform pg_temp.back_to_postgres();
-
-  update public.instructors set account_id = '17100000-0000-4000-8000-000000000004'
-  where id = current_setting('app.i_taken')::bigint;
-
-  -- Instruktor nieaktywny przy ZYWYM zaproszeniu: dezaktywacja sama wycofuje zaproszenie (wtedy odmowa to
-  -- SB018 - instructor_invitation_acceptance.sql), wiec zeby dojsc do obrony SB021, cofamy wycofanie jako postgres.
-  update public.instructors set active = false where id = current_setting('app.i_inactive')::bigint;
-  update public.instructor_invitations set revoked_at = null
-  where instructor_id = current_setting('app.i_inactive')::bigint;
 
   -- Wykorzystane: przyjelo je konto, na ktorego adres je wystawiono.
   if pg_temp.accept_as('17100000-0000-4000-8000-000000000003', current_setting('app.t_used')) is not null then
@@ -274,9 +268,7 @@ declare
     array['wygasle', current_setting('app.t_expired'), 'SB017', 'expired', ''],
     array['wycofane', current_setting('app.t_revoked'), 'SB018', 'revoked', ''],
     array['wykorzystane', current_setting('app.t_used'), 'SB019', 'used', '17100000-0000-4000-8000-000000000003'],
-    array['inny adres', current_setting('app.t_other'), 'SB020', 'other', ''],
-    array['instruktor nieaktywny', current_setting('app.t_inactive'), 'SB021', 'inactive', ''],
-    array['instruktor ma konto', current_setting('app.t_taken'), 'SB022', 'taken', '17100000-0000-4000-8000-000000000004']
+    array['inny adres', current_setting('app.t_other'), 'SB020', 'other', '']
   ];
   v_state text;
 begin
@@ -434,7 +426,7 @@ begin
   perform pg_temp.invite('closed', v_owner, 'piotr.nowak@example.com');
   perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  perform public.revoke_instructor_invitation(current_setting('app.i_closed')::bigint);
+  perform public.revoke_invitation(current_setting('app.v_closed')::bigint);
   perform pg_temp.back_to_postgres();
 end $$;
 
@@ -448,7 +440,8 @@ begin
   if v_row is distinct from jsonb_build_object('stable_name', 'Stadnina Pod Dębem',
                                                'email', 'anna.kowalska@example.com',
                                                'state', 'live',
-                                               'email_registered', true) then
+                                               'email_registered', true,
+                                               'own_stable', false) then
     raise exception 'FAIL: zywe zaproszenie na adres z kontem: %', v_row;
   end if;
   raise notice 'PASS: anonim czyta po tokenie, ze adres zywego zaproszenia ma juz konto - i nic poza nazwa osrodka, adresem i stanem';
@@ -457,7 +450,8 @@ begin
   if v_row is distinct from jsonb_build_object('stable_name', 'Stadnina Pod Dębem',
                                                'email', 'nikt.taki@example.com',
                                                'state', 'live',
-                                               'email_registered', false) then
+                                               'email_registered', false,
+                                               'own_stable', false) then
     raise exception 'FAIL: zywe zaproszenie na adres bez konta: %', v_row;
   end if;
   raise notice 'PASS: adres bez konta - zaproszenie prowadzi do rejestracji';
@@ -466,12 +460,57 @@ begin
   if v_row is distinct from jsonb_build_object('stable_name', 'Stadnina Pod Dębem',
                                                'email', 'piotr.nowak@example.com',
                                                'state', 'revoked',
-                                               'email_registered', false) then
+                                               'email_registered', false,
+                                               'own_stable', false) then
     raise exception 'FAIL: wycofane zaproszenie na adres z kontem: %', v_row;
   end if;
   raise notice 'PASS: zaproszenie, ktore nie jest zywe, nie mowi, czy adres ma konto';
 end $$;
 
 reset role;
+
+rollback;
+
+\echo '=== Odczyt po tokenie: zaproszenie do osrodka, z ktorego instruktorem konto jest juz powiazane (own_stable) ==='
+
+begin;
+
+do $$
+declare
+  v_owner_a uuid := '11111111-1111-1111-1111-111111111111';
+  v_owner_b uuid := '22222222-2222-2222-2222-222222222222';
+  v_joanna uuid := '99999999-9999-9999-9999-999999999999';
+  v_own boolean;
+  v_other boolean;
+  v_stranger boolean;
+  v_detached boolean;
+begin
+  -- Wlasciciel zdezaktywowal Joanne i zaprasza ja ponownie; zaprasza ja tez drugi osrodek.
+  update public.instructors set active = false where account_id = v_joanna;
+  perform pg_temp.invite('own', v_owner_a, 'joanna.wrona@example.com');
+  perform pg_temp.invite('move', v_owner_b, 'joanna.wrona@example.com');
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_joanna, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_own := (select own_stable from public.invitation_by_token(current_setting('app.t_own')));
+  v_other := (select own_stable from public.invitation_by_token(current_setting('app.t_move')));
+  perform set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', true);
+  v_stranger := (select own_stable from public.invitation_by_token(current_setting('app.t_own')));
+  perform pg_temp.back_to_postgres();
+
+  -- Po „Przestań uczyć” konto nie jest powiazane z zadnym osrodkiem.
+  perform private.detach_account_from_instructor(v_joanna);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_joanna, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_detached := (select own_stable from public.invitation_by_token(current_setting('app.t_own')));
+  perform pg_temp.back_to_postgres();
+
+  if v_own is distinct from true or v_other is distinct from false
+     or v_stranger is distinct from false or v_detached is distinct from false then
+    raise exception 'FAIL: own_stable - swoj osrodek %, inny osrodek %, cudze konto %, po odlaczeniu %',
+      v_own, v_other, v_stranger, v_detached;
+  end if;
+  raise notice 'PASS: own_stable jest prawda tylko dla konta powiazanego z instruktorem osrodka zaproszenia';
+end $$;
 
 rollback;

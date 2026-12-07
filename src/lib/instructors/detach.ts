@@ -5,7 +5,7 @@ import type { createClient } from "@/lib/supabase";
 /**
  * „Przestań uczyć w tym ośrodku” (#173, ADR-0007, GLOSSARY „Instruktor”, „Konto”): osoba sama odłącza swoje konto
  * od instruktora, bez udziału właściciela. Odłącza baza (`public.detach_my_instructor`, tylko własne powiązanie,
- * także z nieaktywnym instruktorem, odmowa dla właściciela); ten moduł mówi, co pokazać na stronie „Konto” i na
+ * także z nieaktywnym instruktorem, odmowa dla właściciela; instruktor staje się nieaktywny, #180); ten moduł mówi, co pokazać na stronie „Konto” i na
  * ekranie potwierdzenia, i tłumaczy odmowy. Nazwy instruktora i ośrodka stoją tak, jak zapisał je właściciel —
  * po rzeczowniku, z którym nic się nie odmienia (historyjka 61 spec #162).
  */
@@ -101,17 +101,17 @@ export function detachScreenOf(
   };
 }
 
-/** Dopisek pod listami: instruktor zostaje w ośrodku bez konta, o jego aktywności decyduje właściciel. */
-export function stayingInstructorNote(link: Pick<OwnInstructor, "name" | "active">): string {
-  const standing = link.active
-    ? "aktywny, bez konta; jego grafik układa ośrodek. O dezaktywacji decyduje właściciel."
-    : "nieaktywny, bez konta; jego grafik układa ośrodek. O ponownej aktywacji decyduje właściciel.";
-  return `Instruktor ${link.name} zostaje w ośrodku — ${standing} Do uczenia wraca się tylko z nowego zaproszenia.`;
+/**
+ * Dopisek pod listami: odłączenie dezaktywuje instruktora (#180, ADR-0008) — zostaje w ośrodku jako nieaktywny,
+ * przy ułożonych dniach i dawnych zapisach, tak samo po aktywnym i po zdezaktywowanym przez właściciela.
+ */
+export function stayingInstructorNote(link: Pick<OwnInstructor, "name">): string {
+  return `Instruktor ${link.name} zostaje w ośrodku jako nieaktywny — w ułożonych już dniach i przy dawnych zapisach; o zapisach na jego sloty decyduje ośrodek. Do uczenia wraca się tylko z nowego zaproszenia.`;
 }
 
 /** Zdanie na Starcie tuż po odłączeniu — nazwy z odpowiedzi bazy, bo powiązania już nie ma. */
 export function detachedNotice(link: LinkNames): string {
-  return `Konto nie jest już powiązane z instruktorem w ośrodku ${link.stableName}. Instruktor ${link.name} zostaje tam bez konta. Do uczenia wraca się tylko z nowego zaproszenia.`;
+  return `Konto nie jest już powiązane z instruktorem w ośrodku ${link.stableName}. Instruktor ${link.name} jest tam teraz nieaktywny. Do uczenia wraca się tylko z nowego zaproszenia.`;
 }
 
 /**

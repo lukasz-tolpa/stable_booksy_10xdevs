@@ -23,7 +23,7 @@ import {
 } from "./helpers";
 
 /**
- * Dezaktywacja instruktora z kontem bez ekranu „Konto nieaktywne” (#170, spec #162, ADR-0007; wcześniej #73, #168):
+ * Dezaktywacja instruktora bez ekranu „Konto nieaktywne” (#170, spec #162, ADR-0007; wcześniej #73, #168):
  * właściciel z seeda dezaktywuje Joannę Wronę na stronie Instruktorzy. Jej konto jest kontem osoby, więc traci
  * tylko „Uczę”. Wyrocznia: choć ostatnio używała „Uczę”, po zalogowaniu trafia na Start w „Jeżdżę” — bez
  * przełącznika przestrzeni, z jednym zdaniem, które nazywa ośrodek i instruktora tak, jak są zapisani; adresy
@@ -49,7 +49,7 @@ const NOTICE = `Ośrodek ${STABLE_NAME} dezaktywował instruktora, z którym by�
 const START_URL = /\/jezdziec$/;
 const MY_SLOTS_URL = /\/instruktor$/;
 
-/** Przełącznik „Układa grafik” na karcie instruktorki — ma go tylko aktywny instruktor z kontem. */
+/** Przełącznik „Układa grafik” na karcie instruktorki — ma go tylko aktywny instruktor. */
 function permissionSwitch(owner: Page): Locator {
   return instructorCard(owner, INSTRUCTOR_NAME).getByRole("switch", {
     name: `Układa grafik — ${INSTRUCTOR_NAME}`,
@@ -110,10 +110,10 @@ test("zdezaktywowany instruktor jeździ dalej ze zdaniem na Starcie, a ponowna a
       await signOutFromFrame(page);
     });
 
-    await test.step("właściciel dezaktywuje instruktorkę z kontem", async () => {
+    await test.step("właściciel dezaktywuje instruktorkę", async () => {
       await setInstructorActive(owner, INSTRUCTOR_NAME, false);
       state.deactivated = true;
-      await expect(instructorCard(owner, INSTRUCTOR_NAME).getByText("Z kontem", { exact: true })).toBeVisible();
+      await expect(instructorCard(owner, INSTRUCTOR_NAME).getByText(INSTRUCTOR_EMAIL, { exact: true })).toBeVisible();
     });
 
     await test.step("mimo zapamiętanej „Uczę” logowanie prowadzi na Start w „Jeżdżę”, bez przełącznika, ze zdaniem o dezaktywacji", async () => {
@@ -168,7 +168,7 @@ test("zdezaktywowany instruktor jeździ dalej ze zdaniem na Starcie, a ponowna a
     await test.step("ponowna aktywacja przywraca przełącznik i „Moje sloty” bez nowego zaproszenia, zdanie znika", async () => {
       await setInstructorActive(owner, INSTRUCTOR_NAME, true);
       state.deactivated = false;
-      await expect(instructorCard(owner, INSTRUCTOR_NAME).getByText("Z kontem", { exact: true })).toBeVisible();
+      await expect(instructorCard(owner, INSTRUCTOR_NAME).getByText(INSTRUCTOR_EMAIL, { exact: true })).toBeVisible();
 
       // Ostatnio używana była „Jeżdżę” — konto wraca na Start, a przełącznik znów prowadzi do „Uczę”.
       await signIn(page, INSTRUCTOR_EMAIL, RIDING_HOME);

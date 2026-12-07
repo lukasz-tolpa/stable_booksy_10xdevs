@@ -42,18 +42,18 @@ Miesięczna kwota za jednego konia pensjonatowego, wchodząca do rozliczenia jeg
 _Avoid_: pensjonat (jako koszt dodatkowy), czynsz
 
 **Instruktor**:
-Osoba prowadząca jazdy w jednym ośrodku; ta sama osoba ucząca w innym ośrodku jest tam innym instruktorem. Instruktor może być powiązany z kontem — z zaproszenia właściciela — i wtedy widzi swoje sloty z zapisanymi jeźdźcami i przydziela im konie; konto jest powiązane z najwyżej jednym instruktorem naraz, a osoba może je sama odłączyć — instruktor zostaje wtedy aktywny, bez konta. Instruktor bez konta też prowadzi jazdy — jego grafik układa ośrodek. Nazwa instruktora jest unikalna w ośrodku i nie zmienia się. Instruktora się dezaktywuje, nie usuwa: nie można go dodać do nowego dnia, ale zostaje w dniach już ułożonych i przy dawnych zapisach. Dezaktywacja odbiera kontu to, co instruktorskie — sloty, uprawnienie do układania grafiku i powiadomienia ośrodka — ale nie samo konto; ponowna aktywacja nie przywraca uprawnienia.
+Osoba z kontem prowadząca jazdy w jednym ośrodku; ta sama osoba ucząca w innym ośrodku jest tam innym instruktorem. Instruktor powstaje z przyjęcia zaproszenia właściciela; widzi swoje sloty z zapisanymi jeźdźcami i przydziela im konie. Konto jest powiązane z najwyżej jednym instruktorem naraz, a osoba może je sama odłączyć — instruktor staje się wtedy nieaktywny; ponowne zaproszenie tej samej osoby przywraca tego samego instruktora. Nazwą instruktora jest imię i nazwisko z jego konta — zmienia się razem z nim, a dwóch instruktorów ośrodka może nazywać się tak samo. Instruktora się dezaktywuje, nie usuwa: nie można go dodać do nowego dnia, ale zostaje w dniach już ułożonych i przy dawnych zapisach. Dezaktywacja odbiera kontu to, co instruktorskie — sloty, uprawnienie do układania grafiku i powiadomienia ośrodka — ale nie samo konto; ponowna aktywacja nie przywraca uprawnienia. Gdy osoba usunie konto, instruktor zostaje nieaktywny, bez powiązania z kontem, i nikt go już nie aktywuje.
 _Avoid_: trener, prowadzący
 
 **Właściciel**:
-Instruktor z kontem, który ma w ośrodku wszystkie uprawnienia. Każdy ośrodek ma dokładnie jednego właściciela; może on nie prowadzić żadnej jazdy i nie można go dezaktywować.
+Instruktor, który ma w ośrodku wszystkie uprawnienia. Każdy ośrodek ma dokładnie jednego właściciela; może on nie prowadzić żadnej jazdy i nie można go dezaktywować.
 _Avoid_: admin, administrator, kierownik
 
 **Zaproszenie**:
-Link, którym właściciel wiąże konto osoby z instruktorem swojego ośrodka, wystawiony na adres e-mail. Przyjąć je może tylko konto o tym adresie — istniejące albo zakładane z linku; przyjęcie przez konto, które uczy w innym ośrodku, odłącza je od tamtego instruktora.
+Propozycja uczenia w ośrodku, którą właściciel kieruje na adres e-mail osoby; osoba dostaje link e-mailem, a właściciel może go też przekazać sam. Brak e-maila nie unieważnia zaproszenia. Dopóki nikt go nie przyjmie, instruktora nie ma i nie da się mu ułożyć grafiku. Przyjąć je może tylko konto o tym adresie — istniejące albo zakładane z linku; przyjęcie przez konto, które uczy w innym ośrodku, odłącza je od tamtego instruktora.
 
 **Uprawnienie do układania grafiku**:
-Zgoda właściciela dla instruktora z kontem na układanie całego grafiku dnia ośrodka — koni pracujących i limitów miejsc wszystkich instruktorów — tak jak robi to właściciel. Właściciel może je w każdej chwili odebrać.
+Zgoda właściciela dla instruktora na układanie całego grafiku dnia ośrodka — koni pracujących i limitów miejsc wszystkich instruktorów — tak jak robi to właściciel. Właściciel może je w każdej chwili odebrać.
 _Avoid_: rola, admin grafiku
 
 **Dyscyplina**:
@@ -100,7 +100,7 @@ Zapis, o którym ośrodek jeszcze nie zdecydował. Nie zajmuje miejsca w slocie,
 _Avoid_: zapis niepotwierdzony, prośba o zapis
 
 **Przyjęcie zapisu**:
-Decyzja ośrodka, która zmienia zapis oczekujący w aktywny i zajmuje miejsce w slocie. Przyjmuje właściciel albo instruktor z kontem, gdy zapis jest na jego slot. Przyjęcie ponad limit miejsc jest odmawiane.
+Decyzja ośrodka, która zmienia zapis oczekujący w aktywny i zajmuje miejsce w slocie. Przyjmuje właściciel albo instruktor, gdy zapis jest na jego slot. Przyjęcie ponad limit miejsc jest odmawiane.
 _Avoid_: akceptacja, potwierdzenie
 
 **Odrzucenie zapisu**:
@@ -111,11 +111,11 @@ _Avoid_: odmowa, zapis nieprzyjęty
 Koniec zapisu oczekującego, o którym ośrodek nie zdecydował do terminu slotu. Wygasły zapis nie jest jazdą ani odwołaniem.
 
 **Powiadomienie**:
-Wiadomość w getona.horse o zdarzeniu przy zapisie, widoczna po zalogowaniu, przeczytana albo nieprzeczytana. Ośrodek dostaje powiadomienie o nowym zapisie oczekującym i o odwołaniu zapisu aktywnego przez jeźdźca, jeździec — o przyjęciu, odrzuceniu z powodem, wygaśnięciu i odwołaniu przez ośrodek swojego zapisu. Właściciel dostaje powiadomienia ośrodka o wszystkich slotach, instruktor z kontem — o swoich.
+Wiadomość w getona.horse o zdarzeniu przy zapisie, widoczna po zalogowaniu, przeczytana albo nieprzeczytana. Ośrodek dostaje powiadomienie o nowym zapisie oczekującym i o odwołaniu zapisu aktywnego przez jeźdźca, jeździec — o przyjęciu, odrzuceniu z powodem, wygaśnięciu i odwołaniu przez ośrodek swojego zapisu. Właściciel dostaje powiadomienia ośrodka o wszystkich slotach, instruktor — o swoich.
 _Avoid_: alert, notyfikacja
 
 **Przydział konia**:
-Wskazanie konia do zapisu przez ośrodek albo przez instruktora z kontem, gdy zapis jest na jego slot — w dowolnym momencie, także po terminie. Koń pochodzi z koni pracujących tego dnia. Przy zapisie na slot treningowy koniem jest koń pensjonatowy zapisanego pensjonariusza: jedyny — przydzielony od razu, jeden z kilku — wybrany przez pensjonariusza przy zapisie. Koń ma najwyżej jednego jeźdźca w danej godzinie; zapis może pozostać bez konia. Jeździec widzi przydzielonego konia przy swoim zapisie.
+Wskazanie konia do zapisu przez ośrodek albo przez instruktora, gdy zapis jest na jego slot — w dowolnym momencie, także po terminie. Koń pochodzi z koni pracujących tego dnia. Przy zapisie na slot treningowy koniem jest koń pensjonatowy zapisanego pensjonariusza: jedyny — przydzielony od razu, jeden z kilku — wybrany przez pensjonariusza przy zapisie. Koń ma najwyżej jednego jeźdźca w danej godzinie; zapis może pozostać bez konia. Jeździec widzi przydzielonego konia przy swoim zapisie.
 _Avoid_: wybór konia
 
 **Jazda**:
@@ -127,7 +127,7 @@ Dowolny zakres dat wybrany przez ośrodek, dla którego liczone są statystyki.
 _Avoid_: miesiąc rozliczeniowy
 
 **Podsumowanie miesiąca**:
-Jazdy każdego jeźdźca w ośrodku w jednym miesiącu kalendarzowym: ich liczba i daty, osobno dla jeźdźców rekreacyjnych i pensjonariuszy. Właściciel widzi wszystkich jeźdźców ośrodka, instruktor z kontem — jeźdźców ze swoich slotów, jeździec — tylko siebie. W bieżącym miesiącu liczą się jazdy do teraz; nadchodzące zapisy i odwołania nie wchodzą. Jeźdźcy zanonimizowani występują łącznie, z samą liczbą jazd, bez dat.
+Jazdy każdego jeźdźca w ośrodku w jednym miesiącu kalendarzowym: ich liczba i daty, osobno dla jeźdźców rekreacyjnych i pensjonariuszy. Właściciel widzi wszystkich jeźdźców ośrodka, instruktor — jeźdźców ze swoich slotów, jeździec — tylko siebie. W bieżącym miesiącu liczą się jazdy do teraz; nadchodzące zapisy i odwołania nie wchodzą. Jeźdźcy zanonimizowani występują łącznie, z samą liczbą jazd, bez dat.
 _Avoid_: raport miesięczny, zestawienie treningów
 
 ## Rozliczenia

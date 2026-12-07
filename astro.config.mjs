@@ -103,6 +103,10 @@ export default defineConfig({
     schema: {
       SUPABASE_URL: envField.string({ context: "server", access: "secret", optional: true }),
       SUPABASE_KEY: envField.string({ context: "server", access: "secret", optional: true }),
+      // Poczta (src/lib/mail): lokalnie i w CI Mailpit, na produkcji Resend. Gdy są oba, wygrywa Mailpit. Bez
+      // konfiguracji aplikacja nie wysyła.
+      MAILPIT_URL: envField.string({ context: "server", access: "secret", optional: true }),
+      RESEND_API_KEY: envField.string({ context: "server", access: "secret", optional: true }),
     },
   },
 });

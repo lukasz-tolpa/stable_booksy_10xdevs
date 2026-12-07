@@ -322,9 +322,11 @@ export type Database = {
           accepted_at: string | null;
           created_at: string;
           email: string;
+          email_reserved_at: string | null;
+          email_sent_at: string | null;
           expires_at: string;
           id: number;
-          instructor_id: number;
+          instructor_id: number | null;
           revoked_at: string | null;
           stable_id: number;
           token_hash: string;
@@ -333,9 +335,11 @@ export type Database = {
           accepted_at?: string | null;
           created_at?: string;
           email: string;
+          email_reserved_at?: string | null;
+          email_sent_at?: string | null;
           expires_at?: string;
           id?: never;
-          instructor_id: number;
+          instructor_id?: number | null;
           revoked_at?: string | null;
           stable_id: number;
           token_hash: string;
@@ -344,9 +348,11 @@ export type Database = {
           accepted_at?: string | null;
           created_at?: string;
           email?: string;
+          email_reserved_at?: string | null;
+          email_sent_at?: string | null;
           expires_at?: string;
           id?: never;
-          instructor_id?: number;
+          instructor_id?: number | null;
           revoked_at?: string | null;
           stable_id?: number;
           token_hash?: string;
@@ -374,6 +380,7 @@ export type Database = {
           active: boolean;
           arranges_schedule: boolean;
           created_at: string;
+          detached_at: string | null;
           id: number;
           name: string;
           stable_id: number;
@@ -383,6 +390,7 @@ export type Database = {
           active?: boolean;
           arranges_schedule?: boolean;
           created_at?: string;
+          detached_at?: string | null;
           id?: never;
           name: string;
           stable_id: number;
@@ -392,6 +400,7 @@ export type Database = {
           active?: boolean;
           arranges_schedule?: boolean;
           created_at?: string;
+          detached_at?: string | null;
           id?: never;
           name?: string;
           stable_id?: number;
@@ -400,7 +409,7 @@ export type Database = {
           {
             foreignKeyName: "instructors_account_id_fkey";
             columns: ["account_id"];
-            isOneToOne: true;
+            isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
@@ -412,6 +421,27 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      invitation_email_attempts: {
+        Row: {
+          attempted_at: string;
+          email_hash: string;
+          id: number;
+          stable_id: number;
+        };
+        Insert: {
+          attempted_at?: string;
+          email_hash: string;
+          id?: never;
+          stable_id: number;
+        };
+        Update: {
+          attempted_at?: string;
+          email_hash?: string;
+          id?: never;
+          stable_id?: number;
+        };
+        Relationships: [];
       };
       notification_views: {
         Row: {
@@ -784,7 +814,7 @@ export type Database = {
       };
       count_pending_bookings: { Args: never; Returns: number };
       create_stable: {
-        Args: { p_city: string; p_instructor_name: string; p_name: string };
+        Args: { p_city: string; p_name: string };
         Returns: number;
       };
       detach_my_instructor: {
@@ -902,14 +932,16 @@ export type Database = {
         Returns: {
           email: string;
           email_registered: boolean;
+          own_stable: boolean;
           stable_name: string;
           state: string;
         }[];
       };
-      issue_instructor_invitation: {
-        Args: { p_email: string; p_instructor_id: number };
+      invite_instructor: {
+        Args: { p_email: string };
         Returns: {
           expires_at: string;
+          invitation_id: number;
           token: string;
         }[];
       };
@@ -917,6 +949,7 @@ export type Database = {
         Args: never;
         Returns: {
           arranges_schedule: boolean;
+          email: string;
           instructor_id: number;
           owner: boolean;
         }[];
@@ -925,9 +958,14 @@ export type Database = {
         Args: never;
         Returns: {
           email: string;
+          email_sent_at: string;
           expires_at: string;
-          instructor_id: number;
+          id: number;
         }[];
+      };
+      mark_invitation_email_sent: {
+        Args: { p_invitation_id: number };
+        Returns: boolean;
       };
       mark_notifications_seen: { Args: never; Returns: string };
       my_instructor: {
@@ -945,10 +983,11 @@ export type Database = {
         Args: { p_booking_id: number; p_reason: string };
         Returns: string;
       };
-      revoke_instructor_invitation: {
-        Args: { p_instructor_id: number };
+      reserve_invitation_email: {
+        Args: { p_invitation_id: number };
         Returns: boolean;
       };
+      revoke_invitation: { Args: { p_invitation_id: number }; Returns: boolean };
       save_schedule_day: {
         Args: {
           p_close_hour: number;
