@@ -9,7 +9,8 @@ const LOOKS_LIKE_EMAIL = /^[^@\s]+@[^@\s]+$/;
 
 /**
  * „Zaproś instruktora” (#181): adres, dla którego zaproszenie zadziała. Na ten adres idzie e-mail
- * z linkiem (#185), a właściciel widzi link jako zapas.
+ * z linkiem (#185), a właściciel widzi link jako zapas. Powtórne wysłanie blokuje skrypt strony „Instruktorzy”
+ * (`data-submit-once`).
  */
 export default function InviteForm() {
   const [email, setEmail] = useState("");
@@ -24,7 +25,14 @@ export default function InviteForm() {
   }
 
   return (
-    <form method="POST" action="/api/instructors/invite" className="space-y-3" onSubmit={handleSubmit} noValidate>
+    <form
+      method="POST"
+      action="/api/instructors/invite"
+      className="space-y-3"
+      onSubmit={handleSubmit}
+      noValidate
+      data-submit-once
+    >
       <FormField
         id="invite-email"
         name="email"

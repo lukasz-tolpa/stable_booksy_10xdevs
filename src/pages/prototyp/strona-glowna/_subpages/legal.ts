@@ -240,6 +240,7 @@ export const PRIVACY: LegalDoc = {
             "Rozliczenia: jazdy jeźdźca w miesiącu, stawka, koszty dodatkowe i opłaty za pensjonat.",
             "Powiadomienia o zdarzeniach przy zapisach, widoczne po zalogowaniu.",
             "Zaproszenia instruktorów: adres e-mail zaproszonej osoby, który podaje właściciel ośrodka, także gdy ta osoba nie ma konta.",
+            "Rejestr prób wysyłki e-maili z zaproszeniami: skrót adresu e-mail zaproszonej osoby (SHA-256), identyfikator ośrodka i czas próby. Samego adresu w rejestrze nie ma.",
           ],
         },
         {
@@ -263,7 +264,8 @@ export const PRIVACY: LegalDoc = {
             "rozliczenia miesięczne jeźdźców z ośrodkiem,",
             "statystyki i podsumowanie miesiąca w ośrodku,",
             "powiadomienia o zdarzeniach przy zapisach,",
-            "wysłanie e-maila z zaproszeniem do prowadzenia jazd w ośrodku.",
+            "wysłanie e-maila z zaproszeniem do prowadzenia jazd w ośrodku,",
+            "ograniczenie nadużyć przy wysyłce zaproszeń: na podstawie rejestru prób aplikacja ogranicza liczbę e-maili na jeden adres i z jednego ośrodka.",
           ],
         },
         {
@@ -299,7 +301,14 @@ export const PRIVACY: LegalDoc = {
     {
       id: privacyIds.retention,
       title: "5. Jak długo przechowujemy dane",
-      blocks: [{ p: `Okresy przechowywania danych: ${todo("okresy przechowywania dla każdej kategorii danych")}.` }],
+      blocks: [
+        {
+          p: "Wpisy w rejestrze prób wysyłki zaproszeń zostają po usunięciu konta i ośrodka. Wpisy starsze niż 24 godziny usuwa następna próba wysyłki zaproszenia z dowolnego ośrodka; do tego czasu pozostają w rejestrze.",
+        },
+        {
+          p: `Okresy przechowywania pozostałych danych: ${todo("okresy przechowywania dla każdej kategorii danych")}.`,
+        },
+      ],
     },
     {
       id: privacyIds.rights,
@@ -331,12 +340,13 @@ export const PRIVACY: LegalDoc = {
           p: `${PRODUCT_NAME} ustawia pliki cookie sesji logowania; obsługuje je uwierzytelnianie Supabase (biblioteka @supabase/ssr).`,
         },
         {
-          p: `${PRODUCT_NAME} ustawia też dwa własne pliki cookie, niezbędne do działania konta i niedostępne dla skryptów na stronie (httpOnly):`,
+          p: `${PRODUCT_NAME} ustawia też trzy własne pliki cookie, niezbędne do działania konta i niedostępne dla skryptów na stronie (httpOnly):`,
         },
         {
           ul: [
             "„przestrzen” — zapamiętuje ostatnio używaną przestrzeń konta („Jeżdżę”, „Uczę” albo „Ośrodek”), żeby po zalogowaniu wrócić do niej; przechowywany przez rok, zostaje po wylogowaniu i nie zawiera danych osobowych,",
-            "„odlaczono” — jednorazowy: po odłączeniu konta od instruktora przenosi nazwę instruktora i ośrodka do zdania na stronie startowej; przechowywany najwyżej 2 minuty i usuwany zaraz po wyświetleniu zdania.",
+            "„odlaczono” — jednorazowy: po odłączeniu konta od instruktora przenosi nazwę instruktora i ośrodka do zdania na stronie startowej; przechowywany najwyżej 2 minuty i usuwany zaraz po wyświetleniu zdania,",
+            "„zaproszenie_link” — jednorazowy: po wystawieniu zaproszenia instruktora przenosi na stronę „Instruktorzy” identyfikator zaproszenia, kod z jego linku i wynik wysyłki e-maila, żeby pokazać je właścicielowi; przechowywany najwyżej 2 minuty i usuwany przy wyświetleniu tej strony.",
           ],
         },
         { p: `Nazwy i czas życia plików cookie sesji logowania: ${todo("nazwy i czas życia plików cookie sesji")}.` },

@@ -212,6 +212,103 @@ test("„Zaproś ponownie” od razu trafia na limit: zaproszenie i link są, e-
   }
 });
 
+test("dwa szybkie kliknięcia „Zaproś ponownie” wysyłają jeden e-mail i jego link działa", async ({ page, browser }) => {
+  const stamp = String(Date.now());
+  const email = `dwa.klikniecia.${stamp}@example.com`;
+  await signUpOwnerWithStable(page, `Właściciel Kliknięć ${stamp}`, `e2e-klik-owner-${stamp}@example.com`);
+  await page.goto("/osrodek/instruktorzy");
+  const firstLink = await inviteInstructorByEmail(page, email);
+  ageEmailAttempts(email);
+
+  // Drugie kliknięcie pada, gdy e-mail z pierwszego już wyszedł, a odpowiedź jeszcze nie doszła do przeglądarki.
+  // Samo `dblclick` tego nie odtwarza: Chromium porzuca pierwsze żądanie, zanim je wyśle.
+  let respond = (): void => undefined;
+  const secondClick = new Promise<void>((resolve) => {
+    respond = resolve;
+  });
+  await page.route(
+    "**/api/instructors/invite",
+    async (route) => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      await secondClick;
+      // W przebiegu bez blokady przeglądarka porzuciła już to żądanie na rzecz drugiego.
+      await route.fulfill({ response }).catch(() => undefined);
+    },
+    { times: 1 },
+  );
+  const resend = pendingInvitation(page, email).getByRole("button", { name: "Zaproś ponownie", exact: true });
+  // Mysz zamiast lokatora: lokator czekałby z drugim kliknięciem na koniec trwającej nawigacji.
+  await resend.hover();
+  await page.mouse.down();
+  await page.mouse.up();
+  await emailsTo(email, 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  respond();
+  const field = page.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
+  await expect(field).not.toHaveValue(firstLink);
+  await expect(pendingInvitation(page, email).getByText(sentToday())).toBeVisible();
+
+  const [resent] = await emailsTo(email, 2);
+  const invitee = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  try {
+    const inviteePage = await invitee.newPage();
+    await inviteePage.goto(invitationLinkIn(resent));
+    await expect(inviteePage.getByRole("button", { name: "Załóż konto" })).toBeVisible();
+  } finally {
+    await invitee.close();
+  }
+});
+
+test("formularze zaproszeń wysyłają się raz, a po powrocie przyciskiem Wstecz i bez JavaScriptu działają", async ({
+  page,
+  browser,
+}) => {
+  const stamp = String(Date.now());
+  const email = `wstecz.${stamp}@example.com`;
+  await signUpOwnerWithStable(page, `Właściciel Powrotu ${stamp}`, `e2e-wstecz-owner-${stamp}@example.com`);
+  await page.goto("/osrodek/instruktorzy");
+  const firstLink = await inviteInstructorByEmail(page, email);
+  await waitForIslands(page);
+
+  // Odpowiedź 204 zostawia przeglądarkę na stronie, jak przy żądaniu w toku: widać, co robi kolejne kliknięcie.
+  let requests = 0;
+  await page.route("**/api/instructors/invite", async (route) => {
+    requests += 1;
+    await route.fulfill({ status: 204 });
+  });
+  await page.getByLabel("Adres e-mail instruktora").fill(email);
+  for (const button of [
+    page.getByRole("button", { name: "Zaproś instruktora", exact: true }),
+    pendingInvitation(page, email).getByRole("button", { name: "Zaproś ponownie", exact: true }),
+  ]) {
+    requests = 0;
+    await button.click();
+    await expect.poll(() => requests).toBe(1);
+    await button.click();
+    // Playwright wyłącza bfcache w Chromium, więc powrót do zachowanej strony odtwarza samo zdarzenie.
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await button.click();
+    await expect.poll(() => requests, "drugie kliknięcie nic nie wysyła, trzecie (po powrocie) tak").toBe(2);
+  }
+
+  ageEmailAttempts(email);
+  const withoutScripts = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  try {
+    const plainPage = await withoutScripts.newPage();
+    await plainPage.goto("/osrodek/instruktorzy");
+    await pendingInvitation(plainPage, email).getByRole("button", { name: "Zaproś ponownie", exact: true }).click();
+    const field = plainPage.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
+    await expect(field).toHaveValue(INVITATION_LINK_PATTERN);
+    expect(await field.inputValue()).not.toBe(firstLink);
+  } finally {
+    await withoutScripts.close();
+  }
+});
+
 test("błąd bazy przy rezerwacji wysyłki: e-mail nie wychodzi, zaproszenie i link zostają", async ({ page }) => {
   const stamp = String(Date.now());
   const email = `blad.rezerwacji.${stamp}@example.com`;

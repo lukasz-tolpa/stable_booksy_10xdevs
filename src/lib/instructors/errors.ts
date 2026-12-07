@@ -64,6 +64,13 @@ const INVITATION_REFUSALS = new Map<string, string>([
 
 /** Wystawienie zaproszenia nie powiodło się z przyczyny spoza reguł (awaria). */
 export const INVITATION_FAILED = "Nie udało się utworzyć zaproszenia. Spróbuj ponownie.";
+/** Zaproszenie powstało, ale e-mail nie wyszedł: awaria poczty albo rezerwacji wysyłki (#185). */
+export const INVITATION_EMAIL_FAILED = "Nie udało się wysłać e-maila. Przekaż link sam.";
+/**
+ * Zaproszenie powstało, ale limit wysyłki nie pozwolił wysłać e-maila. Bez podziału na limit adresu i ośrodka:
+ * limit adresu zdradzałby, że zaprosił go inny ośrodek (#187).
+ */
+export const INVITATION_EMAIL_LIMITED = "Nie wysłaliśmy e-maila, bo osiągnięto limit wysyłki. Przekaż link sam.";
 /** Wycofanie zaproszenia nie powiodło się z przyczyny spoza reguł (awaria). */
 export const INVITATION_REVOKE_FAILED = "Nie udało się wycofać zaproszenia. Spróbuj ponownie.";
 /** „Wycofaj” zaproszenie oczekujące, którego już nie ma — przyjęte albo wycofane wcześniej (#181). */

@@ -1,6 +1,6 @@
 import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
 import { signupDoorLabel, signupRoute } from "@/lib/auth/signup-doors";
-import { PRODUCT_NAME } from "@/lib/brand";
+import { CONTACT_EMAIL, PRODUCT_NAME } from "@/lib/brand";
 import { DAY_MOMENTS, type DayShot } from "@/lib/landing/day";
 import dayShots from "@/lib/landing/day-shots.json";
 import type { UserRole } from "@/types";
@@ -61,7 +61,7 @@ export const RIDER_ACCOUNT_NOTE = `${RIDER_ACCOUNT_LABEL}.`;
 export const OPERATOR = {
   name: "Dev to Sky",
   url: "https://devtosky.com/",
-  email: "hello@devtosky.com",
+  email: CONTACT_EMAIL,
   phone: { label: "+48 503 525 003", href: "tel:+48503525003" },
 } as const;
 

@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from "@/lib/brand";
+import { CONTACT_EMAIL, PRODUCT_NAME } from "@/lib/brand";
 import { logError, type LogSink } from "@/lib/log";
 
 /**
@@ -28,13 +28,13 @@ export interface MailConfig {
  * na czas albo zawiodła sieć lub rezerwacja, `limited` — limit wysyłki (#187) nie pozwolił wysłać, `off` — aplikacja nie próbowała: poczta nie jest skonfigurowana albo Resend dostałby adres
  * w domenie zastrzeżonej.
  */
-export type EmailOutcome = "sent" | "failed" | "limited" | "off";
+export const EMAIL_OUTCOMES = ["sent", "failed", "limited", "off"] as const;
+export type EmailOutcome = (typeof EMAIL_OUTCOMES)[number];
 
 /** Odpowiedź rezerwacji: wolno wysłać albo wynik, z którym wysyłka się kończy. */
 export type EmailReservation = "granted" | Extract<EmailOutcome, "limited" | "failed">;
 
 const SENDER = { name: PRODUCT_NAME, email: "zaproszenia@getona.horse" };
-const REPLY_TO = "hello@devtosky.com";
 
 /** Właściciel czeka na odpowiedź formularza, więc limit jest krótki. */
 const TIMEOUT_MS = 5000;
@@ -53,7 +53,7 @@ const mailpit =
     url: new URL("/api/v1/send", baseUrl).href,
     payload: {
       From: { Name: SENDER.name, Email: SENDER.email },
-      ReplyTo: [{ Email: REPLY_TO }],
+      ReplyTo: [{ Email: CONTACT_EMAIL }],
       To: [{ Email: message.to }],
       Subject: message.subject,
       HTML: message.html,
@@ -70,7 +70,7 @@ const resend =
     headers: { Authorization: `Bearer ${apiKey}`, "User-Agent": PRODUCT_NAME },
     payload: {
       from: `${SENDER.name} <${SENDER.email}>`,
-      reply_to: REPLY_TO,
+      reply_to: CONTACT_EMAIL,
       to: [message.to],
       subject: message.subject,
       html: message.html,

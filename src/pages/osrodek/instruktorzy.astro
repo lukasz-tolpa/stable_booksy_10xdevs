@@ -177,7 +177,7 @@ const { active, inactive, pending } = list;
                             <p class="pending__email">{invitation.emailLabel}</p>
                           </div>
                           <div class="pending__actions">
-                            <form method="POST" action="/api/instructors/invite">
+                            <form method="POST" action="/api/instructors/invite" data-submit-once>
                               <input type="hidden" name="email" value={invitation.email} />
                               <button type="submit">Zaproś ponownie</button>
                             </form>
@@ -239,6 +239,32 @@ const { active, inactive, pending } = list;
     </div>
   </main>
 </Layout>
+
+<script>
+  // Zaproszenie wysyła się raz na stronę (`data-submit-once`): drugie żądanie wycofałoby link, który właśnie poszedł
+  // e-mailem, a samo trafiłoby na limit wysyłki (#187). Przycisk zostaje aktywny, więc nie traci fokusu.
+  let sent = new WeakSet<HTMLFormElement>();
+
+  // Na dokumencie, czyli po walidacji w React: wysłania, które formularz sam zatrzymał, nie liczymy.
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || !(form instanceof HTMLFormElement) || !("submitOnce" in form.dataset)) {
+      return;
+    }
+    if (sent.has(form)) {
+      event.preventDefault();
+    } else {
+      sent.add(form);
+    }
+  });
+
+  // Powrót przyciskiem Wstecz przywraca stronę razem z pamięcią skryptu (bfcache).
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      sent = new WeakSet();
+    }
+  });
+</script>
 
 <style>
   .page {

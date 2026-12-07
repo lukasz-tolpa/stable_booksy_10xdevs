@@ -1,6 +1,7 @@
 import { SIGN_UP_ROUTE } from "@/lib/auth/roles";
+import { INVITATION_EMAIL_FAILED, INVITATION_EMAIL_LIMITED } from "@/lib/instructors/errors";
 import type { InstructorList } from "@/lib/instructors/list";
-import type { EmailOutcome } from "@/lib/mail/send";
+import { EMAIL_OUTCOMES, type EmailOutcome } from "@/lib/mail/send";
 
 /**
  * Link zaproszenia instruktora (#74, #181) i jego jednorazowe pokazanie właścicielowi.
@@ -40,7 +41,7 @@ export interface InvitationFlash {
   delivery: EmailOutcome;
 }
 
-const FLASH_PATTERN = /^([1-9]\d*)\.([0-9a-f]{64})\.(sent|failed|limited|off)$/;
+const FLASH_PATTERN = new RegExp(`^([1-9]\\d*)\\.([0-9a-f]{64})\\.(${EMAIL_OUTCOMES.join("|")})$`);
 
 /**
  * Adres zaproszenia w aplikacji: strona rejestracji z tokenem w parametrze `zaproszenie`. Pod tym jednym adresem
@@ -62,9 +63,8 @@ export function encodeInvitationFlash(flash: InvitationFlash): string {
 /** Odczyt flasha; cokolwiek innego niż zapisał endpoint daje `null`. */
 export function parseInvitationFlash(value: string | undefined): InvitationFlash | null {
   const match = value ? FLASH_PATTERN.exec(value) : null;
-  return match?.[1] && match[2]
-    ? { invitationId: Number(match[1]), token: match[2], delivery: match[3] as EmailOutcome }
-    : null;
+  const delivery = EMAIL_OUTCOMES.find((outcome) => outcome === match?.[3]);
+  return match?.[1] && match[2] && delivery ? { invitationId: Number(match[1]), token: match[2], delivery } : null;
 }
 
 /** Karta tuż po wystawieniu zaproszenia: co się stało z e-mailem i link do skopiowania. */
@@ -87,14 +87,13 @@ function deliveryNotice(delivery: EmailOutcome, email: string): Pick<InvitationN
     case "failed":
       return {
         variant: "warning",
-        message: "Nie udało się wysłać e-maila. Przekaż link sam.",
+        message: INVITATION_EMAIL_FAILED,
         hint: `Zaproszenie dla adresu ${email} czeka na przyjęcie.`,
       };
     case "limited":
-      // Bez podziału na limit adresu i ośrodka: limit adresu zdradzałby, że zaprosił go inny ośrodek (#187).
       return {
         variant: "warning",
-        message: "Nie wysłaliśmy e-maila, bo osiągnięto limit wysyłki. Przekaż link sam.",
+        message: INVITATION_EMAIL_LIMITED,
         hint: `Zaproszenie dla adresu ${email} czeka na przyjęcie.`,
       };
     case "off":
