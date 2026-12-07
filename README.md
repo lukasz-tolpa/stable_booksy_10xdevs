@@ -69,9 +69,11 @@ w kontenerach.
 
 ```bash
 npm install
-npx supabase start          # wymaga Dockera
+npm run db:start            # wymaga Dockera; bez Studia, logów i innych nieużywanych usług
 npx supabase db reset       # schemat z migracji + dane demo z seed.sql
 ```
+
+`npx supabase start` uruchamia pełny zestaw, razem ze Studiem, i zajmuje około 1 GB pamięci więcej.
 
 Skopiuj `.env.example` do `.dev.vars` i wpisz adres oraz klucz z `npx supabase status`.
 Sekrety czyta zbudowany worker ze snapshotu zrobionego przy `astro build`, nie ze
@@ -107,6 +109,8 @@ Po `npx supabase db reset`, hasło dla wszystkich: `sekret123`
 | Jeździec              | `anna.kowalska@example.com` |
 | Jeździec              | `piotr.nowak@example.com`   |
 | Instruktor i jeździec | `joanna.wrona@example.com`  |
+| Instruktor            | `karol.jasny@example.com`   |
+| Instruktor            | `tomasz.lis@example.com`    |
 
 Dane z seeda układają grafik na **jutro**, więc po dobie bez `db reset` ekran slotów
 będzie pusty. Skrypty testowe wykrywają to i podpowiadają ponowne załadowanie.

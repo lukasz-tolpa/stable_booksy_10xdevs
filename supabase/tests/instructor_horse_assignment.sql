@@ -18,7 +18,7 @@
 --
 -- Seed (jutro, Pod Dębem 10-16, Bella + Kasztan; Iskra ma wolne): Joanna Wrona (konto
 -- 99999999...) 1 miejsce w kazdej godzinie, zapis Anny u Joanny o 11 bez konia; Karol Jasny
--- (bez konta) nie pracuje. Nad Rzeką: Piotr u Tomasza Lisa o 10.
+-- nie pracuje. Nad Rzeką: Piotr u Tomasza Lisa o 10.
 --
 -- Uzycie:  npm run test:db
 --          docker exec -i supabase_db_<project_id> psql -U postgres -d postgres -q < supabase/tests/instructor_horse_assignment.sql

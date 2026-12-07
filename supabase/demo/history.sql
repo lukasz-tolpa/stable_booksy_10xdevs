@@ -62,7 +62,7 @@ begin
   insert into public.schedule_day_instructors (schedule_day_id, instructor_id, stable_id)
   select sd.id, i.id, v_stable
   from public.schedule_days sd
-  join public.instructors i on i.stable_id = v_stable and i.name in ('Joanna Wrona', 'Karol Jasny')
+  join public.instructors i on i.stable_id = v_stable and i.account_id in ('99999999-9999-9999-9999-999999999999'::uuid, '13131313-1313-1313-1313-131313131313'::uuid)
   where sd.stable_id = v_stable and sd.day < current_date;
 
   -- Suma limitow = liczba koni dnia (2 w tygodniu, 3 w weekend).
@@ -70,7 +70,7 @@ begin
   select sdi.schedule_day_id,
          sdi.instructor_id,
          hr,
-         case when i.name = 'Joanna Wrona' and extract(isodow from sd.day) in (6, 7) then 2 else 1 end
+         case when i.account_id = '99999999-9999-9999-9999-999999999999'::uuid and extract(isodow from sd.day) in (6, 7) then 2 else 1 end
   from public.schedule_day_instructors sdi
   join public.schedule_days sd on sd.id = sdi.schedule_day_id
   join public.instructors i on i.id = sdi.instructor_id
@@ -104,7 +104,7 @@ begin
   ) c
   join public.instructors i
     on i.stable_id = v_stable
-   and i.name = case when c.horse_name = 'Kasztan' then 'Karol Jasny' else 'Joanna Wrona' end
+   and i.account_id = case when c.horse_name = 'Kasztan' then '13131313-1313-1313-1313-131313131313'::uuid else '99999999-9999-9999-9999-999999999999'::uuid end
   where c.rank <= 2;
 
   -- Odwolania Piotra: bez konia, u instruktora wedlug tego samego podzialu; tylko w godzinach,
@@ -124,7 +124,7 @@ begin
   join public.horses h on h.id = sdh.horse_id
   join public.instructors i
     on i.stable_id = v_stable
-   and i.name = case when h.name = 'Kasztan' then 'Karol Jasny' else 'Joanna Wrona' end
+   and i.account_id = case when h.name = 'Kasztan' then '13131313-1313-1313-1313-131313131313'::uuid else '99999999-9999-9999-9999-999999999999'::uuid end
   cross join generate_series(10, 15) as hr
   where sd.stable_id = v_stable
     and sd.day between current_date - 24 and current_date - 1
@@ -155,7 +155,7 @@ begin
   insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id, status, accepted_at, cancelled_at, cancelled_by)
   select sd.id, i.id, 15, v_anna, 'cancelled', sd.day - interval '2 days', sd.day - interval '1 day', 'stable'
   from public.schedule_days sd
-  join public.instructors i on i.stable_id = v_stable and i.name = 'Joanna Wrona'
+  join public.instructors i on i.stable_id = v_stable and i.account_id = '99999999-9999-9999-9999-999999999999'::uuid
   where sd.stable_id = v_stable
     and sd.day between current_date - 14 and current_date - 1
     and extract(doy from sd.day)::int % 3 = 0;
@@ -164,7 +164,7 @@ begin
   insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id, status, accepted_at, cancelled_at, cancelled_by)
   select sd.id, i.id, 16, v_anna, 'cancelled', sd.day - interval '2 days', sd.day - interval '1 day', 'stable'
   from public.schedule_days sd
-  join public.instructors i on i.stable_id = v_stable and i.name = 'Karol Jasny'
+  join public.instructors i on i.stable_id = v_stable and i.account_id = '13131313-1313-1313-1313-131313131313'::uuid
   where sd.stable_id = v_stable
     and sd.day = (select max(day) from public.schedule_days where stable_id = v_stable and day < current_date);
 
@@ -197,7 +197,7 @@ update public.schedule_slots sl
    set place_id = p.id
   from public.schedule_days sd, public.instructors i, public.places p
  where sd.id = sl.schedule_day_id
-   and i.id = sl.instructor_id and i.name = 'Karol Jasny'
+   and i.id = sl.instructor_id and i.account_id = '13131313-1313-1313-1313-131313131313'::uuid
    and p.stable_id = sd.stable_id and p.name = 'Duży plac'
    and sd.stable_id = (select id from public.stables where name = 'Stadnina Pod Dębem')
    and sd.day < current_date
@@ -256,7 +256,7 @@ end
 $$;
 
 -- #125 Zapisy oczekujace i odrzucony (spec #122): za trzy dni (pojutrze ma sloty treningowe seeda) Stadnina
--- Pod Dębem ma grafik 10-16 z Karolem Jasnym (Duży plac, bez konta - „Moje sloty” Joanny zostaja jak w seedzie)
+-- Pod Dębem ma grafik 10-16 z Karolem Jasnym (Duży plac - „Moje sloty” Joanny zostaja jak w seedzie)
 -- po 1 miejscu, Bella i Kasztan pracuja. Na „Zapisach do przyjecia” czekaja: Anna i Piotr na jedno miejsce
 -- u Karola o 10, Piotr u Karola o 12. Zapis Anny u Karola o 14 osrodek odrzucil z powodem (jedyna sciezka
 -- odrzucenia, private.reject_bookings), a Anna zapisala sie tam ponownie - osrodek widzi „wczesniej odrzucony
@@ -279,7 +279,7 @@ begin
     return;
   end if;
 
-  select id into strict v_karol from public.instructors where stable_id = v_stable and name = 'Karol Jasny';
+  select id into strict v_karol from public.instructors where stable_id = v_stable and account_id = '13131313-1313-1313-1313-131313131313'::uuid;
 
   insert into public.schedule_days (stable_id, day, open_hour, close_hour)
   values (v_stable, current_date + 3, 10, 16)

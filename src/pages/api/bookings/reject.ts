@@ -16,7 +16,7 @@ export const prerender = false;
 const SCOPE = "api:bookings/reject";
 
 /**
- * Odrzucenie zapisu oczekującego przez właściciela albo instruktora z kontem na jego slocie (#125, #126, GLOSSARY
+ * Odrzucenie zapisu oczekującego przez właściciela albo instruktora na jego slocie (#125, #126, GLOSSARY
  * „Odrzucenie zapisu”) z „Zapisów do przyjęcia” albo (#128) z zapisów dnia przy slocie, z powodem, który jeździec
  * zobaczy. Reguły (kto decyduje — z sesji, powód 1–300 znaków, zapis oczekujący, slot się nie zaczął) pilnuje
  * funkcja bazy `reject_booking`; endpoint waliduje formularz tymi samymi regułami przed mutacją, tłumaczy kody bazy

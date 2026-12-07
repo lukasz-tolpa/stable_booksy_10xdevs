@@ -128,15 +128,12 @@ describe("detachScreenOf — ekran potwierdzenia", () => {
 });
 
 describe("stayingInstructorNote — dopisek pod listami", () => {
-  it("aktywny instruktor zostaje w ośrodku aktywny, bez konta; powrót tylko z nowego zaproszenia", () => {
-    expect(stayingInstructorNote(link())).toBe(
-      "Instruktor Joanna Wrona zostaje w ośrodku — aktywny, bez konta; jego grafik układa ośrodek. O dezaktywacji decyduje właściciel. Do uczenia wraca się tylko z nowego zaproszenia.",
-    );
-  });
-
-  it("nieaktywny instruktor zostaje nieaktywny", () => {
-    expect(stayingInstructorNote(link({ active: false }))).toBe(
-      "Instruktor Joanna Wrona zostaje w ośrodku — nieaktywny, bez konta; jego grafik układa ośrodek. O ponownej aktywacji decyduje właściciel. Do uczenia wraca się tylko z nowego zaproszenia.",
+  it.each([
+    ["aktywny", true],
+    ["nieaktywny", false],
+  ])("%s instruktor zostaje w ośrodku jako nieaktywny (#180); powrót tylko z nowego zaproszenia", (_name, active) => {
+    expect(stayingInstructorNote(link({ active }))).toBe(
+      "Instruktor Joanna Wrona zostaje w ośrodku jako nieaktywny — w ułożonych już dniach i przy dawnych zapisach; o zapisach na jego sloty decyduje ośrodek. Do uczenia wraca się tylko z nowego zaproszenia.",
     );
   });
 });
@@ -144,7 +141,7 @@ describe("stayingInstructorNote — dopisek pod listami", () => {
 describe("detachedNotice — zdanie na Starcie po odłączeniu", () => {
   it("mówi, od którego instruktora i ośrodka odłączono konto, bez odmiany nazw", () => {
     expect(detachedNotice({ name: "Joanna Wrona", stableName: "Stadnina Pod Dębem" })).toBe(
-      "Konto nie jest już powiązane z instruktorem w ośrodku Stadnina Pod Dębem. Instruktor Joanna Wrona zostaje tam bez konta. Do uczenia wraca się tylko z nowego zaproszenia.",
+      "Konto nie jest już powiązane z instruktorem w ośrodku Stadnina Pod Dębem. Instruktor Joanna Wrona jest tam teraz nieaktywny. Do uczenia wraca się tylko z nowego zaproszenia.",
     );
   });
 });

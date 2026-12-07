@@ -5,6 +5,8 @@ import {
   RIDING_HOME,
   TEACHING_HOME,
   instructorCard,
+  inviteInstructorByEmail,
+  pendingInvitation,
   runSql,
   signUpOwnerWithStable,
   spaceSwitcher,
@@ -27,22 +29,28 @@ import {
  * (`signUpOwnerWithStable`), więc w ośrodkach z seeda nie przybywa instruktorów ani zaproszeń. Konto o innym
  * adresie to jeździec B z setupu — pod linkiem tylko czyta.
  *
- * Powtarzalność bez `db reset`: konto powiązane nie przyjmie następnego zaproszenia (SB093), więc scenariusz kończy
- * się tak, jak zaczął — Piotr odłącza konto od instruktora drogą aplikacji („Przestań uczyć w tym ośrodku”, #173)
- * i znów jest samym jeźdźcem. Odłączenie jako superuser zostaje tylko na wypadek przerwanego przebiegu: przed
+ * Zaproszenie jest samym adresem (#181): właściciel wpisuje tylko adres w „Zaproś instruktora”, a po przyjęciu
+ * widzi instruktora pod imieniem i nazwiskiem z konta, z adresem konta. Ponowne zaproszenie tego adresu, póki osoba
+ * uczy, jest odmawiane. Gdy osoba przestanie uczyć, właściciel zaprasza ją ponownie i po przyjęciu ma z powrotem
+ * TEGO SAMEGO instruktora — aktywnego, bez drugiej karty i bez pozycji wśród nieaktywnych.
+ *
+ * Powtarzalność bez `db reset`: konto powiązane nie przyjmie następnego zaproszenia bez zgody na zmianę ośrodka
+ * (SB093), więc scenariusz kończy się tak, jak zaczął — Piotr odłącza konto od instruktora drogą aplikacji
+ * („Przestań uczyć w tym ośrodku”, #173) i znów jest samym jeźdźcem. Odłączenie jako superuser (tak jak robi to
+ * „Przestań uczyć”: dezaktywacja i `detached_at`, #180) zostaje tylko na wypadek przerwanego przebiegu: przed
  * scenariuszem zawsze, po nim — gdy scenariusz nie doszedł do odłączenia.
  */
 const INVITEE_EMAIL = "piotr.nowak@example.com";
+/** Imię i nazwisko konta z seeda — po przyjęciu to nazwa instruktora (#179). */
+const INVITEE_NAME = "Piotr Nowak";
 const BOOKED_STABLE = "Stajnia Nad Rzeką";
 const BOOKED_INSTRUCTOR = "Tomasz Lis";
-const LINK_PATTERN = /\/auth\/signup\?zaproszenie=[0-9a-f]{64}$/;
-
 function releaseInvitee(): void {
   runSql(
     `
-    update public.instructors i set account_id = null
+    update public.instructors i set active = false, detached_at = now()
     from auth.users u
-    where u.id = i.account_id and u.email = '${INVITEE_EMAIL}';
+    where u.id = i.account_id and u.email = '${INVITEE_EMAIL}' and i.detached_at is null;
   `,
     "odłączyć konta zaproszonej osoby od instruktora",
   );
@@ -78,28 +86,14 @@ test("osoba z kontem i zapisami przyjmuje zaproszenie: loguje się z linku, doł
   const stamp = String(Date.now());
   const owner = `Właściciel Dołączeń ${stamp}`;
   const stable = `Ośrodek ${owner}`;
-  const instructor = `Piotr Uczący ${stamp}`;
   let link = "";
 
-  await test.step("właściciel świeżego ośrodka zaprasza instruktora na adres osoby, która ma konto", async () => {
+  await test.step("właściciel świeżego ośrodka zaprasza samym adresem osobę, która ma konto", async () => {
     await signUpOwnerWithStable(page, owner, `e2e-join-owner-${stamp}@example.com`);
     await page.goto("/osrodek/instruktorzy");
-    await waitForIslands(page);
-    await page.getByLabel("Nazwa instruktora").fill(instructor);
-    await page.getByRole("button", { name: "Dodaj instruktora" }).click();
-    await page.waitForURL("**/osrodek/instruktorzy");
-    await waitForIslands(page);
-
-    const card = instructorCard(page, instructor);
-    await expect(card.getByText("Bez konta", { exact: true })).toBeVisible();
-    await card.getByText("Zaproś", { exact: true }).click();
-    await card.getByLabel(`Adres e-mail — ${instructor}`).fill(INVITEE_EMAIL);
-    await card.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
-    await page.waitForURL("**/osrodek/instruktorzy");
-
-    const field = page.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
-    await expect(field).toHaveValue(LINK_PATTERN);
-    link = await field.inputValue();
+    link = await inviteInstructorByEmail(page, INVITEE_EMAIL);
+    await expect(pendingInvitation(page, INVITEE_EMAIL)).toBeVisible();
+    await expect(instructorCard(page, INVITEE_NAME)).toHaveCount(0);
   });
 
   await test.step("konto o innym adresie czyta, na jaki adres wystawiono zaproszenie, i co może zrobić", async () => {
@@ -183,11 +177,20 @@ test("osoba z kontem i zapisami przyjmuje zaproszenie: loguje się z linku, doł
     await invitee.close();
   }
 
-  await test.step("właściciel widzi na liście instruktorów, że instruktor ma konto", async () => {
-    await page.reload();
-    const card = instructorCard(page, instructor);
-    await expect(card.getByText("Z kontem", { exact: true })).toBeVisible();
-    await expect(card.getByText("Zaproś", { exact: true })).toHaveCount(0);
+  await test.step("właściciel widzi instruktora z nazwą i adresem konta; zaproszenie nie czeka", async () => {
+    await page.goto("/osrodek/instruktorzy");
+    const card = instructorCard(page, INVITEE_NAME);
+    await expect(card.getByText(INVITEE_EMAIL, { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Zaproszenia oczekujące" })).toHaveCount(0);
+  });
+
+  await test.step("adres aktywnego instruktora ośrodka nie dostaje drugiego zaproszenia", async () => {
+    await waitForIslands(page);
+    await page.getByLabel("Adres e-mail instruktora").fill(INVITEE_EMAIL);
+    await page.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
+    await page.waitForURL((url) => url.pathname === "/osrodek/instruktorzy" && url.searchParams.has("error"));
+    await expect(page.getByRole("alert")).toContainText("Ten adres należy do aktywnego instruktora Twojego ośrodka.");
+    await expect(page.getByRole("region", { name: "Zaproszenia oczekujące" })).toHaveCount(0);
   });
 
   await test.step("powrót po zalogowaniu prowadzi tylko pod adres zaproszenia w aplikacji", async () => {
@@ -228,16 +231,21 @@ test("osoba z kontem i zapisami przyjmuje zaproszenie: loguje się z linku, doł
     }
   });
 
-  await test.step("konto przestaje uczyć w ośrodku i znów ma samą „Jeżdżę” — jak przed zaproszeniem", async () => {
-    const app = new URL(baseURL ?? "");
+  const app = new URL(baseURL ?? "");
+  /** Świeża sesja zaproszonej osoby (logowanie przez endpoint — bez zapamiętanej przestrzeni). */
+  const inviteeSession = async () => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const response = await context.request.post("/api/auth/signin", {
+      form: { email: INVITEE_EMAIL, password: PASSWORD },
+      headers: { Origin: app.origin },
+      maxRedirects: 0,
+    });
+    expect(response.status(), "logowanie odpowiada przekierowaniem").toBe(302);
+    return context;
+  };
+  const stopTeaching = async () => {
+    const context = await inviteeSession();
     try {
-      const response = await context.request.post("/api/auth/signin", {
-        form: { email: INVITEE_EMAIL, password: PASSWORD },
-        headers: { Origin: app.origin },
-        maxRedirects: 0,
-      });
-      expect(response.status(), "logowanie odpowiada przekierowaniem").toBe(302);
       const inviteePage = await context.newPage();
       await inviteePage.goto("/konto/przestan-uczyc");
       await inviteePage.getByRole("button", { name: "Przestań uczyć", exact: true }).click();
@@ -250,5 +258,37 @@ test("osoba z kontem i zapisami przyjmuje zaproszenie: loguje się z linku, doł
     } finally {
       await context.close();
     }
+  };
+
+  await test.step("konto przestaje uczyć w ośrodku i znów ma samą „Jeżdżę” — jak przed zaproszeniem", async () => {
+    await stopTeaching();
+    await page.goto("/osrodek/instruktorzy");
+    await expect(instructorCard(page, INVITEE_NAME).getByRole("button", { name: "Aktywuj" })).toBeVisible();
+  });
+
+  await test.step("ponowne zaproszenie dawnego instruktora przywraca tego samego instruktora", async () => {
+    const again = await inviteInstructorByEmail(page, INVITEE_EMAIL);
+    state.detached = false;
+    const context = await inviteeSession();
+    try {
+      const inviteePage = await context.newPage();
+      await inviteePage.goto(again);
+      await expectJoinScreen(inviteePage, stable);
+      await inviteePage.getByRole("button", { name: "Przyjmij zaproszenie", exact: true }).click();
+      await inviteePage.waitForURL(`**${TEACHING_HOME}`);
+      await expect(inviteePage.getByRole("heading", { level: 1, name: "Moje sloty" })).toBeVisible();
+    } finally {
+      await context.close();
+    }
+
+    await page.goto("/osrodek/instruktorzy");
+    // Jedna karta: ten sam instruktor wrócił do aktywnych, nie powstał drugi.
+    await expect(instructorCard(page, INVITEE_NAME)).toHaveCount(1);
+    await expect(instructorCard(page, INVITEE_NAME).getByRole("button", { name: "Dezaktywuj" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Nieaktywni" })).toHaveCount(0);
+  });
+
+  await test.step("na koniec osoba znów przestaje uczyć — jak przed scenariuszem", async () => {
+    await stopTeaching();
   });
 });

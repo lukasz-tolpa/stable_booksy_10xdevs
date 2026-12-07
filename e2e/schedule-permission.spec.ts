@@ -11,8 +11,8 @@ import {
 
 /**
  * Uprawnienie do układania grafiku (#78, US 1–6): właściciel Stadniny Pod Dębem włącza i wyłącza
- * Joannie Wronie przełącznik „Układa grafik” na stronie Instruktorzy. Właściciel i instruktor bez
- * konta przełącznika nie mają. Dezaktywacja odbiera uprawnienie, ponowna aktywacja go nie
+ * Joannie Wronie przełącznik „Układa grafik” na stronie Instruktorzy. Właściciel
+ * przełącznika nie ma. Dezaktywacja odbiera uprawnienie, ponowna aktywacja go nie
  * przywraca; przełącznik ze starej strony po dezaktywacji dostaje polską odmowę (SB024).
  *
  * Sprzątanie przywraca stan seeda (Joanna aktywna, bez uprawnienia) także po błędzie: aktywuje ją,
@@ -40,7 +40,7 @@ const SEATS_BELOW_BOOKING =
 const PERMISSION_LOST = "Nie masz już uprawnienia do układania grafiku";
 const INSTRUCTOR = "Joanna Wrona";
 const OWNER = "Marek Dębowski";
-const WITHOUT_ACCOUNT = "Karol Jasny";
+const OTHER_INSTRUCTOR = "Karol Jasny";
 const INACTIVE_REFUSAL =
   "Ten instruktor jest nieaktywny — dezaktywacja odebrała mu uprawnienie do układania grafiku. Aktywuj go, żeby nadać je ponownie.";
 
@@ -229,11 +229,11 @@ test("właściciel nadaje i odbiera uprawnienie do układania grafiku, dezaktywa
   let failure: Error | undefined;
 
   try {
-    await test.step("przełącznik ma tylko aktywny instruktor z kontem, który nie jest właścicielem", async () => {
+    await test.step("przełącznik ma każdy aktywny instruktor poza właścicielem", async () => {
       await page.goto(INSTRUCTORS);
       await expect(permissionSwitch(page)).toHaveAttribute("aria-checked", "false");
       await expect(instructorCard(page, OWNER).getByRole("switch")).toHaveCount(0);
-      await expect(instructorCard(page, WITHOUT_ACCOUNT).getByRole("switch")).toHaveCount(0);
+      await expect(permissionSwitch(page, OTHER_INSTRUCTOR)).toHaveAttribute("aria-checked", "false");
     });
 
     await test.step("właściciel włącza „Układa grafik” i stan widać na liście", async () => {

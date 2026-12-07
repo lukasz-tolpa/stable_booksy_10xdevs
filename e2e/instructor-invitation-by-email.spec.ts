@@ -1,0 +1,124 @@
+import { expect, test } from "@playwright/test";
+import {
+  INVITATION_LINK_PATTERN,
+  instructorCard,
+  inviteInstructorByEmail,
+  pendingInvitation,
+  signUpOwnerWithStable,
+  waitForIslands,
+} from "./helpers";
+
+/**
+ * Zaproszenie instruktora samym adresem e-mail (#181, spec #177, US 1–12): właściciel wpisuje tylko adres
+ * w formularzu „Zaproś instruktora”, dostaje link raz, a zaproszenie czeka w sekcji „Zaproszenia oczekujące”
+ * z adresem i terminem ważności — nie jest instruktorem. „Zaproś ponownie” daje nowy link i unieważnia poprzedni,
+ * „Wycofaj” zamyka zaproszenie. Adres właściciela jest odmawiany polskim komunikatem. Przyjęcie zaproszenia:
+ * instructor-invitation-signup.spec.ts (rejestracja z linku) i instructor-invitation-existing-account.spec.ts
+ * (istniejące konto, odmowa dla aktywnego instruktora, ponowne zaproszenie dawnego instruktora).
+ *
+ * Świeży właściciel per uruchomienie: zaproszenia nie gromadzą się w ośrodkach z seeda.
+ */
+test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+/** Termin zaproszenia wystawionego teraz: ważne 7 dni, dzień w strefie ośrodka. */
+function validUntil(): string {
+  const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const day = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "Europe/Warsaw" });
+  return `Ważne do ${day.format(expires)}`;
+}
+
+test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycofuje zaproszenie", async ({
+  page,
+  browser,
+}) => {
+  const stamp = String(Date.now());
+  const owner = `Właściciel Adresów ${stamp}`;
+  const ownerEmail = `e2e-email-owner-${stamp}@example.com`;
+  const email = `nowy.instruktor.${stamp}@example.com`;
+
+  await test.step("właściciel ma ośrodek, a lista nie ma zaproszeń oczekujących", async () => {
+    await signUpOwnerWithStable(page, owner, ownerEmail);
+    await page.goto("/osrodek/instruktorzy");
+    await expect(page.getByRole("heading", { name: "Zaproś instruktora", exact: true })).toBeVisible();
+    // Instruktora nie dodaje się z nazwy (#182): jedyny formularz z polem do wpisania to zaproszenie adresem.
+    await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Dodaj instruktora" })).toHaveCount(0);
+    await expect(
+      instructorCard(page, owner).getByText(ownerEmail, { exact: true }),
+      "właściciel jest instruktorem z adresem swojego konta",
+    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "Zaproszenia oczekujące" })).toHaveCount(0);
+  });
+
+  let firstLink = "";
+  await test.step("„Zaproś instruktora” — sam adres daje link do skopiowania", async () => {
+    firstLink = await inviteInstructorByEmail(page, `  Nowy.Instruktor.${stamp}@Example.com `);
+    const notice = page.getByRole("region", { name: "Link zaproszenia" });
+    await expect(notice).toContainText(`Dla adresu ${email}.`);
+    await waitForIslands(page);
+    await notice.getByRole("button", { name: "Kopiuj link" }).click();
+    await expect(notice.getByRole("button", { name: "Skopiowano" })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(firstLink);
+
+    // Długi link nie rozpycha strony na telefonie (CODING_STANDARDS: 390 px bez poziomego przewijania).
+    await page.setViewportSize({ width: 390, height: 844 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, "strona z linkiem zaproszenia jest szersza niż ekran 390 px").toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+  });
+
+  await test.step("zaproszenie czeka w sekcji oczekujących z adresem i ważnością; nie jest instruktorem", async () => {
+    const pending = pendingInvitation(page, email);
+    await expect(pending.getByText(validUntil(), { exact: true })).toBeVisible();
+    await expect(page.getByRole("article").filter({ hasText: email })).toHaveCount(1);
+    // Instruktorem jest tylko właściciel — zaproszenie nie ma karty instruktora ani przełącznika.
+    await expect(pending.getByRole("button", { name: "Dezaktywuj" })).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Link zaproszenia" })).toHaveCount(0);
+    await expect(pendingInvitation(page, email)).toBeVisible();
+  });
+
+  await test.step("„Zaproś ponownie” — nowy link, poprzedni przestaje działać", async () => {
+    await pendingInvitation(page, email).getByRole("button", { name: "Zaproś ponownie", exact: true }).click();
+    await page.waitForURL("**/osrodek/instruktorzy");
+    const field = page.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
+    await expect(field).toHaveValue(INVITATION_LINK_PATTERN);
+    const secondLink = await field.inputValue();
+    expect(secondLink).not.toBe(firstLink);
+    await expect(page.getByRole("region", { name: "Zaproszenia oczekujące" }).getByRole("article")).toHaveCount(1);
+
+    const stranger = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    try {
+      const strangerPage = await stranger.newPage();
+      await strangerPage.goto(firstLink);
+      await expect(strangerPage.getByRole("heading", { level: 1, name: "Link zaproszenia nie działa" })).toBeVisible();
+      await strangerPage.goto(secondLink);
+      await expect(strangerPage.getByRole("button", { name: "Załóż konto" })).toBeVisible();
+    } finally {
+      await stranger.close();
+    }
+  });
+
+  await test.step("adres właściciela — odmowa z komunikatem", async () => {
+    await inviteRefused(page, ownerEmail);
+    await expect(page.getByRole("alert")).toContainText(
+      "To Twój adres — jako właściciel jesteś już instruktorem w swoim ośrodku.",
+    );
+  });
+
+  await test.step("„Wycofaj” — zaproszenie znika z oczekujących", async () => {
+    await pendingInvitation(page, email).getByRole("button", { name: "Wycofaj", exact: true }).click();
+    await page.waitForURL("**/osrodek/instruktorzy");
+    await expect(page.getByRole("region", { name: "Zaproszenia oczekujące" })).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+});
+
+async function inviteRefused(page: import("@playwright/test").Page, email: string): Promise<void> {
+  await waitForIslands(page);
+  await page.getByLabel("Adres e-mail instruktora").fill(email);
+  await page.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
+  await page.waitForURL((url) => url.pathname === "/osrodek/instruktorzy" && url.searchParams.has("error"));
+  await expect(page.getByRole("region", { name: "Link zaproszenia" })).toHaveCount(0);
+}

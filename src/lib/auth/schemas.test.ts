@@ -166,19 +166,21 @@ describe("signInSchema", () => {
 });
 
 describe("newStableSchema", () => {
-  const validStable = { name: "Stadnina Pod Dębem", city: "Kraków", instructorName: "Marek Dębowski" };
+  const validStable = { name: "Stadnina Pod Dębem", city: "Kraków" };
 
   it("przepuszcza poprawne dane i przycina białe znaki", () => {
-    const result = newStableSchema.safeParse({
-      name: "  Stadnina Pod Dębem  ",
-      city: " Kraków ",
-      instructorName: "  Marek Dębowski ",
-    });
+    const result = newStableSchema.safeParse({ name: "  Stadnina Pod Dębem  ", city: " Kraków " });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.name).toBe("Stadnina Pod Dębem");
-      expect(result.data.city).toBe("Kraków");
-      expect(result.data.instructorName).toBe("Marek Dębowski");
+      expect(result.data).toEqual({ name: "Stadnina Pod Dębem", city: "Kraków" });
+    }
+  });
+
+  it("nie przyjmuje nazwy instruktora — instruktor właściciela nazywa się tak jak konto", () => {
+    const result = newStableSchema.safeParse({ ...validStable, instructorName: "Ktoś Inny" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toEqual(validStable);
     }
   });
 
@@ -188,13 +190,5 @@ describe("newStableSchema", () => {
 
   it("odrzuca pustą miejscowość", () => {
     expect(newStableSchema.safeParse({ ...validStable, city: "" }).success).toBe(false);
-  });
-
-  it.each([[""], ["   "], [null]])("odrzuca nazwę instruktora właściciela %j z komunikatem pola", (instructorName) => {
-    const result = newStableSchema.safeParse({ ...validStable, instructorName });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0]?.message).toBe("Podaj swoją nazwę instruktora");
-    }
   });
 });

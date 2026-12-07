@@ -18,8 +18,8 @@ describe("invitationLink", () => {
 
 describe("flash linku zaproszenia", () => {
   it("odczytuje to, co zapisał endpoint", () => {
-    expect(parseInvitationFlash(encodeInvitationFlash({ instructorId: 7, token: TOKEN }))).toEqual({
-      instructorId: 7,
+    expect(parseInvitationFlash(encodeInvitationFlash({ invitationId: 7, token: TOKEN }))).toEqual({
+      invitationId: 7,
       token: TOKEN,
     });
   });
@@ -33,28 +33,29 @@ describe("flash linku zaproszenia", () => {
 });
 
 describe("invitationNotice", () => {
-  const joanna = { id: 1, name: "Joanna Wrona", active: true };
-  const karol = { id: 2, name: "Karol Jasny", active: true };
+  const ORIGIN = "http://localhost:4173";
   const list = composeInstructorList(
-    [joanna, karol],
     [],
-    [{ instructor_id: joanna.id, email: "joanna@example.com", expires_at: "2030-05-21T10:00:00Z" }],
+    [],
+    [
+      { id: 81, email: "nowa@example.com", expires_at: "2030-05-21T10:00:00Z" },
+      { id: 82, email: "stara@example.com", expires_at: "2030-05-13T10:00:00Z" },
+    ],
     [],
     NOW,
   );
 
-  it("pokazuje link instruktora, który ma żywe zaproszenie — z adresem i terminem", () => {
-    expect(invitationNotice(list, { instructorId: joanna.id, token: TOKEN }, "http://localhost:4173")).toEqual({
-      instructorName: "Joanna Wrona",
-      email: "joanna@example.com",
-      expiresLabel: "Zaproszenie ważne do 21 maja",
+  it("pokazuje link zaproszenia oczekującego — z adresem i terminem", () => {
+    expect(invitationNotice(list, { invitationId: 81, token: TOKEN }, ORIGIN)).toEqual({
+      email: "nowa@example.com",
+      expiresLabel: "Ważne do 21 maja",
       link: `http://localhost:4173/auth/signup?zaproszenie=${TOKEN}`,
     });
   });
 
-  it("bez flasha albo dla instruktora bez żywego zaproszenia — nic", () => {
-    expect(invitationNotice(list, null, "http://localhost:4173")).toBeNull();
-    expect(invitationNotice(list, { instructorId: karol.id, token: TOKEN }, "http://localhost:4173")).toBeNull();
-    expect(invitationNotice(list, { instructorId: 99, token: TOKEN }, "http://localhost:4173")).toBeNull();
+  it("bez flasha, dla wygasłego i dla zaproszenia, którego nie ma już wśród oczekujących — nic", () => {
+    expect(invitationNotice(list, null, ORIGIN)).toBeNull();
+    expect(invitationNotice(list, { invitationId: 82, token: TOKEN }, ORIGIN)).toBeNull();
+    expect(invitationNotice(list, { invitationId: 99, token: TOKEN }, ORIGIN)).toBeNull();
   });
 });

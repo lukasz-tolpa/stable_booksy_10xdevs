@@ -166,7 +166,7 @@ describe("homeRouteForAccount", () => {
 });
 
 // Oracle: #129 — strona „Powiadomienia” jest wspólna dla wszystkich ról: wymaga sesji bez konkretnej roli,
-// właściciel i instruktor z kontem na niej zostają, konto bez ośrodka — nie. Zdezaktywowany instruktor zostaje
+// właściciel i instruktor na niej zostają, konto bez ośrodka — nie. Zdezaktywowany instruktor zostaje
 // (#170): jego konto działa dalej w „Jeżdżę” i ma tam swoje powiadomienia.
 describe("strona „Powiadomienia” — każda rola", () => {
   it("wymaga sesji bez konkretnej roli", () => {
@@ -174,7 +174,7 @@ describe("strona „Powiadomienia” — każda rola", () => {
     expect(routeRedirect(RIDER, "/powiadomienia")).toBeNull();
   });
 
-  it("właściciel i instruktor z kontem zostają na stronie", () => {
+  it("właściciel i instruktor zostają na stronie", () => {
     expect(instructorRedirect("/powiadomienia", "owner")).toBeNull();
     expect(instructorRedirect("/powiadomienia", "instructor")).toBeNull();
     expect(instructorRedirect("/powiadomienia", "arranging-instructor")).toBeNull();
@@ -394,7 +394,7 @@ describe("instructorTabs", () => {
 });
 
 describe("instructorRedirect — Podsumowanie miesiąca instruktora", () => {
-  it("wpuszcza instruktora z kontem, z uprawnieniem i bez", () => {
+  it("wpuszcza instruktora, z uprawnieniem i bez", () => {
     expect(instructorRedirect("/instruktor/podsumowanie", "instructor")).toBeNull();
     expect(instructorRedirect("/instruktor/podsumowanie", "arranging-instructor")).toBeNull();
   });
@@ -412,7 +412,7 @@ describe("instructorRedirect — Podsumowanie miesiąca instruktora", () => {
 });
 
 describe("instructorRedirect — Zapisy do przyjęcia instruktora (#126)", () => {
-  it("wpuszcza instruktora z kontem, z uprawnieniem do układania grafiku i bez", () => {
+  it("wpuszcza instruktora, z uprawnieniem do układania grafiku i bez", () => {
     expect(instructorRedirect("/instruktor/zapisy-do-przyjecia", "instructor")).toBeNull();
     expect(instructorRedirect("/instruktor/zapisy-do-przyjecia", "arranging-instructor")).toBeNull();
   });
@@ -551,7 +551,7 @@ describe("stableTabBarSections", () => {
 });
 
 describe("pendingBookingsRouteFor", () => {
-  it("instruktor z kontem wraca na swoje „Zapisy do przyjęcia” — z uprawnieniem do układania grafiku i bez", () => {
+  it("instruktor wraca na swoje „Zapisy do przyjęcia” — z uprawnieniem do układania grafiku i bez", () => {
     expect(pendingBookingsRouteFor("instructor")).toBe("/instruktor/zapisy-do-przyjecia");
     expect(pendingBookingsRouteFor("arranging-instructor")).toBe("/instruktor/zapisy-do-przyjecia");
   });
@@ -565,7 +565,7 @@ describe("pendingBookingsRouteFor", () => {
 });
 
 describe("stableViewerOf", () => {
-  it("właściciel ogląda zapisy jako ośrodek, instruktor z kontem — jako instruktor; pozostałe konta — wcale", () => {
+  it("właściciel ogląda zapisy jako ośrodek, instruktor — jako instruktor; pozostałe konta — wcale", () => {
     expect(stableViewerOf("owner")).toBe("owner");
     expect(stableViewerOf("instructor")).toBe("instructor");
     expect(stableViewerOf("arranging-instructor")).toBe("instructor");

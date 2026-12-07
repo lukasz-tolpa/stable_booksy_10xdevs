@@ -11,14 +11,14 @@ import {
 } from "./helpers";
 
 /**
- * „Moje sloty” (#72): instruktorka z kontem z seeda, która nie jest właścicielką, loguje się
+ * „Moje sloty” (#72): instruktorka z seeda, która nie jest właścicielką, loguje się
  * tym samym formularzem co wszyscy, przechodzi do „Uczę”, trafia do swoich slotów i widzi zapisaną
  * jeźdźczynię. Jej konto jest kontem osoby powiązanym z instruktorką (#168): bez zapamiętanej
  * przestrzeni zaczyna w „Jeżdżę”, a do „Uczę” prowadzi przełącznik. Wejście pod adres przestrzeni
  * ośrodka przenosi ją z powrotem. Tylko odczyt — scenariusz niczego nie zmienia (Anna u Joanny o 11
  * to zapis z seeda).
  */
-test("instruktorka z kontem widzi swoje sloty z zapisanymi i nie wchodzi do przestrzeni ośrodka", async ({ page }) => {
+test("instruktorka widzi swoje sloty z zapisanymi i nie wchodzi do przestrzeni ośrodka", async ({ page }) => {
   await test.step("logowanie tym samym formularzem, a przełącznik prowadzi do „Moje sloty”", async () => {
     await signIn(page, INSTRUCTOR_EMAIL, RIDING_HOME);
     await switchSpace(page, "Uczę");

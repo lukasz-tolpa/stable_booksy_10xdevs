@@ -8,6 +8,8 @@
 --   * instruktorka z kontem, ktora nie jest wlascicielka: Joanna Wrona w Stadninie Pod Dębem - konto
 --     osoby (rodzaj `rider`, 9999..., #72, #168, ADR-0007) powiazane z instruktorka: uczy („Uczę”, „Moje
 --     sloty”) i jezdzi („Jeżdżę”) u innych instruktorow
+--   * Karol Jasny (1313...) Pod Dębem i Tomasz Lis (1414...) Nad Rzeką - konta osob powiazane z instruktorami
+--     (#178, ADR-0008: kazdy instruktor ma konto); dane demo lacza sie z instruktorem po koncie, nie po nazwie
 --   * dwoch jezdzcow - kazdy zapisany w innym osrodku
 --   * pensjonariuszka Katarzyna Zając (12121212...) bez zapisu, z koniem pensjonatowym Hrabia Pod Dębem
 --     (blok #114 na koncu pliku)
@@ -79,6 +81,24 @@ values
     extensions.crypt('sekret123', extensions.gen_salt('bf')), now(),
     '{"provider":"email","providers":["email"]}',
     '{"role":"rider","full_name":"Joanna Wrona"}',
+    now(), now()
+  ),
+  (
+    '00000000-0000-0000-0000-000000000000',
+    '13131313-1313-1313-1313-131313131313',
+    'authenticated', 'authenticated', 'karol.jasny@example.com',
+    extensions.crypt('sekret123', extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}',
+    '{"role":"rider","full_name":"Karol Jasny"}',
+    now(), now()
+  ),
+  (
+    '00000000-0000-0000-0000-000000000000',
+    '14141414-1414-1414-1414-141414141414',
+    'authenticated', 'authenticated', 'tomasz.lis@example.com',
+    extensions.crypt('sekret123', extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}',
+    '{"role":"rider","full_name":"Tomasz Lis"}',
     now(), now()
   );
 
@@ -165,15 +185,21 @@ where h.name in ('Bella', 'Kasztan', 'Grom');
 
 -- Seed pisze jako postgres, wiec omija save_schedule_day - limity musza wiec same spelniac
 -- regule sumy (suma limitow w godzinie <= liczba koni dnia): Pod Dębem 2 konie, Nad Rzeką 1.
-insert into public.instructors (stable_id, name)
-select s.id, i.name
-from public.stables s
-join (
+-- Kazdy instruktor ma konto osoby (#178, ADR-0008) i nazywa sie tak jak ono - nazwa z profilu, nie wpisana.
+-- Konta jak po przyjeciu zaproszenia (#74, #168): Joanna Wrona (9999...) i Karol Jasny (1313...) Pod Dębem,
+-- Tomasz Lis (1414...) Nad Rzeką - instruktorzy bez uprawnien wlasciciela: widza swoje sloty z zapisanymi (#72)
+-- i jezdza u innych instruktorow jak kazdy jezdziec. Dane nizej lacza sie z instruktorem po koncie, nie po nazwie.
+insert into public.instructors (stable_id, name, account_id)
+select s.id, p.full_name, p.id
+from (
   values
-    ('Stadnina Pod Dębem', 'Joanna Wrona'),
-    ('Stadnina Pod Dębem', 'Karol Jasny'),
-    ('Stajnia Nad Rzeką',  'Tomasz Lis')
-) as i(stable_name, name) on i.stable_name = s.name;
+    (1, 'Stadnina Pod Dębem', '99999999-9999-9999-9999-999999999999'::uuid),
+    (2, 'Stadnina Pod Dębem', '13131313-1313-1313-1313-131313131313'::uuid),
+    (3, 'Stajnia Nad Rzeką',  '14141414-1414-1414-1414-141414141414'::uuid)
+) as i(ord, stable_name, account_id)
+join public.stables s on s.name = i.stable_name
+join public.profiles p on p.id = i.account_id
+order by i.ord;
 
 -- Wlasciciele jako instruktorzy swoich osrodkow (tak jak tworzy ich public.create_stable).
 -- Nie pracuja jutro - nie prowadza jazd.
@@ -182,21 +208,13 @@ select s.id, p.full_name, p.id
 from public.stables s
 join public.profiles p on p.id = s.owner_id;
 
--- Joanna Wrona ma konto osoby powiazane z instruktorka (jak po przyjeciu zaproszenia, #74, #168) -
--- instruktorka bez uprawnien wlasciciela: widzi swoje sloty z zapisanymi (#72) i jezdzi u innych
--- instruktorow jak kazdy jezdziec. Karol i Tomasz zostaja bez kont.
-update public.instructors i
-   set account_id = '99999999-9999-9999-9999-999999999999'
-  from public.stables s
- where s.id = i.stable_id and s.name = 'Stadnina Pod Dębem' and i.name = 'Joanna Wrona';
-
 -- Karol nie pracuje jutro - scenariusz e2e dodaje go w formularzu grafiku (miejsce o 13),
 -- a testy bazy dokladaja go jako postgres. Drugi kon Pod Dębem zostawia na to miejsce w sumie.
 insert into public.schedule_day_instructors (schedule_day_id, instructor_id, stable_id)
 select sd.id, i.id, i.stable_id
 from public.schedule_days sd
 join public.instructors i on i.stable_id = sd.stable_id
-where i.name in ('Joanna Wrona', 'Tomasz Lis');
+where i.account_id in ('99999999-9999-9999-9999-999999999999', '14141414-1414-1414-1414-141414141414');
 
 -- Pelna siatka godzin dnia, jak tworzy ja save_schedule_day: Joanna i Tomasz po 1 miejscu.
 insert into public.schedule_slots (schedule_day_id, instructor_id, hour, seats)
@@ -217,12 +235,12 @@ insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id, sta
 select sd.id, i.id, b.hour, b.rider_id, 'active'
 from (
   values
-    ('Stadnina Pod Dębem', 'Joanna Wrona', 11::smallint, '33333333-3333-3333-3333-333333333333'::uuid),
-    ('Stajnia Nad Rzeką',  'Tomasz Lis',   10::smallint, '44444444-4444-4444-4444-444444444444'::uuid)
-) as b(stable_name, instructor_name, hour, rider_id)
+    ('Stadnina Pod Dębem', '99999999-9999-9999-9999-999999999999'::uuid, 11::smallint, '33333333-3333-3333-3333-333333333333'::uuid),
+    ('Stajnia Nad Rzeką',  '14141414-1414-1414-1414-141414141414'::uuid, 10::smallint, '44444444-4444-4444-4444-444444444444'::uuid)
+) as b(stable_name, instructor_account_id, hour, rider_id)
 join public.stables s on s.name = b.stable_name
 join public.schedule_days sd on sd.stable_id = s.id
-join public.instructors i on i.stable_id = s.id and i.name = b.instructor_name;
+join public.instructors i on i.stable_id = s.id and i.account_id = b.instructor_account_id;
 
 -- ---------------------------------------------------------------------------
 -- #113 Place (spec #112). Kazdy osrodek dostal przy zalozeniu plac "Plac" (wyzwalacz
@@ -345,7 +363,8 @@ select sd.id, i.id, i.stable_id
 from public.schedule_days sd
 join public.stables s on s.id = sd.stable_id
 join public.instructors i on i.stable_id = sd.stable_id
-where s.name = 'Stadnina Pod Dębem' and sd.day = current_date + 4 and i.name in ('Karol Jasny', 'Joanna Wrona');
+where s.name = 'Stadnina Pod Dębem' and sd.day = current_date + 4
+  and i.account_id in ('13131313-1313-1313-1313-131313131313', '99999999-9999-9999-9999-999999999999');
 
 insert into public.schedule_slots (schedule_day_id, instructor_id, hour, seats)
 select sdi.schedule_day_id, sdi.instructor_id, v.hour, v.seats
@@ -354,11 +373,11 @@ join public.schedule_days sd on sd.id = sdi.schedule_day_id
 join public.instructors i on i.id = sdi.instructor_id
 join (
   values
-    ('Karol Jasny',  8::smallint, 1::smallint),
-    ('Karol Jasny',  9::smallint, 0::smallint),
-    ('Joanna Wrona', 8::smallint, 0::smallint),
-    ('Joanna Wrona', 9::smallint, 1::smallint)
-) as v(instructor_name, hour, seats) on v.instructor_name = i.name
+    ('13131313-1313-1313-1313-131313131313'::uuid, 8::smallint, 1::smallint), -- Karol Jasny
+    ('13131313-1313-1313-1313-131313131313'::uuid, 9::smallint, 0::smallint),
+    ('99999999-9999-9999-9999-999999999999'::uuid, 8::smallint, 0::smallint), -- Joanna Wrona
+    ('99999999-9999-9999-9999-999999999999'::uuid, 9::smallint, 1::smallint)
+) as v(instructor_account_id, hour, seats) on v.instructor_account_id = i.account_id
 where sd.day = current_date + 4;
 
 -- ---------------------------------------------------------------------------
@@ -384,7 +403,8 @@ select sd.id, i.id, i.stable_id
 from public.schedule_days sd
 join public.stables s on s.id = sd.stable_id
 join public.instructors i on i.stable_id = sd.stable_id
-where s.name = 'Stadnina Pod Dębem' and sd.day = current_date + 5 and i.name in ('Karol Jasny', 'Joanna Wrona');
+where s.name = 'Stadnina Pod Dębem' and sd.day = current_date + 5
+  and i.account_id in ('13131313-1313-1313-1313-131313131313', '99999999-9999-9999-9999-999999999999');
 
 insert into public.schedule_slots (schedule_day_id, instructor_id, hour, seats, place_id, kind)
 select sdi.schedule_day_id, sdi.instructor_id, v.hour, v.seats, p.id, 'training'
@@ -394,11 +414,11 @@ join public.instructors i on i.id = sdi.instructor_id
 join public.places p on p.stable_id = sd.stable_id and p.name = 'Duży plac'
 join (
   values
-    ('Karol Jasny',  16::smallint, 1::smallint),
-    ('Karol Jasny',  17::smallint, 0::smallint),
-    ('Joanna Wrona', 16::smallint, 0::smallint),
-    ('Joanna Wrona', 17::smallint, 1::smallint)
-) as v(instructor_name, hour, seats) on v.instructor_name = i.name
+    ('13131313-1313-1313-1313-131313131313'::uuid, 16::smallint, 1::smallint), -- Karol Jasny
+    ('13131313-1313-1313-1313-131313131313'::uuid, 17::smallint, 0::smallint),
+    ('99999999-9999-9999-9999-999999999999'::uuid, 16::smallint, 0::smallint), -- Joanna Wrona
+    ('99999999-9999-9999-9999-999999999999'::uuid, 17::smallint, 1::smallint)
+) as v(instructor_account_id, hour, seats) on v.instructor_account_id = i.account_id
 where sd.day = current_date + 5;
 
 -- ---------------------------------------------------------------------------

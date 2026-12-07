@@ -19,7 +19,7 @@ export interface StableOwner {
 }
 
 /**
- * Decydujący o zapisie oczekującym (#126): właściciel ośrodka (każdy slot) albo instruktor z kontem (swój slot —
+ * Decydujący o zapisie oczekującym (#126): właściciel ośrodka (każdy slot) albo instruktor (swój slot —
  * poza własnym zapisem konta, #165). O którym zapisie kto decyduje, rozstrzyga funkcja bazy z sesji
  * (`private.decides_on_booking`, odmowa SB066), więc brama nie szuka ośrodka — wystarczy zalogowane konto.
  */

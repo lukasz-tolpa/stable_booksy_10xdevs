@@ -46,7 +46,7 @@ export const LINK_UNKNOWN = "unknown";
 
 /**
  * Kim konto jest w ośrodku — wynika z powiązania z instruktorem, nie z rodzaju konta:
- * `none` — konto bez instruktora, `owner` — instruktor właściciel ośrodka, `instructor` — instruktor z kontem
+ * `none` — konto bez instruktora, `owner` — instruktor właściciel ośrodka, `instructor` — instruktor
  * bez praw właściciela, `arranging-instructor` — taki instruktor z uprawnieniem do układania grafiku (#79),
  * `inactive` — instruktor zdezaktywowany przez właściciela (#73): baza odcina kontu wszystko, co instruktorskie,
  * a konto osoby działa dalej w „Jeżdżę” (#170),
@@ -198,7 +198,7 @@ function arrangesInTeaching(account: AccountState): boolean {
 
 /**
  * Zakładki „Uczę” (historyjki 14–15): „Moje sloty”, „Zapisy do przyjęcia” (#126) i „Podsumowanie miesiąca” (#90)
- * u każdego aktywnego instruktora z kontem; „Grafik” — tylko z uprawnieniem do układania grafiku.
+ * u każdego aktywnego instruktora; „Grafik” — tylko z uprawnieniem do układania grafiku.
  */
 function teachingTabs(account: AccountState, facts: SpaceFacts): readonly SpaceTab[] {
   return [

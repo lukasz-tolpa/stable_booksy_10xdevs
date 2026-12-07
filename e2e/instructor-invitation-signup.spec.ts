@@ -1,73 +1,40 @@
-import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, hourSection, spaceSwitcher, spaceTabs, switchSpace, waitForIslands } from "./helpers";
-import { runLocalSql } from "../scripts/db-demo.mjs";
+import { expect, test } from "@playwright/test";
+import {
+  PASSWORD,
+  instructorCard,
+  inviteInstructorByEmail,
+  pendingInvitation,
+  signUpOwnerWithStable,
+  spaceSwitcher,
+  spaceTabs,
+  switchSpace,
+  waitForIslands,
+} from "./helpers";
 
 /**
- * Instruktor zakłada konto z linku zaproszenia (#75, US 16–19): właściciel z seeda wystawia
- * zaproszenie na stronie Instruktorzy, nowa sesja otwiera link, widzi formularz bez wyboru
- * rodzaju konta z zablokowanym adresem i nazwą ośrodka, zakłada konto i trafia do „Moje sloty”
- * ze slotem, na który jest zapisany jeździec. Konto z zaproszenia jest kontem osoby powiązanym
- * z instruktorem (#168): ma przełącznik przestrzeni i w „Jeżdżę” Start z katalogiem ośrodków. Wejście
- * do przestrzeni ośrodka przenosi z powrotem do „Moje sloty”, a wykorzystany link pokazuje powód.
+ * Osoba bez konta zakłada je z linku zaproszenia (#75, #181, US 14–16): właściciel świeżego ośrodka zaprasza samym
+ * adresem e-mail, nowa sesja otwiera link, widzi formularz bez wyboru rodzaju konta z zablokowanym adresem i nazwą
+ * ośrodka, zakłada konto i trafia do „Moje sloty”. Przyjęcie tworzy instruktora, którego nazwą jest imię i nazwisko
+ * z formularza rejestracji (#179) — właściciel widzi go na liście z adresem konta, a zaproszenie znika
+ * z oczekujących. Konto z zaproszenia jest kontem osoby (#168): ma przełącznik przestrzeni i w „Jeżdżę” Start
+ * z katalogiem ośrodków. Wejście do przestrzeni ośrodka przenosi z powrotem do „Moje sloty”, a wykorzystany link
+ * pokazuje powód.
  *
- * Instruktor: Tomasz Lis w Stajni Nad Rzeką (właściciel `osrodek.rzeka`) — w seedzie bez konta,
- * jutro 1 miejsce w godzinach 9–13, Piotr Nowak zapisany o 10 bez konia. Scenariusz tylko czyta
- * ten zapis. W Stadninie Pod Dębem nie ma instruktora bez konta ze slotem z zapisem (Joanna ma
- * konto, Karol nie pracuje — jego 13:00 należy do pętli jeźdźca).
- *
- * Powtarzalność bez `db reset`: powiązania z kontem aplikacja nie cofa (ADR-0004), więc przed
- * scenariuszem usuwamy jako superuser konta instruktora z poprzednich uruchomień — wyłącznie
- * adresy `e2e-instructor-…@example.com` powiązane z Tomaszem Lisem. Usunięcie profilu zeruje
- * `instructors.account_id` (FK `on delete set null`) i Tomasz znów jest „Bez konta”.
+ * Powtarzalność bez `db reset`: świeży ośrodek i świeży adres per uruchomienie — nic w seedzie się nie zmienia.
  */
-const OWNER_EMAIL = "osrodek.rzeka@example.com";
-const STABLE = "Stajnia Nad Rzeką";
-const INSTRUCTOR = "Tomasz Lis";
-const LINK_PATTERN = /\/auth\/signup\?zaproszenie=[0-9a-f]{64}$/;
 
-test.beforeAll(() => {
-  const result = runLocalSql(`
-    delete from auth.users u
-    using public.instructors i
-    join public.stables s on s.id = i.stable_id
-    where i.account_id = u.id
-      and s.name = '${STABLE}' and i.name = '${INSTRUCTOR}'
-      and u.email like 'e2e-instructor-%@example.com';
-  `);
-  if (result.status !== 0) {
-    throw new Error(`Nie udało się zwolnić instruktora z poprzedniego uruchomienia:\n${result.stderr}`);
-  }
-});
-
-function instructorCard(page: Page) {
-  return page.getByRole("article").filter({ has: page.getByRole("heading", { name: INSTRUCTOR }) });
-}
-
-test("instruktor zakłada konto z linku zaproszenia i trafia do swoich slotów", async ({ page, browser }) => {
+test("osoba zakłada konto z linku zaproszenia i zostaje instruktorem z nazwą z konta", async ({ page, browser }) => {
   const stamp = String(Date.now());
+  const owner = `Właściciel Rejestracji ${stamp}`;
+  const stable = `Ośrodek ${owner}`;
   const email = `e2e-instructor-${stamp}@example.com`;
+  const fullName = `Nowa Instruktorka ${stamp}`;
   let link = "";
 
-  await test.step("właściciel z seeda wystawia zaproszenie na stronie Instruktorzy", async () => {
-    await page.goto("/auth/signin");
-    await waitForIslands(page);
-    await page.getByLabel("Adres e-mail").fill(OWNER_EMAIL);
-    await page.getByLabel("Hasło", { exact: true }).fill(PASSWORD);
-    await page.getByRole("button", { name: "Zaloguj się" }).click();
-    await page.waitForURL("**/osrodek");
-
+  await test.step("właściciel świeżego ośrodka zaprasza samym adresem", async () => {
+    await signUpOwnerWithStable(page, owner, `e2e-signup-owner-${stamp}@example.com`);
     await page.goto("/osrodek/instruktorzy");
-    await waitForIslands(page);
-    const card = instructorCard(page);
-    await expect(card.getByText("Bez konta", { exact: true })).toBeVisible();
-    await card.getByText("Zaproś", { exact: true }).click();
-    await card.getByLabel(`Adres e-mail — ${INSTRUCTOR}`).fill(email);
-    await card.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
-    await page.waitForURL("**/osrodek/instruktorzy");
-
-    const field = page.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
-    await expect(field).toHaveValue(LINK_PATTERN);
-    link = await field.inputValue();
+    link = await inviteInstructorByEmail(page, email);
   });
 
   const invitee = await browser.newContext();
@@ -77,26 +44,20 @@ test("instruktor zakłada konto z linku zaproszenia i trafia do swoich slotów",
     await test.step("link otwiera rejestrację bez wyboru roli, z adresem i nazwą ośrodka", async () => {
       await instructorPage.goto(link);
       await waitForIslands(instructorPage);
-      await expect(instructorPage.getByRole("heading", { level: 1, name: STABLE })).toBeVisible();
+      await expect(instructorPage.getByRole("heading", { level: 1, name: stable })).toBeVisible();
       const address = instructorPage.getByLabel("Adres e-mail");
       await expect(address).toHaveValue(email);
       await expect(address).not.toBeEditable();
       await expect(instructorPage.getByRole("radio")).toHaveCount(0);
     });
 
-    await test.step("założenie konta prowadzi do „Moje sloty” ze slotem z zapisanym jeźdźcem", async () => {
-      await instructorPage.getByLabel("Imię i nazwisko").fill(INSTRUCTOR);
+    await test.step("założenie konta prowadzi do „Moje sloty”", async () => {
+      await instructorPage.getByLabel("Imię i nazwisko").fill(fullName);
       await instructorPage.getByLabel("Hasło", { exact: true }).fill(PASSWORD);
       await instructorPage.getByLabel("Powtórz hasło").fill(PASSWORD);
       await instructorPage.getByRole("button", { name: "Załóż konto" }).click();
       await instructorPage.waitForURL("**/instruktor");
       await expect(instructorPage.getByRole("heading", { level: 1, name: "Moje sloty" })).toBeVisible();
-
-      const slot = hourSection(instructorPage, 10);
-      await expect(slot.getByText("zajęte 1 z 1", { exact: true })).toBeVisible();
-      const rider = slot.getByRole("listitem").filter({ hasText: "Piotr Nowak" });
-      // `.first()`: pigułka przy jeźdźcu; ten sam tekst ma opcja przydziału konia (#81).
-      await expect(rider.getByText("bez konia", { exact: true }).first()).toBeVisible();
     });
 
     await test.step("konto z zaproszenia jest kontem osoby: ma „Uczę” i „Jeżdżę”", async () => {
@@ -122,9 +83,11 @@ test("instruktor zakłada konto z linku zaproszenia i trafia do swoich slotów",
     await invitee.close();
   }
 
-  await test.step("właściciel widzi instruktora z kontem", async () => {
-    await page.reload();
-    await expect(instructorCard(page).getByText("Z kontem", { exact: true })).toBeVisible();
+  await test.step("właściciel widzi instruktora z nazwą i adresem konta, zaproszenie nie czeka", async () => {
+    await page.goto("/osrodek/instruktorzy");
+    const card = instructorCard(page, fullName);
+    await expect(card.getByText(email, { exact: true })).toBeVisible();
+    await expect(pendingInvitation(page, email)).toHaveCount(0);
   });
 
   await test.step("wykorzystany link pokazuje powód i prośbę o nowy link", async () => {
