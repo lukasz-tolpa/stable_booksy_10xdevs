@@ -276,7 +276,7 @@ test.describe("Rozliczenia tylko dla właściciela", () => {
     await expect(page.getByText("Nie ma takiego jeźdźca.")).toHaveCount(0);
   });
 
-  test("instruktor z kontem nie wchodzi na stronę „Rozliczenia”", async ({ browser }) => {
+  test("instruktor nie wchodzi na stronę „Rozliczenia”", async ({ browser }) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     try {

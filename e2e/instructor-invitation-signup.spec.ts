@@ -86,7 +86,6 @@ test("osoba zakłada konto z linku zaproszenia i zostaje instruktorem z nazwą z
   await test.step("właściciel widzi instruktora z nazwą i adresem konta, zaproszenie nie czeka", async () => {
     await page.goto("/osrodek/instruktorzy");
     const card = instructorCard(page, fullName);
-    await expect(card.getByText("Z kontem", { exact: true })).toBeVisible();
     await expect(card.getByText(email, { exact: true })).toBeVisible();
     await expect(pendingInvitation(page, email)).toHaveCount(0);
   });

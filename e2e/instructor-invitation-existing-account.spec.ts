@@ -180,9 +180,7 @@ test("osoba z kontem i zapisami przyjmuje zaproszenie: loguje się z linku, doł
   await test.step("właściciel widzi instruktora z nazwą i adresem konta; zaproszenie nie czeka", async () => {
     await page.goto("/osrodek/instruktorzy");
     const card = instructorCard(page, INVITEE_NAME);
-    await expect(card.getByText("Z kontem", { exact: true })).toBeVisible();
     await expect(card.getByText(INVITEE_EMAIL, { exact: true })).toBeVisible();
-    await expect(card.getByText("Zaproś", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Zaproszenia oczekujące" })).toHaveCount(0);
   });
 

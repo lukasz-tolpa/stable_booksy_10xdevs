@@ -17,8 +17,8 @@ import {
 } from "./helpers";
 
 /**
- * Spec #122, AC #126: instruktor z kontem przyjmuje zapis oczekujący na swój slot. Wyrocznia: Joanna Wrona
- * (instruktorka z kontem, nie właścicielka) ma w swoich zakładkach „Zapisy do przyjęcia”, widzi tam zapis jeźdźca
+ * Spec #122, AC #126: instruktor przyjmuje zapis oczekujący na swój slot. Wyrocznia: Joanna Wrona
+ * (instruktorka, nie właścicielka) ma w swoich zakładkach „Zapisy do przyjęcia”, widzi tam zapis jeźdźca
  * na swój slot z „Przyjmij” i „Odrzuć”, przyjmuje go — wiersz znika, a jeździec ma „Twój zapis” i zajęte miejsce.
  * Dowodem są strony wyrenderowane z bazy po przeładowaniu, nie baner sukcesu. Że zapisów na cudze sloty
  * instruktor nie widzi ani o nich nie decyduje, dowodzi baza (supabase/tests/instructor_booking_decisions.sql).
@@ -34,7 +34,7 @@ test.use({ storageState: RIDER_B_STATE });
 const INSTRUCTOR = "Joanna Wrona";
 const HOUR = 10;
 
-test("instruktorka z kontem przyjmuje zapis oczekujący na swój slot", async ({ page, browser }) => {
+test("instruktorka przyjmuje zapis oczekujący na swój slot", async ({ page, browser }) => {
   const instructorContext = await browser.newContext();
   const instructorPage = await instructorContext.newPage();
   const state = { booked: false };

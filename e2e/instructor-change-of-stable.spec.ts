@@ -1,35 +1,30 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, TEACHING_HOME, instructorCard, signUpOwnerWithStable, waitForIslands } from "./helpers";
+import {
+  PASSWORD,
+  TEACHING_HOME,
+  instructorCard,
+  inviteInstructorByEmail,
+  setInstructorActive,
+  signUpOwnerWithStable,
+  waitForIslands,
+} from "./helpers";
 
 /**
  * Zmiana ośrodka przez przyjęcie zaproszenia (#172, spec #162, historyjki 23, 24, 36): instruktor uczący w jednym
  * ośrodku dostaje link zaproszenia z drugiego. Przed przyjęciem widzi ekran z nazwami obu ośrodków („Zaczynasz
  * uczyć w …, przestajesz w …”), po potwierdzeniu trafia na „Moje sloty” nowego ośrodka. Właściciel dawnego ośrodka
  * widzi instruktora wśród nieaktywnych (#180), a „Aktywuj” daje odmowę — osoba uczy już w innym ośrodku.
+ * Ponowne zaproszenie do tego samego ośrodka po dezaktywacji nie jest zmianą ośrodka (#182): osoba dostaje zwykłe
+ * „Dołącz do ośrodka” i wraca jako ten sam instruktor.
  *
  * Wszystko powstaje świeże per uruchomienie: dwa ośrodki (`signUpOwnerWithStable`) i osoba, która zakłada konto
  * z linku pierwszego z nich. Seed zostaje nietknięty, więc scenariusz nie potrzebuje sprzątania.
  */
-const LINK_PATTERN = /\/auth\/signup\?zaproszenie=[0-9a-f]{64}$/;
 
-/** Właściciel dodaje instruktora na stronie Instruktorzy i wystawia mu zaproszenie na `email`; zwraca link. */
-async function inviteNewInstructor(page: Page, instructor: string, email: string): Promise<string> {
-  await page.goto("/osrodek/instruktorzy");
-  await waitForIslands(page);
-  await page.getByLabel("Nazwa instruktora").fill(instructor);
-  await page.getByRole("button", { name: "Dodaj instruktora" }).click();
-  await page.waitForURL("**/osrodek/instruktorzy");
-  await waitForIslands(page);
-
-  const card = instructorCard(page, instructor);
-  await card.getByText("Zaproś", { exact: true }).click();
-  await card.getByLabel(`Adres e-mail — ${instructor}`).fill(email);
-  await card.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
-  await page.waitForURL("**/osrodek/instruktorzy");
-
-  const field = page.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
-  await expect(field).toHaveValue(LINK_PATTERN);
-  return field.inputValue();
+/** Właściciel zaprasza osobę samym adresem na stronie Instruktorzy; zwraca link. */
+async function invite(owner: Page, email: string): Promise<string> {
+  await owner.goto("/osrodek/instruktorzy");
+  return inviteInstructorByEmail(owner, email);
 }
 
 async function expectMySlotsAt(page: Page, stable: string): Promise<void> {
@@ -42,13 +37,13 @@ test("instruktor zmienia ośrodek: link nowego ośrodka, potwierdzenie z nazwami
   page,
   browser,
 }) => {
+  // Trzy rejestracje i trzy osoby w jednym scenariuszu — domyślny limit testu jest na to za krótki.
+  test.slow();
   const stamp = String(Date.now());
   const ownerA = `Właściciel Dawny ${stamp}`;
   const ownerB = `Właściciel Nowy ${stamp}`;
   const stableA = `Ośrodek ${ownerA}`;
   const stableB = `Ośrodek ${ownerB}`;
-  const instructorA = `Iga Dawna ${stamp}`;
-  const instructorB = `Iga Nowa ${stamp}`;
   // Po przyjęciu zaproszenia instruktor nazywa się tak jak konto (#179).
   const person = `Iga Zmienna ${stamp}`;
   const email = `e2e-change-${stamp}@example.com`;
@@ -61,7 +56,7 @@ test("instruktor zmienia ośrodek: link nowego ośrodka, potwierdzenie z nazwami
 
     await test.step("osoba uczy w pierwszym ośrodku: konto założone z jego zaproszenia", async () => {
       await signUpOwnerWithStable(page, ownerA, `e2e-change-owner-a-${stamp}@example.com`);
-      const link = await inviteNewInstructor(page, instructorA, email);
+      const link = await invite(page, email);
 
       await personPage.goto(link);
       await waitForIslands(personPage);
@@ -75,7 +70,7 @@ test("instruktor zmienia ośrodek: link nowego ośrodka, potwierdzenie z nazwami
     let linkB = "";
     await test.step("drugi ośrodek zaprasza tę samą osobę", async () => {
       await signUpOwnerWithStable(ownerBPage, ownerB, `e2e-change-owner-b-${stamp}@example.com`);
-      linkB = await inviteNewInstructor(ownerBPage, instructorB, email);
+      linkB = await invite(ownerBPage, email);
     });
 
     await test.step("przed przyjęciem ekran potwierdzenia z nazwami obu ośrodków", async () => {
@@ -95,10 +90,28 @@ test("instruktor zmienia ośrodek: link nowego ośrodka, potwierdzenie z nazwami
       await expect(personPage.getByText(stableA)).toHaveCount(0);
     });
 
-    await test.step("nowy właściciel widzi instruktora z kontem", async () => {
+    await test.step("nowy właściciel widzi instruktora", async () => {
       await ownerBPage.reload();
-      await expect(instructorCard(ownerBPage, instructorB)).toHaveCount(0);
-      await expect(instructorCard(ownerBPage, person).getByText("Z kontem", { exact: true })).toBeVisible();
+      await expect(instructorCard(ownerBPage, person).getByText(email, { exact: true })).toBeVisible();
+    });
+
+    await test.step("ponowne zaproszenie do tego samego ośrodka po dezaktywacji to zwykłe przyjęcie, nie zmiana ośrodka", async () => {
+      await setInstructorActive(ownerBPage, person, false);
+      const link = await invite(ownerBPage, email);
+
+      await personPage.goto(link);
+      await expect(personPage.getByRole("heading", { level: 1, name: stableB, exact: true })).toBeVisible();
+      await expect(personPage.getByText("Zmiana ośrodka", { exact: true })).toHaveCount(0);
+      await expect(personPage.getByRole("button", { name: "Zmień ośrodek", exact: true })).toHaveCount(0);
+      await personPage.getByRole("button", { name: "Przyjmij zaproszenie" }).click();
+      await expectMySlotsAt(personPage, stableB);
+
+      // Ten sam instruktor jest znowu aktywny — nie powstał drugi o tej samej nazwie.
+      await ownerBPage.reload();
+      await expect(instructorCard(ownerBPage, person)).toHaveCount(1);
+      await expect(
+        instructorCard(ownerBPage, person).getByRole("button", { name: "Dezaktywuj", exact: true }),
+      ).toBeVisible();
     });
   } finally {
     await personContext.close();

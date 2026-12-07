@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   INVITATION_LINK_PATTERN,
+  instructorCard,
   inviteInstructorByEmail,
   pendingInvitation,
   signUpOwnerWithStable,
@@ -39,6 +40,13 @@ test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycof
     await signUpOwnerWithStable(page, owner, ownerEmail);
     await page.goto("/osrodek/instruktorzy");
     await expect(page.getByRole("heading", { name: "Zaproś instruktora", exact: true })).toBeVisible();
+    // Instruktora nie dodaje się z nazwy (#182): jedyny formularz z polem do wpisania to zaproszenie adresem.
+    await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Dodaj instruktora" })).toHaveCount(0);
+    await expect(
+      instructorCard(page, owner).getByText(ownerEmail, { exact: true }),
+      "właściciel jest instruktorem z adresem swojego konta",
+    ).toBeVisible();
     await expect(page.getByRole("region", { name: "Zaproszenia oczekujące" })).toHaveCount(0);
   });
 
@@ -49,7 +57,14 @@ test("właściciel zaprasza instruktora samym adresem, zaprasza ponownie i wycof
     await expect(notice).toContainText(`Dla adresu ${email}.`);
     await waitForIslands(page);
     await notice.getByRole("button", { name: "Kopiuj link" }).click();
+    await expect(notice.getByRole("button", { name: "Skopiowano" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(firstLink);
+
+    // Długi link nie rozpycha strony na telefonie (CODING_STANDARDS: 390 px bez poziomego przewijania).
+    await page.setViewportSize({ width: 390, height: 844 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, "strona z linkiem zaproszenia jest szersza niż ekran 390 px").toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
   });
 
   await test.step("zaproszenie czeka w sekcji oczekujących z adresem i ważnością; nie jest instruktorem", async () => {

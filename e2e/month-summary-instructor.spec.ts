@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { INSTRUCTOR_EMAIL, STABLE_STATE, signInToTeaching, spaceTabs } from "./helpers";
 
 /**
- * Podsumowanie miesiąca instruktorki z kontem (`/instruktor/podsumowanie`, #90) na minionej historii
+ * Podsumowanie miesiąca instruktorki (`/instruktor/podsumowanie`, #90) na minionej historii
  * demo (`supabase/demo/history.sql`, ładuje ją setup). Joanna Wrona wchodzi zakładką „Podsumowanie
  * miesiąca” i widzi wyłącznie jazdy ze swoich slotów. Wyrocznią jest perspektywa właściciela, nie
  * konkretne liczby (historia liczy się od dnia załadowania): jazd na liście Joanny jest dokładnie tyle,
@@ -29,7 +29,7 @@ function rideItems(page: Page) {
     .getByRole("listitem", { includeHidden: true });
 }
 
-test("instruktorka z kontem widzi w zakładce „Podsumowanie miesiąca” tylko jazdy ze swoich slotów", async ({
+test("instruktorka widzi w zakładce „Podsumowanie miesiąca” tylko jazdy ze swoich slotów", async ({
   page,
   browser,
 }) => {
