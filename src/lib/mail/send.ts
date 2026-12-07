@@ -19,11 +19,14 @@ export interface EmailMessage {
 export interface MailConfig {
   /** Adres Mailpit — lokalnie i w CI; wiadomości nie wychodzą na zewnątrz. */
   mailpitUrl?: string;
+  /** Klucz API Resend — tylko produkcja; wiadomości wychodzą do prawdziwych skrzynek. */
+  resendApiKey?: string;
 }
 
 /**
  * Wynik wysyłki: `sent` — dostawca przyjął wiadomość (nie znaczy „dostarczona”), `failed` — odmówił, nie odpowiedział
- * na czas albo zawiodła sieć, `off` — poczta nie jest skonfigurowana.
+ * na czas albo zawiodła sieć, `off` — aplikacja nie próbowała: poczta nie jest skonfigurowana albo Resend dostałby adres
+ * w domenie zastrzeżonej.
  */
 export type EmailOutcome = "sent" | "failed" | "off";
 
@@ -55,8 +58,39 @@ const mailpit =
     },
   });
 
-function providerFor(config: MailConfig): Provider | null {
-  return config.mailpitUrl ? mailpit(config.mailpitUrl) : null;
+/** https://resend.com/docs/api-reference/emails/send-email */
+const resend =
+  (apiKey: string): Provider =>
+  (message) => ({
+    url: "https://api.resend.com/emails",
+    // Resend odrzuca żądania bez User-Agent (403), a `fetch` na Workers sam go nie dokłada.
+    headers: { Authorization: `Bearer ${apiKey}`, "User-Agent": PRODUCT_NAME },
+    payload: {
+      from: `${SENDER.name} <${SENDER.email}>`,
+      reply_to: REPLY_TO,
+      to: [message.to],
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+    },
+  });
+
+/** Domeny zastrzeżone (RFC 2606, RFC 6761), razem z poddomenami: używają ich konta demo, a skrzynek tam nie ma. */
+const RESERVED_DOMAIN = /(?:^|\.)(?:example\.(?:com|net|org)|test|example|invalid|localhost)\.?$/i;
+
+function isReservedAddress(email: string): boolean {
+  return RESERVED_DOMAIN.test(email.slice(email.lastIndexOf("@") + 1));
+}
+
+/**
+ * Mailpit wygrywa z kluczem Resend, a jego awaria nie przełącza na Resend: klucz wpisany przez pomyłkę do lokalnej
+ * konfiguracji nie wyśle prawdziwego e-maila.
+ */
+function providerFor(config: MailConfig, to: string): Provider | null {
+  if (config.mailpitUrl) {
+    return mailpit(config.mailpitUrl);
+  }
+  return config.resendApiKey && !isReservedAddress(to) ? resend(config.resendApiKey) : null;
 }
 
 interface SendOptions {
@@ -71,7 +105,7 @@ export async function sendEmail(
   message: EmailMessage,
   { fetch: send = fetch, timeoutMs = TIMEOUT_MS, sink }: SendOptions = {},
 ): Promise<EmailOutcome> {
-  const provider = providerFor(config);
+  const provider = providerFor(config, message.to);
   if (!provider) {
     return "off";
   }
