@@ -226,16 +226,18 @@ test("dwa szybkie kliknięcia „Zaproś ponownie” wysyłają jeden e-mail i j
   const secondClick = new Promise<void>((resolve) => {
     respond = resolve;
   });
-  await page.route(
-    "**/api/instructors/invite",
-    async (route) => {
-      const response = await route.fetch({ maxRedirects: 0 });
-      await secondClick;
-      // W przebiegu bez blokady przeglądarka porzuciła już to żądanie na rzecz drugiego.
-      await route.fulfill({ response }).catch(() => undefined);
-    },
-    { times: 1 },
-  );
+  // Trasa zostaje do końca testu: `times: 1` zdejmowało przechwytywanie w trakcie przekierowania i strona czasem wisiała.
+  let requests = 0;
+  await page.route("**/api/instructors/invite", async (route) => {
+    requests += 1;
+    if (requests > 1) {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch({ maxRedirects: 0 });
+    await secondClick;
+    await route.fulfill({ response });
+  });
   const resend = pendingInvitation(page, email).getByRole("button", { name: "Zaproś ponownie", exact: true });
   // Mysz zamiast lokatora: lokator czekałby z drugim kliknięciem na koniec trwającej nawigacji.
   await resend.hover();
@@ -248,6 +250,7 @@ test("dwa szybkie kliknięcia „Zaproś ponownie” wysyłają jeden e-mail i j
   const field = page.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
   await expect(field).not.toHaveValue(firstLink);
   await expect(pendingInvitation(page, email).getByText(sentToday())).toBeVisible();
+  expect(requests, "drugie kliknięcie nic nie wysyła").toBe(1);
 
   const [resent] = await emailsTo(email, 2);
   const invitee = await browser.newContext({ storageState: { cookies: [], origins: [] } });
