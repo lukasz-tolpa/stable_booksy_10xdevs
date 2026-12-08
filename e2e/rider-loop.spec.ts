@@ -10,10 +10,13 @@ import {
   bookButton,
   cancelledRow,
   dayBookingRow,
+  expectSlot,
   hourSection,
   openBookingHistory,
   openStable,
+  saveSchedule,
   seedDay,
+  setSlot,
   slotItem,
   upcomingRow,
   waitForIslands,
@@ -55,15 +58,9 @@ async function setInstructorWorking(stablePage: Page, working: boolean): Promise
   await waitForIslands(stablePage);
   await stablePage.getByRole("checkbox", { name: INSTRUCTOR, exact: true }).setChecked(working);
   if (working) {
-    await stablePage.getByLabel(`${INSTRUCTOR}, ${String(HOUR)}:00`, { exact: true }).fill("1");
+    await setSlot(stablePage, { instructor: INSTRUCTOR, hour: HOUR, seats: 1 });
   }
-  const saved = stablePage.waitForResponse(
-    (response) => response.url().endsWith("/api/schedule/save") && response.request().method() === "POST",
-  );
-  await stablePage.getByRole("button", { name: "Zapisz grafik" }).click();
-  await saved;
-  await stablePage.waitForLoadState();
-  expect(new URL(stablePage.url()).searchParams.get("error"), "zapis grafiku odrzucony").toBeNull();
+  await saveSchedule(stablePage);
 
   // Dowód z bazy, nie ze stanu formularza: po przeładowaniu wartości idą z grafiku.
   await stablePage.reload();
@@ -71,7 +68,7 @@ async function setInstructorWorking(stablePage: Page, working: boolean): Promise
   const checkbox = stablePage.getByRole("checkbox", { name: INSTRUCTOR, exact: true });
   if (working) {
     await expect(checkbox).toBeChecked();
-    await expect(stablePage.getByLabel(`${INSTRUCTOR}, ${String(HOUR)}:00`, { exact: true })).toHaveValue("1");
+    await expectSlot(stablePage, { instructor: INSTRUCTOR, hour: HOUR, seats: 1 });
   } else {
     await expect(checkbox).not.toBeChecked();
   }

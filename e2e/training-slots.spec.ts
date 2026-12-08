@@ -7,16 +7,19 @@ import {
   acceptPendingBooking,
   bookButton,
   dayBookingRow,
+  expectSlot,
+  expectSlotChoices,
   runSql,
+  saveSchedule,
   seedDay,
+  setSlot,
   signIn,
   slotItem,
   waitForIslands,
 } from "./helpers";
 
 /**
- * Slot treningowy (#115, spec #112): właściciel układa dzień z jednym slotem treningowym (rodzaj dla całego
- * instruktora w nagłówku kolumny); pensjonariuszka z seeda (Katarzyna Zając, koń pensjonatowy Hrabia) widzi
+ * Slot treningowy (#115, spec #112): właściciel układa dzień z jednym slotem treningowym; pensjonariuszka z seeda (Katarzyna Zając, koń pensjonatowy Hrabia) widzi
  * go i zapisuje się na swoim koniu; jeździec rekreacyjny dnia z samymi slotami treningowymi nie widzi; zapisy
  * dnia ośrodka pokazują rodzaj slotu i konia pensjonariuszki.
  *
@@ -77,23 +80,14 @@ test("właściciel układa slot treningowy, pensjonariuszka zapisuje się na swo
     }
     await page.getByRole("checkbox", { name: OWNER }).check();
 
-    const columnKind = page.getByLabel(`Rodzaj — ${OWNER}`, { exact: true });
-    await expect(columnKind.getByRole("option")).toHaveText(["rekreacyjny", "treningowy"]);
-    await columnKind.selectOption({ label: "treningowy" });
-    await page.getByLabel(`${OWNER}, 10:00`, { exact: true }).fill("2");
+    const slot = { instructor: OWNER, hour: 10, seats: 2, kind: "treningowy" } as const;
+    await expectSlotChoices(page, slot, { kinds: ["rekreacyjny", "treningowy"] });
+    await setSlot(page, slot);
+    await saveSchedule(page);
 
-    const saved = page.waitForResponse(
-      (response) => response.url().endsWith("/api/schedule/save") && response.request().method() === "POST",
-    );
-    await page.getByRole("button", { name: "Zapisz grafik" }).click();
-    await saved;
-    await page.waitForLoadState();
-    expect(new URL(page.url()).searchParams.get("error"), "zapis grafiku odrzucony").toBeNull();
-
-    // Trwałość: po przeładowaniu komórka pokazuje zapisany rodzaj slotu.
+    // Trwałość: po przeładowaniu grafik pokazuje zapisany rodzaj slotu.
     await page.reload();
-    await waitForIslands(page);
-    await expect(page.getByLabel(`Rodzaj — ${OWNER}, 10:00`, { exact: true })).toHaveValue("training");
+    await expectSlot(page, slot);
   });
 
   await test.step("pensjonariuszka widzi slot treningowy i zapisuje się na Hrabi", async () => {

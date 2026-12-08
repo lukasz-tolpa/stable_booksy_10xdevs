@@ -352,6 +352,117 @@ export async function signUpOwnerWithStable(page: Page, fullName: string, email:
 }
 
 // ---------------------------------------------------------------------------
+// Grafik dnia (#193, spec #192): jedyne miejsce, które zna kontrolki slotu na ekranie grafiku
+// ---------------------------------------------------------------------------
+
+/** Rodzaj slotu tak, jak nazywa go ekran grafiku. */
+export type SlotKindLabel = "rekreacyjny" | "treningowy";
+
+/** Slot na ekranie grafiku dnia: instruktor dnia (nazwa kolumny) i godzina rozpoczęcia. */
+export interface SlotRef {
+  instructor: string;
+  hour: number;
+}
+
+/**
+ * Slot z wartościami. `seats: 0` — instruktor nie ma slotu w tej godzinie. `place` to nazwa placu, tak jak na
+ * liście (wybór placu jest tylko w ośrodku z więcej niż jednym placem); pominięte `place` i `kind` zostają
+ * takie, jakie proponuje ekran.
+ */
+export interface SlotValues extends SlotRef {
+  seats: number;
+  place?: string;
+  kind?: SlotKindLabel;
+}
+
+function slotLabel({ instructor, hour }: SlotRef): string {
+  return `${instructor}, ${String(hour)}:00`;
+}
+
+/** Pole limitu miejsc w komórce arkusza; `exact`, bo „…: mniej” / „…: więcej” to przyciski tej samej komórki. */
+function slotSeatsField(page: Page, slot: SlotRef): Locator {
+  return page.getByLabel(slotLabel(slot), { exact: true });
+}
+
+function slotPlaceField(page: Page, slot: SlotRef): Locator {
+  return page.getByLabel(`Plac — ${slotLabel(slot)}`, { exact: true });
+}
+
+function slotKindField(page: Page, slot: SlotRef): Locator {
+  return page.getByLabel(`Rodzaj — ${slotLabel(slot)}`, { exact: true });
+}
+
+/**
+ * Ustawia slot na otwartym ekranie grafiku dnia: limit miejsc oraz — gdy podane — plac i rodzaj tej jednej
+ * godziny. Niczego nie zapisuje: do bazy idzie dopiero `saveSchedule` / `submitSchedule`. Instruktor musi być
+ * zaznaczony w dniu, a godzina leżeć w godzinach pracy.
+ */
+export async function setSlot(page: Page, slot: SlotValues): Promise<void> {
+  await waitForIslands(page);
+  if (slot.place !== undefined) {
+    await slotPlaceField(page, slot).selectOption({ label: slot.place });
+  }
+  if (slot.kind !== undefined) {
+    await slotKindField(page, slot).selectOption({ label: slot.kind });
+  }
+  await slotSeatsField(page, slot).fill(String(slot.seats));
+}
+
+/**
+ * Slot na ekranie grafiku dnia ma podany limit miejsc oraz — gdy podane — plac i rodzaj. Po przeładowaniu
+ * strony to dowód z bazy: ekran renderuje zapisany grafik.
+ */
+export async function expectSlot(page: Page, slot: SlotValues): Promise<void> {
+  await waitForIslands(page);
+  await expect(slotSeatsField(page, slot), `limit miejsc: ${slotLabel(slot)}`).toHaveValue(String(slot.seats));
+  if (slot.place !== undefined) {
+    await expect(slotPlaceField(page, slot).locator("option:checked"), `plac: ${slotLabel(slot)}`).toHaveText(
+      slot.place,
+    );
+  }
+  if (slot.kind !== undefined) {
+    await expect(slotKindField(page, slot).locator("option:checked"), `rodzaj: ${slotLabel(slot)}`).toHaveText(
+      slot.kind,
+    );
+  }
+}
+
+/** Place i rodzaje, które ekran grafiku daje do wyboru w slocie — w kolejności z ekranu. */
+export async function expectSlotChoices(
+  page: Page,
+  slot: SlotRef,
+  choices: { places?: string[]; kinds?: SlotKindLabel[] },
+): Promise<void> {
+  await waitForIslands(page);
+  if (choices.places !== undefined) {
+    await expect(slotPlaceField(page, slot).getByRole("option")).toHaveText(choices.places);
+  }
+  if (choices.kinds !== undefined) {
+    await expect(slotKindField(page, slot).getByRole("option")).toHaveText(choices.kinds);
+  }
+}
+
+/**
+ * Wysyła grafik dnia („Zapisz grafik”) i czeka na odpowiedź zapisu oraz stronę, na którą przeniósł. Nie
+ * rozstrzyga, czy zapis przyjęto — dla scenariuszy, które sprawdzają odmowę.
+ */
+export async function submitSchedule(page: Page): Promise<void> {
+  await waitForIslands(page);
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith("/api/schedule/save") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Zapisz grafik" }).click();
+  await saved;
+  await page.waitForLoadState();
+}
+
+/** Zapisuje grafik dnia i wymaga, żeby zapis został przyjęty (bez `?error=` po przekierowaniu). */
+export async function saveSchedule(page: Page): Promise<void> {
+  await submitSchedule(page);
+  expect(new URL(page.url()).searchParams.get("error"), "zapis grafiku odrzucony").toBeNull();
+}
+
+// ---------------------------------------------------------------------------
 // Rozliczenia (spec #93): `settlements-*.spec.ts`
 // ---------------------------------------------------------------------------
 
