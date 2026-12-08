@@ -5,6 +5,8 @@ import DayNav from "@/components/ui/DayNav.astro";
 import EmptyState from "@/components/ui/EmptyState.astro";
 import FailureState from "@/components/ui/FailureState.astro";
 import ScheduleDayForm from "@/components/schedule/ScheduleDayForm";
+import ScheduleProto from "@/components/schedule/prototyp/ScheduleProto";
+import type { VariantKey } from "@/components/schedule/prototyp/state";
 import { addDays, isPastDate } from "@/lib/schedule/dates";
 import { formatLongDateWithYear } from "@/lib/format";
 import { homeRouteForAccount } from "@/lib/auth/roles";
@@ -44,9 +46,11 @@ interface Props {
   horsesRoute: string | null;
   /** Komunikat odmowy zapisu z adresu (`?error=`). */
   error: string | null;
+  /** PROTOTYP — wariant ekranu z `?variant=` (tylko dev); bez niego zwykły formularz. */
+  proto?: VariantKey | null;
 }
 
-const { route, day, horsesRoute, error } = Astro.props;
+const { route, day, horsesRoute, error, proto = null } = Astro.props;
 const { profile, instructorStanding } = Astro.locals;
 const readOnly = isPastDate(day);
 
@@ -93,6 +97,27 @@ const home = homeRouteForAccount("instructor", instructorStanding);
 const pastSummary = scheduleDay ? pastDaySummary(scheduleDay, horses, instructors) : null;
 
 const dayLabel = formatLongDateWithYear(day);
+
+// PROTOTYP — do wyrzucenia: `?place=N` dokłada zmyślone place do N, żeby zobaczyć okno jazdy przy większym ośrodku.
+const PROTO_PLACE_NAMES = [
+  "Lonżownik",
+  "Mały plac",
+  "Ujeżdżalnia",
+  "Padok treningowy",
+  "Tor crossowy",
+  "Kryta lonżownia",
+];
+const protoPlaceCount = proto ? Number(Astro.url.searchParams.get("place")) || 0 : 0;
+const protoPlaces = [
+  ...placeForm.selectablePlaces,
+  ...PROTO_PLACE_NAMES.slice(0, Math.max(0, protoPlaceCount - placeForm.selectablePlaces.length)).map(
+    (name, index) => ({
+      id: -1 - index,
+      name,
+      active: true,
+    }),
+  ),
+];
 ---
 
 <h1>Grafik dnia</h1>
@@ -165,6 +190,25 @@ const dayLabel = formatLongDateWithYear(day);
         )}
       </EmptyState>
     </Card>
+  ) : proto ? (
+    <ScheduleProto
+      variant={proto}
+      day={day}
+      openHour={horseForm.openHour}
+      closeHour={horseForm.closeHour}
+      selectedHorseIds={horseForm.selectedHorseIds}
+      horses={horseForm.selectableHorses}
+      selectedInstructorIds={instructorForm.selectedInstructorIds}
+      instructors={instructorForm.selectableInstructors}
+      seats={instructorForm.seats}
+      places={protoPlaces}
+      slotPlaces={placeForm.places}
+      defaultPlaceId={placeForm.defaultPlaceId}
+      choosePlace={protoPlaces.length > 1}
+      slotKinds={kindDefaults(scheduleDay, latestDay)}
+      prefillFrom={prefillSourceDay(scheduleDay, latestDay)}
+      client:load
+    />
   ) : (
     <Card>
       <ScheduleDayForm

@@ -1,0 +1,98 @@
+---
+// PROTOTYP — do wyrzucenia. Pływający przełącznik wariantów grafiku dnia: ‹ nazwa › oraz strzałki ←/→.
+// „Obecny” to dzisiejszy ekran (adres bez `variant`). Ciemna pigułka, żeby nie udawała części ocenianego ekranu.
+import { VARIANTS } from "./state";
+
+interface Props {
+  /** Klucz bieżącego wariantu albo `null` — obecny ekran. */
+  current: string | null;
+}
+
+const { current } = Astro.props;
+const entries: { key: string | null; name: string }[] = [{ key: null, name: "Obecny ekran" }, ...VARIANTS];
+const index = Math.max(
+  0,
+  entries.findIndex((entry) => entry.key === current),
+);
+const hrefAt = (step: number): string => {
+  const target = entries[(index + step + entries.length) % entries.length];
+  const url = new URL(Astro.url);
+  if (target.key) url.searchParams.set("variant", target.key);
+  else url.searchParams.delete("variant");
+  return `${url.pathname}${url.search}`;
+};
+const here = entries[index];
+---
+
+<div class="gp" data-gp-root role="group" aria-label="Prototyp: grafik dnia">
+  <a href={hrefAt(-1)} data-gp="prev" aria-label="Poprzedni wariant (strzałka w lewo)">‹</a>
+  <span class="gp__label">
+    <b>{here.key ?? "0"}</b>
+    <span>{here.name}</span>
+    <span class="gp__count">{index + 1}/{entries.length}</span>
+  </span>
+  <a href={hrefAt(1)} data-gp="next" aria-label="Następny wariant (strzałka w prawo)">›</a>
+</div>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-gp-root]");
+    if (!root) return;
+    document.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      )
+        return;
+      const key = event.key === "ArrowLeft" ? "prev" : event.key === "ArrowRight" ? "next" : null;
+      const link = key && root.querySelector(`[data-gp="${key}"]`);
+      if (link) link.click();
+    });
+  })();
+</script>
+
+<style>
+  .gp {
+    position: fixed;
+    left: 50%;
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 6px;
+    border-radius: 999px;
+    background: var(--fg);
+    color: var(--surface);
+    box-shadow: var(--shadow-md);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .gp a {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    color: inherit;
+    font-size: 17px;
+    line-height: 1;
+    text-decoration: none;
+  }
+  .gp a:hover {
+    background: var(--muted);
+  }
+  .gp__label {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding-inline: 4px;
+  }
+  .gp__count {
+    color: var(--border-2);
+  }
+</style>

@@ -2,12 +2,18 @@
 import Layout from "@/layouts/Layout.astro";
 import Topbar from "@/components/Topbar.astro";
 import ScheduleDayPage from "@/components/schedule/ScheduleDayPage.astro";
+import ProtoSwitcher from "@/components/schedule/prototyp/ProtoSwitcher.astro";
+import { VARIANTS } from "@/components/schedule/prototyp/state";
 import { OWNER_SCHEDULE_ROUTE } from "@/lib/auth/roles";
 import { defaultScheduleDate, parseScheduleDate } from "@/lib/schedule/dates";
 
 // Grafik dnia właściciela. Dostęp pilnuje middleware (mapa tras w @/lib/auth/roles); konto
 // ośrodka ma gwarantowaną stadninę dzięki wymuszeniu z S-01.
 const day = parseScheduleDate(Astro.url.searchParams.get("dzien")) ?? defaultScheduleDate();
+// PROTOTYP — do wyrzucenia: `?variant=A|B|C` podmienia formularz na wariant prototypu, tylko w dev.
+const proto = import.meta.env.DEV
+  ? (VARIANTS.find((entry) => entry.key === Astro.url.searchParams.get("variant")?.toUpperCase())?.key ?? null)
+  : null;
 ---
 
 <Layout title={`Grafik ${day}`}>
@@ -18,8 +24,10 @@ const day = parseScheduleDate(Astro.url.searchParams.get("dzien")) ?? defaultSch
       day={day}
       horsesRoute="/osrodek/konie"
       error={Astro.url.searchParams.get("error")}
+      proto={proto}
     />
   </main>
+  {import.meta.env.DEV && <ProtoSwitcher current={proto} />}
 </Layout>
 
 <style>
