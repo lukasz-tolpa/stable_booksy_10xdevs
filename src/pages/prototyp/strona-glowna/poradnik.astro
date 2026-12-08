@@ -1,10 +1,11 @@
 ---
 // PROTOTYP — do wyrzucenia. Centrum pomocy: pierwsze kroki, funkcje i FAQ w grupach. Teksty: `./_subpages/help.ts`.
-import { ArrowRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import DShell from "./_DShell.astro";
 import DocNav from "./_DocNav.astro";
 import Hour from "./_Hour.astro";
-import Link from "./_Link.astro";
+import Entry from "./_Entry.astro";
+import { landingLink, landingVisitor } from "@/lib/auth/landing";
 import Marked from "./_Marked.astro";
 import Shot from "./_Shot.astro";
 import { CTA, HOW, NAV, PLANNED, SITE_URL } from "./_content";
@@ -70,11 +71,13 @@ const featureRows = GUIDE.features.items.map((f) => {
           ))
         }
       </ol>
-      <div class="start__cta">
-        <Link link={CTA.primary} primary class="btn btn--primary">
-          {CTA.primary.label}<ArrowRight size={18} aria-hidden="true" />
-        </Link>
-      </div>
+      {
+        landingLink(CTA.primary, landingVisitor(Astro.locals)) && (
+          <div class="start__cta">
+            <Entry link={CTA.primary} primary arrow class="btn btn--primary" />
+          </div>
+        )
+      }
     </div>
   </section>
 

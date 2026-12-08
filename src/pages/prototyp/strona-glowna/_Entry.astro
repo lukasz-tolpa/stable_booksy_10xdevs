@@ -1,0 +1,34 @@
+---
+// PROTOTYP — do wyrzucenia. Wejście do aplikacji z `_content.ts` („Załóż konto…”, „Zaloguj się”) dla tego,
+// kto ogląda stronę: gość dostaje link z treści, zalogowany „Mój panel” swojej roli albo nic — reguły
+// w `@/lib/auth/landing`. `main` to główne wezwanie (hero, zamknięcie): zalogowany zawsze ma tam swój panel.
+// `class` i reszta atrybutów trafiają na `<a>`, jak w `_Link.astro`.
+import { ArrowRight } from "lucide-react";
+import { landingLink, landingMainLink, landingVisitor } from "@/lib/auth/landing";
+import Link from "./_Link.astro";
+import type { SiteLink } from "./_content";
+
+interface Props {
+  link: SiteLink;
+  /** Główne wezwanie: zalogowany dostaje tu „Mój panel” także wtedy, gdy link zapraszał drugą rolę. */
+  main?: boolean;
+  /** Strzałka za napisem, jak na przyciskach. */
+  arrow?: boolean;
+  class?: string;
+  /** Jak w `_Link.astro`: wezwanie liczone w panelu SEO. */
+  primary?: boolean;
+}
+
+const { link, main = false, arrow = false, ...rest } = Astro.props;
+const visitor = landingVisitor(Astro.locals);
+const entry = main ? landingMainLink(link, visitor) : landingLink(link, visitor);
+---
+
+{
+  entry && (
+    <Link link={entry} {...rest}>
+      {entry.label}
+      {arrow && <ArrowRight size={18} aria-hidden="true" />}
+    </Link>
+  )
+}

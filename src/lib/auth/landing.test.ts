@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { landingEntries } from "@/lib/auth/landing";
+import { landingEntries, landingLink, landingMainLink, landingPanel, landingVisitor } from "@/lib/auth/landing";
 
 describe("landingEntries", () => {
   it("gościowi daje w każdej połowie rejestrację jej roli, linię o logowaniu, oba przyciski w zamknięciu sekcji i „Zapisz się” prowadzące do logowania", () => {
@@ -47,4 +47,75 @@ describe("landingEntries", () => {
       });
     },
   );
+});
+
+const STABLE_SIGNUP = { label: "Załóż konto ośrodka", href: "/auth/signup?rola=osrodek" };
+const RIDER_SIGNUP = { label: "Załóż konto jeźdźca", href: "/auth/signup?rola=jezdziec" };
+const SIGN_IN = { label: "Zaloguj się", href: "/auth/signin" };
+const PRICING = { label: "Cennik", href: "#cennik" };
+
+describe("landingVisitor", () => {
+  it("bez sesji daje gościa, a z sesją rolę profilu — także gdy profilu nie ma", () => {
+    expect(landingVisitor({ user: null, profile: null })).toBeNull();
+    expect(landingVisitor({ user: { id: "u" }, profile: { role: "rider" } })).toEqual({ profileRole: "rider" });
+    expect(landingVisitor({ user: { id: "u" }, profile: null })).toEqual({ profileRole: undefined });
+  });
+});
+
+describe("landingPanel", () => {
+  it("daje „Mój panel” roli zalogowanego, a gościowi i profilowi bez rozpoznanej roli nic", () => {
+    expect(landingPanel({ profileRole: "instructor" })).toEqual({ label: "Mój panel", href: "/osrodek" });
+    expect(landingPanel({ profileRole: "rider" })).toEqual({ label: "Mój panel", href: "/jezdziec" });
+    expect(landingPanel(null)).toBeNull();
+    expect(landingPanel({ profileRole: "admin" })).toBeNull();
+  });
+});
+
+describe("landingMainLink", () => {
+  it("gościowi zostawia główne wezwanie z treści", () => {
+    expect(landingMainLink(STABLE_SIGNUP, null)).toBe(STABLE_SIGNUP);
+  });
+
+  it("zalogowanemu daje w miejscu głównego wezwania „Mój panel” jego roli, także gdy wezwanie było dla drugiej roli", () => {
+    expect(landingMainLink(STABLE_SIGNUP, { profileRole: "instructor" })).toEqual({
+      label: "Mój panel",
+      href: "/osrodek",
+    });
+    expect(landingMainLink(STABLE_SIGNUP, { profileRole: "rider" })).toEqual({ label: "Mój panel", href: "/jezdziec" });
+  });
+
+  it("zalogowanemu bez rozpoznanej roli nie daje głównego wezwania", () => {
+    expect(landingMainLink(STABLE_SIGNUP, { profileRole: null })).toBeNull();
+  });
+});
+
+describe("landingLink", () => {
+  it("gościowi zostawia każdy link bez zmian", () => {
+    for (const link of [STABLE_SIGNUP, RIDER_SIGNUP, SIGN_IN, PRICING]) expect(landingLink(link, null)).toBe(link);
+  });
+
+  it("zalogowanemu zamienia rejestrację jego roli na „Mój panel”, a rejestrację drugiej roli usuwa", () => {
+    expect(landingLink(STABLE_SIGNUP, { profileRole: "instructor" })).toEqual({ label: "Mój panel", href: "/osrodek" });
+    expect(landingLink(RIDER_SIGNUP, { profileRole: "instructor" })).toBeNull();
+    expect(landingLink(RIDER_SIGNUP, { profileRole: "rider" })).toEqual({ label: "Mój panel", href: "/jezdziec" });
+    expect(landingLink(STABLE_SIGNUP, { profileRole: "rider" })).toBeNull();
+  });
+
+  it("zalogowanemu usuwa logowanie, a linki niezwiązane z kontem zostawia", () => {
+    expect(landingLink(SIGN_IN, { profileRole: "rider" })).toBeNull();
+    expect(landingLink(PRICING, { profileRole: "rider" })).toBe(PRICING);
+  });
+
+  it("zalogowanemu bez rozpoznanej roli usuwa obie rejestracje", () => {
+    expect(landingLink(STABLE_SIGNUP, { profileRole: undefined })).toBeNull();
+    expect(landingLink(RIDER_SIGNUP, { profileRole: "admin" })).toBeNull();
+  });
+
+  it("zachowuje pozostałe pola linku przy zamianie na panel", () => {
+    expect(landingLink({ ...STABLE_SIGNUP, external: false }, { profileRole: "instructor" })).toEqual({
+      label: "Mój panel",
+      href: "/osrodek",
+      external: false,
+    });
+  });
 });

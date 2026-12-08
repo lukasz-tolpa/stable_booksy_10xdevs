@@ -10,9 +10,9 @@
 // Bez JavaScriptu menu jest po prostu rozwinięte (klasę `js` dokłada `index.astro`).
 import { ChevronDown, Menu, X } from "lucide-react";
 import Logo from "@/components/Logo.astro";
-import { homeRouteForRole, isUserRole } from "@/lib/auth/roles";
+import { landingMainLink, landingVisitor } from "@/lib/auth/landing";
 import Link from "./_Link.astro";
-import { CTA, NAV, PANEL_LABEL, type SectionKey, type SiteLink } from "./_content";
+import { CTA, NAV, type SectionKey, type SiteLink } from "./_content";
 import { isCurrent, routesActive, subpageFor } from "./_routes";
 
 interface Props {
@@ -39,8 +39,8 @@ const {
   cta = "menu",
   order = "content",
   home = NAV.home.href,
-  action = NAV.cta,
-  alternate,
+  action: guestAction = NAV.cta,
+  alternate: guestAlternate,
   local = {},
   more = [],
 } = Astro.props;
@@ -54,14 +54,13 @@ const here = routesActive(Astro.url)
   : undefined;
 const items =
   order === "page" ? [...listed].sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section)) : listed;
-// Gość: „Zaloguj się”. Zalogowany: „Mój panel” jego roli; profil bez rozpoznanej roli nie dostaje żadnego linku.
-const { user, profile } = Astro.locals;
-const role = profile?.role;
-const account: SiteLink | null = !user
-  ? NAV.signIn
-  : isUserRole(role)
-    ? { label: PANEL_LABEL, href: homeRouteForRole(role) }
-    : null;
+// Gość: „Zaloguj się”, wezwanie do rejestracji i drugie wezwanie w menu. Zalogowany: jedno wejście — „Mój panel”
+// jego roli w miejscu wezwania, bez zaproszeń do zakładania konta; profil bez rozpoznanej roli nie dostaje żadnego.
+const visitor = landingVisitor(Astro.locals);
+const guest = visitor === null;
+const account: SiteLink | null = guest ? NAV.signIn : null;
+const action = landingMainLink(guestAction, visitor);
+const alternate = guest ? guestAlternate : undefined;
 ---
 
 <header class:list={["pnav", `pnav--cta-${cta}`]} data-nav>
@@ -155,7 +154,13 @@ const account: SiteLink | null = !user
         </a>
       )
     }
-    <a href={action.href} class="pnav__cta" data-cta="primary">{action.label}</a>
+    {
+      action && (
+        <a href={action.href} class="pnav__cta" data-cta="primary">
+          {action.label}
+        </a>
+      )
+    }
   </div>
 </header>
 

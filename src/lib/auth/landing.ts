@@ -77,6 +77,45 @@ export function landingEntries(visitor: LandingVisitor): LandingEntries {
   };
 }
 
+/** Odwiedzający z `Astro.locals`: brak sesji to gość, sesja niesie rolę profilu (może jej nie być). */
+export function landingVisitor(locals: {
+  user: unknown;
+  profile: { role: string | null } | null | undefined;
+}): LandingVisitor {
+  return locals.user ? { profileRole: locals.profile?.role } : null;
+}
+
+/** „Mój panel” zalogowanego z rozpoznaną rolą; gość i profil bez roli nie mają panelu. */
+export function landingPanel(visitor: LandingVisitor): LandingAction | null {
+  if (visitor === null || !isUserRole(visitor.profileRole)) return null;
+  return { label: HOME_LABEL, href: homeRouteForRole(visitor.profileRole) };
+}
+
+/**
+ * Główne wezwanie strony (pasek, hero, zamknięcie) dla odwiedzającego: gość dostaje link
+ * z treści, zalogowany — „Mój panel” swojej roli w tym samym miejscu, a profil bez
+ * rozpoznanej roli nic. Pozostałe pola linku (np. oznaczenia treści) zostają.
+ */
+export function landingMainLink<T extends LandingAction>(link: T, visitor: LandingVisitor): T | null {
+  if (visitor === null) return link;
+  const panel = landingPanel(visitor);
+  return panel ? { ...link, ...panel } : null;
+}
+
+/**
+ * Link z treści strony dla odwiedzającego. Gość dostaje go bez zmian. Zalogowanemu
+ * rejestracja jego roli zmienia się w „Mój panel”, a rejestracja drugiej roli i logowanie
+ * znikają (`null`) — konta już nie zakłada i jest zalogowany. Inne linki zostają.
+ */
+export function landingLink<T extends LandingAction>(link: T, visitor: LandingVisitor): T | null {
+  if (visitor === null) return link;
+  if (link.href === SIGN_IN_ROUTE) return null;
+  const signupRole = HALVES.find((role) => link.href === signupRouteForRole(role));
+  if (signupRole === undefined) return link;
+  const panel = landingPanel(visitor);
+  return panel && visitor.profileRole === signupRole ? { ...link, ...panel } : null;
+}
+
 function bookRoute(visitor: LandingVisitor): string | null {
   if (visitor === null) return SIGN_IN_ROUTE;
   return isUserRole(visitor.profileRole) ? BOOK_ROUTES[visitor.profileRole] : null;

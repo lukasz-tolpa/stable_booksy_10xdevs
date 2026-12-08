@@ -224,6 +224,8 @@ test("na telefonie panel i sekcje ośrodka są pod ręką w dolnym pasku, a pane
     await banner.getByRole("button", { name: "Menu", exact: true }).click();
     await expect(banner.getByRole("link", { name: "Mój panel", exact: true })).toBeVisible();
     await expect(banner.getByRole("link", { name: "Zaloguj się", exact: true })).toHaveCount(0);
+    // Zalogowany nie jest zapraszany do zakładania konta — ani w pasku, ani w treści strony.
+    await expect(page.getByRole("link", { name: /Załóż konto/ })).toHaveCount(0);
     await banner.getByRole("link", { name: "Mój panel", exact: true }).click();
     await page.waitForURL("**/osrodek");
   });

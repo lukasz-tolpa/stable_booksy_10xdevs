@@ -8,7 +8,7 @@
 import "@/styles/global.css";
 import "./_d-tokens.css";
 import "./_d-system.css";
-import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { OG_IMAGE, jsonLd } from "@/lib/seo/home";
 import { requireSite } from "@/lib/seo/site";
@@ -18,6 +18,8 @@ import Fonts from "./_Fonts.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import Navbar from "./_Navbar.astro";
+import Entry from "./_Entry.astro";
+import { landingLink, landingVisitor } from "@/lib/auth/landing";
 import {
   ART,
   CLOSING,
@@ -88,6 +90,16 @@ const {
   localSections = {},
   notFound = false,
 } = Astro.props;
+
+// Wejścia do aplikacji zależą od tego, kto ogląda stronę (`_Entry.astro`): odsyłacz pod wezwaniem zamknięcia
+// jest tylko dla gościa, a ze stopki znika logowanie zalogowanego.
+const visitor = landingVisitor(Astro.locals);
+const guest = visitor === null;
+const entries = (links: readonly SiteLink[]): SiteLink[] =>
+  links.flatMap((link) => {
+    const entry = landingLink(link, visitor);
+    return entry ? [entry] : [];
+  });
 
 // Podpis zrzutu: jak przy ekranach w hero strony głównej — dzień, godzina i tytuł momentu.
 // Dzień („wczoraj”, „dziś”) bierze się z ostatniego momentu osi dnia, który go podał.
@@ -372,14 +384,13 @@ const hasVisual = Astro.slots.has("visual");
               <div class="closing__row">
                 <p class="closing__text">{tidy(closingCopy.text)}</p>
                 <div class="closing__actions">
-                  <Link link={closingCopy.cta} primary class="btn btn--light">
-                    {closingCopy.cta.label}
-                    <ArrowRight size={18} aria-hidden="true" />
-                  </Link>
-                  <p class="closing__rider">
-                    <span>{closingCopy.aside.lead}</span>
-                    <Link link={closingCopy.aside.link} class="ulink" />
-                  </p>
+                  <Entry link={closingCopy.cta} main primary arrow class="btn btn--light" />
+                  {guest && (
+                    <p class="closing__rider">
+                      <span>{closingCopy.aside.lead}</span>
+                      <Link link={closingCopy.aside.link} class="ulink" />
+                    </p>
+                  )}
                 </div>
               </div>
               {closingArt && <Art art={ART.night} sizes="(width >= 75rem) 72rem, 100vw" class="closing__art" />}
@@ -407,7 +418,7 @@ const hasVisual = Astro.slots.has("visual");
                 <div class="foot__col">
                   <p class="label foot__title">{column.title}</p>
                   <ul class="foot__links">
-                    {column.links.map((link) => (
+                    {entries(column.links).map((link) => (
                       <li>
                         <Link link={link} marker="dot" class="foot__link" />
                       </li>
