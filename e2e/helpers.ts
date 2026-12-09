@@ -428,12 +428,12 @@ function seatsText(seats: number): string {
  * Pole siatki kalendarza: przycisk o nazwie „{instruktor}, {h}:00: {limit}[, {plac}], {rodzaj}” albo
  * „{instruktor}, {h}:00: dodaj slot”. Dwukropek po godzinie odróżnia 1:00 od 11:00.
  */
-function slotCell(page: Page, slot: SlotRef): Locator {
+export function slotCell(page: Page, slot: SlotRef): Locator {
   return page.getByRole("button", { name: new RegExp(`^${escapeRegExp(slotLabel(slot))}: `) });
 }
 
 /** Okno slotu (natywny `<dialog>`) — otwarte kliknięciem w pole siatki. */
-function slotDialog(page: Page): Locator {
+export function slotDialog(page: Page): Locator {
   return page.getByRole("dialog");
 }
 
@@ -462,18 +462,27 @@ function slotKindField(page: Page): Locator {
   return slotDialog(page).getByRole("group", { name: "Rodzaj slotu", exact: true }).getByRole("radio");
 }
 
-async function openSlot(page: Page, slot: SlotWindow): Promise<void> {
+/** „Ustaw cały dzień” w nagłówku kolumny instruktora — otwiera okno całego dnia (#195). */
+export function wholeDayButton(page: Page, instructor: string): Locator {
+  return page.getByRole("button", { name: `Ustaw cały dzień: ${instructor}`, exact: true });
+}
+
+/** Przycisk, z którego otwiera się okno slotu — po zamknięciu okna wraca na niego fokus (#198). */
+export function slotOpener(page: Page, slot: SlotWindow): Locator {
+  return slot.hour === WHOLE_DAY
+    ? wholeDayButton(page, slot.instructor)
+    : slotCell(page, { instructor: slot.instructor, hour: slot.hour });
+}
+
+/** Otwiera okno slotu kliknięciem i zostawia je otwarte — dla scenariuszy, które oglądają samo okno. */
+export async function openSlot(page: Page, slot: SlotWindow): Promise<void> {
   await waitForIslands(page);
-  if (slot.hour === WHOLE_DAY) {
-    await page.getByRole("button", { name: `Ustaw cały dzień: ${slot.instructor}`, exact: true }).click();
-  } else {
-    await slotCell(page, { instructor: slot.instructor, hour: slot.hour }).click();
-  }
+  await slotOpener(page, slot).click();
   await expect(slotDialog(page), `okno slotu: ${slotLabel(slot)}`).toBeVisible();
 }
 
 /** Zamyka okno slotu przyciskiem o podanej nazwie i czeka, aż zniknie. */
-async function closeSlot(
+export async function closeSlot(
   page: Page,
   button: "Gotowe" | "Anuluj" | "Usuń slot" | "Usuń wszystkie sloty",
 ): Promise<void> {
