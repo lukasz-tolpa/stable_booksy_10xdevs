@@ -14,7 +14,9 @@ import { cn } from "@/lib/utils";
  * Plac to pola wyboru w dwóch kolumnach, a powyżej `PLACE_RADIO_LIMIT` placów — jedna lista rozwijana (#196).
  *
  * Natywny `<dialog>` otwierany `showModal()`: fokus zostaje w oknie, Escape je zamyka, a po zamknięciu fokus
- * wraca na pole siatki. Okno stoi poza `<form>` grafiku, więc jego pola wyboru nie trafiają do zapisu.
+ * wraca na pole siatki (pilnuje tego formularz). Okno stoi poza `<form>` grafiku, więc jego pola wyboru nie
+ * trafiają do zapisu. „−” przy limicie 1 jest `aria-disabled`, nie `disabled`: przycisk wyłączony pod fokusem
+ * zgubiłby fokus klawiatury. Każda kontrolka ma co najmniej 44 px wysokości i widoczny fokus (#198).
  */
 
 /** Slot otwarty w oknie: nagłówek, wartości startowe (`slotDraft`) i czy to slot już istniejący. */
@@ -48,7 +50,7 @@ const KIND_CHOICES: { value: SlotKind; hint: string }[] = [
 ];
 
 const stepButtonClass =
-  "grid size-11 flex-none cursor-pointer place-items-center rounded-md text-[18px] text-foreground transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent";
+  "grid size-11 flex-none cursor-pointer place-items-center rounded-md text-[18px] text-foreground transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-primary aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent";
 
 const footerButtonClass =
   "min-h-[44px] cursor-pointer rounded-full text-[14.5px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
@@ -142,7 +144,7 @@ function SlotEditor({
         <span className="border-primary bg-primary-soft inline-flex items-center gap-0.5 rounded-lg border p-0.5">
           <button
             type="button"
-            disabled={draft.seats <= MIN_SLOT_SEATS}
+            aria-disabled={draft.seats <= MIN_SLOT_SEATS}
             aria-label="Limit miejsc: mniej"
             onClick={() => {
               setDraft((prev) => ({ ...prev, seats: stepSlotSeats(prev.seats, -1) }));
@@ -249,7 +251,7 @@ function SlotEditor({
       </fieldset>
 
       {!slot.wholeDay && (
-        <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-[14px]">
+        <label className="has-[input:focus-visible]:outline-primary flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-lg text-[14px] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2">
           <input
             type="checkbox"
             className="accent-primary size-4 flex-none"

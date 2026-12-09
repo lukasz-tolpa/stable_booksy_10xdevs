@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CalendarCheck, Check, CircleAlert, Info, Plus } from "lucide-react";
 import { ServerError } from "@/components/auth/ServerError";
 import { SubmitButton } from "@/components/auth/SubmitButton";
@@ -57,6 +57,11 @@ import type { HorseListItem } from "@/lib/stables/queries";
  *
  * Przy „Zapisz grafik” stoi podsumowanie dnia (`daySummary`, #197): godziny, instruktorzy, suma miejsc
  * i konie, a pod nim godziny z za małą liczbą koni — z tych samych wierszy co kolumna „Koni zajętych”.
+ *
+ * Klawiatura i telefon (#198): pola siatki i „Ustaw cały dzień” to przyciski (Tab, Enter, spacja), a po
+ * zamknięciu okna fokus wraca na ten, z którego je otwarto — formularz pamięta go sam, bo nie każda
+ * przeglądarka daje fokus klikniętemu przyciskowi. Siatka przewija się w poziomie z przyklejoną kolumną godzin;
+ * `scroll-padding` trzyma pole z fokusem poza tą kolumną.
  */
 
 interface Props {
@@ -107,13 +112,16 @@ function SlotCell({
   name: string;
   slot: Slot;
   placeName: string | null;
-  onOpen: () => void;
+  /** Dostaje przycisk pola — na niego wraca fokus po zamknięciu okna. */
+  onOpen: (cell: HTMLButtonElement) => void;
 }) {
   if (slot.seats === 0) {
     return (
       <button
         type="button"
-        onClick={onOpen}
+        onClick={(e) => {
+          onOpen(e.currentTarget);
+        }}
         aria-label={name}
         className={cn(
           cellClass,
@@ -131,7 +139,9 @@ function SlotCell({
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={(e) => {
+        onOpen(e.currentTarget);
+      }}
       aria-label={name}
       className={cn(
         cellClass,
@@ -293,6 +303,22 @@ export default function ScheduleDayForm({
   );
   /** Godzina instruktora (albo jego cały dzień) otwarta w oknie slotu; `null` — okno zamknięte. */
   const [target, setTarget] = useState<SlotTarget | null>(null);
+  /** Pole siatki albo „Ustaw cały dzień”, z którego otwarto okno. */
+  const opener = useRef<HTMLButtonElement | null>(null);
+
+  // Po zamknięciu okna („Gotowe”, „Anuluj”, Escape, tło, „Usuń slot”) fokus wraca tam, skąd je otwarto.
+  // Efekt okna (`dialog.close()`) biegnie przed tym, więc przycisk nie jest już zasłonięty oknem modalnym.
+  useEffect(() => {
+    if (target === null && opener.current) {
+      opener.current.focus();
+      opener.current = null;
+    }
+  }, [target]);
+
+  const openDialog = (next: SlotTarget, from: HTMLButtonElement) => {
+    opener.current = from;
+    setTarget(next);
+  };
   const [submitted, setSubmitted] = useState(false);
 
   // Zły zakres widać od razu, gdy obie godziny są wybrane; niewybraną godzinę — dopiero po próbie zapisu.
@@ -496,7 +522,7 @@ export default function ScheduleDayForm({
             <p className="text-muted-foreground mt-1 mb-3 text-[13.5px]">
               Kliknij godzinę, żeby dodać albo zmienić slot instruktora.
             </p>
-            <div className="border-border-2 overflow-x-auto rounded-lg border">
+            <div className="border-border-2 scroll-pl-24 overflow-x-auto rounded-lg border">
               <table className="w-full border-collapse text-[14px]">
                 <thead className="bg-surface-2">
                   <tr>
@@ -516,8 +542,8 @@ export default function ScheduleDayForm({
                         <button
                           type="button"
                           aria-label={`Ustaw cały dzień: ${instructor.name}`}
-                          onClick={() => {
-                            setTarget({ instructorId: instructor.id, hour: null });
+                          onClick={(e) => {
+                            openDialog({ instructorId: instructor.id, hour: null }, e.currentTarget);
                           }}
                           className="text-primary hover:bg-primary-soft focus-visible:outline-primary -ml-2 flex min-h-[44px] cursor-pointer items-center rounded-md px-2 text-[13px] font-semibold whitespace-nowrap underline-offset-2 hover:underline focus-visible:outline-2"
                         >
@@ -564,8 +590,8 @@ export default function ScheduleDayForm({
                                 name={slotCellName(instructor.name, row.hour, slot, placeName)}
                                 slot={slot}
                                 placeName={placeName}
-                                onOpen={() => {
-                                  setTarget({ instructorId: instructor.id, hour: row.hour });
+                                onOpen={(cell) => {
+                                  openDialog({ instructorId: instructor.id, hour: row.hour }, cell);
                                 }}
                               />
                             </td>
