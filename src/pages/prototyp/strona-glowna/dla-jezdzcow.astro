@@ -4,6 +4,7 @@ import { ArrowRight, Plus } from "lucide-react";
 import DayLine from "./_DayLine.astro";
 import DShell from "./_DShell.astro";
 import Hour from "./_Hour.astro";
+import Entry from "./_Entry.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import Shot from "./_Shot.astro";
@@ -58,10 +59,8 @@ const cost = split(PAGE.cost.heading);
     <Shot shot={HERO.preview.rider} source="phone" frame="phone" crop={1.6} shiftWide={0.17} cropWide={0.85} />
   </Fragment>
   <Fragment slot="actions">
-    <Link link={CTA.rider} primary class="btn btn--primary">
-      {CTA.rider.label}<ArrowRight size={18} aria-hidden="true" />
-    </Link>
-    <Link link={CTA.signIn} class="ulink" />
+    <Entry link={CTA.rider} main primary arrow class="btn btn--primary" />
+    <Entry link={CTA.signIn} class="ulink" />
   </Fragment>
 
   <section id={PAGE.ids.day} class="sec" aria-labelledby="dzien-h">
@@ -155,9 +154,7 @@ const cost = split(PAGE.cost.heading);
         <div class="who__lead">
           <h3 class="who__title">{tidy(PAGE.roles.lead.title)}</h3>
           <p class="who__text">{tidy(PAGE.roles.lead.text)}</p>
-          <Link link={PAGE.roles.lead.cta} primary class="btn btn--primary who__cta">
-            {PAGE.roles.lead.cta.label}<ArrowRight size={18} aria-hidden="true" />
-          </Link>
+          <Entry link={PAGE.roles.lead.cta} primary arrow class="btn btn--primary who__cta" />
         </div>
         <ul class="who__rest">
           {

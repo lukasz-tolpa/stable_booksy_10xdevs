@@ -31,10 +31,12 @@
 // Skrypt mierzy geometrię raz (i po zmianie rozmiaru), a w klatce tylko liczy na `scrollY`;
 // do DOM pisze `transform` cyfr, linię świtu i — przy zmianie — atrybuty stanu.
 // Wszystkie słowa pochodzą z `_content.ts`; ten plik niczego nie dopisuje.
-import { ArrowDown, ArrowRight, ArrowUp, BadgeCheck, ChevronDown, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, BadgeCheck, ChevronDown, Plus } from "lucide-react";
 import { ROLE_LABELS } from "@/lib/auth/constants";
+import { landingLink, landingVisitor } from "@/lib/auth/landing";
 import type { DayShot } from "@/lib/landing/day";
 import BrandSprite from "./_brand.svg";
+import Entry from "./_Entry.astro";
 import Link from "./_Link.astro";
 import Marked from "./_Marked.astro";
 import Navbar from "./_Navbar.astro";
@@ -260,6 +262,16 @@ const priceTitle = titles.pricing.tail.startsWith(plan.price)
   ? { amount: plan.price, per: titles.pricing.tail.slice(plan.price.length).trim() }
   : { amount: "", per: titles.pricing.tail };
 const year = new Date().getFullYear();
+// Wejścia do aplikacji zależą od tego, kto ogląda stronę (`_Entry.astro`): zalogowany ma „Mój panel” w hero
+// i w zamknięciu, a odsyłacze „Jeździsz konno?”, przyciski rejestracji w sekcjach i logowanie w stopce znikają.
+const visitor = landingVisitor(Astro.locals);
+const entries = (links: readonly SiteLink[]): SiteLink[] =>
+  links.flatMap((link) => {
+    const entry = landingLink(link, visitor);
+    return entry ? [entry] : [];
+  });
+const heroRider = landingLink(HERO.rider.link, visitor);
+const closingRider = landingLink(CLOSING.rider.link, visitor);
 ---
 
 <script is:inline>
@@ -299,10 +311,7 @@ const year = new Date().getFullYear();
           }
         </p>
         <div class="hero__actions">
-          <Link link={HERO.cta} primary class="btn btn--primary">
-            {HERO.cta.label}
-            <ArrowRight size={18} aria-hidden="true" />
-          </Link>
+          <Entry link={HERO.cta} main primary arrow class="btn btn--primary" />
           <Link link={HERO.secondary} class="ulink hero__more">
             {HERO.secondary.label}
             <ArrowDown size={16} aria-hidden="true" />
@@ -337,10 +346,14 @@ const year = new Date().getFullYear();
       </div>
       <div class="hero__base">
         <p class="label">{HERO.eyebrow}</p>
-        <p class="hero__rider">
-          <span>{HERO.rider.lead}</span>
-          <Link link={HERO.rider.link} class="ulink ulink--rider" />
-        </p>
+        {
+          heroRider && (
+            <p class="hero__rider">
+              <span>{HERO.rider.lead}</span>
+              <Link link={heroRider} class="ulink ulink--rider" />
+            </p>
+          )
+        }
       </div>
     </div>
   </section>
@@ -739,12 +752,7 @@ const year = new Date().getFullYear();
               )}
               <h3 class="who__title">{tidy(leadAudience.title)}</h3>
               <p class="who__text">{tidy(leadAudience.text)}</p>
-              {leadAudience.cta && (
-                <Link link={leadAudience.cta} primary class="btn btn--primary who__cta">
-                  {leadAudience.cta.label}
-                  <ArrowRight size={18} aria-hidden="true" />
-                </Link>
-              )}
+              {leadAudience.cta && <Entry link={leadAudience.cta} primary arrow class="btn btn--primary who__cta" />}
             </div>
           )
         }
@@ -766,7 +774,7 @@ const year = new Date().getFullYear();
                     <h3 class="who__item-title">{tidy(item.title)}</h3>
                   </div>
                   <p class="who__item-text">{tidy(item.text)}</p>
-                  {item.cta && <Link link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
+                  {item.cta && <Entry link={item.cta} primary={isPrimary(item.cta)} class="ulink ulink--rider" />}
                 </li>
               );
             })
@@ -791,10 +799,7 @@ const year = new Date().getFullYear();
           <p class="price__trial price__trial--next">
             <BadgeCheck size={18} aria-hidden="true" /><span>{plan.riders}</span>
           </p>
-          <Link link={plan.cta} primary class="btn btn--primary price__cta">
-            {plan.cta.label}
-            <ArrowRight size={18} aria-hidden="true" />
-          </Link>
+          <Entry link={plan.cta} primary arrow class="btn btn--primary price__cta" />
         </div>
         <div class="price__detail">
           <p class="label">{plan.includesHeading}</p>
@@ -843,12 +848,13 @@ const year = new Date().getFullYear();
           ))
         }
       </ol>
-      <div class="start__cta">
-        <Link link={START.cta} primary={isPrimary(START.cta)} class="btn btn--primary">
-          {START.cta.label}
-          <ArrowRight size={18} aria-hidden="true" />
-        </Link>
-      </div>
+      {
+        landingLink(START.cta, visitor) && (
+          <div class="start__cta">
+            <Entry link={START.cta} primary={isPrimary(START.cta)} arrow class="btn btn--primary" />
+          </div>
+        )
+      }
     </div>
   </section>
 
@@ -894,14 +900,15 @@ const year = new Date().getFullYear();
       <div class="closing__row">
         <p class="closing__text">{tidy(CLOSING.text)}</p>
         <div class="closing__actions">
-          <Link link={CLOSING.cta} primary class="btn btn--light">
-            {CLOSING.cta.label}
-            <ArrowRight size={18} aria-hidden="true" />
-          </Link>
-          <p class="closing__rider">
-            <span>{CLOSING.rider.lead}</span>
-            <Link link={CLOSING.rider.link} class="ulink" />
-          </p>
+          <Entry link={CLOSING.cta} main primary arrow class="btn btn--light" />
+          {
+            closingRider && (
+              <p class="closing__rider">
+                <span>{CLOSING.rider.lead}</span>
+                <Link link={closingRider} class="ulink" />
+              </p>
+            )
+          }
         </div>
       </div>
       <Art art={ART.night} sizes="(width >= 75rem) 72rem, 100vw" class="closing__art" />
@@ -927,7 +934,7 @@ const year = new Date().getFullYear();
             <div class="foot__col">
               <p class="label foot__title">{column.title}</p>
               <ul class="foot__links">
-                {column.links.map((link) => (
+                {entries(column.links).map((link) => (
                   <li>
                     <Link link={link} marker="dot" class="foot__link" />
                   </li>
