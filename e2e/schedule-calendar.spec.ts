@@ -10,6 +10,7 @@ import {
   seedDay,
   setSlot,
   signUpOwnerWithStable,
+  submitSchedule,
   waitForIslands,
 } from "./helpers";
 
@@ -41,6 +42,11 @@ function hourRow(page: Page, hour: number) {
   return page
     .getByRole("row")
     .filter({ has: page.getByRole("rowheader", { name: `${String(hour)}:00`, exact: true }) });
+}
+
+/** Podsumowanie dnia przy „Zapisz grafik”: zdanie o dniu i — gdy są — godziny z za małą liczbą koni (#197). */
+function daySummary(page: Page) {
+  return page.getByRole("group", { name: "Podsumowanie dnia", exact: true });
 }
 
 test("właściciel układa dzień w kalendarzu: okno slotu, dziedziczenie, inny plac i rodzaj w jednej godzinie, usunięcie i zapis", async ({
@@ -82,7 +88,7 @@ test("właściciel układa dzień w kalendarzu: okno slotu, dziedziczenie, inny 
     await expect(page.getByRole("button", { name: `${owner}, 9:00: 2 miejsca, rekreacyjny`, exact: true })).toHaveText(
       "2 miejsca",
     );
-    await expect(hourRow(page, 9)).toContainText("pełna");
+    await expect(hourRow(page, 9)).toContainText("komplet");
     await expect(hourRow(page, 9)).toContainText("2 / 2");
   });
 
@@ -161,5 +167,88 @@ test("właściciel układa dzień w kalendarzu: okno slotu, dziedziczenie, inny 
 
     await expectSlot(page, { ...at(10), seats: 0 });
     await expectSlot(page, { ...at(9), seats: 2, place: "Plac", kind: "rekreacyjny" });
+  });
+});
+
+test("podsumowanie dnia liczy na żywo, ostrzega o godzinie z za małą liczbą koni, a zapis odrzuca serwer", async ({
+  page,
+}) => {
+  test.slow();
+  const stamp = String(Date.now());
+  const owner = `Właściciel Podsumowania ${stamp}`;
+  const day = seedDay();
+  const at = (hour: number) => ({ instructor: owner, hour });
+  const warning = daySummary(page).getByText("Za mało koni", { exact: false });
+
+  await test.step("nowy ośrodek z dwoma końmi", async () => {
+    await signUpOwnerWithStable(page, owner, `e2e-summary-owner-${stamp}@example.com`);
+    await page.goto("/osrodek/konie");
+    await addHorse(page, "Bella");
+    await addHorse(page, "Kasztan");
+  });
+
+  await test.step("dzień bez slotów: zdanie z godzinami, instruktorem i końmi, bez ostrzeżenia", async () => {
+    await openDay(page, day, owner);
+
+    await expect(daySummary(page)).toHaveText("4 godziny · 1 instruktor · 0 miejsc · 2 konie");
+    await expect(warning).toHaveCount(0);
+  });
+
+  await test.step("godzina z kompletem koni: słowo „komplet”, nadal bez ostrzeżenia", async () => {
+    await setSlot(page, { ...at(9), seats: 2 });
+
+    await expect(hourRow(page, 9)).toContainText("komplet");
+    await expect(hourRow(page, 9)).toContainText("2 / 2");
+    await expect(daySummary(page)).toHaveText("4 godziny · 1 instruktor · 2 miejsca · 2 konie");
+    await expect(warning).toHaveCount(0);
+  });
+
+  await test.step("o jedno miejsce za dużo: „za mało koni” w wierszu i godzina przy przycisku zapisu", async () => {
+    await setSlot(page, { ...at(9), seats: 3 });
+
+    await expect(hourRow(page, 9)).toContainText("za mało koni");
+    await expect(hourRow(page, 9)).toContainText("3 / 2");
+    await expect(hourRow(page, 9)).not.toContainText("komplet");
+    await expect(daySummary(page)).toContainText("4 godziny · 1 instruktor · 3 miejsca · 2 konie");
+    await expect(warning).toHaveText("Za mało koni: 9:00");
+  });
+
+  await test.step("slot treningowy liczy się do sumy miejsc, ale nie do koni", async () => {
+    await setSlot(page, { ...at(10), seats: 4, kind: "treningowy" });
+
+    await expect(hourRow(page, 10)).toContainText("0 / 2");
+    await expect(daySummary(page)).toContainText("4 godziny · 1 instruktor · 7 miejsc · 2 konie");
+    await expect(warning).toHaveText("Za mało koni: 9:00");
+  });
+
+  await test.step("podsumowanie idzie za końmi, godzinami pracy i instruktorami dnia", async () => {
+    await page.getByRole("checkbox", { name: "Kasztan" }).uncheck();
+    await expect(daySummary(page)).toContainText("4 godziny · 1 instruktor · 7 miejsc · 1 koń");
+    await page.getByRole("checkbox", { name: "Kasztan" }).check();
+
+    await page.getByLabel("Do", { exact: true }).selectOption("10");
+    await expect(daySummary(page)).toContainText("1 godzina · 1 instruktor · 3 miejsca · 2 konie");
+    await page.getByLabel("Do", { exact: true }).selectOption("13");
+    await expect(daySummary(page)).toContainText("4 godziny · 1 instruktor · 7 miejsc · 2 konie");
+
+    // Slot rekreacyjny o 11:00 w granicach koni nie dokłada godziny do ostrzeżenia.
+    await setSlot(page, { ...at(11), seats: 1, kind: "rekreacyjny" });
+    await expect(daySummary(page)).toContainText("4 godziny · 1 instruktor · 8 miejsc · 2 konie");
+    await expect(warning).toHaveText("Za mało koni: 9:00");
+  });
+
+  await test.step("przeglądarka nie blokuje zapisu — odmawia serwer, komunikatem przy formularzu", async () => {
+    await submitSchedule(page);
+
+    await expect(page).toHaveURL(/[?&]error=/);
+    await expect(
+      page
+        .locator("form")
+        .filter({ has: page.getByRole("button", { name: "Zapisz grafik" }) })
+        .getByText(
+          "O 9:00 suma limitów miejsc (3) przekracza liczbę koni pracujących tego dnia (2). Obniż limity w tej godzinie albo dodaj konia.",
+          { exact: true },
+        ),
+    ).toBeVisible();
   });
 });
