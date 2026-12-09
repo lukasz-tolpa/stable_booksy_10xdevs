@@ -384,7 +384,8 @@ export interface SlotRef {
 /**
  * Slot z wartościami. `seats: 0` — instruktor nie ma slotu w tej godzinie. `place` to nazwa placu, tak jak na
  * liście (wybór placu jest tylko w ośrodku z więcej niż jednym placem); pominięte `place` i `kind` zostają
- * takie, jakie proponuje ekran.
+ * takie, jakie proponuje ekran. W oknie slotu plac nieaktywny ma dopisek — „Lonżownik (nieaktywny)”; pole
+ * siatki (`expectSlot`) pokazuje samą nazwę.
  */
 export interface SlotValues extends SlotRef {
   seats: number;
@@ -427,6 +428,16 @@ function slotSeatsField(page: Page): Locator {
 /** Pola wyboru placu w oknie slotu; w ośrodku z jednym placem grupy nie ma. */
 function slotPlaceField(page: Page): Locator {
   return slotDialog(page).getByRole("group", { name: "Plac", exact: true }).getByRole("radio");
+}
+
+/** Lista rozwijana placu w oknie slotu — zamiast pól wyboru, gdy placów do wyboru jest więcej niż sześć (#196). */
+function slotPlaceList(page: Page): Locator {
+  return slotDialog(page).getByRole("combobox", { name: "Plac", exact: true });
+}
+
+/** Czy otwarte okno slotu pokazuje place listą rozwijaną. Okno jest już widoczne, więc liczenie nie czeka. */
+async function hasSlotPlaceList(page: Page): Promise<boolean> {
+  return (await slotPlaceList(page).count()) > 0;
 }
 
 /** Pola wyboru rodzaju slotu w oknie slotu. */
@@ -472,7 +483,11 @@ export async function setSlot(page: Page, slot: SlotValues): Promise<void> {
   await expect(slotSeatsField(page)).toHaveText(String(slot.seats));
 
   if (slot.place !== undefined) {
-    await dialog.getByRole("radio", { name: slot.place, exact: true }).check();
+    if (await hasSlotPlaceList(page)) {
+      await slotPlaceList(page).selectOption({ label: slot.place });
+    } else {
+      await dialog.getByRole("radio", { name: slot.place, exact: true }).check();
+    }
   }
   if (slot.kind !== undefined) {
     await dialog.getByRole("radio", { name: slot.kind, exact: true }).check();
@@ -510,17 +525,30 @@ export async function expectSlot(page: Page, slot: SlotValues): Promise<void> {
 }
 
 /**
- * Place i rodzaje, które okno slotu daje do wyboru — w kolejności z ekranu. Otwiera okno i zamyka je
- * „Anuluj”, więc niczego nie zmienia.
+ * Place i rodzaje, które okno slotu daje do wyboru — w kolejności z ekranu. `placeControl` — czym okno
+ * pokazuje place: polami wyboru czy listą rozwijaną. Otwiera okno i zamyka je „Anuluj”, więc niczego nie zmienia.
  */
 export async function expectSlotChoices(
   page: Page,
   slot: SlotRef,
-  choices: { places?: string[]; kinds?: SlotKindLabel[] },
+  choices: { places?: string[]; placeControl?: "pola wyboru" | "lista"; kinds?: SlotKindLabel[] },
 ): Promise<void> {
   await openSlot(page, slot);
+  if (choices.placeControl !== undefined) {
+    const list = choices.placeControl === "lista";
+    await expect(slotPlaceList(page), `plac jako ${choices.placeControl}`).toHaveCount(list ? 1 : 0);
+    if (list) {
+      await expect(slotPlaceField(page)).toHaveCount(0);
+    } else {
+      await expect(slotPlaceField(page).first()).toBeVisible();
+    }
+  }
   if (choices.places !== undefined) {
-    await expect(slotPlaceField(page).locator("xpath=..")).toHaveText(choices.places);
+    if (await hasSlotPlaceList(page)) {
+      await expect(slotPlaceList(page).locator("option")).toHaveText(choices.places);
+    } else {
+      await expect(slotPlaceField(page).locator("xpath=..")).toHaveText(choices.places);
+    }
   }
   if (choices.kinds !== undefined) {
     for (const [index, kind] of choices.kinds.entries()) {
@@ -542,9 +570,13 @@ export async function expectSlotDraft(page: Page, slot: SlotValues & { removable
 
   await expect(slotSeatsField(page), `limit w oknie: ${label}`).toHaveText(String(slot.seats));
   if (slot.place !== undefined) {
-    await expect(slotPlaceField(page).and(page.locator(":checked")), `plac w oknie: ${label}`).toHaveAccessibleName(
-      slot.place,
-    );
+    if (await hasSlotPlaceList(page)) {
+      await expect(slotPlaceList(page).locator("option:checked"), `plac w oknie: ${label}`).toHaveText(slot.place);
+    } else {
+      await expect(slotPlaceField(page).and(page.locator(":checked")), `plac w oknie: ${label}`).toHaveAccessibleName(
+        slot.place,
+      );
+    }
   }
   if (slot.kind !== undefined) {
     await expect(slotKindField(page).and(page.locator(":checked")), `rodzaj w oknie: ${label}`).toHaveAccessibleName(
@@ -557,6 +589,21 @@ export async function expectSlotDraft(page: Page, slot: SlotValues & { removable
       `„Usuń slot” w oknie: ${label}`,
     ).toHaveCount(slot.removable ? 1 : 0);
   }
+  await closeSlot(page, "Anuluj");
+}
+
+/**
+ * Okno slotu mieści swoją treść: nie jest szersze niż ekran i nic go nie rozpycha w poziomie (długa nazwa placu,
+ * #196). Otwiera okno i zamyka je „Anuluj”, więc niczego nie zmienia.
+ */
+export async function expectSlotDialogFits(page: Page, slot: SlotRef): Promise<void> {
+  await openSlot(page, slot);
+  const fits = await slotDialog(page).evaluate(
+    (dialog) =>
+      dialog.scrollWidth <= dialog.clientWidth &&
+      dialog.getBoundingClientRect().right <= document.documentElement.clientWidth,
+  );
+  expect(fits, `okno slotu mieści treść: ${slotLabel(slot)}`).toBe(true);
   await closeSlot(page, "Anuluj");
 }
 
