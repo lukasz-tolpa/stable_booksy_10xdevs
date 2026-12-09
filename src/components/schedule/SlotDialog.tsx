@@ -1,13 +1,17 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { PlaceListItem } from "@/lib/places/queries";
 import { SLOT_KIND, SLOT_KIND_LABELS, type SlotKind } from "@/lib/schedule/kind";
+import { placeChoiceControl, placeChoiceLabel } from "@/lib/schedule/place-choice";
 import { MIN_SLOT_SEATS, stepSlotSeats, type Slot } from "@/lib/schedule/slot";
 import { cn } from "@/lib/utils";
 
 /**
  * Okno slotu grafiku dnia (spec #192): limit miejsc (− liczba +, co najmniej 1), plac i rodzaj slotu. Pracuje na
  * szkicu jednego slotu: „Gotowe” oddaje szkic (`onApply`), „Usuń slot” — `onRemove`, a „Anuluj”, Escape i klik
- * w tło tylko zamykają (`onClose`). Do których godzin trafia szkic, rozstrzyga formularz — okno tego nie wie.
+ * w tło tylko zamykają (`onClose`). Do których godzin trafia szkic, rozstrzyga formularz: okno jednej godziny
+ * oddaje tylko, czy zaznaczono „Ustaw tak samo we wszystkich godzinach tego instruktora”, a okno całego dnia
+ * (`wholeDay`) tego pola nie ma i usuwa „Usuń wszystkie sloty”.
+ * Plac to pola wyboru w dwóch kolumnach, a powyżej `PLACE_RADIO_LIMIT` placów — jedna lista rozwijana (#196).
  *
  * Natywny `<dialog>` otwierany `showModal()`: fokus zostaje w oknie, Escape je zamyka, a po zamknięciu fokus
  * wraca na pole siatki. Okno stoi poza `<form>` grafiku, więc jego pola wyboru nie trafiają do zapisu.
@@ -17,12 +21,14 @@ import { cn } from "@/lib/utils";
 export interface OpenSlot {
   /** Klucz celu — nowy cel to nowy szkic. */
   key: string;
-  /** Zakres godziny, np. `10:00–11:00`. */
+  /** Zakres godziny, np. `10:00–11:00`, albo „Cały dzień · od–do” (`slotWindowTitle`). */
   when: string;
   instructorName: string;
   initial: Slot;
-  /** „Usuń slot” jest tylko przy slocie, który już jest w grafiku. */
+  /** „Usuń slot” jest tylko przy slocie, który już jest w grafiku (cały dzień: instruktor ma jakiś slot). */
   existing: boolean;
+  /** Okno całego dnia instruktora: szkic trafia do wszystkich godzin pracy. */
+  wholeDay: boolean;
 }
 
 interface Props {
@@ -30,7 +36,8 @@ interface Props {
   places: PlaceListItem[];
   /** Czy pokazać wybór placu (więcej niż jeden plac do wyboru). */
   choosePlace: boolean;
-  onApply: (slot: Slot) => void;
+  /** `everyHour` — okno jednej godziny z zaznaczonym „Ustaw tak samo we wszystkich godzinach…”. */
+  onApply: (slot: Slot, everyHour: boolean) => void;
   onRemove: () => void;
   onClose: () => void;
 }
@@ -45,6 +52,10 @@ const stepButtonClass =
 
 const footerButtonClass =
   "min-h-[44px] cursor-pointer rounded-full text-[14.5px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+/** Lista placów (powyżej `PLACE_RADIO_LIMIT`): na szerokość okna, długa nazwa jest przycinana, nie rozpycha. */
+const placeSelectClass =
+  "min-h-[44px] w-full min-w-0 max-w-full cursor-pointer truncate rounded-lg border border-border-2 bg-surface px-3 text-[14px] font-medium text-foreground transition-colors hover:border-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 function choiceClass(on: boolean): string {
   return cn(
@@ -111,6 +122,7 @@ function SlotEditor({
   onClose,
 }: Omit<Props, "slot"> & { slot: OpenSlot; titleId: string }) {
   const [draft, setDraft] = useState<Slot>(slot.initial);
+  const [everyHour, setEveryHour] = useState(false);
   const fieldId = useId();
 
   return (
@@ -123,7 +135,9 @@ function SlotEditor({
       <div className="flex items-center justify-between gap-4">
         <span>
           <span className="block text-[14px] font-semibold">Limit miejsc</span>
-          <span className="text-muted-foreground block text-[12.5px]">Ilu jeźdźców przyjmie w tej godzinie</span>
+          <span className="text-muted-foreground block text-[12.5px]">
+            {slot.wholeDay ? "Ilu jeźdźców przyjmie w każdej godzinie" : "Ilu jeźdźców przyjmie w tej godzinie"}
+          </span>
         </span>
         <span className="border-primary bg-primary-soft inline-flex items-center gap-0.5 rounded-lg border p-0.5">
           <button
@@ -153,7 +167,30 @@ function SlotEditor({
         </span>
       </div>
 
-      {choosePlace && (
+      {choosePlace && placeChoiceControl(places.length) === "select" && (
+        <div className="grid min-w-0 gap-2">
+          <label htmlFor={`${fieldId}-place`} className="text-[14px] font-semibold">
+            Plac
+          </label>
+          <select
+            id={`${fieldId}-place`}
+            value={draft.placeId ?? ""}
+            onChange={(e) => {
+              const placeId = Number(e.target.value);
+              setDraft((prev) => ({ ...prev, placeId }));
+            }}
+            className={placeSelectClass}
+          >
+            {places.map((place) => (
+              <option key={place.id} value={place.id}>
+                {placeChoiceLabel(place)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {choosePlace && placeChoiceControl(places.length) === "radios" && (
         <fieldset className="m-0 min-w-0 border-0 p-0">
           <legend className="mb-2 p-0 text-[14px] font-semibold">Plac</legend>
           <div className="grid grid-cols-2 gap-2">
@@ -168,7 +205,9 @@ function SlotEditor({
                     setDraft((prev) => ({ ...prev, placeId: place.id }));
                   }}
                 />
-                <span className="min-w-0 text-[14px] font-medium [overflow-wrap:anywhere]">{place.name}</span>
+                <span className="min-w-0 text-[14px] font-medium [overflow-wrap:anywhere]">
+                  {placeChoiceLabel(place)}
+                </span>
               </label>
             ))}
           </div>
@@ -209,11 +248,25 @@ function SlotEditor({
         </div>
       </fieldset>
 
+      {!slot.wholeDay && (
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-[14px]">
+          <input
+            type="checkbox"
+            className="accent-primary size-4 flex-none"
+            checked={everyHour}
+            onChange={(e) => {
+              setEveryHour(e.target.checked);
+            }}
+          />
+          Ustaw tak samo we wszystkich godzinach tego instruktora
+        </label>
+      )}
+
       <footer className="border-border flex flex-wrap items-center gap-2 border-t pt-4">
         <button
           type="button"
           onClick={() => {
-            onApply(draft);
+            onApply(draft, everyHour);
           }}
           className={cn(footerButtonClass, "bg-primary text-primary-foreground px-5")}
         >
@@ -224,7 +277,7 @@ function SlotEditor({
         </button>
         {slot.existing && (
           <button type="button" onClick={onRemove} className={cn(footerButtonClass, "text-danger-ink ml-auto px-2")}>
-            Usuń slot
+            {slot.wholeDay ? "Usuń wszystkie sloty" : "Usuń slot"}
           </button>
         )}
       </footer>

@@ -8,6 +8,9 @@ import {
   slotAt,
   slotCellName,
   slotDraft,
+  slotExists,
+  slotTargetHours,
+  slotWindowTitle,
   stepSlotSeats,
   writeSlot,
   type Slot,
@@ -228,5 +231,80 @@ describe("removeSlot", () => {
 
     expect(slotAt(next, KAROL, 10).seats).toBe(0);
     expect(slotAt(next, KAROL, 9)).toEqual(recreation(1, HALA));
+  });
+
+  it("zeruje limity instruktora we wszystkich godzinach docelowych i nie rusza innych instruktorów", () => {
+    const day = maps([
+      [KAROL, 9, recreation(1, HALA)],
+      [KAROL, 11, training(2, DUZY_PLAC)],
+      [OLA, 9, recreation(3, HALA)],
+    ]);
+
+    const next = removeSlot(day, KAROL, HOURS);
+
+    expect(HOURS.map((hour) => slotAt(next, KAROL, hour).seats)).toEqual([0, 0, 0, 0]);
+    expect(slotAt(next, OLA, 9)).toEqual(recreation(3, HALA));
+  });
+});
+
+describe("slotTargetHours", () => {
+  it("okno jednej godziny wpisuje zmianę tylko do niej", () => {
+    expect(slotTargetHours({ instructorId: KAROL, hour: 10 }, HOURS)).toEqual([10]);
+  });
+
+  it("okno całego dnia wpisuje zmianę do wszystkich godzin pracy", () => {
+    expect(slotTargetHours({ instructorId: KAROL, hour: null }, HOURS)).toEqual([9, 10, 11, 12]);
+  });
+
+  it("okno jednej godziny z „tak samo we wszystkich godzinach” wpisuje zmianę do wszystkich godzin pracy", () => {
+    expect(slotTargetHours({ instructorId: KAROL, hour: 10 }, HOURS, true)).toEqual([9, 10, 11, 12]);
+  });
+
+  it("szkic okna całego dnia trafia do każdej godziny pracy instruktora, a kolumna innego instruktora zostaje", () => {
+    const day = maps([
+      [KAROL, 10, recreation(1, HALA)],
+      [OLA, 9, recreation(3, HALA)],
+    ]);
+    const target = { instructorId: KAROL, hour: null };
+
+    const next = writeSlot(day, KAROL, slotTargetHours(target, HOURS), training(2, DUZY_PLAC));
+
+    expect(HOURS.map((hour) => slotAt(next, KAROL, hour))).toEqual(HOURS.map(() => training(2, DUZY_PLAC)));
+    expect(slotAt(next, KAROL, 13)).toEqual(recreation(0, HALA));
+    expect(HOURS.map((hour) => slotAt(next, OLA, hour))).toEqual([
+      recreation(3, HALA),
+      recreation(0, HALA),
+      recreation(0, HALA),
+      recreation(0, HALA),
+    ]);
+  });
+});
+
+describe("slotWindowTitle", () => {
+  it("okno jednej godziny nazywa jej zakres", () => {
+    expect(slotWindowTitle({ instructorId: KAROL, hour: 10 }, HOURS)).toBe("10:00–11:00");
+  });
+
+  it("okno całego dnia nazywa zakres godzin pracy", () => {
+    expect(slotWindowTitle({ instructorId: KAROL, hour: null }, HOURS)).toBe("Cały dzień · 9:00–13:00");
+  });
+});
+
+describe("slotExists", () => {
+  const day = maps([
+    [KAROL, 8, recreation(2, HALA)],
+    [KAROL, 10, recreation(1, HALA)],
+  ]);
+
+  it("w oknie jednej godziny liczy się slot tej godziny", () => {
+    expect(slotExists(day, { instructorId: KAROL, hour: 10 }, HOURS)).toBe(true);
+    expect(slotExists(day, { instructorId: KAROL, hour: 11 }, HOURS)).toBe(false);
+  });
+
+  it("w oknie całego dnia liczy się dowolny slot instruktora w godzinach pracy", () => {
+    expect(slotExists(day, { instructorId: KAROL, hour: null }, HOURS)).toBe(true);
+    expect(slotExists(day, { instructorId: OLA, hour: null }, HOURS)).toBe(false);
+    expect(slotExists(day, { instructorId: KAROL, hour: null }, [8])).toBe(true);
+    expect(slotExists(day, { instructorId: KAROL, hour: null }, [11, 12])).toBe(false);
   });
 });
