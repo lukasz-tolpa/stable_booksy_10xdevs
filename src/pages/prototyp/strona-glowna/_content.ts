@@ -134,9 +134,6 @@ export const CTA = {
   signIn: { label: "Zaloguj się", href: SIGN_IN_ROUTE },
 } as const satisfies Record<string, SiteLink>;
 
-/** Zalogowany widzi w pasku „Mój panel” zamiast „Zaloguj się” — adres to strona startowa konta (`homeRouteOf`). */
-export const PANEL_LABEL = "Mój panel";
-
 /** Podstrony, których jeszcze nie ma (odpowiedź właściciela: wszystkie są planowane). */
 export const PLANNED = {
   forStables: { label: "Dla ośrodków", href: "/dla-osrodkow", planned: true, fallback: `#${AUDIENCE_IDS.stable}` },

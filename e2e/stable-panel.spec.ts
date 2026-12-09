@@ -217,13 +217,22 @@ test("na telefonie panel i sekcje ośrodka są pod ręką w dolnym pasku, a pane
     await expect(page.getByRole("heading", { level: 1, name: "Panel ośrodka" })).toBeVisible();
   });
 
-  await test.step("na stronie głównej dolnego paska nie ma, a „Mój panel” stoi w menu paska zamiast „Zaloguj się”", async () => {
+  await test.step("na stronie głównej dolnego paska nie ma, a zalogowany ma „Mój panel” w miejscu wezwań i żadnych zaproszeń do rejestracji ani logowania", async () => {
     await page.goto("/");
     await expect(tabBar).toHaveCount(0);
+    // Główne wezwanie hero i zamknięcia strony prowadzi do panelu, nie do rejestracji.
+    const main = page.getByRole("main");
+    await expect(main.getByRole("link", { name: "Mój panel", exact: true })).toHaveCount(2);
+    for (const link of await main.getByRole("link", { name: "Mój panel", exact: true }).all()) {
+      await expect(link).toHaveAttribute("href", "/osrodek");
+    }
+    // Zaproszeń nie ma nigdzie na stronie: ani w pasku i jego menu, ani w treści, ani w stopce.
+    for (const name of ["Załóż ośrodek", "Załóż konto", "Zaloguj się"]) {
+      await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
+    }
     const banner = page.getByRole("banner");
     await banner.getByRole("button", { name: "Menu", exact: true }).click();
     await expect(banner.getByRole("link", { name: "Mój panel", exact: true })).toBeVisible();
-    await expect(banner.getByRole("link", { name: "Zaloguj się", exact: true })).toHaveCount(0);
     await banner.getByRole("link", { name: "Mój panel", exact: true }).click();
     await page.waitForURL("**/osrodek");
   });
