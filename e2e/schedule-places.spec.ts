@@ -7,6 +7,7 @@ import {
   expectSlotDialogFits,
   expectSlotDraft,
   saveSchedule,
+  scheduleGrid,
   seedDay,
   setSlot,
   signUpOwnerWithStable,
@@ -78,8 +79,7 @@ test("ośrodek z więcej niż sześcioma placami ustawia plac slotu z listy i za
     await expectSlot(page, { ...at(10), seats: 1, place: "Plac 3" });
 
     // Długa nazwa placu nie rozpycha siatki: kalendarz nie przewija się w poziomie.
-    const grid = page.getByRole("table").locator("xpath=..");
-    expect(await grid.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true);
+    expect(await scheduleGrid(page).evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true);
 
     await saveSchedule(page);
     await page.goto(`/osrodek/grafik?dzien=${day}`);

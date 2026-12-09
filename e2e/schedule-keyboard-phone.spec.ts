@@ -7,6 +7,7 @@ import {
   expectSlot,
   openSlot,
   saveSchedule,
+  scheduleGrid,
   seedDay,
   setSlot,
   signUpOwnerWithStable,
@@ -30,11 +31,6 @@ import {
 const PHONE = { width: 360, height: 740 };
 /** Najmniejsza wysokość celu dotyku. */
 const TOUCH_TARGET = 44;
-
-/** Siatka kalendarza: przewijany w poziomie kontener tabeli slotów. */
-function grid(page: Page): Locator {
-  return page.getByRole("table").locator("xpath=..");
-}
 
 /**
  * Przechodzi klawiszem Tab (albo Shift+Tab) do podanego elementu — tak jak osoba bez myszy, bez liczenia
@@ -76,7 +72,7 @@ async function checkWithKeyboard(page: Page, name: string): Promise<void> {
 
 /** Wysokości przycisków siatki (pola slotów i „Ustaw cały dzień”) — każdy jest celem dotyku. */
 async function expectGridTouchTargets(page: Page): Promise<void> {
-  const heights = await grid(page)
+  const heights = await scheduleGrid(page)
     .getByRole("button")
     .evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().height)));
   expect(heights.length, "przyciski siatki").toBeGreaterThan(0);
@@ -125,10 +121,12 @@ test("właściciel na telefonie (360 px) dodaje slot i zapisuje grafik: okno mie
   const day = seedDay();
   const at = (hour: number) => ({ instructor: owner, hour });
 
-  await test.step("nowy ośrodek z koniem i dwoma placami", async () => {
+  // Dwa konie: limit 2 o 9:00 mieści się w koniach dnia, więc serwer przyjmuje zapis (SB007).
+  await test.step("nowy ośrodek z dwoma końmi i dwoma placami", async () => {
     await signUpOwnerWithStable(page, owner, `e2e-phone-owner-${stamp}@example.com`);
     await page.goto("/osrodek/konie");
     await addHorse(page, "Bella");
+    await addHorse(page, "Kasztan");
     await page.goto("/osrodek/place");
     await addPlace(page, "Hala");
   });
@@ -140,6 +138,7 @@ test("właściciel na telefonie (360 px) dodaje slot i zapisuje grafik: okno mie
     await page.getByLabel("Od", { exact: true }).selectOption("9");
     await page.getByLabel("Do", { exact: true }).selectOption("11");
     await page.getByRole("checkbox", { name: "Bella" }).check();
+    await page.getByRole("checkbox", { name: "Kasztan" }).check();
     await page.getByRole("checkbox", { name: owner }).check();
 
     await expect(page.getByRole("rowheader")).toHaveText(["9:00", "10:00"]);
@@ -222,7 +221,7 @@ test("właściciel układa i zapisuje dzień samą klawiaturą: Tab, Enter i spa
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAccessibleName(/Cały dzień · 7:00–9:00/);
     await expect(dialog).toHaveAccessibleName(new RegExp(owner));
-    // Fokus jest w oknie i zostaje w nim.
+    // Fokus jest w oknie i zostaje w nim. `:focus`: nie ma lokatora roli „element z fokusem”, a która kontrolka go dostaje, nie jest kontraktem.
     await expect(dialog.locator(":focus")).toHaveCount(1);
 
     await tabTo(page, dialogButton("Gotowe"));
@@ -330,25 +329,27 @@ test("przy trzech instruktorach na telefonie kalendarz przewija się w poziomie,
       await expect(wholeDayButton(page, instructor)).toHaveCount(1);
     }
 
-    // Pierwszy wiersz godziny (wiersz 0 to nagłówki kolumn).
-    const row = page.getByRole("row").nth(1);
-    const hour = row.getByRole("rowheader");
+    // Wiersz pierwszej godziny pracy — tej z listy „Od”.
+    const openHour = Number(await page.getByLabel("Od", { exact: true }).inputValue());
+    const hour = page.getByRole("rowheader", { name: `${String(openHour)}:00`, exact: true });
+    const row = page.getByRole("row").filter({ has: hour });
 
     await test.step("siatka jest szersza niż ekran, ale przewija się sama — strona nie", async () => {
-      expect(await grid(page).evaluate((box) => box.scrollWidth > box.clientWidth)).toBe(true);
+      expect(await scheduleGrid(page).evaluate((box) => box.scrollWidth > box.clientWidth)).toBe(true);
       await expectNoHorizontalScroll(page);
       await expectGridTouchTargets(page);
     });
 
     await test.step("po przewinięciu do ostatniej kolumny godzina zostaje przy lewej krawędzi siatki", async () => {
       await hour.scrollIntoViewIfNeeded();
-      await grid(page).evaluate((box) => {
+      await scheduleGrid(page).evaluate((box) => {
         box.scrollLeft = box.scrollWidth;
       });
 
+      // `.last()`: komórka „Koni zajętych” nie ma własnej nazwy — jej treść („3 / 5”) zależy od seeda; jest ostatnią w wierszu.
       await expect(row.getByRole("cell").last(), "kolumna „Koni zajętych”").toBeInViewport();
       await expect(hour, "kolumna godzin").toBeInViewport({ ratio: 1 });
-      const gridBox = await grid(page).boundingBox();
+      const gridBox = await scheduleGrid(page).boundingBox();
       const hourBox = await hour.boundingBox();
       expect(gridBox && hourBox && Math.abs(hourBox.x - gridBox.x), "godzina przy lewej krawędzi").toBeLessThanOrEqual(
         2,
@@ -356,7 +357,8 @@ test("przy trzech instruktorach na telefonie kalendarz przewija się w poziomie,
     });
 
     await test.step("pole z fokusem nie chowa się pod przyklejoną kolumną godzin", async () => {
-      const cell = row.getByRole("button").first();
+      // Kolumna tuż przy kolumnie godzin: instruktorzy stoją alfabetycznie, pierwsza jest Joanna Wrona.
+      const cell = slotCell(page, { instructor: "Joanna Wrona", hour: openHour });
       await cell.focus();
 
       const hourBox = await hour.boundingBox();

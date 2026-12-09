@@ -178,7 +178,7 @@ test("podsumowanie dnia liczy na żywo, ostrzega o godzinie z za małą liczbą 
   const owner = `Właściciel Podsumowania ${stamp}`;
   const day = seedDay();
   const at = (hour: number) => ({ instructor: owner, hour });
-  const warning = daySummary(page).getByText("Za mało koni", { exact: false });
+  const warning = (hours: string) => daySummary(page).getByText(`Za mało koni: ${hours}`, { exact: true });
 
   await test.step("nowy ośrodek z dwoma końmi", async () => {
     await signUpOwnerWithStable(page, owner, `e2e-summary-owner-${stamp}@example.com`);
@@ -191,7 +191,7 @@ test("podsumowanie dnia liczy na żywo, ostrzega o godzinie z za małą liczbą 
     await openDay(page, day, owner);
 
     await expect(daySummary(page)).toHaveText("4 godziny · 1 instruktor · 0 miejsc · 2 konie");
-    await expect(warning).toHaveCount(0);
+    await expect(daySummary(page)).not.toContainText("Za mało koni");
   });
 
   await test.step("godzina z kompletem koni: słowo „komplet”, nadal bez ostrzeżenia", async () => {
@@ -200,7 +200,7 @@ test("podsumowanie dnia liczy na żywo, ostrzega o godzinie z za małą liczbą 
     await expect(hourRow(page, 9)).toContainText("komplet");
     await expect(hourRow(page, 9)).toContainText("2 / 2");
     await expect(daySummary(page)).toHaveText("4 godziny · 1 instruktor · 2 miejsca · 2 konie");
-    await expect(warning).toHaveCount(0);
+    await expect(daySummary(page)).not.toContainText("Za mało koni");
   });
 
   await test.step("o jedno miejsce za dużo: „za mało koni” w wierszu i godzina przy przycisku zapisu", async () => {
@@ -210,7 +210,7 @@ test("podsumowanie dnia liczy na żywo, ostrzega o godzinie z za małą liczbą 
     await expect(hourRow(page, 9)).toContainText("3 / 2");
     await expect(hourRow(page, 9)).not.toContainText("komplet");
     await expect(daySummary(page)).toContainText("4 godziny · 1 instruktor · 3 miejsca · 2 konie");
-    await expect(warning).toHaveText("Za mało koni: 9:00");
+    await expect(warning("9:00")).toBeVisible();
   });
 
   await test.step("slot treningowy liczy się do sumy miejsc, ale nie do koni", async () => {
@@ -218,7 +218,7 @@ test("podsumowanie dnia liczy na żywo, ostrzega o godzinie z za małą liczbą 
 
     await expect(hourRow(page, 10)).toContainText("0 / 2");
     await expect(daySummary(page)).toContainText("4 godziny · 1 instruktor · 7 miejsc · 2 konie");
-    await expect(warning).toHaveText("Za mało koni: 9:00");
+    await expect(warning("9:00")).toBeVisible();
   });
 
   await test.step("podsumowanie idzie za końmi, godzinami pracy i instruktorami dnia", async () => {
@@ -234,7 +234,7 @@ test("podsumowanie dnia liczy na żywo, ostrzega o godzinie z za małą liczbą 
     // Slot rekreacyjny o 11:00 w granicach koni nie dokłada godziny do ostrzeżenia.
     await setSlot(page, { ...at(11), seats: 1, kind: "rekreacyjny" });
     await expect(daySummary(page)).toContainText("4 godziny · 1 instruktor · 8 miejsc · 2 konie");
-    await expect(warning).toHaveText("Za mało koni: 9:00");
+    await expect(warning("9:00")).toBeVisible();
   });
 
   await test.step("przeglądarka nie blokuje zapisu — odmawia serwer, komunikatem przy formularzu", async () => {
@@ -243,8 +243,7 @@ test("podsumowanie dnia liczy na żywo, ostrzega o godzinie z za małą liczbą 
     await expect(page).toHaveURL(/[?&]error=/);
     await expect(
       page
-        .locator("form")
-        .filter({ has: page.getByRole("button", { name: "Zapisz grafik" }) })
+        .getByRole("form", { name: "Grafik dnia", exact: true })
         .getByText(
           "O 9:00 suma limitów miejsc (3) przekracza liczbę koni pracujących tego dnia (2). Obniż limity w tej godzinie albo dodaj konia.",
           { exact: true },
