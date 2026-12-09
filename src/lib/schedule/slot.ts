@@ -2,7 +2,7 @@
  * Slot w kalendarzu grafiku dnia (spec #192): to, co pokazuje pole siatki, czym startuje okno slotu i jak
  * „Gotowe” / „Usuń slot” wpisują zmianę do map formularza. Formularz i okno tylko renderują wyniki tych funkcji.
  */
-import { formatClockHour, formatCount, type PluralForms } from "@/lib/format";
+import { formatClockHour, formatCount, formatHourRange, type PluralForms } from "@/lib/format";
 import { SLOT_KIND, SLOT_KIND_LABELS, type SlotKind } from "@/lib/schedule/kind";
 import { kindAt, placeAt, seatAt, seatKey, type KindMap, type PlaceMap, type SeatMap } from "@/lib/schedule/sheet";
 
@@ -127,4 +127,26 @@ export function removeSlot(maps: SlotMaps, instructorId: number, hours: number[]
     ...maps,
     seats: { ...maps.seats, ...Object.fromEntries(hours.map((hour) => [seatKey(instructorId, hour), 0])) },
   };
+}
+
+/**
+ * Godziny, do których okno wpisuje zmianę: godzina celu, a w oknie całego dnia (`hour: null`) i przy
+ * zaznaczonym „Ustaw tak samo we wszystkich godzinach tego instruktora” (`everyHour`) — wszystkie godziny pracy.
+ */
+export function slotTargetHours(target: SlotTarget, hours: number[], everyHour = false): number[] {
+  return target.hour === null || everyHour ? hours : [target.hour];
+}
+
+/** Nagłówek okna slotu: zakres godziny (`10:00–11:00`) albo „Cały dzień · od–do” z godzin pracy (rosnąco). */
+export function slotWindowTitle(target: SlotTarget, hours: number[]): string {
+  if (target.hour !== null) {
+    return formatHourRange(target.hour, target.hour + 1);
+  }
+
+  return `Cały dzień · ${formatHourRange(hours.at(0) ?? 0, (hours.at(-1) ?? 0) + 1)}`;
+}
+
+/** Czy okno ma co usuwać: slot w godzinie celu, a w oknie całego dnia — dowolny slot instruktora w godzinach pracy. */
+export function slotExists(maps: SlotMaps, target: SlotTarget, hours: number[]): boolean {
+  return slotTargetHours(target, hours).some((hour) => slotAt(maps, target.instructorId, hour).seats > 0);
 }
