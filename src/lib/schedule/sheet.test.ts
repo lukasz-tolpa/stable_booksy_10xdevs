@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  columnKind,
-  columnPlace,
-  fillAll,
-  fillKind,
-  fillPlace,
   kindAt,
   lastRideLabel,
-  parseSeatInput,
   placeAt,
   seatKey,
   sheetRows,
-  stepSeat,
   withoutInstructor,
   workingHours,
   type KindMap,
@@ -25,47 +18,6 @@ const OLA = 2;
 function seatMap(entries: [instructorId: number, hour: number, seats: number][]): SeatMap {
   return Object.fromEntries(entries.map(([instructorId, hour, seats]) => [seatKey(instructorId, hour), seats]));
 }
-
-describe("fillAll", () => {
-  it("ustawia limit tylko w godzinach zakresu i tylko danemu instruktorowi", () => {
-    const seats = seatMap([
-      [KAROL, 9, 4],
-      [KAROL, 10, 1],
-      [OLA, 10, 1],
-    ]);
-
-    expect(fillAll(seats, KAROL, [10, 11], 2)).toEqual(
-      seatMap([
-        [KAROL, 9, 4],
-        [KAROL, 10, 2],
-        [KAROL, 11, 2],
-        [OLA, 10, 1],
-      ]),
-    );
-  });
-
-  it("„wyczyść” zeruje limity instruktora w godzinach zakresu", () => {
-    const seats = seatMap([
-      [KAROL, 10, 2],
-      [OLA, 10, 1],
-    ]);
-
-    expect(fillAll(seats, KAROL, [10], 0)).toEqual(
-      seatMap([
-        [KAROL, 10, 0],
-        [OLA, 10, 1],
-      ]),
-    );
-  });
-
-  it("nie zmienia limitów, z których liczy", () => {
-    const seats = seatMap([[KAROL, 10, 1]]);
-
-    fillAll(seats, KAROL, [10], 3);
-
-    expect(seats).toEqual(seatMap([[KAROL, 10, 1]]));
-  });
-});
 
 describe("withoutInstructor", () => {
   it("usuwa wszystkie limity instruktora, także spoza zakresu, a innych nie rusza", () => {
@@ -160,34 +112,6 @@ describe("sheetRows", () => {
   });
 });
 
-describe("parseSeatInput", () => {
-  it("liczba całkowita z pola to limit miejsc", () => {
-    expect(parseSeatInput("3")).toBe(3);
-    expect(parseSeatInput(" 12 ")).toBe(12);
-  });
-
-  it("puste pole, ujemna liczba albo tekst to limit 0", () => {
-    expect(parseSeatInput("")).toBe(0);
-    expect(parseSeatInput("-2")).toBe(0);
-    expect(parseSeatInput("abc")).toBe(0);
-  });
-
-  it("ułamek obcina do całych miejsc", () => {
-    expect(parseSeatInput("2.7")).toBe(2);
-  });
-});
-
-describe("stepSeat", () => {
-  it("plus i minus zmieniają limit miejsc o jedno", () => {
-    expect(stepSeat(1, 1)).toBe(2);
-    expect(stepSeat(2, -1)).toBe(1);
-  });
-
-  it("minus przy zerze zostawia zero", () => {
-    expect(stepSeat(0, -1)).toBe(0);
-  });
-});
-
 describe("lastRideLabel", () => {
   it("zakres 10–16 mówi, że ostatnia jazda jest o 15:00", () => {
     expect(lastRideLabel("10", "16")).toBe("ostatnia jazda o 15:00");
@@ -264,48 +188,6 @@ describe("placeAt", () => {
   });
 });
 
-describe("columnPlace", () => {
-  it("plac całego wiersza instruktora, gdy wszystkie jego godziny są na jednym placu", () => {
-    const places = placeMap([
-      [KAROL, 10, DUZY_PLAC],
-      [KAROL, 11, DUZY_PLAC],
-    ]);
-
-    expect(columnPlace(places, KAROL, [10, 11, 12], HALA)).toBe(DUZY_PLAC);
-  });
-
-  it("godziny na różnych placach nie mają jednego placu wiersza", () => {
-    const places = placeMap([
-      [KAROL, 10, DUZY_PLAC],
-      [KAROL, 11, HALA],
-    ]);
-
-    expect(columnPlace(places, KAROL, [10, 11], HALA)).toBeNull();
-  });
-});
-
-describe("fillPlace", () => {
-  it("ustawia plac całego wiersza w godzinach zakresu i tylko danemu instruktorowi; poprawka godziny zostaje możliwa", () => {
-    const places = placeMap([
-      [KAROL, 10, HALA],
-      [OLA, 10, HALA],
-    ]);
-
-    const filled = fillPlace(places, KAROL, [10, 11], DUZY_PLAC);
-    const corrected = { ...filled, [seatKey(KAROL, 11)]: HALA };
-
-    expect(filled).toEqual(
-      placeMap([
-        [KAROL, 10, DUZY_PLAC],
-        [KAROL, 11, DUZY_PLAC],
-        [OLA, 10, HALA],
-      ]),
-    );
-    expect(placeAt(corrected, KAROL, 11, HALA)).toBe(HALA);
-    expect(columnPlace(corrected, KAROL, [10, 11], HALA)).toBeNull();
-  });
-});
-
 describe("kindAt", () => {
   it("slot bez żadnego rodzaju w wierszu jest rekreacyjny — jak nowy slot w bazie", () => {
     expect(kindAt({}, KAROL, 10)).toBe("recreation");
@@ -317,15 +199,5 @@ describe("kindAt", () => {
     expect(kindAt(kinds, KAROL, 11)).toBe("training");
     expect(kindAt(kinds, KAROL, 12)).toBe("recreation");
     expect(kindAt(kinds, OLA, 11)).toBe("recreation");
-  });
-});
-
-describe("columnKind i fillKind", () => {
-  it("rodzaj całego wiersza ustawia się naraz, a różne rodzaje godzin nie mają jednego rodzaju wiersza", () => {
-    const filled = fillKind({ [seatKey(OLA, 10)]: "training" }, KAROL, [10, 11], "training");
-
-    expect(columnKind(filled, KAROL, [10, 11])).toBe("training");
-    expect(kindAt(filled, OLA, 10)).toBe("training");
-    expect(columnKind({ ...filled, [seatKey(KAROL, 11)]: "recreation" }, KAROL, [10, 11])).toBeNull();
   });
 });

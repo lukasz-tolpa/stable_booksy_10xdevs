@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   RIDER_A_STATE,
+  addHorse,
+  addPlace,
   expectSlot,
   expectSlotChoices,
   openStable,
@@ -28,21 +30,6 @@ function activePlaces(page: Page) {
 
 function inactivePlaces(page: Page) {
   return page.getByRole("list", { name: "Nieaktywne place" });
-}
-
-async function addPlace(page: Page, name: string): Promise<void> {
-  await waitForIslands(page);
-  await page.getByLabel("Nazwa placu").fill(name);
-  await page.getByRole("button", { name: "Dodaj plac" }).click();
-  await page.waitForURL(/\/osrodek\/place(\?|$)/);
-}
-
-async function addHorse(page: Page, name: string): Promise<void> {
-  await waitForIslands(page);
-  await page.getByLabel("Imię konia").fill(name);
-  await page.getByRole("button", { name: "Dodaj konia" }).click();
-  await page.waitForURL("**/osrodek/konie");
-  await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
 }
 
 test("właściciel zakłada drugi plac, układa dzień z dwoma placami, a jeździec widzi plac przy slocie", async ({

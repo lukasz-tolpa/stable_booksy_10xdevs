@@ -351,8 +351,25 @@ export async function signUpOwnerWithStable(page: Page, fullName: string, email:
   await page.waitForURL("**/osrodek");
 }
 
+/** Zakłada plac na stronie „Place” (`/osrodek/place`); odmowę (powtórzona nazwa) sprawdza scenariusz. */
+export async function addPlace(page: Page, name: string): Promise<void> {
+  await waitForIslands(page);
+  await page.getByLabel("Nazwa placu").fill(name);
+  await page.getByRole("button", { name: "Dodaj plac" }).click();
+  await page.waitForURL(/\/osrodek\/place(\?|$)/);
+}
+
+/** Dodaje konia ośrodka na stronie „Konie” (`/osrodek/konie`). */
+export async function addHorse(page: Page, name: string): Promise<void> {
+  await waitForIslands(page);
+  await page.getByLabel("Imię konia").fill(name);
+  await page.getByRole("button", { name: "Dodaj konia" }).click();
+  await page.waitForURL("**/osrodek/konie");
+  await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+}
+
 // ---------------------------------------------------------------------------
-// Grafik dnia (#193, spec #192): jedyne miejsce, które zna kontrolki slotu na ekranie grafiku
+// Grafik dnia (#193, #194, spec #192): jedyne miejsce, które zna pole siatki i okno slotu na ekranie grafiku
 // ---------------------------------------------------------------------------
 
 /** Rodzaj slotu tak, jak nazywa go ekran grafiku. */
@@ -379,67 +396,191 @@ function slotLabel({ instructor, hour }: SlotRef): string {
   return `${instructor}, ${String(hour)}:00`;
 }
 
-/** Pole limitu miejsc w komórce arkusza; `exact`, bo „…: mniej” / „…: więcej” to przyciski tej samej komórki. */
-function slotSeatsField(page: Page, slot: SlotRef): Locator {
-  return page.getByLabel(slotLabel(slot), { exact: true });
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function slotPlaceField(page: Page, slot: SlotRef): Locator {
-  return page.getByLabel(`Plac — ${slotLabel(slot)}`, { exact: true });
-}
-
-function slotKindField(page: Page, slot: SlotRef): Locator {
-  return page.getByLabel(`Rodzaj — ${slotLabel(slot)}`, { exact: true });
+/** Limit miejsc słowami, tak jak w polu siatki: „1 miejsce”, „2 miejsca”, „5 miejsc”. */
+function seatsText(seats: number): string {
+  const few = seats % 10 >= 2 && seats % 10 <= 4 && (seats % 100 < 12 || seats % 100 > 14);
+  return `${String(seats)} ${seats === 1 ? "miejsce" : few ? "miejsca" : "miejsc"}`;
 }
 
 /**
- * Ustawia slot na otwartym ekranie grafiku dnia: limit miejsc oraz — gdy podane — plac i rodzaj tej jednej
- * godziny. Niczego nie zapisuje: do bazy idzie dopiero `saveSchedule` / `submitSchedule`. Instruktor musi być
- * zaznaczony w dniu, a godzina leżeć w godzinach pracy.
+ * Pole siatki kalendarza: przycisk o nazwie „{instruktor}, {h}:00: {limit}[, {plac}], {rodzaj}” albo
+ * „{instruktor}, {h}:00: dodaj slot”. Dwukropek po godzinie odróżnia 1:00 od 11:00.
+ */
+function slotCell(page: Page, slot: SlotRef): Locator {
+  return page.getByRole("button", { name: new RegExp(`^${escapeRegExp(slotLabel(slot))}: `) });
+}
+
+/** Okno slotu (natywny `<dialog>`) — otwarte kliknięciem w pole siatki. */
+function slotDialog(page: Page): Locator {
+  return page.getByRole("dialog");
+}
+
+/** Liczba w oknie slotu między „−” a „+”. */
+function slotSeatsField(page: Page): Locator {
+  return slotDialog(page).getByLabel("Limit miejsc", { exact: true });
+}
+
+/** Pola wyboru placu w oknie slotu; w ośrodku z jednym placem grupy nie ma. */
+function slotPlaceField(page: Page): Locator {
+  return slotDialog(page).getByRole("group", { name: "Plac", exact: true }).getByRole("radio");
+}
+
+/** Pola wyboru rodzaju slotu w oknie slotu. */
+function slotKindField(page: Page): Locator {
+  return slotDialog(page).getByRole("group", { name: "Rodzaj slotu", exact: true }).getByRole("radio");
+}
+
+async function openSlot(page: Page, slot: SlotRef): Promise<void> {
+  await waitForIslands(page);
+  await slotCell(page, slot).click();
+  await expect(slotDialog(page), `okno slotu: ${slotLabel(slot)}`).toBeVisible();
+}
+
+/** Zamyka okno slotu przyciskiem o podanej nazwie i czeka, aż zniknie. */
+async function closeSlot(page: Page, button: "Gotowe" | "Anuluj" | "Usuń slot"): Promise<void> {
+  await slotDialog(page).getByRole("button", { name: button, exact: true }).click();
+  await expect(slotDialog(page)).toBeHidden();
+}
+
+/**
+ * Ustawia slot na otwartym ekranie grafiku dnia: otwiera okno slotu, ustawia limit miejsc oraz — gdy podane —
+ * plac i rodzaj tej jednej godziny, i zatwierdza „Gotowe”. `seats: 0` to „Usuń slot” (albo nic, gdy godzina
+ * jest już pusta). Niczego nie zapisuje: do bazy idzie dopiero `saveSchedule` / `submitSchedule`. Instruktor
+ * musi być zaznaczony w dniu, a godzina leżeć w godzinach pracy.
  */
 export async function setSlot(page: Page, slot: SlotValues): Promise<void> {
-  await waitForIslands(page);
+  await openSlot(page, slot);
+  const dialog = slotDialog(page);
+
+  if (slot.seats === 0) {
+    const exists = (await dialog.getByRole("button", { name: "Usuń slot", exact: true }).count()) > 0;
+    await closeSlot(page, exists ? "Usuń slot" : "Anuluj");
+    return;
+  }
+
+  // Limit zmienia się tylko przyciskami − / +; okno startuje z limitem co najmniej 1.
+  const current = Number(await slotSeatsField(page).innerText());
+  const step = dialog.getByRole("button", {
+    name: slot.seats > current ? "Limit miejsc: więcej" : "Limit miejsc: mniej",
+    exact: true,
+  });
+  for (let clicks = Math.abs(slot.seats - current); clicks > 0; clicks -= 1) await step.click();
+  await expect(slotSeatsField(page)).toHaveText(String(slot.seats));
+
   if (slot.place !== undefined) {
-    await slotPlaceField(page, slot).selectOption({ label: slot.place });
+    await dialog.getByRole("radio", { name: slot.place, exact: true }).check();
   }
   if (slot.kind !== undefined) {
-    await slotKindField(page, slot).selectOption({ label: slot.kind });
+    await dialog.getByRole("radio", { name: slot.kind, exact: true }).check();
   }
-  await slotSeatsField(page, slot).fill(String(slot.seats));
+  await closeSlot(page, "Gotowe");
 }
 
 /**
- * Slot na ekranie grafiku dnia ma podany limit miejsc oraz — gdy podane — plac i rodzaj. Po przeładowaniu
- * strony to dowód z bazy: ekran renderuje zapisany grafik.
+ * Slot na ekranie grafiku dnia ma podany limit miejsc oraz — gdy podane — plac i rodzaj; czyta pole siatki,
+ * okna nie otwiera. `seats: 0` — godzina bez slotu („Dodaj slot”). Po przeładowaniu strony to dowód z bazy:
+ * ekran renderuje zapisany grafik.
  */
 export async function expectSlot(page: Page, slot: SlotValues): Promise<void> {
   await waitForIslands(page);
-  await expect(slotSeatsField(page, slot), `limit miejsc: ${slotLabel(slot)}`).toHaveValue(String(slot.seats));
+  const cell = slotCell(page, slot);
+  const label = slotLabel(slot);
+
+  if (slot.seats === 0) {
+    await expect(cell, `brak slotu: ${label}`).toHaveAccessibleName(`${label}: dodaj slot`);
+    await expect(cell).toHaveText("Dodaj slot");
+    return;
+  }
+
+  // Nazwa pola: „…: {limit}[, {plac}], {rodzaj}”; to samo pole pokazuje limit i plac tekstem.
+  const part = (text: string) => new RegExp(`[:,] ${escapeRegExp(text)}(,|$)`);
+  await expect(cell, `limit miejsc: ${label}`).toHaveAccessibleName(part(seatsText(slot.seats)));
+  await expect(cell, `limit miejsc w polu: ${label}`).toContainText(seatsText(slot.seats));
   if (slot.place !== undefined) {
-    await expect(slotPlaceField(page, slot).locator("option:checked"), `plac: ${slotLabel(slot)}`).toHaveText(
-      slot.place,
-    );
+    await expect(cell, `plac: ${label}`).toHaveAccessibleName(part(slot.place));
+    await expect(cell, `plac w polu: ${label}`).toContainText(slot.place);
   }
   if (slot.kind !== undefined) {
-    await expect(slotKindField(page, slot).locator("option:checked"), `rodzaj: ${slotLabel(slot)}`).toHaveText(
-      slot.kind,
-    );
+    await expect(cell, `rodzaj: ${label}`).toHaveAccessibleName(part(slot.kind));
   }
 }
 
-/** Place i rodzaje, które ekran grafiku daje do wyboru w slocie — w kolejności z ekranu. */
+/**
+ * Place i rodzaje, które okno slotu daje do wyboru — w kolejności z ekranu. Otwiera okno i zamyka je
+ * „Anuluj”, więc niczego nie zmienia.
+ */
 export async function expectSlotChoices(
   page: Page,
   slot: SlotRef,
   choices: { places?: string[]; kinds?: SlotKindLabel[] },
 ): Promise<void> {
-  await waitForIslands(page);
+  await openSlot(page, slot);
   if (choices.places !== undefined) {
-    await expect(slotPlaceField(page, slot).getByRole("option")).toHaveText(choices.places);
+    await expect(slotPlaceField(page).locator("xpath=..")).toHaveText(choices.places);
   }
   if (choices.kinds !== undefined) {
-    await expect(slotKindField(page, slot).getByRole("option")).toHaveText(choices.kinds);
+    for (const [index, kind] of choices.kinds.entries()) {
+      await expect(slotKindField(page).nth(index)).toHaveAccessibleName(kind);
+    }
+    await expect(slotKindField(page)).toHaveCount(choices.kinds.length);
   }
+  await closeSlot(page, "Anuluj");
+}
+
+/**
+ * Okno slotu po kliknięciu w pole siatki startuje z podanymi wartościami: limit, zaznaczony plac i rodzaj
+ * (gdy podane) oraz — `removable` — czy ma „Usuń slot”. Zamyka okno „Anuluj”, więc niczego nie zmienia.
+ */
+export async function expectSlotDraft(page: Page, slot: SlotValues & { removable?: boolean }): Promise<void> {
+  await openSlot(page, slot);
+  const dialog = slotDialog(page);
+  const label = slotLabel(slot);
+
+  await expect(slotSeatsField(page), `limit w oknie: ${label}`).toHaveText(String(slot.seats));
+  if (slot.place !== undefined) {
+    await expect(slotPlaceField(page).and(page.locator(":checked")), `plac w oknie: ${label}`).toHaveAccessibleName(
+      slot.place,
+    );
+  }
+  if (slot.kind !== undefined) {
+    await expect(slotKindField(page).and(page.locator(":checked")), `rodzaj w oknie: ${label}`).toHaveAccessibleName(
+      slot.kind,
+    );
+  }
+  if (slot.removable !== undefined) {
+    await expect(
+      dialog.getByRole("button", { name: "Usuń slot", exact: true }),
+      `„Usuń slot” w oknie: ${label}`,
+    ).toHaveCount(slot.removable ? 1 : 0);
+  }
+  await closeSlot(page, "Anuluj");
+}
+
+/**
+ * Otwiera okno slotu, zmienia w nim limit miejsc (i rodzaj na drugi) i wychodzi bez „Gotowe”: przyciskiem
+ * „Anuluj”, klawiszem Escape albo kliknięciem w tło.
+ */
+export async function abandonSlotChange(page: Page, slot: SlotRef, how: "Anuluj" | "Escape" | "tło"): Promise<void> {
+  await openSlot(page, slot);
+  const dialog = slotDialog(page);
+  await dialog.getByRole("button", { name: "Limit miejsc: więcej", exact: true }).click();
+  await slotKindField(page).and(page.locator(":not(:checked)")).check();
+
+  if (how === "Anuluj") {
+    await closeSlot(page, "Anuluj");
+    return;
+  }
+  if (how === "Escape") {
+    await page.keyboard.press("Escape");
+  } else {
+    // Tło okna modalnego: róg ekranu, poza wyśrodkowanym oknem.
+    await page.mouse.click(4, 4);
+  }
+  await expect(dialog).toBeHidden();
 }
 
 /**
