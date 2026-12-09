@@ -3,7 +3,7 @@ import { CalendarCheck, Check, CircleAlert, Info, Plus } from "lucide-react";
 import { ServerError } from "@/components/auth/ServerError";
 import { SubmitButton } from "@/components/auth/SubmitButton";
 import SlotDialog, { type OpenSlot } from "@/components/schedule/SlotDialog";
-import { formatClockHour, formatHourRange } from "@/lib/format";
+import { formatClockHour } from "@/lib/format";
 import type { PlaceListItem } from "@/lib/places/queries";
 import type { FormInstructor } from "@/lib/schedule/form";
 import { SLOT_KIND, SLOT_KIND_LABELS } from "@/lib/schedule/kind";
@@ -26,6 +26,9 @@ import {
   slotAt,
   slotCellName,
   slotDraft,
+  slotExists,
+  slotTargetHours,
+  slotWindowTitle,
   writeSlot,
   type Slot,
   type SlotMaps,
@@ -41,7 +44,7 @@ import type { HorseListItem } from "@/lib/stables/queries";
  *
  * Siatka jest widokiem. Pole slotu mówi słowami, co w nim jest („2 miejsca · Duży plac”), godzina bez slotu to
  * „Dodaj slot”; klik otwiera okno slotu (`SlotDialog`), a „Gotowe” wpisuje szkic do map formularza
- * (`writeSlot`). Do bazy idzie dopiero „Zapisz grafik” — tym samym kontraktem co zawsze: chipy koni
+ * (`writeSlot`). „Ustaw cały dzień” w nagłówku kolumny otwiera to samo okno dla wszystkich godzin instruktora. Do bazy idzie dopiero „Zapisz grafik” — tym samym kontraktem co zawsze: chipy koni
  * i instruktorów to pola `checkbox` o wspólnej nazwie (`horseIds`, `instructorIds`), a każda godzina
  * zakresu każdego instruktora dnia ma ukryte pola limitu (`seatFieldName`; brak slotu to 0), placu
  * (`placeFieldName`) i rodzaju (`kindFieldName`). Godziny spoza zakresu nie są wysyłane.
@@ -270,7 +273,7 @@ export default function ScheduleDayForm({
       defaultPlaceId,
     ),
   );
-  /** Godzina instruktora otwarta w oknie slotu; `null` — okno zamknięte. */
+  /** Godzina instruktora (albo jego cały dzień) otwarta w oknie slotu; `null` — okno zamknięte. */
   const [target, setTarget] = useState<SlotTarget | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
@@ -316,28 +319,30 @@ export default function ScheduleDayForm({
   const placeNameOf = (slot: Slot): string | null =>
     choosePlace && slot.placeId !== null ? (placeNames.get(slot.placeId) ?? null) : null;
 
-  /** Godziny, do których okno wpisuje zmianę: godzina celu (cały dzień instruktora — `hour: null`). */
-  const targetHours = (slotTarget: SlotTarget): number[] => (slotTarget.hour === null ? hours : [slotTarget.hour]);
-
   const closeDialog = () => {
     setTarget(null);
   };
-  const changeTarget = (change: (prev: SlotMaps, instructorId: number, slotHours: number[]) => SlotMaps) => {
+  /** `everyHour` — „Ustaw tak samo we wszystkich godzinach tego instruktora” z okna jednej godziny. */
+  const changeTarget = (
+    change: (prev: SlotMaps, instructorId: number, slotHours: number[]) => SlotMaps,
+    everyHour = false,
+  ) => {
     if (target) {
-      setMaps((prev) => change(prev, target.instructorId, targetHours(target)));
+      setMaps((prev) => change(prev, target.instructorId, slotTargetHours(target, hours, everyHour)));
     }
     closeDialog();
   };
 
   const targetInstructor = target && workingInstructors.find((instructor) => instructor.id === target.instructorId);
   const openSlot: OpenSlot | null =
-    target && targetInstructor && target.hour !== null
+    target && targetInstructor
       ? {
-          key: seatKey(target.instructorId, target.hour),
-          when: formatHourRange(target.hour, target.hour + 1),
+          key: target.hour === null ? `${String(target.instructorId)}.day` : seatKey(target.instructorId, target.hour),
+          when: slotWindowTitle(target, hours),
           instructorName: targetInstructor.name,
           initial: slotDraft(maps, target, hours, defaultPlaceId),
-          existing: slotAt(maps, target.instructorId, target.hour).seats > 0,
+          existing: slotExists(maps, target, hours),
+          wholeDay: target.hour === null,
         }
       : null;
 
@@ -484,6 +489,16 @@ export default function ScheduleDayForm({
                         className="min-w-[9.5rem] px-2 py-3 text-left align-top text-[14.5px] font-semibold [overflow-wrap:anywhere]"
                       >
                         {instructor.name}
+                        <button
+                          type="button"
+                          aria-label={`Ustaw cały dzień: ${instructor.name}`}
+                          onClick={() => {
+                            setTarget({ instructorId: instructor.id, hour: null });
+                          }}
+                          className="text-primary hover:bg-primary-soft focus-visible:outline-primary -ml-2 flex min-h-[44px] cursor-pointer items-center rounded-md px-2 text-[13px] font-semibold whitespace-nowrap underline-offset-2 hover:underline focus-visible:outline-2"
+                        >
+                          Ustaw cały dzień
+                        </button>
                       </th>
                     ))}
                     <th scope="col" className="px-3 py-3 text-right text-[12.5px] font-semibold whitespace-nowrap">
@@ -563,8 +578,8 @@ export default function ScheduleDayForm({
         slot={openSlot}
         places={places}
         choosePlace={choosePlace}
-        onApply={(slot) => {
-          changeTarget((prev, instructorId, slotHours) => writeSlot(prev, instructorId, slotHours, slot));
+        onApply={(slot, everyHour) => {
+          changeTarget((prev, instructorId, slotHours) => writeSlot(prev, instructorId, slotHours, slot), everyHour);
         }}
         onRemove={() => {
           changeTarget(removeSlot);
