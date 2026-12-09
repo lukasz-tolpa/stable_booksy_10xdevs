@@ -31,6 +31,7 @@ import {
   type SlotMaps,
   type SlotTarget,
 } from "@/lib/schedule/slot";
+import { daySummary } from "@/lib/schedule/summary";
 import { cn } from "@/lib/utils";
 import type { HorseListItem } from "@/lib/stables/queries";
 
@@ -50,6 +51,9 @@ import type { HorseListItem } from "@/lib/stables/queries";
  * sąsiednich. Wszystko, co siatka liczy, pochodzi z `@/lib/schedule/sheet` i `@/lib/schedule/slot`;
  * „Koni zajętych” liczy tylko sloty rekreacyjne, a przekroczenie liczby koni nie blokuje zapisu — strażnikiem
  * jest baza (SB007).
+ *
+ * Przy „Zapisz grafik” stoi podsumowanie dnia (`daySummary`, #197): godziny, instruktorzy, suma miejsc
+ * i konie, a pod nim godziny z za małą liczbą koni — z tych samych wierszy co kolumna „Koni zajętych”.
  */
 
 interface Props {
@@ -152,7 +156,7 @@ function HourFillCell({ total, horseCount, fill }: { total: number; horseCount: 
       {fill === "full" && (
         <span className="bg-success-soft text-success-ink inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold">
           <Check className="size-3.5 shrink-0" aria-hidden="true" />
-          pełna
+          komplet
         </span>
       )}
       <span
@@ -308,6 +312,12 @@ export default function ScheduleDayForm({
     maps.seats,
     selected.length,
     maps.kinds,
+  );
+  const summary = daySummary(
+    rows,
+    workingInstructors.map((instructor) => instructor.id),
+    maps.seats,
+    selected.length,
   );
 
   const lastRide = lastRideLabel(openHour, closeHour);
@@ -553,7 +563,16 @@ export default function ScheduleDayForm({
           </div>
         )}
 
-        <div className="mt-6">
+        <div className="mt-6 grid gap-3">
+          <div role="group" aria-label="Podsumowanie dnia" className="grid gap-1">
+            <p className="text-muted-foreground m-0 text-[13px]">{summary.text}</p>
+            {summary.overHours.length > 0 && (
+              <p className="text-danger-ink m-0 flex items-start gap-1 text-[13px] font-semibold">
+                <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                Za mało koni: {summary.overHours.map((hour) => formatClockHour(hour)).join(", ")}
+              </p>
+            )}
+          </div>
           <SubmitButton variant="accent" pendingText="Zapisywanie..." icon={<CalendarCheck className="size-4" />}>
             Zapisz grafik
           </SubmitButton>
