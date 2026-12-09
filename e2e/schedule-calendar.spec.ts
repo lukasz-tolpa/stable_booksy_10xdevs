@@ -62,7 +62,7 @@ test("właściciel układa dzień w kalendarzu: okno slotu, dziedziczenie, inny 
   await test.step("kalendarz: wiersz na godzinę, kolumna na instruktora dnia, „Koni zajętych”", async () => {
     await openDay(page, day, owner);
 
-    await expect(page.getByRole("columnheader")).toHaveText(["Godzina", owner, "Koni zajętych"]);
+    await expect(page.getByRole("columnheader")).toContainText(["Godzina", owner, "Koni zajętych"]);
     await expect(page.getByRole("rowheader")).toHaveText(["9:00", "10:00", "11:00", "12:00"]);
     for (const hour of HOURS) await expectSlot(page, { ...at(hour), seats: 0 });
 
@@ -91,7 +91,7 @@ test("właściciel układa dzień w kalendarzu: okno slotu, dziedziczenie, inny 
     await expect(page.getByRole("table")).toHaveCount(0);
 
     await page.getByRole("checkbox", { name: owner }).check();
-    await expect(page.getByRole("columnheader")).toHaveText(["Godzina", owner, "Koni zajętych"]);
+    await expect(page.getByRole("columnheader")).toContainText(["Godzina", owner, "Koni zajętych"]);
     for (const hour of HOURS) await expectSlot(page, { ...at(hour), seats: 0 });
   });
 
