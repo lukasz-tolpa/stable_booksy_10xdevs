@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { PlaceListItem } from "@/lib/places/queries";
 import { SLOT_KIND, SLOT_KIND_LABELS, type SlotKind } from "@/lib/schedule/kind";
+import { placeChoiceControl, placeChoiceLabel } from "@/lib/schedule/place-choice";
 import { MIN_SLOT_SEATS, stepSlotSeats, type Slot } from "@/lib/schedule/slot";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +11,7 @@ import { cn } from "@/lib/utils";
  * w tło tylko zamykają (`onClose`). Do których godzin trafia szkic, rozstrzyga formularz: okno jednej godziny
  * oddaje tylko, czy zaznaczono „Ustaw tak samo we wszystkich godzinach tego instruktora”, a okno całego dnia
  * (`wholeDay`) tego pola nie ma i usuwa „Usuń wszystkie sloty”.
+ * Plac to pola wyboru w dwóch kolumnach, a powyżej `PLACE_RADIO_LIMIT` placów — jedna lista rozwijana (#196).
  *
  * Natywny `<dialog>` otwierany `showModal()`: fokus zostaje w oknie, Escape je zamyka, a po zamknięciu fokus
  * wraca na pole siatki. Okno stoi poza `<form>` grafiku, więc jego pola wyboru nie trafiają do zapisu.
@@ -50,6 +52,10 @@ const stepButtonClass =
 
 const footerButtonClass =
   "min-h-[44px] cursor-pointer rounded-full text-[14.5px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+/** Lista placów (powyżej `PLACE_RADIO_LIMIT`): na szerokość okna, długa nazwa jest przycinana, nie rozpycha. */
+const placeSelectClass =
+  "min-h-[44px] w-full min-w-0 max-w-full cursor-pointer truncate rounded-lg border border-border-2 bg-surface px-3 text-[14px] font-medium text-foreground transition-colors hover:border-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 function choiceClass(on: boolean): string {
   return cn(
@@ -161,7 +167,30 @@ function SlotEditor({
         </span>
       </div>
 
-      {choosePlace && (
+      {choosePlace && placeChoiceControl(places.length) === "select" && (
+        <div className="grid min-w-0 gap-2">
+          <label htmlFor={`${fieldId}-place`} className="text-[14px] font-semibold">
+            Plac
+          </label>
+          <select
+            id={`${fieldId}-place`}
+            value={draft.placeId ?? ""}
+            onChange={(e) => {
+              const placeId = Number(e.target.value);
+              setDraft((prev) => ({ ...prev, placeId }));
+            }}
+            className={placeSelectClass}
+          >
+            {places.map((place) => (
+              <option key={place.id} value={place.id}>
+                {placeChoiceLabel(place)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {choosePlace && placeChoiceControl(places.length) === "radios" && (
         <fieldset className="m-0 min-w-0 border-0 p-0">
           <legend className="mb-2 p-0 text-[14px] font-semibold">Plac</legend>
           <div className="grid grid-cols-2 gap-2">
@@ -176,7 +205,9 @@ function SlotEditor({
                     setDraft((prev) => ({ ...prev, placeId: place.id }));
                   }}
                 />
-                <span className="min-w-0 text-[14px] font-medium [overflow-wrap:anywhere]">{place.name}</span>
+                <span className="min-w-0 text-[14px] font-medium [overflow-wrap:anywhere]">
+                  {placeChoiceLabel(place)}
+                </span>
               </label>
             ))}
           </div>

@@ -123,7 +123,6 @@ function SlotCell({
   }
 
   const training = slot.kind === SLOT_KIND.training;
-  const details = [placeName, training ? SLOT_KIND_LABELS.training : null].filter(Boolean).join(" · ");
 
   return (
     <button
@@ -137,7 +136,22 @@ function SlotCell({
       )}
     >
       <span className="text-[14.5px] font-semibold whitespace-nowrap">{seatsLabel(slot.seats)}</span>
-      {details && <span className="text-muted-foreground text-[12.5px] [overflow-wrap:anywhere]">{details}</span>}
+      {(placeName !== null || training) && (
+        // Długa nazwa placu zajmuje najwyżej dwa wiersze; dopisek slotu treningowego zostaje widoczny.
+        <span className="text-muted-foreground flex min-w-0 flex-wrap gap-x-1 text-[12.5px]">
+          {placeName !== null && (
+            <span title={placeName} className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
+              {placeName}
+            </span>
+          )}
+          {training && (
+            <span className="whitespace-nowrap">
+              {placeName !== null && "· "}
+              {SLOT_KIND_LABELS.training}
+            </span>
+          )}
+        </span>
+      )}
     </button>
   );
 }
