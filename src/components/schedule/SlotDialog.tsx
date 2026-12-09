@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 export interface OpenSlot {
   /** Klucz celu — nowy cel to nowy szkic. */
   key: string;
-  /** Zakres godziny, np. `10:00–11:00`, albo „Cały dzień · od–do” (`slotWindowTitle`). */
+  /** Zakres godziny, np. `10:00–11:00`, albo „Cały dzień · od–do” (`slotDialogTitle`). */
   when: string;
   instructorName: string;
   initial: Slot;
@@ -88,7 +88,13 @@ export default function SlotDialog({ slot, places, choosePlace, onApply, onRemov
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={() => {
+        // Zdarzenie `close` po Escape przychodzi z opóźnieniem: gdy okno zdążyło się otworzyć ponownie
+        // (Escape i zaraz Enter na polu siatki), spóźnione zamknięcie nie może go zabrać.
+        if (!ref.current?.open) {
+          onClose();
+        }
+      }}
       onClick={(e) => {
         // Klik w tło trafia w sam `<dialog>` — treść okna wypełnia go w całości.
         if (e.target === e.currentTarget) {

@@ -48,6 +48,18 @@ describe("daySummary", () => {
     expect(summaryOf([9, 10, 11], [KAROL, OLA], seats, 2).overHours).toEqual([9, 11]);
   });
 
+  it("ostrzeżenie wymienia godziny z za małą liczbą koni, a bez takich godzin go nie ma", () => {
+    const seats = seatMap([
+      [KAROL, 9, 2],
+      [OLA, 9, 1],
+      [KAROL, 10, 2],
+      [KAROL, 11, 3],
+    ]);
+
+    expect(summaryOf([9, 10, 11], [KAROL, OLA], seats, 2).warning).toBe("Za mało koni: 9:00, 11:00");
+    expect(summaryOf([10], [KAROL, OLA], seats, 2).warning).toBeNull();
+  });
+
   it("godzina pełna i godzina przekroczona samym slotem treningowym nie są na liście", () => {
     const seats = seatMap([
       [KAROL, 9, 2],

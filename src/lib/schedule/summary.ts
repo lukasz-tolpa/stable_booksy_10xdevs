@@ -2,7 +2,7 @@
  * Podsumowanie dnia przy „Zapisz grafik” (#197, spec #192): jedno zdanie o ułożonym dniu i godziny,
  * w których miejsc rekreacyjnych jest więcej niż koni. Formularz tylko renderuje wynik.
  */
-import { formatCount, type PluralForms } from "@/lib/format";
+import { formatClockHour, formatCount, type PluralForms } from "@/lib/format";
 import { seatAt, type HourRow, type SeatMap } from "@/lib/schedule/sheet";
 import { seatsLabel } from "@/lib/schedule/slot";
 
@@ -17,6 +17,8 @@ export interface DaySummary {
   text: string;
   /** Godziny z za małą liczbą koni, rosnąco; pusta lista — bez ostrzeżenia. */
   overHours: number[];
+  /** Ostrzeżenie pod zdaniem: „Za mało koni: 9:00, 11:00”; `null` — żadnej takiej godziny. */
+  warning: string | null;
 }
 
 /**
@@ -31,6 +33,8 @@ export function daySummary(rows: HourRow[], instructorIds: number[], seats: Seat
     0,
   );
 
+  const overHours = rows.filter((row) => row.fill === "over").map((row) => row.hour);
+
   return {
     seats: total,
     text: [
@@ -39,6 +43,7 @@ export function daySummary(rows: HourRow[], instructorIds: number[], seats: Seat
       seatsLabel(total),
       formatCount(horseCount, HORSE_FORMS),
     ].join(" · "),
-    overHours: rows.filter((row) => row.fill === "over").map((row) => row.hour),
+    overHours,
+    warning: overHours.length > 0 ? `Za mało koni: ${overHours.map((hour) => formatClockHour(hour)).join(", ")}` : null,
   };
 }

@@ -10,7 +10,7 @@ import {
   slotDraft,
   slotExists,
   slotTargetHours,
-  slotWindowTitle,
+  slotDialogTitle,
   stepSlotSeats,
   writeSlot,
   type Slot,
@@ -280,13 +280,13 @@ describe("slotTargetHours", () => {
   });
 });
 
-describe("slotWindowTitle", () => {
+describe("slotDialogTitle", () => {
   it("okno jednej godziny nazywa jej zakres", () => {
-    expect(slotWindowTitle({ instructorId: KAROL, hour: 10 }, HOURS)).toBe("10:00–11:00");
+    expect(slotDialogTitle({ instructorId: KAROL, hour: 10 }, HOURS)).toBe("10:00–11:00");
   });
 
   it("okno całego dnia nazywa zakres godzin pracy", () => {
-    expect(slotWindowTitle({ instructorId: KAROL, hour: null }, HOURS)).toBe("Cały dzień · 9:00–13:00");
+    expect(slotDialogTitle({ instructorId: KAROL, hour: null }, HOURS)).toBe("Cały dzień · 9:00–13:00");
   });
 });
 

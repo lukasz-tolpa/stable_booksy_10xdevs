@@ -31,7 +31,8 @@ export interface SlotMaps {
 export const MIN_SLOT_SEATS = 1;
 
 const SEAT_FORMS: PluralForms = { one: "miejsce", few: "miejsca", many: "miejsc" };
-const DAY_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+/** Godziny doby, od których może zacząć się slot: 0–23. */
+export const DAY_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 /** Limit miejsc słowami: `1 miejsce`, `2 miejsca`, `5 miejsc`. */
 export function seatsLabel(seats: number): string {
@@ -106,13 +107,18 @@ export function slotDraft(maps: SlotMaps, target: SlotTarget, hours: number[], d
   return source?.slot ?? { seats: MIN_SLOT_SEATS, placeId: defaultPlaceId, kind: SLOT_KIND.recreation };
 }
 
+/** Ta sama wartość pod kluczem każdej z podanych godzin instruktora. */
+function atHours<T>(instructorId: number, hours: number[], value: T): Record<string, T> {
+  return Object.fromEntries(hours.map((hour) => [seatKey(instructorId, hour), value]));
+}
+
 /**
  * „Gotowe”: wpisuje szkic jawnie do każdej godziny docelowej instruktora. Pozostałe godziny i inni
  * instruktorzy zostają bez zmian.
  */
 export function writeSlot(maps: SlotMaps, instructorId: number, hours: number[], slot: Slot): SlotMaps {
   const { placeId } = slot;
-  const entries = <T>(value: T) => Object.fromEntries(hours.map((hour) => [seatKey(instructorId, hour), value]));
+  const entries = <T>(value: T) => atHours(instructorId, hours, value);
 
   return {
     seats: { ...maps.seats, ...entries(slot.seats) },
@@ -125,7 +131,7 @@ export function writeSlot(maps: SlotMaps, instructorId: number, hours: number[],
 export function removeSlot(maps: SlotMaps, instructorId: number, hours: number[]): SlotMaps {
   return {
     ...maps,
-    seats: { ...maps.seats, ...Object.fromEntries(hours.map((hour) => [seatKey(instructorId, hour), 0])) },
+    seats: { ...maps.seats, ...atHours(instructorId, hours, 0) },
   };
 }
 
@@ -138,7 +144,7 @@ export function slotTargetHours(target: SlotTarget, hours: number[], everyHour =
 }
 
 /** Nagłówek okna slotu: zakres godziny (`10:00–11:00`) albo „Cały dzień · od–do” z godzin pracy (rosnąco). */
-export function slotWindowTitle(target: SlotTarget, hours: number[]): string {
+export function slotDialogTitle(target: SlotTarget, hours: number[]): string {
   if (target.hour !== null) {
     return formatHourRange(target.hour, target.hour + 1);
   }

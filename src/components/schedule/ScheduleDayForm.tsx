@@ -20,15 +20,16 @@ import {
   type PlaceMap,
 } from "@/lib/schedule/sheet";
 import {
+  DAY_HOURS,
   denseSlotMaps,
   removeSlot,
   seatsLabel,
   slotAt,
   slotCellName,
+  slotDialogTitle,
   slotDraft,
   slotExists,
   slotTargetHours,
-  slotWindowTitle,
   writeSlot,
   type Slot,
   type SlotMaps,
@@ -92,8 +93,8 @@ const controlClass =
   "min-h-[46px] cursor-pointer rounded-md border border-border-2 bg-surface px-3.5 py-3 font-mono text-[15px] tabular-nums text-foreground transition-colors hover:border-faint focus:border-primary focus:ring-[3px] focus:ring-primary-soft focus:outline-none";
 
 /** Listy godzin pracy: otwarcie 0:00–23:00, zamknięcie 1:00–24:00 (jak w `scheduleDaySchema`). */
-const OPEN_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-const CLOSE_HOURS = OPEN_HOURS.map((hour) => hour + 1);
+const OPEN_HOURS = DAY_HOURS;
+const CLOSE_HOURS = DAY_HOURS.map((hour) => hour + 1);
 
 const cellClass =
   "min-h-[52px] w-full cursor-pointer rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
@@ -349,19 +350,9 @@ export default function ScheduleDayForm({
 
   const hours = workingHours(openHour, closeHour);
   const workingInstructors = instructors.filter((instructor) => selectedInstructors.includes(instructor.id));
-  const rows = sheetRows(
-    hours,
-    workingInstructors.map((instructor) => instructor.id),
-    maps.seats,
-    selected.length,
-    maps.kinds,
-  );
-  const summary = daySummary(
-    rows,
-    workingInstructors.map((instructor) => instructor.id),
-    maps.seats,
-    selected.length,
-  );
+  const workingIds = workingInstructors.map((instructor) => instructor.id);
+  const rows = sheetRows(hours, workingIds, maps.seats, selected.length, maps.kinds);
+  const summary = daySummary(rows, workingIds, maps.seats, selected.length);
 
   const lastRide = lastRideLabel(openHour, closeHour);
   const placeNames = new Map(places.map((place) => [place.id, place.name]));
@@ -388,7 +379,7 @@ export default function ScheduleDayForm({
     target && targetInstructor
       ? {
           key: target.hour === null ? `${String(target.instructorId)}.day` : seatKey(target.instructorId, target.hour),
-          when: slotWindowTitle(target, hours),
+          when: slotDialogTitle(target, hours),
           instructorName: targetInstructor.name,
           initial: slotDraft(maps, target, hours, defaultPlaceId),
           existing: slotExists(maps, target, hours),
@@ -398,7 +389,7 @@ export default function ScheduleDayForm({
 
   return (
     <>
-      <form method="POST" action="/api/schedule/save" onSubmit={handleSubmit} noValidate>
+      <form method="POST" action="/api/schedule/save" aria-label="Grafik dnia" onSubmit={handleSubmit} noValidate>
         <input type="hidden" name="day" value={day} />
 
         {prefillFrom && (
@@ -621,10 +612,10 @@ export default function ScheduleDayForm({
         <div className="mt-6 grid gap-3">
           <div role="group" aria-label="Podsumowanie dnia" className="grid gap-1">
             <p className="text-muted-foreground m-0 text-[13px]">{summary.text}</p>
-            {summary.overHours.length > 0 && (
+            {summary.warning !== null && (
               <p className="text-danger-ink m-0 flex items-start gap-1 text-[13px] font-semibold">
                 <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                Za mało koni: {summary.overHours.map((hour) => formatClockHour(hour)).join(", ")}
+                {summary.warning}
               </p>
             )}
           </div>
