@@ -73,14 +73,6 @@ function fieldHour(text: string): number | null {
 }
 
 /**
- * Skrót z nagłówka kolumny („wszędzie N”, „wyczyść” to 0): ten sam limit instruktora we
- * wszystkich podanych godzinach. Limity innych instruktorów i godzin spoza zakresu zostają.
- */
-export function fillAll(seats: SeatMap, instructorId: number, hours: number[], value: number): SeatMap {
-  return { ...seats, ...Object.fromEntries(hours.map((hour) => [seatKey(instructorId, hour), value])) };
-}
-
-/**
  * Usuwa wszystkie wpisy limitów danego instruktora, także z godzin spoza zakresu; wpisy innych
  * instruktorów zostają. Brak wpisu to limit 0.
  */
@@ -88,21 +80,6 @@ export function withoutInstructor(seats: SeatMap, instructorId: number): SeatMap
   const prefix = `${String(instructorId)}.`;
 
   return Object.fromEntries(Object.entries(seats).filter(([key]) => !key.startsWith(prefix)));
-}
-
-/**
- * Limit miejsc z tekstu pola komórki, liczony przy opuszczeniu pola i przed wysłaniem:
- * puste, ujemne albo nie-liczba to 0, ułamek obcina do całych miejsc.
- */
-export function parseSeatInput(text: string): number {
-  const typed = Math.trunc(Number(text));
-
-  return Number.isFinite(typed) && typed > 0 ? typed : 0;
-}
-
-/** Przycisk − / + w komórce arkusza; limit miejsc nigdy nie schodzi poniżej zera. */
-export function stepSeat(current: number, delta: 1 | -1): number {
-  return Math.max(0, current + delta);
 }
 
 /** Podpowiedź przy godzinach pracy: koniec zakresu to zamknięcie, a nie ostatnia jazda. */
@@ -131,21 +108,9 @@ function cellValueAt<T>(map: Record<string, T>, instructorId: number, hour: numb
   return row.length > 0 ? row[0].value : fallback;
 }
 
-/** Jedna wartość całego wiersza instruktora w podanych godzinach albo `null`, gdy godziny się różnią. */
-function columnValue<T>(values: T[]): T | null {
-  const distinct = new Set(values);
-
-  return distinct.size === 1 ? [...distinct][0] : null;
-}
-
-/** Ta sama wartość we wszystkich podanych godzinach instruktora; wpisy innych instruktorów zostają. */
-function fillColumn<T>(map: Record<string, T>, instructorId: number, hours: number[], value: T): Record<string, T> {
-  return { ...map, ...Object.fromEntries(hours.map((hour) => [seatKey(instructorId, hour), value])) };
-}
-
 /**
- * Place slotów w formularzu: klucz `seatKey(instruktor, godzina)` → plac. Plac ustawia się dla całego
- * wiersza instruktora (`fillPlace`), z poprawką pojedynczej godziny (wpis tej godziny).
+ * Place slotów w formularzu: klucz `seatKey(instruktor, godzina)` → plac. Formularz zagęszcza mapę na starcie
+ * (`denseSlotMaps` w `slot.ts`) i odtąd wpisuje plac każdej godziny jawnie.
  */
 export type PlaceMap = Record<string, number>;
 
@@ -157,38 +122,12 @@ export function placeAt(places: PlaceMap, instructorId: number, hour: number, fa
   return cellValueAt<number | null>(places, instructorId, hour, fallback);
 }
 
-/** Plac całego wiersza instruktora w podanych godzinach albo `null`, gdy godziny są na różnych placach. */
-export function columnPlace(
-  places: PlaceMap,
-  instructorId: number,
-  hours: number[],
-  fallback: number | null,
-): number | null {
-  return columnValue(hours.map((hour) => placeAt(places, instructorId, hour, fallback)));
-}
-
-/** Plac dla całego wiersza instruktora: ten sam plac we wszystkich podanych godzinach. */
-export function fillPlace(places: PlaceMap, instructorId: number, hours: number[], placeId: number): PlaceMap {
-  return fillColumn(places, instructorId, hours, placeId);
-}
-
 /**
- * Rodzaje slotów w formularzu (#115): klucz `seatKey(instruktor, godzina)` → rodzaj. Rodzaj ustawia się
- * dla całego wiersza instruktora (`fillKind`), z poprawką pojedynczej godziny — jak plac.
+ * Rodzaje slotów w formularzu (#115): klucz `seatKey(instruktor, godzina)` → rodzaj — gęsto, jak plac.
  */
 export type KindMap = Record<string, SlotKind>;
 
 /** Rodzaj slotu: wpis jego godziny, a bez niego rodzaj wiersza instruktora, a bez niego rekreacyjny (jak w bazie). */
 export function kindAt(kinds: KindMap, instructorId: number, hour: number): SlotKind {
   return cellValueAt<SlotKind>(kinds, instructorId, hour, SLOT_KIND.recreation);
-}
-
-/** Rodzaj całego wiersza instruktora w podanych godzinach albo `null`, gdy godziny mają różne rodzaje. */
-export function columnKind(kinds: KindMap, instructorId: number, hours: number[]): SlotKind | null {
-  return columnValue(hours.map((hour) => kindAt(kinds, instructorId, hour)));
-}
-
-/** Rodzaj dla całego wiersza instruktora: ten sam rodzaj we wszystkich podanych godzinach. */
-export function fillKind(kinds: KindMap, instructorId: number, hours: number[], kind: SlotKind): KindMap {
-  return fillColumn(kinds, instructorId, hours, kind);
 }

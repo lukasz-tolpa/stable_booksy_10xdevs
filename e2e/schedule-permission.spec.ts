@@ -3,9 +3,13 @@ import {
   INSTRUCTOR_EMAIL,
   STABLE_STATE,
   asError,
+  expectSlot,
+  saveSchedule,
   seedDay,
+  setSlot,
   signInToTeaching,
   spaceTabs,
+  submitSchedule,
   waitForIslands,
 } from "./helpers";
 
@@ -77,24 +81,28 @@ function scheduleTab(page: Page) {
   return instructorTabs(page).getByRole("link", { name: "Grafik", exact: true });
 }
 
-function seatsInput(page: Page, hour: number = SEATS_HOUR) {
-  return page.getByLabel(`${INSTRUCTOR}, ${String(hour)}:00`, { exact: true });
+/** Slot Joanny o danej godzinie (domyślnie 15:00) z podanym limitem miejsc. */
+function joannaSlot(seats: number, hour: number = SEATS_HOUR) {
+  return { instructor: INSTRUCTOR, hour, seats };
 }
 
-/** Ustawia limit Joanny o danej godzinie (domyślnie 15:00) w otwartym formularzu dnia seeda i zapisuje go. */
-async function saveSeats(page: Page, seats: number, hour: number = SEATS_HOUR): Promise<void> {
-  await waitForIslands(page);
-  await seatsInput(page, hour).fill(String(seats));
-  await page.getByRole("button", { name: "Zapisz grafik" }).click();
+/**
+ * Ustawia limit Joanny o danej godzinie (domyślnie 15:00) w otwartym grafiku dnia seeda i wysyła go — czy zapis
+ * przyjęto, sprawdza scenariusz.
+ */
+async function submitSeats(page: Page, seats: number, hour: number = SEATS_HOUR): Promise<void> {
+  await setSlot(page, joannaSlot(seats, hour));
+  await submitSchedule(page);
 }
 
-/** Formularzem właściciela: limit Joanny o 15:00 w dniu seeda, sprawdzony po przeładowaniu. */
+/** Grafikiem właściciela: limit Joanny o 15:00 w dniu seeda, sprawdzony po przeładowaniu. */
 async function ownerSetsSeats(page: Page, seats: number): Promise<void> {
   await page.goto(`${OWNER_SCHEDULE}?dzien=${seedDay()}`);
-  await saveSeats(page, seats);
-  await expect(page).toHaveURL((url) => url.pathname === OWNER_SCHEDULE && !url.searchParams.has("error"));
+  await setSlot(page, joannaSlot(seats));
+  await saveSchedule(page);
+  await expect(page).toHaveURL((url) => url.pathname === OWNER_SCHEDULE);
   await page.reload();
-  await expect(seatsInput(page)).toHaveValue(String(seats));
+  await expectSlot(page, joannaSlot(seats));
 }
 
 test.use({ storageState: STABLE_STATE });
@@ -135,27 +143,27 @@ test("instruktorka z uprawnieniem układa grafik w zakładce „Grafik”, po od
 
     await test.step("limit poniżej zapisu Anny: Joanna widzi szczegóły odmowy i dopisek o właścicielu", async () => {
       await joanna.goto(scheduleOfSeedDay);
-      await expect(seatsInput(joanna, BOOKED_HOUR)).toHaveValue("1");
-      await saveSeats(joanna, 0, BOOKED_HOUR);
+      await expectSlot(joanna, joannaSlot(1, BOOKED_HOUR));
+      await submitSeats(joanna, 0, BOOKED_HOUR);
       await expect(joanna).toHaveURL(
         (url) => url.pathname === INSTRUCTOR_SCHEDULE && url.searchParams.get("dzien") === seedDay(),
       );
       await expect(joanna.getByText(SEATS_BELOW_BOOKING, { exact: true })).toBeVisible();
-      await expect(seatsInput(joanna, BOOKED_HOUR)).toHaveValue("1");
+      await expectSlot(joanna, joannaSlot(1, BOOKED_HOUR));
     });
 
     await test.step("Joanna zmienia limit w grafiku dnia i zapisuje, właściciel widzi zmianę", async () => {
       await joanna.goto(scheduleOfSeedDay);
-      await expect(seatsInput(joanna)).toHaveValue("1");
+      await expectSlot(joanna, joannaSlot(1));
       state.seatsChanged = true;
-      await saveSeats(joanna, 2);
+      await submitSeats(joanna, 2);
       await expect(joanna).toHaveURL((url) => url.pathname === INSTRUCTOR_SCHEDULE && !url.searchParams.has("error"));
 
       await joanna.reload();
-      await expect(seatsInput(joanna)).toHaveValue("2");
+      await expectSlot(joanna, joannaSlot(2));
 
       await page.goto(`${OWNER_SCHEDULE}?dzien=${seedDay()}`);
-      await expect(seatsInput(page)).toHaveValue("2");
+      await expectSlot(page, joannaSlot(2));
     });
 
     await test.step("właściciel odbiera uprawnienie przy otwartym formularzu — zapis Joanny dostaje odmowę", async () => {
@@ -167,7 +175,7 @@ test("instruktorka z uprawnieniem układa grafik w zakładce „Grafik”, po od
       await expect(permissionSwitch(page)).toHaveAttribute("aria-checked", "false");
       state.mayBeGranted = false;
 
-      await saveSeats(joanna, 1);
+      await submitSeats(joanna, 1);
       await expect(joanna).toHaveURL((url) => url.pathname === "/instruktor" && url.searchParams.has("error"));
       await expect(joanna.getByRole("alert")).toHaveText(PERMISSION_LOST);
     });
@@ -182,7 +190,7 @@ test("instruktorka z uprawnieniem układa grafik w zakładce „Grafik”, po od
 
     await test.step("odmówiony zapis niczego nie zmienił; właściciel przywraca limit", async () => {
       await page.goto(`${OWNER_SCHEDULE}?dzien=${seedDay()}`);
-      await expect(seatsInput(page)).toHaveValue("2");
+      await expectSlot(page, joannaSlot(2));
       await ownerSetsSeats(page, 1);
       state.seatsChanged = false;
     });
