@@ -8,7 +8,7 @@ import Tag from "@/components/ui/Tag.astro";
 import { formatLongDateWithYear } from "@/lib/format";
 import type { PlaceOccupancyState } from "@/lib/place-occupancy/load";
 import { DAY_PARAM, STABLE_PARAM } from "@/lib/place-occupancy/routes";
-import { PLACE_OCCUPANCY_TEXTS } from "@/lib/place-occupancy/texts";
+import { PLACE_OCCUPANCY_TEXTS, unscheduledDayText, type PlaceOccupancyViewer } from "@/lib/place-occupancy/texts";
 import { addDays } from "@/lib/schedule/dates";
 import { SLOT_KIND } from "@/lib/schedule/kind";
 
@@ -17,6 +17,8 @@ import { SLOT_KIND } from "@/lib/schedule/kind";
 // placów stoją obok siebie — w tej samej kolejności co w dokumencie (bez `order`).
 interface Props {
   state: PlaceOccupancyState;
+  /** Kto czyta stronę — od tego zależy tekst dnia bez grafiku (zadanie 216). */
+  viewer: PlaceOccupancyViewer;
   day: string;
   /** Adres dnia na tej stronie. */
   dayHref: (day: string) => string;
@@ -24,10 +26,11 @@ interface Props {
   stableId?: number;
 }
 
-const { state, day, dayHref, stableId } = Astro.props;
+const { state, viewer, day, dayHref, stableId } = Astro.props;
 const texts = PLACE_OCCUPANCY_TEXTS;
 // Dzień ułożony — siatka; `null` przy awarii, odmowie albo dniu bez grafiku.
 const grid = state.kind === "view" && state.view.scheduled ? state.view : null;
+const unscheduled = unscheduledDayText(viewer, day);
 ---
 
 <DayNav label={texts.dayNav}>
@@ -106,9 +109,10 @@ const grid = state.kind === "view" && state.view.scheduled ? state.view : null;
   ) : (
     <Card>
       <EmptyState>
-        {texts.unscheduled.map((line) => (
+        {unscheduled.lines.map((line) => (
           <p>{line}</p>
         ))}
+        {unscheduled.link && <a href={unscheduled.link.href}>{unscheduled.link.label}</a>}
       </EmptyState>
     </Card>
   )
