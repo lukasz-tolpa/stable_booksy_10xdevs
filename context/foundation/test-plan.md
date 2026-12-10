@@ -324,7 +324,7 @@ local role authenticated; set local request.jwt.claims =
   the seed; the scenario adds him with 1 seat at 13:00 and removes him after),
   Joanna Wrona@14 (refusal, 1 seat), Joanna Wrona@13 (`booking-rejection.spec.ts`, rider B; its rejected
   booking stays — final, takes no seat), Joanna Wrona@10 (`instructor-booking-acceptance.spec.ts`, rider B; Joanna
-  accepts it on her own „Zapisy do przyjęcia”, B cancels it after), Joanna Wrona@12 (`day-bookings-pending.spec.ts`, rider B —
+  accepts it on her own „Zapisy do przyjęcia”, B cancels it after; shared with `instructor-slots-pending.spec.ts`, #212 — rider B books, Joanna reads „zajęte 0 z 1” and „1 czeka na przyjęcie” on „Moje sloty”, the sum of the waiting numbers at her slots equals the accessible description of the tab „Zapisy do przyjęcia”, B withdraws and the slot reads „Nikt jeszcze się nie zapisał.” again), Joanna Wrona@12 (`day-bookings-pending.spec.ts`, rider B —
   accepted from the owner's day list, then cancelled; also the `test:db` concurrency
   script, which raises the limit temporarily — the two never share a database without a reset) — all at Stadnina Pod Dębem,
   tomorrow. Anna holds Joanna@11 (`instructor-horse-assignment.spec.ts` gives it Kasztan through

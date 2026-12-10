@@ -15,7 +15,18 @@ describe("composeMySlots", () => {
     expect(days).toEqual([
       {
         day: "2026-11-18",
-        slots: [{ hour: 11, placeName: "Hala", kind: "recreation", seats: 2, taken: 0, riders: [] }],
+        slots: [
+          {
+            hour: 11,
+            placeName: "Hala",
+            kind: "recreation",
+            seats: 2,
+            taken: 0,
+            waitingLabel: null,
+            nobody: true,
+            riders: [],
+          },
+        ],
       },
     ]);
   });
@@ -123,6 +134,8 @@ describe("composeMySlots", () => {
         kind: "recreation",
         seats: 3,
         taken: 2,
+        waitingLabel: null,
+        nobody: false,
         riders: [
           {
             bookingId: 102,
@@ -299,5 +312,81 @@ describe("composeMySlots", () => {
       ["Anna Kowalska", true],
       ["Joanna Wrona", false],
     ]);
+  });
+  // Oracle: spec #206, AC #212 — miejsce zajmuje tylko zapis aktywny, a zapis oczekujący jest nazwany przy slocie.
+  describe("zapisy oczekujące przy slocie (#212)", () => {
+    const NOW = new Date("2026-11-17T10:00:00Z");
+    const slot = { day: "2026-11-18", hour: 11, seats: 2, placeName: "Hala", kind: "recreation" as const };
+    const active = (bookingId: number, riderName: string) => ({
+      bookingId,
+      day: slot.day,
+      hour: slot.hour,
+      riderName,
+      horseId: null,
+      horseName: null,
+      anonymised: false,
+      own: false,
+    });
+    const waiting = (count: number) => Array.from({ length: count }, () => ({ day: slot.day, hour: slot.hour }));
+    const summary = (days: ReturnType<typeof composeMySlots>) =>
+      days[0]?.slots.map(({ taken, waitingLabel, nobody }) => ({ taken, waitingLabel, nobody }));
+
+    it("slot z jednym zapisem oczekującym: zajęte 0, „1 czeka na przyjęcie”, nie jest pusty", () => {
+      const days = composeMySlots({ slots: [slot], bookings: [], waiting: waiting(1) }, NOW);
+
+      expect(summary(days)).toEqual([{ taken: 0, waitingLabel: "1 czeka na przyjęcie", nobody: false }]);
+    });
+
+    it("slot z zapisem aktywnym i oczekującym pokazuje obie liczby", () => {
+      const days = composeMySlots({ slots: [slot], bookings: [active(1, "Anna Kowalska")], waiting: waiting(1) }, NOW);
+
+      expect(summary(days)).toEqual([{ taken: 1, waitingLabel: "1 czeka na przyjęcie", nobody: false }]);
+    });
+
+    it("odmienia liczbę czekających: 2 czekają, 5 czeka", () => {
+      const labels = [2, 5].map(
+        (count) =>
+          composeMySlots({ slots: [slot], bookings: [], waiting: waiting(count) }, NOW)[0]?.slots[0]?.waitingLabel,
+      );
+
+      expect(labels).toEqual(["2 czekają na przyjęcie", "5 czeka na przyjęcie"]);
+    });
+
+    it("slot bez zapisów aktywnych i oczekujących jest pusty i nie ma liczby czekających", () => {
+      const days = composeMySlots({ slots: [slot], bookings: [], waiting: [] }, NOW);
+
+      expect(summary(days)).toEqual([{ taken: 0, waitingLabel: null, nobody: true }]);
+    });
+
+    it("slot z samym zapisem aktywnym nie ma liczby czekających", () => {
+      const days = composeMySlots({ slots: [slot], bookings: [active(1, "Anna Kowalska")] }, NOW);
+
+      expect(summary(days)).toEqual([{ taken: 1, waitingLabel: null, nobody: false }]);
+    });
+
+    it("zapis oczekujący liczy się tylko przy slocie swojego dnia i godziny", () => {
+      const days = composeMySlots(
+        {
+          slots: [slot, { ...slot, hour: 12 }, { ...slot, day: "2026-11-19" }],
+          bookings: [],
+          waiting: waiting(1),
+        },
+        NOW,
+      );
+
+      expect(days.flatMap((day) => day.slots.map((view) => view.waitingLabel))).toEqual([
+        "1 czeka na przyjęcie",
+        null,
+        null,
+      ]);
+    });
+
+    // Wygasły zapis oczekujący (slot już się zaczął) nie czeka na decyzję — nie liczy go też znaczek zakładki.
+    it("pomija zapis oczekujący, którego slot już się zaczął", () => {
+      const started = new Date("2026-11-18T10:30:00Z"); // 11:30 w Warszawie
+      const days = composeMySlots({ slots: [slot], bookings: [], waiting: waiting(1) }, started);
+
+      expect(summary(days)).toEqual([{ taken: 0, waitingLabel: null, nobody: true }]);
+    });
   });
 });
