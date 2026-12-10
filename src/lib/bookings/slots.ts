@@ -1,4 +1,5 @@
 import { horsesOnDay, isBoarderWith, type BoardingHorse } from "@/lib/boarding/month";
+import { formatCount, RIDE_FORMS } from "@/lib/format";
 import { placeNamer, type PlaceName } from "@/lib/places/names";
 import { isPastDate, SCHEDULE_TIME_ZONE, todayIso } from "@/lib/schedule/dates";
 import { SLOT_KIND, type SlotKind } from "@/lib/schedule/kind";
@@ -114,6 +115,12 @@ export interface RiderSlot {
   seats: number;
   freeSeats: number;
   status: SlotStatus;
+  /**
+   * Jazda z wolnym miejscem dla oglądającego (#213): zostało miejsce, a na slot wolno mu się zapisać — bez względu
+   * na jego własne zapisy tego dnia. Z tych slotów nagłówek dnia bierze swoją liczbę (`countRidesWithFreeSeat`),
+   * więc zapis jeźdźca zmienia ją dopiero wtedy, gdy jako aktywny zajmie ostatnie miejsce.
+   */
+  open: boolean;
   /** Rodzaj slotu (#115). */
   kind: SlotKind;
   /** Konie pensjonariusza do zapisu na slot treningowy (jeden — przydzielony od razu, kilka — wybór); inaczej pusto. */
@@ -184,6 +191,9 @@ function statusOf(
   return freeSeats > 0 ? "free" : "full";
 }
 
+const NO_BOOKINGS = new Map<string, MySlot>();
+const NO_HOURS = new Set<number>();
+
 export function computeSlotHours(input: SlotHoursInput): SlotHour[] {
   const names = new Map(input.instructors.map((instructor) => [instructor.id, instructor.name]));
   const placeName = placeNamer(input.places);
@@ -211,6 +221,7 @@ export function computeSlotHours(input: SlotHoursInput): SlotHour[] {
       seats: slot.seats,
       freeSeats,
       status: statusOf(slot, freeSeats, mine, myHours, standing, ownInstructorId),
+      open: statusOf(slot, freeSeats, NO_BOOKINGS, NO_HOURS, standing, ownInstructorId) === "free",
       kind: slot.kind,
       horses: standing.boarder && slot.kind === SLOT_KIND.training ? standing.horses : [],
       // Kto widzi liczbę czekających, rozstrzyga baza: wołający, który ją widzi, dostaje wiersz każdego slotu
@@ -228,6 +239,20 @@ export function computeSlotHours(input: SlotHoursInput): SlotHour[] {
         (a, b) => a.instructorName.localeCompare(b.instructorName, "pl") || a.instructorId - b.instructorId,
       ),
     }));
+}
+
+/**
+ * Liczba w nagłówku dnia na stronie ośrodka (#213, spec #206): jazdy z wolnym miejscem dla oglądającego
+ * (`RiderSlot.open`). Własne zapisy jeźdźca jej nie ruszają — blokadę „Masz już zapis o tej godzinie” i własny
+ * zapis oczekujący widać przy slocie, a miejsce zajmuje dopiero zapis aktywny (GLOSSARY „Zapis oczekujący”).
+ */
+export function countRidesWithFreeSeat(hours: readonly SlotHour[]): number {
+  return hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.open).length, 0);
+}
+
+/** Nagłówek dnia słowami jeźdźca, np. `25 jazd z wolnym miejscem`; zero — `brak jazd z wolnym miejscem`. */
+export function formatRidesWithFreeSeat(count: number): string {
+  return count === 0 ? "brak jazd z wolnym miejscem" : `${formatCount(count, RIDE_FORMS)} z wolnym miejscem`;
 }
 
 /**

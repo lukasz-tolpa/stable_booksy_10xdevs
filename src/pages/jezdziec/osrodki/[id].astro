@@ -11,21 +11,16 @@ import { listBoardingHorses } from "@/lib/boarding/queries";
 import { getMyBookings, getSlotOccupancy } from "@/lib/bookings/queries";
 import {
   computeSlotHours,
+  countRidesWithFreeSeat,
   currentWarsawHour,
+  formatRidesWithFreeSeat,
   riderSeesDay,
   riderStandingOn,
   slotStatusLabel,
   type SlotHour,
 } from "@/lib/bookings/slots";
 import { formatSlotWaiting } from "@/lib/bookings/waiting";
-import {
-  capitalize,
-  formatClockHour,
-  formatCount,
-  formatFreeSeats,
-  formatLongDateWithYear,
-  type PluralForms,
-} from "@/lib/format";
+import { capitalize, formatClockHour, formatFreeSeats, formatLongDateWithYear } from "@/lib/format";
 import { getOwnInstructorId, listStableInstructors } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { listStablePlaces } from "@/lib/places/queries";
@@ -123,8 +118,8 @@ const WINDOW = 10;
 const start = day <= addDays(today, WINDOW - 1) ? today : addDays(day, -3);
 const strip = daysFrom(start, WINDOW);
 
-const FREE_FORMS: PluralForms = { one: "wolny slot", few: "wolne sloty", many: "wolnych slotów" };
-const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.status === "free").length, 0);
+// Nagłówek dnia: jazdy z wolnym miejscem, bez względu na własne zapisy oglądającego (#213).
+const ridesWithFreeSeat = formatRidesWithFreeSeat(countRidesWithFreeSeat(hours));
 ---
 
 <AccountLayout title={stable ? stable.name : "Nie znaleziono ośrodka"}>
@@ -220,9 +215,7 @@ const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.
               </h2>
               <p class="day__date">{capitalize(dayLabel)}</p>
             </hgroup>
-            {scheduleDay && hours.length > 0 && (
-              <span class="rider-pill rider-pill--count">{formatCount(free, FREE_FORMS)}</span>
-            )}
+            {scheduleDay && hours.length > 0 && <span class="rider-pill rider-pill--count">{ridesWithFreeSeat}</span>}
           </div>
 
           {!scheduleDay ? (

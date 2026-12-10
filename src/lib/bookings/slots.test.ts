@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   computeSlotHours,
+  countRidesWithFreeSeat,
   currentWarsawHour,
+  formatRidesWithFreeSeat,
   hasSlotStarted,
   riderSeesDay,
   riderStandingOn,
@@ -53,6 +55,7 @@ describe("computeSlotHours", () => {
             seats: 4,
             freeSeats: 2,
             status: "free",
+            open: true,
             kind: "recreation",
             horses: [],
             waiting: null,
@@ -436,6 +439,82 @@ describe("computeSlotHours — slot instruktora powiązanego z kontem", () => {
 
     expect(computeSlotHours(input({ seats, ownInstructorId: null }))[0].slots[0].status).toBe("free");
     expect(computeSlotHours(input({ seats }))[0].slots[0].status).toBe("free");
+  });
+});
+
+// Oracle: #213 (spec #206, US 20 i 23) — nagłówek dnia liczy jazdy z wolnym miejscem niezależnie od zapisów
+// oglądającego; miejsce zajmuje tylko zapis aktywny (GLOSSARY „Zapis oczekujący”).
+describe("countRidesWithFreeSeat — nagłówek dnia na stronie ośrodka", () => {
+  const DAY: SlotSeats[] = [
+    { instructorId: JOANNA.id, hour: 10, seats: 1, placeId: HALA.id, kind: "recreation" },
+    { instructorId: KAROL.id, hour: 10, seats: 1, placeId: HALA.id, kind: "recreation" },
+    { instructorId: JOANNA.id, hour: 11, seats: 2, placeId: HALA.id, kind: "recreation" },
+  ];
+
+  it("liczy sloty, w których zostało wolne miejsce", () => {
+    const hours = computeSlotHours(input({ seats: DAY, occupancy: [{ instructorId: KAROL.id, hour: 10, taken: 1 }] }));
+
+    expect(countRidesWithFreeSeat(hours)).toBe(2);
+  });
+
+  it("własny zapis oczekujący nie zmienia liczby — także przy drugim slocie o tej samej godzinie", () => {
+    const before = computeSlotHours(input({ seats: DAY }));
+    const after = computeSlotHours(
+      input({ seats: DAY, myBookings: [{ instructorId: JOANNA.id, hour: 10, pending: true }] }),
+    );
+
+    expect(after[0].slots.map((slot) => slot.status)).toEqual(["pending", "unavailable"]);
+    expect(countRidesWithFreeSeat(before)).toBe(3);
+    expect(countRidesWithFreeSeat(after)).toBe(3);
+  });
+
+  it("własny zapis aktywny zdejmuje z liczby tylko slot, w którym zajął ostatnie miejsce", () => {
+    const hours = computeSlotHours(
+      input({
+        seats: DAY,
+        occupancy: [{ instructorId: JOANNA.id, hour: 10, taken: 1 }],
+        myBookings: [{ instructorId: JOANNA.id, hour: 10 }],
+      }),
+    );
+
+    expect(countRidesWithFreeSeat(hours)).toBe(2);
+  });
+
+  it("u pensjonariusza liczy sloty treningowe, a rekreacyjnych nie — także gdy ma zapis o tej godzinie", () => {
+    const before = computeSlotHours(input({ seats: MIXED_DAY, standing: boarder() }));
+    const after = computeSlotHours(
+      input({
+        seats: MIXED_DAY,
+        standing: boarder(),
+        myBookings: [{ instructorId: KAROL.id, hour: 10, pending: true }],
+      }),
+    );
+
+    expect(after[0].slots.map((slot) => slot.status)).toEqual(["unavailable", "pending"]);
+    expect(countRidesWithFreeSeat(before)).toBe(1);
+    expect(countRidesWithFreeSeat(after)).toBe(1);
+  });
+
+  it("nie liczy slotów, na które jeździec i tak by się nie zapisał: własnego slotu i treningowego bez konia", () => {
+    const own = computeSlotHours(input({ seats: DAY, ownInstructorId: JOANNA.id }));
+    const noHorse = computeSlotHours(input({ seats: MIXED_DAY, standing: boarder([]) }));
+
+    expect(countRidesWithFreeSeat(own)).toBe(1);
+    expect(countRidesWithFreeSeat(noHorse)).toBe(0);
+  });
+});
+
+describe("formatRidesWithFreeSeat", () => {
+  it("odmienia „jazda” po liczbie", () => {
+    expect(formatRidesWithFreeSeat(1)).toBe("1 jazda z wolnym miejscem");
+    expect(formatRidesWithFreeSeat(2)).toBe("2 jazdy z wolnym miejscem");
+    expect(formatRidesWithFreeSeat(5)).toBe("5 jazd z wolnym miejscem");
+    expect(formatRidesWithFreeSeat(22)).toBe("22 jazdy z wolnym miejscem");
+    expect(formatRidesWithFreeSeat(25)).toBe("25 jazd z wolnym miejscem");
+  });
+
+  it("zero — bez liczby", () => {
+    expect(formatRidesWithFreeSeat(0)).toBe("brak jazd z wolnym miejscem");
   });
 });
 
