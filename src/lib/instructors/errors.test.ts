@@ -29,7 +29,7 @@ describe("instructorToggleErrorMessage", () => {
 
 describe("invitationErrorMessage", () => {
   it.each([
-    ["SB013", "Nie znaleziono instruktora w Twojej stadninie."],
+    ["SB013", "Nie znaleziono instruktora w Twoim ośrodku."],
     ["SB014", "Nie można zaprosić nieaktywnego instruktora. Najpierw go aktywuj."],
     ["SB015", "Ten instruktor ma już konto."],
     ["23514", "Podaj poprawny adres e-mail instruktora"],
@@ -55,7 +55,7 @@ describe("invitationErrorMessage", () => {
 
 describe("revokeInvitationErrorMessage", () => {
   it("cudzy albo nieistniejący instruktor (SB013) — ten sam komunikat co przy przełączaniu", () => {
-    expect(revokeInvitationErrorMessage("SB013")).toBe("Nie znaleziono instruktora w Twojej stadninie.");
+    expect(revokeInvitationErrorMessage("SB013")).toBe("Nie znaleziono instruktora w Twoim ośrodku.");
   });
 
   it.each([["42501"], ["SB014"], [""], [undefined]])("kod %j daje dokładnie wariant awarii", (code) => {
@@ -82,7 +82,7 @@ describe("instructorErrorMessage", () => {
 
 describe("schedulePermissionErrorMessage", () => {
   it.each([
-    ["SB013", "Nie znaleziono instruktora w Twojej stadninie."],
+    ["SB013", "Nie znaleziono instruktora w Twoim ośrodku."],
     [
       "SB023",
       "Ten instruktor nie ma konta. Uprawnienie do układania grafiku możesz nadać dopiero po przyjęciu zaproszenia.",

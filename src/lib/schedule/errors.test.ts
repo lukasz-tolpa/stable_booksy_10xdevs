@@ -120,7 +120,7 @@ describe("scheduleErrorMessage", () => {
     const cudzy = scheduleErrorMessage(HORSE_NOT_IN_STABLE);
     const zapisy = scheduleErrorMessage(HORSE_HAS_BOOKINGS);
 
-    expect(cudzy).toContain("nie należy do Twojej stadniny");
+    expect(cudzy).toContain("nie należy do Twojego ośrodka");
     expect(zapisy).toContain("konia");
     expect(cudzy).not.toBe(zapisy);
   });

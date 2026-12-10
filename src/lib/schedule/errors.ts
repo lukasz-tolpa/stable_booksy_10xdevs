@@ -200,7 +200,7 @@ function ownerScheduleErrorMessage(code: string | undefined, dbDetail: string | 
     case SCHEDULE_DATE_CONFLICT:
       return `Nie można zmienić daty dnia, który ma${howMany}.`;
     case HORSE_NOT_IN_STABLE:
-      return "Wybrany koń nie należy do Twojej stadniny.";
+      return "Wybrany koń nie należy do Twojego ośrodka.";
     case HORSE_HAS_BOOKINGS:
     case FOREIGN_KEY_VIOLATION:
       return "Nie można wypisać konia, który jest przydzielony do zapisu w tym dniu. Najpierw zmień przydział konia albo doprowadź do odwołania zapisu.";

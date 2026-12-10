@@ -45,7 +45,7 @@ export const POST: APIRoute = async (context) => {
   // ale nie ma powodu wysyłać takiego zapytania.
   const stableId = await getOwnedStableId(supabase, user.id);
   if (stableId === null) {
-    return backToList(context, "Twoje konto nie ma jeszcze stadniny");
+    return backToList(context, "Twoje konto nie ma jeszcze ośrodka");
   }
 
   // Niepowtarzalności imienia wśród koni w służbie strzeże wyzwalacz bazy (SB097, #210), nie zapytanie

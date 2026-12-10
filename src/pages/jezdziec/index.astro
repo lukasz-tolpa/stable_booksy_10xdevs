@@ -196,7 +196,7 @@ const waitingHint = waitingForStableHint(account, { boarder, invited: invitation
             </h2>
             <p class="invite__text">
               {tidy(
-                "Wybierz ośrodek i dzień — wolne miejsca u instruktorów zobaczysz od razu, bez dzwonienia do stajni.",
+                "Wybierz ośrodek i dzień — wolne miejsca u instruktorów zobaczysz od razu, bez dzwonienia do ośrodka.",
               )}
             </p>
             <a href="#osrodki" class="rider-btn rider-btn--primary">
@@ -286,7 +286,7 @@ const waitingHint = waitingForStableHint(account, { boarder, invited: invitation
         ) : (
           <RiderEmpty
             title="Nie ma jeszcze żadnych ośrodków."
-            text={["Gdy pierwsza stadnina założy konto, pojawi się tutaj i będzie można zapisać się na jazdę."]}
+            text={["Gdy pierwszy ośrodek założy konto, pojawi się tutaj i będzie można zapisać się na jazdę."]}
             icon={Store}
           />
         )
