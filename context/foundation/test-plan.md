@@ -241,7 +241,7 @@ local role authenticated; set local request.jwt.claims =
   `my_instructor_invitations()` returns the stables with a live invitation on the session account's address (both
   seed stables invite temp account `2070…`), nothing to another account, nothing for a revoked, expired or accepted
   invitation, nothing without an account in the session, `42501` for `anon`; the function has no argument and the
-  table stays closed to the invitee. Changing the stable with `p_confirmed` (#172): `instructor_change_of_stable.sql` — Joanna Wrona
+  table stays closed to the invitee. The boarding-horse notification (#208): `boarding_horse_notification.sql` — `add_boarding_horse` gives the boarder (Anna, horse „Zefir”) exactly one notification without a booking, read by nobody else (owner, other riders, the instructor, the other owner, `anon`), a refused add and a second stay add none, the schema keeps a booking or a horse and never both, and deleting the account deletes it; the script requires a database with no notifications at all, so it needs the fresh reset like the rest. Changing the stable with `p_confirmed` (#172): `instructor_change_of_stable.sql` — Joanna Wrona
   with the schedule permission and a pending booking on her slot is invited by Stajnia Nad Rzeką: `SB093` without
   consent changes nothing; with consent she is linked to the new instructor, the old one stays active without an
   account or the permission, its slots and bookings unchanged, and the account reads none of the old stable's
@@ -344,7 +344,7 @@ local role authenticated; set local request.jwt.claims =
   the same only when the scenario did not reach the detach — outside that spec Piotr is a plain rider, as in the seed. The invitation banner on Start (#207) is
   `instructor-invitation-banner.spec.ts`: a fresh invitee (`e2e-banner-…@example.com`) and two fresh stables per
   run, nothing from the seed; the banner's whole text is „Ośrodek {name} zaprosił Cię jako instruktora. Poproś o
-  ponowne przesłanie linku zaproszenia.”, one per stable, and expiry is the spec's only superuser write. On the invitation
+  ponowne przesłanie linku zaproszenia.”, one per stable, and expiry is the spec's only superuser write. The boarding-horse notification (#208) is `boarding-horse-notification.spec.ts`: a fresh boarder (`e2e-kon-…@example.com`) and a fresh stable per run, nothing from the seed and no cleanup, so the bell counts are exact; adding a boarding horse through the form now notifies the account it is added for — a spec that adds one to a seed account (`boarding-horses.spec.ts`, `instructor-boarder.spec.ts`) leaves that notification until it deletes the horse (cascade). On the invitation
   screens of a signed-in account the top bar repeats the account's address: scope address and reason assertions to
   `getByRole("main")`; the labels „Dołącz do ośrodka” and „Zaproszenie do ośrodka” are `getByText(…, { exact: true })`
   because the lead under them starts with the same words.

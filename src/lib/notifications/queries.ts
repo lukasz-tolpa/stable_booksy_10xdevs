@@ -13,6 +13,7 @@ type Client = SupabaseClient<Database>;
 /**
  * Powiadomienia zalogowanego konta — przez RPC `get_my_notifications`, bo ośrodek nie czyta profilu jeźdźca
  * z samym zapisem oczekującym, a instruktor zapisów oczekujących. Funkcja oddaje tylko powiadomienia wołającego.
+ * Powiadomienie o koniu pensjonatowym (#208) nie ma zapisu: niesie imię konia i nazwę ośrodka, kolumny slotu są puste.
  */
 export async function getMyNotifications(client: Client): Promise<StoredNotification[]> {
   const { data, error } = await client.rpc("get_my_notifications");
@@ -21,21 +22,33 @@ export async function getMyNotifications(client: Client): Promise<StoredNotifica
     throw error;
   }
 
-  return data.map((row) => ({
-    id: row.id,
-    kind: toStoredNotificationKind(row.kind),
-    bookingId: row.booking_id,
-    // Powód i profil jeźdźca mogą być puste (złączenie zewnętrzne) — wygenerowane typy tego nie wiedzą.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    reason: row.reason ?? null,
-    createdAt: row.created_at,
-    day: row.day,
-    hour: row.hour,
-    instructorName: row.instructor_name,
-    stableName: row.stable_name,
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    riderName: row.rider_name ?? null,
-  }));
+  return data.map((row): StoredNotification => {
+    const kind = toStoredNotificationKind(row.kind);
+    if (kind === "boarding_horse_added") {
+      return {
+        id: row.id,
+        kind,
+        createdAt: row.created_at,
+        horseName: row.horse_name,
+        stableName: row.stable_name,
+      };
+    }
+    return {
+      id: row.id,
+      kind,
+      bookingId: row.booking_id,
+      // Powód i profil jeźdźca mogą być puste (złączenie zewnętrzne) — wygenerowane typy tego nie wiedzą.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      reason: row.reason ?? null,
+      createdAt: row.created_at,
+      day: row.day,
+      hour: row.hour,
+      instructorName: row.instructor_name,
+      stableName: row.stable_name,
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      riderName: row.rider_name ?? null,
+    };
+  });
 }
 
 /** Ostatnie otwarcie strony „Powiadomienia” przez konto; `null` — jeszcze nie otwierana. RLS: tylko własna. */
