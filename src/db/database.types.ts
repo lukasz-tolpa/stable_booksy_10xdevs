@@ -978,6 +978,23 @@ export type Database = {
         Returns: number;
       };
       schedule_stable_id: { Args: never; Returns: number };
+      search_stables: {
+        Args: { p_term: string };
+        Returns: {
+          city: string;
+          created_at: string;
+          description: string | null;
+          id: number;
+          name: string;
+          owner_id: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "stables";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       set_schedule_permission: {
         Args: { p_granted: boolean; p_instructor_id: number };
         Returns: undefined;
