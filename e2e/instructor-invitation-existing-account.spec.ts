@@ -12,6 +12,7 @@ import {
   switchSpace,
   upcomingRow,
   waitForIslands,
+  waitForInstructorAdded,
 } from "./helpers";
 
 /**
@@ -87,7 +88,7 @@ test("osoba z kontem i zapisami przyjmuje zaproszenie: loguje się z linku, doł
     await waitForIslands(page);
     await page.getByLabel("Nazwa instruktora").fill(instructor);
     await page.getByRole("button", { name: "Dodaj instruktora" }).click();
-    await page.waitForURL("**/osrodek/instruktorzy");
+    await waitForInstructorAdded(page);
     await waitForIslands(page);
 
     const card = instructorCard(page, instructor);

@@ -350,6 +350,15 @@ local role authenticated; set local request.jwt.claims =
   screens of a signed-in account the top bar repeats the account's address: scope address and reason assertions to
   `getByRole("main")`; the labels „Dołącz do ośrodka” and „Zaproszenie do ośrodka” are `getByText(…, { exact: true })`
   because the lead under them starts with the same words.
+  The owner's two add forms (#215): `boarding-horse-form-refusal.spec.ts` reads the three fields back after the
+  „Pod tym adresem e-mail nie ma konta” refusal (the values travel in a one-shot cookie scoped to
+  `/osrodek/pensjonariusze`, never in the address), finds them gone on the next plain visit and after a successful
+  add, and deletes its `E2E Formularz …` horses; „Dzień przyjazdu” is also the label of every collapsed „Nowy
+  pobyt” form, so the add form's field is scoped to `getByRole("form", { name: "Dodaj konia pensjonatowego" })`.
+  `instructor-added.spec.ts` gives a fresh owner eight filler instructors by superuser, adds one sorted last and
+  asserts the confirmation and the new card with `toBeInViewport()`. „Dodaj instruktora” now returns to
+  `/osrodek/instruktorzy?dodano=<id>#instruktor-<id>`: wait for it with `waitForInstructorAdded(page)` from the
+  helpers, not with the glob `**/osrodek/instruktorzy`, which no longer matches.
   `instructor-deactivation.spec.ts` (#170) first gives Joanna
   Wrona „Układa grafik” and lets her use „Uczę” last, then deactivates her instructor (owner session): her
   person account lands on Start in „Jeżdżę” with no switcher and with the one sentence about the deactivation,
