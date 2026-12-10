@@ -1,20 +1,32 @@
 ---
 // Krok potwierdzenia akcji, której nie da się cofnąć, bez JavaScriptu (US 83): `<details>` z obrysowanym na
 // czerwono `summary` („Odrzuć”, „Odwołaj zapis”), a w środku formularz wołającego z przyciskiem `btn-danger`
-// („Potwierdź …”). Jedyne miejsce wyglądu tego kroku — „Odrzuć” zapisu oczekującego (`RejectBookingForm`)
-// i „Odwołaj zapis” na liście dnia. Układ formularza w środku należy do wołającego.
+// („Potwierdź …”). Jedyne miejsce wyglądu tego kroku — „Odrzuć” zapisu oczekującego (`RejectBookingForm`),
+// „Odwołaj zapis” na liście dnia i „Odwołaj” zapisu aktywnego w „Moich zapisach” jeźdźca (zadanie 214).
+// Układ formularza w środku należy do wołającego.
 interface Props {
   /** Podpis `summary`, np. „Odrzuć”. */
   label: string;
+  /** Podpis `summary` otwartego kroku — nazywa rezygnację, np. „Nie odwołuj”; bez niego zostaje `label`. */
+  openLabel?: string;
 }
 
-const { label } = Astro.props;
+const { label, openLabel } = Astro.props;
 ---
 
 <details class="danger">
   <summary>
     <slot name="icon" />
-    {label}
+    {
+      openLabel ? (
+        <>
+          <span class="danger__closed">{label}</span>
+          <span class="danger__open">{openLabel}</span>
+        </>
+      ) : (
+        label
+      )
+    }
   </summary>
   <slot />
 </details>
@@ -57,6 +69,11 @@ const { label } = Astro.props;
   /* `[open]` ustawia przeglądarka — analiza selektorów Astro go nie widzi. */
   .danger:global([open]) summary {
     background: var(--danger-soft);
+  }
+  /* Jeden z dwóch podpisów naraz — `display: none` chowa drugi także przed czytnikiem ekranu. */
+  .danger:global(:not([open])) .danger__open,
+  .danger:global([open]) .danger__closed {
+    display: none;
   }
   .danger summary:focus-visible,
   .danger :global(.btn-danger:focus-visible) {

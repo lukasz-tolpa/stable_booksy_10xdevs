@@ -10,6 +10,7 @@ import {
   signInToTeaching,
   slotItem,
   spaceTabs,
+  clickCancel,
   upcomingRow,
 } from "./helpers";
 
@@ -44,7 +45,7 @@ async function waitingOnSlots(instructorPage: Page): Promise<number> {
 
 async function cancelOwnBooking(page: Page): Promise<void> {
   await page.goto("/jezdziec/zapisy");
-  await upcomingRow(page, STABLE_NAME, INSTRUCTOR).getByRole("button", { name: "Odwołaj" }).click();
+  await clickCancel(upcomingRow(page, STABLE_NAME, INSTRUCTOR));
   await page.waitForURL(/sukces=1/);
   await expect(page.getByText("Zapis został odwołany.")).toBeVisible();
 }

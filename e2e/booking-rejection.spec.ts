@@ -10,6 +10,7 @@ import {
   openStable,
   pendingBookingRow,
   slotItem,
+  clickCancel,
   upcomingRow,
 } from "./helpers";
 
@@ -97,7 +98,7 @@ test("ośrodek odrzuca zapis z powodem, jeździec go widzi i może zapisać się
       await page.goto("/jezdziec/zapisy");
       const pending = upcomingRow(page, STABLE_NAME, INSTRUCTOR);
       if ((await pending.count()) > 0) {
-        await pending.getByRole("button", { name: "Odwołaj" }).click();
+        await clickCancel(pending);
         await page.waitForURL(/sukces=1/);
         await expect(page.getByText("Zapis został odwołany.")).toBeVisible();
       }

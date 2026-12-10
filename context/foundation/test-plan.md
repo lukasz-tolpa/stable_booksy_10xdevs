@@ -281,7 +281,9 @@ local role authenticated; set local request.jwt.claims =
   (select "Koń", "Zapisz konia"), rider sees it → stable cancels ("Odwołaj
   zapis" → "Potwierdź odwołanie"), row moves to the "Odwołane" region, rider
   sees "przez ośrodek" → rider rebooks the freed seat and cancels it → seat
-  freed → instructor removed again). The stable's day list has two regions,
+  freed → instructor removed again). It also holds both rider cancellations
+  (#214): the pending booking goes with one click, the active one only after
+  the confirmation step, and backing out leaves it. The stable's day list has two regions,
   "Aktywne" and "Odwołane" (`dayBookingRow(page, section, hour, instructor)`),
   because the same slot can sit in both; `booking-refusal.spec.ts` — two browser contexts
   racing on a one-seat slot, `SB009` text, no row, flag-guarded cleanup.
@@ -424,8 +426,14 @@ local role authenticated; set local request.jwt.claims =
   horse and instructor checkboxes are labelled by the name alone (the slot grid has no seat inputs —
   its contract is stated once, under „The schedule day calendar (spec #192)” below); the cancelled chip's entire text is `odwołany`; the search
   field's label is `Szukaj ośrodka`; each upcoming-booking `<li>` holds the
-  cancel button, the stable name, the instructor name and the horse label
-  together; „Moje zapisy” opens on „Nadchodzące” and keeps the history (the `h2`
+  cancel control, the stable name, the instructor name and the horse label
+  together — „Odwołaj” is a `button` on a pending booking and the `summary` of a
+  no-JavaScript confirmation step on an active one (#214: open, it reads „Nie odwołuj”
+  and shows the button „Potwierdź odwołanie”), so `upcomingRow` finds it by text and
+  cleanup that cannot know the state cancels with `clickCancel(row)`; a submitted
+  cancel button is disabled and reads „Odwołuję…”, and a locator waits while the
+  navigation is pending, so that state is checked with the request fulfilled by
+  an empty 204 (`rider-loop.spec.ts`); „Moje zapisy” opens on „Nadchodzące” and keeps the history (the `h2`
   „Minione i odwołane”, cancelled rows) under the no-JavaScript switch „Historia (n)” —
   `display: none` until chosen, so role locators find nothing there before
   `openBookingHistory(page)`, which clicks the label (the radio itself is invisible and

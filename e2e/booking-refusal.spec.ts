@@ -10,6 +10,7 @@ import {
   bookButton,
   openStable,
   slotItem,
+  clickCancel,
   upcomingRow,
 } from "./helpers";
 
@@ -91,7 +92,7 @@ test("jeździec klikający nieświeży slot bez wolnych miejsc dostaje polską o
   if (state.bookedByB) {
     try {
       await pageB.goto("/jezdziec/zapisy");
-      await upcomingRow(pageB, STABLE_NAME, INSTRUCTOR).getByRole("button", { name: "Odwołaj" }).click();
+      await clickCancel(upcomingRow(pageB, STABLE_NAME, INSTRUCTOR));
       await pageB.waitForURL(/sukces=1/);
       await expect(pageB.getByText("Zapis został odwołany.")).toBeVisible();
     } catch (cleanupError: unknown) {
