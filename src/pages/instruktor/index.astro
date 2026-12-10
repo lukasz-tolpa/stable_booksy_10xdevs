@@ -11,6 +11,7 @@ import { formatClockHour, formatLongDate, formatTakenSeats } from "@/lib/format"
 import { OWN_BOOKING_HORSE_NOTE, composeMySlots, type MySlotsDay } from "@/lib/my-slots/compose";
 import { getOwnInstructor } from "@/lib/instructors/queries";
 import { getMySlotBookings, getMySlotHorseOptions, getMySlots } from "@/lib/my-slots/queries";
+import { getPendingBookings } from "@/lib/bookings/queries";
 import { mySlotsSuccessMessage } from "@/lib/my-slots/redirect";
 import { NO_HORSE } from "@/lib/bookings/rows";
 import { todayIso } from "@/lib/schedule/dates";
@@ -23,6 +24,8 @@ import { logError } from "@/lib/log";
 // formularz bez JavaScriptu, zajęte o tej godzinie konie są na liście, ale nie da się ich wybrać.
 // Przy własnym zapisie konta (złożonym przed powiązaniem z instruktorem) formularza nie ma — o własnym
 // zapisie konto nie decyduje, konia przydziela właściciel (#165, #168).
+// Zapisy oczekujące (#212) nie zajmują miejsca, ale slot je nazywa („1 czeka na przyjęcie”) — z tego samego odczytu,
+// co strona „Zapisy do przyjęcia”, zawężonego do instruktora konta.
 const { profile } = Astro.locals;
 const today = todayIso();
 const error = Astro.url.searchParams.get("error");
@@ -42,12 +45,14 @@ if (supabase && profile) {
     }
     if (instructor) {
       stableName = instructor.stableName;
-      const [slots, bookings, horseOptions] = await Promise.all([
+      const [slots, bookings, horseOptions, pending] = await Promise.all([
         getMySlots(supabase, instructor.id, today),
         getMySlotBookings(supabase, today),
         getMySlotHorseOptions(supabase, today),
+        getPendingBookings(supabase),
       ]);
-      days = composeMySlots({ slots, bookings, horseOptions });
+      const waiting = pending.filter((booking) => booking.instructorId === instructor.id);
+      days = composeMySlots({ slots, bookings, waiting, horseOptions });
     }
   } catch (error) {
     loadFailed = true;
@@ -112,10 +117,10 @@ if (supabase && profile) {
                     <span class="slot__place">{slot.placeName}</span>
                     {slot.kind === SLOT_KIND.training && <Tag variant="primary">{TRAINING_SLOT_TAG}</Tag>}
                     <span class="slot__seats">{formatTakenSeats(slot.taken, slot.seats)}</span>
+                    {slot.waitingLabel && <Tag variant="warn">{slot.waitingLabel}</Tag>}
                   </div>
-                  {slot.riders.length === 0 ? (
-                    <p class="slot__empty">Nikt jeszcze się nie zapisał.</p>
-                  ) : (
+                  {slot.nobody && <p class="slot__empty">Nikt jeszcze się nie zapisał.</p>}
+                  {slot.riders.length > 0 && (
                     <ul class="riders">
                       {slot.riders.map((rider) => (
                         <li>

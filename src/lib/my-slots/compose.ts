@@ -1,4 +1,6 @@
 import { ANONYMISED_RIDER, NO_HORSE, UNNAMED_RIDER } from "@/lib/bookings/rows";
+import { bookingStateAt } from "@/lib/bookings/status";
+import { formatSlotWaiting } from "@/lib/bookings/waiting";
 import { SLOT_KIND, type SlotKind } from "@/lib/schedule/kind";
 
 /**
@@ -9,6 +11,9 @@ import { SLOT_KIND, type SlotKind } from "@/lib/schedule/kind";
  * konto nie decyduje, więc przydziału konia przy nim nie ma (#165, #168).
  * Limit zero znaczy „nie prowadzę jazdy w tej godzinie” (GLOSSARY „Limit miejsc”), więc taka
  * godzina nie trafia na listę, a dzień bez żadnej prowadzonej godziny — też nie.
+ * Zapis oczekujący nie zajmuje miejsca (GLOSSARY „Zapis oczekujący”, ADR 0006), ale slot nazywa go wprost:
+ * „1 czeka na przyjęcie” obok „zajęte 0 z 2” (#212) — tych samych zapisów dotyczy liczba przy zakładce
+ * „Zapisy do przyjęcia”, więc wygasłe (slot już się zaczął) odpadają. `now` jest wstrzykiwane.
  */
 
 /** Slot instruktora: godzina dnia z limitem miejsc (`schedule_slots`). */
@@ -39,6 +44,12 @@ export interface MySlotBookingInput {
    * O własnym zapisie konto nie decyduje: konia przydziela właściciel.
    */
   own: boolean;
+}
+
+/** Zapis oczekujący na slot instruktora — z `get_pending_bookings`; liczy się sam slot, nie jeździec. */
+export interface MySlotWaitingInput {
+  day: string;
+  hour: number;
 }
 
 /** Koń do przydziału przy zapisie — z `get_my_slot_horse_options`. */
@@ -88,7 +99,12 @@ export interface MySlotView {
   placeName: string;
   kind: SlotKind;
   seats: number;
+  /** Aktywne zapisy — tylko one zajmują miejsce. */
   taken: number;
+  /** Np. „1 czeka na przyjęcie”; `null` — żaden zapis nie czeka na ten slot. */
+  waitingLabel: string | null;
+  /** Slot bez zapisów aktywnych i oczekujących — „Nikt jeszcze się nie zapisał.”. */
+  nobody: boolean;
   riders: MySlotRider[];
 }
 
@@ -100,6 +116,8 @@ export interface MySlotsDay {
 export interface MySlotsInput {
   slots: MySlotInput[];
   bookings: MySlotBookingInput[];
+  /** Zapisy oczekujące na sloty tego instruktora; wygasłe odfiltrowuje `composeMySlots`. */
+  waiting?: MySlotWaitingInput[];
   horseOptions?: MySlotHorseOptionInput[];
 }
 
@@ -120,7 +138,7 @@ function horseChoices(booking: MySlotBookingInput, options: MySlotHorseOptionInp
     }));
 }
 
-export function composeMySlots(input: MySlotsInput): MySlotsDay[] {
+export function composeMySlots(input: MySlotsInput, now: Date = new Date()): MySlotsDay[] {
   const optionsByBooking = new Map<number, MySlotHorseOptionInput[]>();
   for (const option of input.horseOptions ?? []) {
     const options = optionsByBooking.get(option.bookingId) ?? [];
@@ -143,6 +161,14 @@ export function composeMySlots(input: MySlotsInput): MySlotsDay[] {
     ridersBySlot.set(key, riders);
   }
 
+  const waitingBySlot = new Map<string, number>();
+  for (const { day, hour } of input.waiting ?? []) {
+    if (bookingStateAt({ status: "pending", day, hour }, now) === "pending") {
+      const key = slotKey(day, hour);
+      waitingBySlot.set(key, (waitingBySlot.get(key) ?? 0) + 1);
+    }
+  }
+
   const days = new Map<string, MySlotView[]>();
   const taught = input.slots
     .filter((slot) => slot.seats > 0)
@@ -152,6 +178,7 @@ export function composeMySlots(input: MySlotsInput): MySlotsDay[] {
     const riders = (ridersBySlot.get(slotKey(slot.day, slot.hour)) ?? [])
       .map((rider) => ({ ...rider, noHorseChoice: slot.kind !== SLOT_KIND.training }))
       .sort((a, b) => a.name.localeCompare(b.name, "pl"));
+    const waiting = waitingBySlot.get(slotKey(slot.day, slot.hour)) ?? 0;
     const daySlots = days.get(slot.day) ?? [];
     daySlots.push({
       hour: slot.hour,
@@ -159,6 +186,8 @@ export function composeMySlots(input: MySlotsInput): MySlotsDay[] {
       kind: slot.kind,
       seats: slot.seats,
       taken: riders.length,
+      waitingLabel: waiting > 0 ? formatSlotWaiting(waiting) : null,
+      nobody: riders.length === 0 && waiting === 0,
       riders,
     });
     days.set(slot.day, daySlots);
