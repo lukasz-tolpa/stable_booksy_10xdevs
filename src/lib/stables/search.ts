@@ -1,12 +1,12 @@
 /**
  * Przygotowanie frazy wyszukiwania z adresu do użycia w zapytaniu.
  *
- * Fraza przechodzi przez DWIE warstwy składni, z których każda ma własne znaki
- * specjalne, i obie trzeba obsłużyć:
+ * Fraza trafia do `public.search_stables` (#211) jako fragment wzorca LIKE; polskie znaki
+ * i wielkość liter wyrównuje baza, nie ten moduł. Tutaj zostają dwie rzeczy:
  *
- *   1. Wyrażenie filtra PostgREST — `or()` skleja warunki przecinkami i grupuje
- *      nawiasami, a cudzysłów otwiera wartość cytowaną. Te znaki USUWAMY, bo w nazwie
- *      stadniny czy miejscowości nie niosą treści, a przepuszczone rozwaliłyby zapytanie.
+ *   1. Przecinek, nawiasy i cudzysłów USUWAMY — w nazwie ośrodka czy miejscowości nie niosą
+ *      treści. Reguła pochodzi z czasu, gdy fraza szła do wyrażenia filtra PostgREST `or()`,
+ *      w którym te znaki są składnią; jako argument funkcji niczego już nie psują.
  *   2. Wzorzec LIKE — `%` dopasowuje dowolny ciąg, `_` dowolny znak, `\` je ekranuje.
  *      Te znaki EKRANUJEMY, żeby użytkownik nie miał dostępu do składni wzorca:
  *      wpisanie `%` ma szukać znaku procenta, a nie wyświetlać całą tabelę.
