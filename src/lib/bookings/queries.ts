@@ -191,18 +191,24 @@ export interface CancellableBooking {
   status: string;
 }
 
+/** Zapis jeźdźca pod decyzję o odwołaniu — z informacją, czy jeździec sam go już odwołał. */
+export interface RiderCancellableBooking extends CancellableBooking {
+  /** Zapis jest już odwołany przez jeźdźca — powtórzone odwołanie (drugie kliknięcie, #214) nie jest błędem. */
+  cancelledByRider: boolean;
+}
+
 /**
- * Pojedynczy zapis jeźdźca pod decyzję o odwołaniu: tylko dzień, godzina
- * i status. Wołać wyłącznie z sesji jeźdźca z jego własnym id (jak getRiderBookings).
+ * Pojedynczy zapis jeźdźca pod decyzję o odwołaniu: tylko dzień, godzina, status
+ * i kto odwołał. Wołać wyłącznie z sesji jeźdźca z jego własnym id (jak getRiderBookings).
  */
 export async function getRiderBookingForCancel(
   client: Client,
   bookingId: number,
   riderId: string,
-): Promise<CancellableBooking | null> {
+): Promise<RiderCancellableBooking | null> {
   const { data, error } = await client
     .from("bookings")
-    .select("hour, status, schedule_days(day)")
+    .select("hour, status, cancelled_by, schedule_days(day)")
     .eq("id", bookingId)
     .eq("rider_id", riderId)
     .maybeSingle();
@@ -218,6 +224,7 @@ export async function getRiderBookingForCancel(
   return {
     hour: data.hour,
     status: data.status,
+    cancelledByRider: data.status === "cancelled" && data.cancelled_by === "rider",
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     day: data.schedule_days?.day ?? "",
   };

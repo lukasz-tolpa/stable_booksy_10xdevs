@@ -4,6 +4,7 @@ import RiderBookingState from "@/components/rider/RiderBookingState.astro";
 import { dayNumber, monthShort, weekdayShort } from "@/components/rider/dates";
 import RiderEmpty from "@/components/rider/RiderEmpty.astro";
 import AccountLayout from "@/components/account/AccountLayout.astro";
+import DangerDetails from "@/components/bookings/DangerDetails.astro";
 import RiderNote from "@/components/rider/RiderNote.astro";
 import { ROLE_HOME } from "@/lib/auth/roles";
 import { getRiderBookings } from "@/lib/bookings/queries";
@@ -23,7 +24,9 @@ import { createClient } from "@/lib/supabase";
 // wyłącznie zapisy zalogowanego jeźdźca - filtr po rider_id jest jawny
 // w getRiderBookings, nie zostawiony RLS. Przełącznik „Nadchodzące (n) | Historia (n)” działa bez JavaScriptu
 // (dwa pola radio w grupie „Pokaż zapisy” nad listami), każdy zapis to karta z kafelkiem daty. „Odwołaj” (POST `/api/bookings/cancel`)
-// tylko przy `cancellable`; w historii pigułka „odwołany” i kto odwołał. Historia rośnie z każdą jazdą: ostatnie
+// tylko przy `cancellable`: zapis oczekujący odwołuje od razu, aktywny (`cancelNeedsConfirmation`, zadanie 214) dopiero
+// po kroku potwierdzenia bez JavaScriptu (`DangerDetails`). Skrypt na dole strony tylko pokazuje, że odwołanie
+// trwa, i nie wysyła go drugi raz; w historii pigułka „odwołany” i kto odwołał. Historia rośnie z każdą jazdą: ostatnie
 // dziesięć na wierzchu, starsze pod „Pokaż starsze zapisy” (lista idzie od najnowszych, więc świeże odwołanie jest
 // zawsze na wierzchu). Wejście z powiadomienia niesie zapis w adresie (`?zapis=`, zadanie 166): strona otwiera listę,
 // na której ten zapis stoi — także „Historię” i „starsze zapisy” — a kotwica przewija do jego karty.
@@ -123,15 +126,34 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
                       </p>
                       <RiderBookingState row={row} />
                     </div>
-                    {row.cancellable && (
-                      <form method="post" action="/api/bookings/cancel" class="bk__cancel">
-                        <input type="hidden" name="bookingId" value={row.id} />
-                        <button type="submit" class="rider-btn rider-btn--danger">
-                          <CalendarX2 size={16} aria-hidden="true" />
-                          Odwołaj
-                        </button>
-                      </form>
-                    )}
+                    {row.cancellable &&
+                      (row.cancelNeedsConfirmation ? (
+                        <div class="bk__cancel bk__cancel--confirm">
+                          <DangerDetails label="Odwołaj" openLabel="Nie odwołuj">
+                            <Fragment slot="icon">
+                              <CalendarX2 size={16} aria-hidden="true" />
+                            </Fragment>
+                            <form method="post" action="/api/bookings/cancel" class="bk__confirm" data-cancel-form>
+                              <input type="hidden" name="bookingId" value={row.id} />
+                              <p>
+                                Na pewno odwołać ten zapis? Ośrodek już go przyjął — odwołanie zwolni Twoje miejsce i
+                                konia. Tego nie da się cofnąć.
+                              </p>
+                              <button type="submit" class="btn-danger">
+                                Potwierdź odwołanie
+                              </button>
+                            </form>
+                          </DangerDetails>
+                        </div>
+                      ) : (
+                        <form method="post" action="/api/bookings/cancel" class="bk__cancel" data-cancel-form>
+                          <input type="hidden" name="bookingId" value={row.id} />
+                          <button type="submit" class="rider-btn rider-btn--danger">
+                            <CalendarX2 size={16} aria-hidden="true" />
+                            Odwołaj
+                          </button>
+                        </form>
+                      ))}
                   </li>
                 ))}
               </ul>
@@ -201,6 +223,41 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
     }
   </div>
 </AccountLayout>
+
+<script is:inline>
+  (() => {
+    // Odwołanie trwa chwilę (zadanie 214): po wysłaniu przycisk mówi „Odwołuję…” i jest wyłączony, więc widać
+    // postęp, a drugie kliknięcie nie wysyła odwołania drugi raz. Bez JavaScriptu formularz działa jak dotąd,
+    // a powtórzone odwołanie endpoint przyjmuje bez błędu.
+    const reset = [];
+    document.querySelectorAll("form[data-cancel-form]").forEach((form) => {
+      form.addEventListener("submit", (event) => {
+        if (form.dataset.sent) {
+          event.preventDefault();
+          return;
+        }
+        form.dataset.sent = "1";
+        const button = form.querySelector("button[type=submit]");
+        const label = button.lastChild;
+        const text = label.textContent;
+        // Wyłączenie po zdarzeniu `submit` nie zatrzymuje wysyłki, która właśnie ruszyła.
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        label.textContent = "Odwołuję…";
+        reset.push(() => {
+          delete form.dataset.sent;
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+          label.textContent = text;
+        });
+      });
+    });
+    // Powrót „wstecz” z pamięci przeglądarki oddaje stronę z wyłączonym przyciskiem — przywracamy go.
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) reset.splice(0).forEach((undo) => undo());
+    });
+  })();
+</script>
 
 <style>
   .list {
@@ -320,6 +377,25 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
   .bk__cancel button {
     width: 100%;
   }
+  .bk__cancel button:disabled {
+    cursor: progress;
+    opacity: 0.65;
+  }
+  .bk__confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-top: 0.625rem;
+  }
+  .bk__confirm p {
+    margin: 0;
+    max-width: 52ch;
+    font-size: var(--fs-small);
+  }
+  .bk__confirm button {
+    width: auto;
+  }
   @media (width >= 560px) {
     .bk {
       grid-template-columns: auto minmax(0, 1fr) auto;
@@ -327,6 +403,11 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
     }
     .bk__cancel {
       grid-column: auto;
+    }
+    /* Otwarty krok potwierdzenia zapisu aktywnego schodzi pod opis, na całą szerokość karty — mieści pytanie i przycisk. */
+    /* Cały selektor globalny: `<details>` renderuje `DangerDetails`, a `:global()` wewnątrz `:has()` Astro nie rozwija. */
+    :global(.bk__cancel--confirm:has(details[open])) {
+      grid-column: 1 / -1;
     }
     .bk__cancel button {
       width: auto;

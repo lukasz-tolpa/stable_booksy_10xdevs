@@ -14,6 +14,7 @@ import {
   pendingBookingRow,
   ridesWithFreeSeat,
   slotItem,
+  clickCancel,
   upcomingRow,
 } from "./helpers";
 
@@ -113,7 +114,7 @@ test("zapis jeźdźca czeka na przyjęcie, a po przyjęciu przez ośrodek jest a
   if (state.booked) {
     try {
       await page.goto("/jezdziec/zapisy");
-      await upcomingRow(page, STABLE_NAME, INSTRUCTOR).getByRole("button", { name: "Odwołaj" }).click();
+      await clickCancel(upcomingRow(page, STABLE_NAME, INSTRUCTOR));
       await page.waitForURL(/sukces=1/);
       await expect(page.getByText("Zapis został odwołany.")).toBeVisible();
     } catch (cleanupError: unknown) {

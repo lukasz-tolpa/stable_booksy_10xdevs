@@ -229,13 +229,29 @@ export async function setInstructorActive(owner: Page, instructor: string, activ
   ).toBeVisible();
 }
 
-/** Nadchodzący zapis w „Moje zapisy" — wiersz z przyciskiem „Odwołaj". */
+/**
+ * Nadchodzący zapis w „Moje zapisy" — wiersz z „Odwołaj". Przy zapisie oczekującym to przycisk, przy aktywnym
+ * (#214) podpis `summary` kroku potwierdzenia, dlatego szukamy po tekście, nie po roli.
+ */
 export function upcomingRow(page: Page, stable: string, instructor: string): Locator {
   return page
     .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: "Odwołaj" }) })
+    .filter({ has: page.getByText("Odwołaj", { exact: true }) })
     .filter({ hasText: stable })
     .filter({ hasText: instructor });
+}
+
+/**
+ * Jeździec odwołuje zapis z wiersza `upcomingRow` w dowolnym stanie — dla sprzątania, które nie wie, czy ośrodek
+ * zdążył przyjąć zapis: oczekujący odwołuje „Odwołaj”, aktywny (#214) dopiero „Potwierdź odwołanie” w kroku, który
+ * „Odwołaj” otwiera. Na przekierowanie (`/sukces=1/`) czeka wołający.
+ */
+export async function clickCancel(row: Locator): Promise<void> {
+  await expect(row).toBeVisible();
+  const confirm = row.getByRole("button", { name: "Potwierdź odwołanie", includeHidden: true });
+  const needsConfirmation = (await confirm.count()) > 0;
+  await row.getByText("Odwołaj", { exact: true }).click();
+  if (needsConfirmation) await confirm.click();
 }
 
 /**
