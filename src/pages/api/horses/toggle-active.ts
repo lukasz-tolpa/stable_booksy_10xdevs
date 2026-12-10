@@ -41,7 +41,7 @@ export const POST: APIRoute = async (context) => {
 
   const stableId = await getOwnedStableId(supabase, user.id);
   if (stableId === null) {
-    return backToList(context, "Twoje konto nie ma jeszcze stadniny");
+    return backToList(context, "Twoje konto nie ma jeszcze ośrodka");
   }
 
   // Jawny warunek po stadninie, mimo że polityka `horses_update_own_stable` i tak
@@ -69,7 +69,7 @@ export const POST: APIRoute = async (context) => {
   }
 
   if (data === null) {
-    return backToList(context, "Nie znaleziono konia w Twojej stadninie.");
+    return backToList(context, "Nie znaleziono konia w Twoim ośrodku.");
   }
 
   return backToList(context);

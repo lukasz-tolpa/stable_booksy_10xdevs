@@ -8,6 +8,7 @@ import {
   expectDocumentOrder,
   expectNoHorizontalScroll,
   runSql,
+  seedDayAt,
   signIn,
 } from "./helpers";
 
@@ -135,6 +136,35 @@ test.describe("właściciel", () => {
     await page.goto(`/osrodek/zajetosc-placow?dzien=${day}`);
     await expectCell(page, taken, "Marek Dębowski");
   });
+});
+
+/**
+ * Dzień bez grafiku (B-16 z badania person 2026-12-09): właściciel czyta tekst pisany do niego i przechodzi do
+ * grafiku tego dnia; pensjonariuszka czyta dotychczasowy tekst. Dzień za rok — seed ani scenariusze go nie układają.
+ */
+const UNSCHEDULED_DAY = seedDayAt(365);
+const BOARDER_UNSCHEDULED = "Ośrodek nie ułożył grafiku na ten dzień.";
+
+test.describe("właściciel, dzień bez grafiku", () => {
+  test.use({ storageState: STABLE_STATE });
+
+  test("właściciel czyta w dniu bez grafiku własny tekst i przechodzi do grafiku tego dnia", async ({ page }) => {
+    await page.goto(`/osrodek/zajetosc-placow?dzien=${UNSCHEDULED_DAY}`);
+    await expect(page.getByText("Na ten dzień nie masz ułożonego grafiku.", { exact: true })).toBeVisible();
+    await expect(page.getByText(BOARDER_UNSCHEDULED)).toHaveCount(0);
+
+    await page.getByRole("main").getByRole("link", { name: "Przejdź do grafiku tego dnia", exact: true }).click();
+    await page.waitForURL(`**/osrodek/grafik?dzien=${UNSCHEDULED_DAY}`);
+    await expect(page.getByRole("form", { name: "Grafik dnia" })).toBeVisible();
+  });
+});
+
+test("pensjonariuszka czyta w dniu bez grafiku dotychczasowy tekst, bez przejścia do grafiku", async ({ page }) => {
+  await signIn(page, BOARDER.email, "/jezdziec");
+  await page.goto(`/jezdziec/zajetosc-placow?dzien=${UNSCHEDULED_DAY}`);
+  await expect(page.getByText(BOARDER_UNSCHEDULED, { exact: true })).toBeVisible();
+  await expect(page.getByText("Wybierz inny dzień.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Przejdź do grafiku tego dnia" })).toHaveCount(0);
 });
 
 test.describe("jeździec rekreacyjny", () => {

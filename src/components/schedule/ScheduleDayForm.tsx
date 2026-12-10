@@ -14,6 +14,7 @@ import {
   serializeRefusedDraft,
   type RefusedDraft,
 } from "@/lib/schedule/refused-draft";
+import { scheduleRefusalStands } from "@/lib/schedule/errors";
 import { hoursError, kindFieldName, placeFieldName, seatFieldName } from "@/lib/schedule/schema";
 import {
   lastRideLabel,
@@ -61,6 +62,9 @@ import type { HorseListItem } from "@/lib/stables/queries";
  * sąsiednich. Wszystko, co siatka liczy, pochodzi z `@/lib/schedule/sheet` i `@/lib/schedule/slot`;
  * „Koni zajętych” liczy tylko sloty rekreacyjne, a przekroczenie liczby koni nie blokuje zapisu — strażnikiem
  * jest baza (SB007).
+ *
+ * Baner odmowy zapisu (`serverError`) stoi, dopóki dotyczy szkicu: odmowa „za mało koni” znika bez zapisywania,
+ * gdy zmieniony szkic nie ma już godziny z za małą liczbą koni (`scheduleRefusalStands`, zadanie 216).
  *
  * Przy „Zapisz grafik” stoi podsumowanie dnia (`daySummary`, #197): godziny, instruktorzy, suma miejsc
  * i konie, a pod nim godziny z za małą liczbą koni — z tych samych wierszy co kolumna „Koni zajętych”.
@@ -366,6 +370,8 @@ function ScheduleDayFormBody({
     setTarget(next);
   };
   const [submitted, setSubmitted] = useState(false);
+  /** Czy szkic zmieniono od wejścia na stronę — od tego zależy, czy baner odmowy jeszcze go dotyczy. */
+  const [edited, setEdited] = useState(false);
 
   // Zły zakres widać od razu, gdy obie godziny są wybrane; niewybraną godzinę — dopiero po próbie zapisu.
   const rangeError = hoursError(openHour, closeHour);
@@ -391,10 +397,12 @@ function ScheduleDayFormBody({
   }
 
   function toggleHorse(id: number) {
+    setEdited(true);
     setSelected((prev) => (prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]));
   }
 
   function toggleInstructor(id: number) {
+    setEdited(true);
     if (selectedInstructors.includes(id)) {
       setSelectedInstructors((prev) => prev.filter((value) => value !== id));
       return;
@@ -411,6 +419,10 @@ function ScheduleDayFormBody({
   const rows = sheetRows(hours, workingIds, maps.seats, selected.length, maps.kinds);
   const summary = daySummary(rows, workingIds, maps.seats, selected.length);
 
+  // Baner odmowy zapisu znika, gdy szkic przestaje naruszać regułę, o której mówi (`scheduleRefusalStands`).
+  const refusal =
+    serverError && scheduleRefusalStands(serverError, { edited, overHours: summary.overHours }) ? serverError : null;
+
   const lastRide = lastRideLabel(openHour, closeHour);
   const placeNames = new Map(places.map((place) => [place.id, place.name]));
   /** Nazwa placu w polu siatki — tylko gdy jest z czego wybierać. */
@@ -426,6 +438,7 @@ function ScheduleDayFormBody({
     everyHour = false,
   ) => {
     if (target) {
+      setEdited(true);
       setMaps((prev) => change(prev, target.instructorId, slotTargetHours(target, hours, everyHour)));
     }
     closeDialog();
@@ -471,6 +484,7 @@ function ScheduleDayFormBody({
                 name="openHour"
                 value={openHour}
                 onChange={(e) => {
+                  setEdited(true);
                   setOpenHour(e.target.value);
                 }}
                 className={controlClass}
@@ -495,6 +509,7 @@ function ScheduleDayFormBody({
                 name="closeHour"
                 value={closeHour}
                 onChange={(e) => {
+                  setEdited(true);
                   setCloseHour(e.target.value);
                 }}
                 className={controlClass}
@@ -660,9 +675,9 @@ function ScheduleDayFormBody({
           </section>
         )}
 
-        {serverError && (
+        {refusal && (
           <div className="mt-6">
-            <ServerError message={serverError} />
+            <ServerError message={refusal} />
           </div>
         )}
 

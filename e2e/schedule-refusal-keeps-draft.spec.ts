@@ -49,6 +49,48 @@ test("odmowa zapisu grafiku zostawia ułożony dzień na ekranie", async ({ page
 });
 
 /**
+ * Baner odmowy „za mało koni” znika, gdy szkic przestaje naruszać tę regułę — bez zapisywania (B-09 z badania
+ * person 2026-12-09). Zmiana, która reguły nie naprawia, banera nie zdejmuje.
+ */
+test("baner odmowy „za mało koni” znika po poprawieniu limitu, bez zapisywania", async ({ page }) => {
+  test.slow();
+  const stamp = String(Date.now());
+  const owner = `Właściciel Banera ${stamp}`;
+  const day = seedDay();
+  const refusal = page
+    .getByRole("form", { name: "Grafik dnia" })
+    .getByText("przekracza liczbę koni pracujących tego dnia");
+
+  await signUpOwnerWithStable(page, owner, `e2e-refusal-banner-${stamp}@example.com`);
+  await page.goto("/osrodek/konie");
+  await addHorse(page, "Bella");
+
+  await page.goto(`/osrodek/grafik?dzien=${day}`);
+  await waitForIslands(page);
+  await page.getByLabel("Od", { exact: true }).selectOption("10");
+  await page.getByLabel("Do", { exact: true }).selectOption("14");
+  await page.getByRole("checkbox", { name: "Bella" }).check();
+  await page.getByRole("checkbox", { name: owner }).check();
+  await setSlot(page, { instructor: owner, hour: 10, seats: 2 });
+  await submitSchedule(page);
+  await expect(refusal).toBeVisible();
+  await waitForIslands(page);
+  await expectSlot(page, { instructor: owner, hour: 10, seats: 2, kind: "rekreacyjny" });
+
+  await test.step("zmiana, która nie naprawia reguły, zostawia baner", async () => {
+    await page.getByLabel("Do", { exact: true }).selectOption("15");
+    await expect(refusal).toBeVisible();
+  });
+
+  await test.step("po obniżeniu limitu do liczby koni baner znika bez zapisywania", async () => {
+    await setSlot(page, { instructor: owner, hour: 10, seats: 1 });
+    await expectSlot(page, { instructor: owner, hour: 10, seats: 1, kind: "rekreacyjny" });
+    await expect(refusal).toBeHidden();
+    expect(new URL(page.url()).searchParams.get("error"), "strona nie została przeładowana").not.toBeNull();
+  });
+});
+
+/**
  * Przyjęty zapis grafiku strona potwierdza słowami (B-04 z badania person 2026-12-09) — bez tego właściciel
  * po „Zapisz grafik” widział tylko przeładowaną stronę i nie wiedział, czy dzień jest zapisany.
  */

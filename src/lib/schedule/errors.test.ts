@@ -20,6 +20,7 @@ import {
   parseRefusalDetail,
   pluralizeBookings,
   scheduleErrorMessage,
+  scheduleRefusalStands,
 } from "@/lib/schedule/errors";
 
 describe("isScheduleRefusal", () => {
@@ -120,7 +121,7 @@ describe("scheduleErrorMessage", () => {
     const cudzy = scheduleErrorMessage(HORSE_NOT_IN_STABLE);
     const zapisy = scheduleErrorMessage(HORSE_HAS_BOOKINGS);
 
-    expect(cudzy).toContain("nie należy do Twojej stadniny");
+    expect(cudzy).toContain("nie należy do Twojego ośrodka");
     expect(zapisy).toContain("konia");
     expect(cudzy).not.toBe(zapisy);
   });
@@ -306,6 +307,47 @@ describe("dopisek o właścicielu przy odmowach, których instruktor nie rozwią
       PLACE_INACTIVE,
     ]) {
       expect(scheduleErrorMessage(code, undefined, "instructor")).not.toContain("może właściciel");
+    }
+  });
+});
+
+describe("scheduleRefusalStands — czy baner odmowy zapisu nadal dotyczy szkicu w formularzu", () => {
+  const HORSES = scheduleErrorMessage(SEATS_EXCEED_HORSES, '{"hour": 10, "seats": 2, "horses": 1}');
+
+  it("odmowa „za mało koni” stoi, dopóki szkic nie został zmieniony", () => {
+    expect(scheduleRefusalStands(HORSES, { edited: false, overHours: [10] })).toBe(true);
+    // Formularz bez odtworzonego szkicu pokazuje dzień z bazy — bez przekroczeń, a odmowa i tak ma być widoczna.
+    expect(scheduleRefusalStands(HORSES, { edited: false, overHours: [] })).toBe(true);
+  });
+
+  it("odmowa „za mało koni” stoi, gdy zmieniony szkic nadal ma godzinę z za małą liczbą koni", () => {
+    expect(scheduleRefusalStands(HORSES, { edited: true, overHours: [11] })).toBe(true);
+  });
+
+  it("odmowa „za mało koni” znika, gdy zmieniony szkic nie ma już godziny z za małą liczbą koni", () => {
+    expect(scheduleRefusalStands(HORSES, { edited: true, overHours: [] })).toBe(false);
+    expect(
+      scheduleRefusalStands(scheduleErrorMessage(SEATS_EXCEED_HORSES), { edited: true, overHours: [] }),
+      "komunikat bez liczb z DETAIL",
+    ).toBe(false);
+    expect(
+      scheduleRefusalStands(scheduleErrorMessage(SEATS_EXCEED_HORSES, undefined, "instructor"), {
+        edited: true,
+        overHours: [],
+      }),
+      "komunikat instruktora",
+    ).toBe(false);
+  });
+
+  it("odmowy, których formularz sam nie sprawdza, stoją do następnego zapisu", () => {
+    for (const code of [
+      SEATS_BELOW_BOOKINGS,
+      HORSE_HAS_BOOKINGS,
+      INSTRUCTOR_HAS_BOOKINGS,
+      SCHEDULE_DAY_PAST,
+      undefined,
+    ]) {
+      expect(scheduleRefusalStands(scheduleErrorMessage(code), { edited: true, overHours: [] })).toBe(true);
     }
   });
 });

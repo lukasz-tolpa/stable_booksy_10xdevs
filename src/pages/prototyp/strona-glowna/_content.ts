@@ -55,6 +55,8 @@ const TRIAL_LABEL = `Pierwsze ${String(PRICE.trialMonths)} miesiące bezpłatnie
     na osobę (ADR-0007). */
 const RIDER_ACCOUNT_LABEL = "Jeźdźcy nie płacą za konto";
 export const RIDER_ACCOUNT_NOTE = `${RIDER_ACCOUNT_LABEL}.`;
+/** Konto pensjonariusza — potwierdzone przez właściciela serwisu (zadanie 216). */
+export const BOARDER_ACCOUNT_NOTE = `Konta pensjonariuszy są bezpłatne — za ${PRODUCT_NAME} płaci ośrodek`;
 
 /** Kto prowadzi serwis. Nazwa, adres strony, e-mail i telefon — ze strony devtosky.com. NIP-u i adresu siedziby
     strona nie pokazuje (decyzja właściciela). */
@@ -608,7 +610,6 @@ export const PRICING = {
     /** Warunki, których właściciel jeszcze nie potwierdził — widoczne, dopóki nie zostaną uzupełnione. */
     openHeading: "Warunki do potwierdzenia",
     open: [
-      `Konta pensjonariuszy: ${todo("czy są bezpłatne")}`,
       `Instruktorzy z kontem: ${todo("czy konto jest dla nich bezpłatne")}`,
       `Liczba koni, instruktorów i jeźdźców: ${todo("czy cena od niej zależy")}`,
       `Po ${String(PRICE.trialMonths)} bezpłatnych miesiącach: ${todo("jak wygląda płatność i czy przy rejestracji podaje się kartę")}`,
