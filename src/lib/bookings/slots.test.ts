@@ -5,6 +5,7 @@ import {
   currentWarsawHour,
   formatRidesWithFreeSeat,
   hasSlotStarted,
+  ownPendingNote,
   riderSeesDay,
   riderStandingOn,
   slotStatusLabel,
@@ -592,6 +593,21 @@ describe("slotStatusLabel", () => {
 
   it("wolny slot nie ma pigułki", () => {
     expect(slotStatusLabel("free")).toBeNull();
+  });
+});
+
+// Oracle: #213 (spec #206, US 22) — obok „1 z 1 wolne” jeździec czyta wprost, że jego zapis czeka na przyjęcie,
+// żeby wolne miejsce nie wyglądało na zapis, który przepadł.
+describe("ownPendingNote", () => {
+  it("własny zapis oczekujący jest nazwany przy liczbie wolnych miejsc", () => {
+    expect(ownPendingNote("pending")).toBe("Twój zapis czeka na przyjęcie i jeszcze nie zajmuje miejsca");
+  });
+
+  it("pozostałe stany slotu nie mają dopisku", () => {
+    expect(ownPendingNote("mine")).toBeNull();
+    expect(ownPendingNote("free")).toBeNull();
+    expect(ownPendingNote("unavailable")).toBeNull();
+    expect(ownPendingNote("full")).toBeNull();
   });
 });
 

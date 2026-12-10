@@ -67,6 +67,15 @@ export function slotStatusLabel(status: SlotStatus): string | null {
   return status === "free" ? null : SLOT_STATUS_LABELS[status];
 }
 
+/**
+ * Dopisek przy liczbie wolnych miejsc slotu, w którym oglądający ma zapis oczekujący (#213): miejsce jest nadal
+ * wolne, bo zajmuje je dopiero zapis aktywny — bez dopisku „1 z 1 wolne” czyta się jak zapis, który przepadł.
+ * `null` — pozostałe stany.
+ */
+export function ownPendingNote(status: SlotStatus): string | null {
+  return status === "pending" ? "Twój zapis czeka na przyjęcie i jeszcze nie zajmuje miejsca" : null;
+}
+
 /** Koń pensjonatowy jeźdźca do zapisu na slot treningowy. */
 export interface RiderHorse {
   id: number;
