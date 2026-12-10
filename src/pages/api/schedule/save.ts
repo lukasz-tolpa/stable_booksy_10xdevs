@@ -13,6 +13,7 @@ import {
   scheduleErrorMessage,
 } from "@/lib/schedule/errors";
 import { saveScheduleDay } from "@/lib/schedule/queries";
+import { SCHEDULE_SAVED_PARAM } from "@/lib/schedule/saved";
 import { parseScheduleDayForm } from "@/lib/schedule/schema";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
 
@@ -26,13 +27,16 @@ export const prerender = false;
  * w której grafik układał (`scheduleHomeRoute`: „Moje sloty”), bo middleware i tak przeniósłby je
  * ze strony grafiku, gubiąc komunikat.
  */
-function backTo(context: APIContext, route: string, day: string | null, message?: string) {
+function backTo(context: APIContext, route: string, day: string | null, message?: string, saved = false) {
   const params = new URLSearchParams();
   if (day) {
     params.set("dzien", day);
   }
   if (message) {
     params.set("error", message);
+  }
+  if (saved) {
+    params.set(SCHEDULE_SAVED_PARAM, "1");
   }
 
   const query = params.toString();
@@ -87,5 +91,6 @@ export const POST: APIRoute = async (context) => {
       : back(parsed.data.day, message);
   }
 
-  return back(parsed.data.day);
+  // Przyjęty zapis wraca z potwierdzeniem; konto bez strony grafiku tu nie dochodzi (odmowa wyżej).
+  return scheduleRoute ? backTo(context, scheduleRoute, parsed.data.day, undefined, true) : back(parsed.data.day);
 };
