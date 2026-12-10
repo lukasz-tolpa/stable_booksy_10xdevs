@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BOARDER, STABLE_NAME, STABLE_STATE, runSql } from "./helpers";
+import { BOARDER, RIDER_A_STATE, STABLE_NAME, STABLE_STATE, runSql } from "./helpers";
 
 /**
  * Formularz „Dodaj konia pensjonatowego” po odmowie (zadanie 215, spec #206, historyjka 13): odmowa — tu adres
@@ -91,4 +91,43 @@ test("po odmowie formularz konia pensjonatowego wraca z wpisanymi wartościami, 
     await expect(email).toHaveValue("");
     await expect(arrivalField).toHaveValue(warsawDay(0));
   });
+});
+
+/**
+ * Wpisane pola odkłada się tylko właścicielowi ośrodka (spec #206): żądanie bez sesji i żądanie konta bez ośrodka
+ * nie dostają ciasteczka z imieniem konia i adresem e-mail. Takiego żądania nie wyśle żaden formularz aplikacji —
+ * idzie wprost do endpointu.
+ */
+test("endpoint konia pensjonatowego nie odkłada wpisanych pól niezalogowanemu ani kontu bez ośrodka", async ({
+  browser,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL ?? "").origin;
+
+  for (const { who, storageState } of [
+    { who: "bez sesji", storageState: { cookies: [], origins: [] } },
+    { who: "konto bez ośrodka", storageState: RIDER_A_STATE },
+  ]) {
+    await test.step(who, async () => {
+      const context = await browser.newContext({ storageState });
+      try {
+        // Raz z polami, które przechodzą walidację, raz z pustym imieniem — odmowa walidacji też nie odkłada pól.
+        for (const name of [`${HORSE_PREFIX} obcy`, ""]) {
+          const response = await context.request.post("/api/boarding/horse", {
+            form: { name, email: BOARDER.email, arrival: warsawDay(0) },
+            headers: { Origin: origin },
+            maxRedirects: 0,
+          });
+          expect(response.status(), "endpoint odpowiada przekierowaniem").toBe(302);
+          const cookies = response.headersArray().filter((header) => header.name.toLowerCase() === "set-cookie");
+          expect(
+            cookies.filter((cookie) => cookie.value.startsWith("kon_pensjonatowy_formularz=")),
+            "ciasteczko z wpisanymi polami",
+          ).toEqual([]);
+        }
+      } finally {
+        await context.close();
+      }
+    });
+  }
 });
