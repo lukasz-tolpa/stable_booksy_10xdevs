@@ -559,6 +559,12 @@ się nie zapisał.`); at the account's own booking made before the link the ride
   role locator. Before adding prose to a screen,
   check it does not repeat a validation message verbatim — a lead paragraph
   containing "Wybierz rodzaj konta" once made that text match two elements.
+- **Scrollbar width**: Playwright starts Chromium with `--hide-scrollbars`, so
+  the scrollbar takes no width and a sideways layout shift caused by it (scroll
+  lock, `scrollbar-gutter`) cannot show. A scenario that measures such a shift
+  launches its own browser with `ignoreDefaultArgs: ["--hide-scrollbars"]` and
+  skips where scrollbars are overlaid (last test of
+  `schedule-keyboard-phone.spec.ts`).
 - **Sabotage check**: before trusting a new assertion break its guard (drop
   the insert, rename `?sukces=`, relabel the button, remap a code to the
   fallback) and watch the scenario go red at that step; revert.
