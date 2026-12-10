@@ -24,7 +24,9 @@ stable
 security definer
 set search_path = ''
 as $$
-  select distinct s.name
+  -- Wiersz na zapraszajacy osrodek, nie na nazwe: dwa osrodki moga nazywac sie tak samo (nazwa nie jest
+  -- unikalna), a kilka zaproszen jednego osrodka na ten adres to nadal jeden wiersz.
+  select s.name
   from auth.users u
   join public.instructor_invitations inv on inv.email = lower(btrim(u.email))
   join public.instructors i on i.id = inv.instructor_id
@@ -35,7 +37,8 @@ as $$
     and inv.expires_at > now()
     and i.active
     and i.account_id is null
-  order by s.name;
+  group by s.id, s.name
+  order by s.name, s.id;
 $$;
 
 comment on function public.my_instructor_invitations() is

@@ -5,7 +5,7 @@
 --   * zwraca nazwy osrodkow, ktore maja ZYWE zaproszenie (nieprzyjete, niewycofane, niewygasle) na adres
 --     konta z sesji; adres bierze z auth.users, bez wielkosci liter i spacji na brzegach - funkcja nie ma
 --     argumentow, wiec nikt nie sprawdzi cudzego adresu,
---   * konto zaproszone przez dwa osrodki dostaje oba,
+--   * konto zaproszone przez dwa osrodki dostaje oba - takze wtedy, gdy osrodki nazywaja sie tak samo,
 --   * nic dla innego konta, nic dla zaproszenia wycofanego, wygaslego i przyjetego,
 --   * nic bez sesji: niezalogowany funkcji nie wywola (42501), a rola bez konta dostaje pusty wynik,
 --   * tabela zaproszen pozostaje zamknieta dla zalogowanych kont (42501) - takze dla zaproszonego.
@@ -119,6 +119,12 @@ begin
                          pg_temp.read_as(c_rider), '{}');
   perform pg_temp.expect('wlasciciel, ktory zaprosil, nie dostaje zaproszen wystawionych na cudzy adres',
                          pg_temp.read_as(c_owner_a), '{}');
+
+  -- Dwa osrodki o tej samej nazwie to nadal dwa zaproszenia: wiersz na osrodek, nie na nazwe.
+  update public.stables set name = v_name_a where id = v_b;
+  perform pg_temp.expect('dwa zapraszajace osrodki o tej samej nazwie daja dwa wiersze',
+                         pg_temp.read_as(c_invitee), array[v_name_a, v_name_a]);
+  update public.stables set name = v_name_b where id = v_b;
 
   -- Wycofane.
   perform set_config('request.jwt.claims', json_build_object('sub', c_owner_a, 'role', 'authenticated')::text, true);
