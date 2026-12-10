@@ -74,6 +74,8 @@ test("baner odmowy „za mało koni” znika po poprawieniu limitu, bez zapisywa
   await setSlot(page, { instructor: owner, hour: 10, seats: 2 });
   await submitSchedule(page);
   await expect(refusal).toBeVisible();
+  // Którą odmową jest baner, formularz poznaje po kodzie z adresu, nie po treści komunikatu.
+  expect(new URL(page.url()).searchParams.get("odmowa"), "kod odmowy obok komunikatu").toBe("SB007");
   await waitForIslands(page);
   await expectSlot(page, { instructor: owner, hour: 10, seats: 2, kind: "rekreacyjny" });
 

@@ -97,6 +97,8 @@ interface Props {
   /** Data dnia, z którego pochodzi szkic (`prefillSourceDay` z `@/lib/schedule/form`), albo `null`. */
   prefillFrom: string | null;
   serverError?: string | null;
+  /** Kod odmowy zapisu z adresu (`SCHEDULE_REFUSAL_PARAM`); brak — odmowę rozpoznaje treść komunikatu. */
+  serverErrorCode?: string | null;
 }
 
 const controlClass =
@@ -324,6 +326,7 @@ function ScheduleDayFormBody({
   slotKinds,
   prefillFrom,
   serverError,
+  serverErrorCode,
   draft,
 }: Props & { draft: RefusedDraft | null }) {
   const [openHour, setOpenHour] = useState(draft?.openHour ?? String(initialOpen));
@@ -421,7 +424,9 @@ function ScheduleDayFormBody({
 
   // Baner odmowy zapisu znika, gdy szkic przestaje naruszać regułę, o której mówi (`scheduleRefusalStands`).
   const refusal =
-    serverError && scheduleRefusalStands(serverError, { edited, overHours: summary.overHours }) ? serverError : null;
+    serverError && scheduleRefusalStands(serverError, { edited, overHours: summary.overHours }, serverErrorCode)
+      ? serverError
+      : null;
 
   const lastRide = lastRideLabel(openHour, closeHour);
   const placeNames = new Map(places.map((place) => [place.id, place.name]));

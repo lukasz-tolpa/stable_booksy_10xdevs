@@ -65,9 +65,18 @@ export type ScheduleCaller = "owner" | "instructor";
 
 const FALLBACK = "Nie udało się zapisać grafiku. Spróbuj ponownie.";
 
-/** Wspólny fragment obu komunikatów SB007 — po nim `scheduleRefusalStands` poznaje odmowę „za mało koni”. */
-const SEATS_EXCEED_HORSES_PHRASE = "suma limitów miejsc przekracza liczbę koni pracujących tego dnia";
-const SEATS_EXCEED_HORSES_PATTERN = /suma limitów miejsc(?: \(\d+\))? przekracza liczbę koni pracujących tego dnia/;
+/**
+ * Parametr adresu z kodem odmowy zapisu grafiku — endpoint zapisu dokłada go obok `?error=`, a formularz po nim
+ * (nie po treści komunikatu) poznaje, której reguły odmowa dotyczy (`scheduleRefusalStands`).
+ */
+export const SCHEDULE_REFUSAL_PARAM = "odmowa";
+
+/**
+ * Dwie części zdania o SB007 — jedyne miejsce z tym brzmieniem. Składają się z nich oba komunikaty (z liczbami
+ * z DETAIL i bez nich) i po nich `scheduleRefusalStands` poznaje odmowę „za mało koni”, gdy adres nie niesie kodu.
+ */
+const SEATS_SUM = "suma limitów miejsc";
+const EXCEEDS_HORSES = "przekracza liczbę koni pracujących tego dnia";
 
 /**
  * Odmowa dla instruktora, któremu odebrano uprawnienie do układania grafiku (albo konto) — przy zapisie
@@ -215,8 +224,8 @@ function ownerScheduleErrorMessage(code: string | undefined, dbDetail: string | 
     case SEATS_EXCEED_HORSES: {
       const { hour, seats, horses } = detail;
       return hour !== undefined && seats !== undefined && horses !== undefined
-        ? `O ${formatClockHour(hour)} suma limitów miejsc (${String(seats)}) przekracza liczbę koni pracujących tego dnia (${String(horses)}). Obniż limity w tej godzinie albo dodaj konia.`
-        : `W jednej z godzin ${SEATS_EXCEED_HORSES_PHRASE}. Obniż limity albo dodaj konia.`;
+        ? `O ${formatClockHour(hour)} ${SEATS_SUM} (${String(seats)}) ${EXCEEDS_HORSES} (${String(horses)}). Obniż limity w tej godzinie albo dodaj konia.`
+        : `W jednej z godzin ${SEATS_SUM} ${EXCEEDS_HORSES}. Obniż limity albo dodaj konia.`;
     }
     case SEATS_BELOW_BOOKINGS: {
       const { hour, seats } = detail;
@@ -263,10 +272,17 @@ export interface RefusedDraftState {
  * (SB007) to jedyna, którą formularz sprawdza sam: znika, gdy szkic zmieniono i żadna godzina nie ma już więcej
  * miejsc rekreacyjnych niż koni. Bez zmiany szkicu stoi zawsze — formularz bez odtworzonego szkicu pokazuje
  * dzień z bazy, który reguły nie narusza. Pozostałe odmowy rozstrzyga baza, więc stoją do następnego zapisu.
+ * Którą odmową jest baner, mówi `code` z adresu (`SCHEDULE_REFUSAL_PARAM`); adres bez kodu (stary link) —
+ * treść komunikatu.
  */
-export function scheduleRefusalStands(message: string, draft: RefusedDraftState): boolean {
-  if (!SEATS_EXCEED_HORSES_PATTERN.test(message)) {
+export function scheduleRefusalStands(message: string, draft: RefusedDraftState, code?: string | null): boolean {
+  const seatsExceedHorses = code ? code === SEATS_EXCEED_HORSES : isSeatsExceedHorsesMessage(message);
+  if (!seatsExceedHorses) {
     return true;
   }
   return !draft.edited || draft.overHours.length > 0;
+}
+
+function isSeatsExceedHorsesMessage(message: string): boolean {
+  return message.includes(SEATS_SUM) && message.includes(EXCEEDS_HORSES);
 }
