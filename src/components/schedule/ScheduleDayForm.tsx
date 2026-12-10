@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CalendarCheck, Check, CircleAlert, Info, Plus } from "lucide-react";
 import { ServerError } from "@/components/auth/ServerError";
 import { SubmitButton } from "@/components/auth/SubmitButton";
@@ -8,6 +8,12 @@ import type { PlaceListItem } from "@/lib/places/queries";
 import type { FormInstructor } from "@/lib/schedule/form";
 import { SLOT_KIND, SLOT_KIND_LABELS } from "@/lib/schedule/kind";
 import type { SlotSeats } from "@/lib/schedule/queries";
+import {
+  REFUSED_DRAFT_KEY,
+  restoreRefusedDraft,
+  serializeRefusedDraft,
+  type RefusedDraft,
+} from "@/lib/schedule/refused-draft";
 import { hoursError, kindFieldName, placeFieldName, seatFieldName } from "@/lib/schedule/schema";
 import {
   lastRideLabel,
@@ -270,7 +276,35 @@ function ChipList({
   );
 }
 
-export default function ScheduleDayForm({
+/** Wpis `sessionStorage` nie zmienia się pod formularzem — nie ma czego nasłuchiwać. */
+const noSubscription = () => () => undefined;
+
+/**
+ * Odmowa zapisu wraca przekierowaniem z samym komunikatem, a strona rysuje dzień z bazy. Żeby ułożony dzień nie
+ * znikał, formularz zapamiętuje go przy wysyłce (`handleSubmit`) i po powrocie z odmową startuje z niego
+ * (`refused-draft`). Serwer i hydracja widzą dzień z bazy; zapamiętany szkic wchodzi zaraz po hydracji, a `key`
+ * zakłada wtedy formularz od nowa z jego wartościami. Wejście bez odmowy usuwa wpis.
+ */
+export default function ScheduleDayForm(props: Props) {
+  const { day, horses, instructors, serverError } = props;
+  const stored = useSyncExternalStore(
+    noSubscription,
+    () => (serverError ? sessionStorage.getItem(REFUSED_DRAFT_KEY) : null),
+    () => null,
+  );
+  const draft = restoreRefusedDraft(stored, day, {
+    horseIds: horses.map((horse) => horse.id),
+    instructorIds: instructors.map((instructor) => instructor.id),
+  });
+
+  useEffect(() => {
+    if (!serverError) sessionStorage.removeItem(REFUSED_DRAFT_KEY);
+  }, [serverError]);
+
+  return <ScheduleDayFormBody key={draft ? "szkic-po-odmowie" : "dzien-z-bazy"} {...props} draft={draft} />;
+}
+
+function ScheduleDayFormBody({
   day,
   openHour: initialOpen,
   closeHour: initialClose,
@@ -286,13 +320,16 @@ export default function ScheduleDayForm({
   slotKinds,
   prefillFrom,
   serverError,
-}: Props) {
-  const [openHour, setOpenHour] = useState(String(initialOpen));
-  const [closeHour, setCloseHour] = useState(String(initialClose));
-  const [selected, setSelected] = useState<number[]>(selectedHorseIds);
-  const [selectedInstructors, setSelectedInstructors] = useState<number[]>(selectedInstructorIds);
-  const [maps, setMaps] = useState<SlotMaps>(() =>
-    denseSlotMaps(
+  draft,
+}: Props & { draft: RefusedDraft | null }) {
+  const [openHour, setOpenHour] = useState(draft?.openHour ?? String(initialOpen));
+  const [closeHour, setCloseHour] = useState(draft?.closeHour ?? String(initialClose));
+  const [selected, setSelected] = useState<number[]>(draft?.horseIds ?? selectedHorseIds);
+  const [selectedInstructors, setSelectedInstructors] = useState<number[]>(
+    draft?.instructorIds ?? selectedInstructorIds,
+  );
+  const [maps, setMaps] = useState<SlotMaps>(() => {
+    const fromDay = denseSlotMaps(
       {
         seats: Object.fromEntries(initialSeats.map((slot) => [seatKey(slot.instructorId, slot.hour), slot.seats])),
         places: slotPlaces,
@@ -300,8 +337,16 @@ export default function ScheduleDayForm({
       },
       instructors.map((instructor) => instructor.id),
       defaultPlaceId,
-    ),
-  );
+    );
+    // Limity bierzemy ze szkicu w całości (brak wpisu to brak slotu); plac i rodzaj dopełnia gęsta mapa dnia.
+    return draft
+      ? {
+          seats: draft.maps.seats,
+          places: { ...fromDay.places, ...draft.maps.places },
+          kinds: { ...fromDay.kinds, ...draft.maps.kinds },
+        }
+      : fromDay;
+  });
   /** Godzina instruktora (albo jego cały dzień) otwarta w oknie slotu; `null` — okno zamknięte. */
   const [target, setTarget] = useState<SlotTarget | null>(null);
   /** Pole siatki albo „Ustaw cały dzień”, z którego otwarto okno. */
@@ -330,7 +375,19 @@ export default function ScheduleDayForm({
     if (rangeError) {
       e.preventDefault();
       setSubmitted(true);
+      return;
     }
+    sessionStorage.setItem(
+      REFUSED_DRAFT_KEY,
+      serializeRefusedDraft({
+        day,
+        openHour,
+        closeHour,
+        horseIds: selected,
+        instructorIds: selectedInstructors,
+        maps,
+      }),
+    );
   }
 
   function toggleHorse(id: number) {
