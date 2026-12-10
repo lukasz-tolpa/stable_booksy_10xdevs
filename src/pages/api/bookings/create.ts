@@ -4,7 +4,7 @@ import { firstErrorMessage } from "@/lib/auth/schemas";
 import { SLOT_STARTED, bookingErrorMessage } from "@/lib/bookings/errors";
 import { createBooking } from "@/lib/bookings/queries";
 import { bookingSchema } from "@/lib/bookings/schema";
-import { hasSlotStarted, riderSlotHref } from "@/lib/bookings/slots";
+import { hasSlotStarted, riderSlotHref, riderStableHref } from "@/lib/bookings/slots";
 import { errorCode, errorConstraint } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
 import { isPastDate, parseScheduleDate } from "@/lib/schedule/dates";
@@ -24,17 +24,15 @@ function backToStable(
     return context.redirect(ROLE_HOME.rider);
   }
 
-  const params = new URLSearchParams();
+  const params: Record<string, string> = {};
   if (day) {
-    params.set("dzien", day);
+    params.dzien = day;
   }
   if (outcome.error) {
-    params.set("error", outcome.error);
+    params.error = outcome.error;
   }
 
-  const query = params.toString();
-  const route = `/jezdziec/osrodki/${String(stableId)}`;
-  return context.redirect(query ? `${route}?${query}` : route);
+  return context.redirect(riderStableHref(stableId, params));
 }
 
 export const POST: APIRoute = async (context) => {
