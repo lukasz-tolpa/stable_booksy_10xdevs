@@ -11,7 +11,7 @@ import {
   routeRedirect,
 } from "@/lib/auth/account";
 import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
-import { currentUser, loadAccountLink, resolveRole, signOutUser } from "@/lib/auth/session";
+import { currentUser, loadAccountLink, resolveRole, retryOnFutureToken, signOutUser } from "@/lib/auth/session";
 import { siteCookieOptions } from "@/lib/http/cookies";
 import { withSecurityHeaders } from "@/lib/http/security-headers";
 import { logError } from "@/lib/log";
@@ -49,7 +49,8 @@ async function guardSessionAndRoute(context: APIContext, next: MiddlewareNext): 
       // Swojego instruktora konto widzi zawsze (`my_instructor`), także zdezaktywowanego (#73) - odróżnia
       // go `active`; właściciela jego ośrodka - tylko gdy instruktor jest aktywny.
       const [loaded, link] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", session.user.id).maybeSingle(),
+        // Świeży token (zaraz po rejestracji) PostgREST potrafi odrzucić — odczyt ponawiamy raz (`retryOnFutureToken`).
+        retryOnFutureToken(() => supabase.from("profiles").select("*").eq("id", session.user.id).maybeSingle()),
         loadAccountLink(supabase, "auth:session"),
       ]);
       const role = await resolveRole(() => Promise.resolve(loaded), session.user.id);
