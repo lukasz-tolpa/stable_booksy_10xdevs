@@ -15,6 +15,7 @@ import { getRiderBookings } from "@/lib/bookings/queries";
 import { splitRiderBookings, type RiderBookingRow } from "@/lib/bookings/rider-list";
 import { formatClockHour } from "@/lib/format";
 import { DETACHED_COOKIE, detachedNamesOf, detachedNotice } from "@/lib/instructors/detach";
+import { listOwnInvitations, ownInvitationNotices, type OwnInvitation } from "@/lib/instructors/own-invitations";
 import { getOwnInstructor } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { todayIso } from "@/lib/schedule/dates";
@@ -28,7 +29,9 @@ import { createClient } from "@/lib/supabase";
 // zaproszenie do wyboru ośrodka. Niżej „Ośrodki”: wyszukiwarka (GET na `/jezdziec`, `?q=`) i ośrodki jako kafelki.
 // Odczyt `stables` jest otwarty dla zalogowanych (F-01), więc katalog nie potrzebuje filtra po właścicielu;
 // zapisy — z jawnym filtrem po `rider_id` w getRiderBookings. Konto powiązane z nieaktywnym instruktorem (#170)
-// ma pod powitaniem jedno zdanie: dlaczego nie ma „Uczę” i że działa dalej (`inactiveInstructorNotice`).
+// ma pod powitaniem jedno zdanie: dlaczego nie ma „Uczę” i że działa dalej (`inactiveInstructorNotice`). Konto, na
+// którego adres ośrodek wystawił żywe zaproszenie (#207), ma tam baner z nazwą ośrodka — bez przycisku, bo zaproszenie
+// przyjmuje się wyłącznie linkiem; konto zaproszone przez dwa ośrodki ma dwa banery.
 const { user, profile, account } = Astro.locals;
 const rawQuery = Astro.url.searchParams.get("q") ?? "";
 const term = prepareSearchTerm(rawQuery);
@@ -46,13 +49,16 @@ let upcomingFailed = false;
 const deactivated = hasInactiveInstructor(account);
 let linkNames: LinkNames | null = null;
 let boarder = false;
+// Bez wczytanych zaproszeń Start zostaje bez banera — to podpowiedź, nie treść, od której zależy reszta strony.
+let invitations: OwnInvitation[] = [];
 
 if (supabase && user) {
-  const [catalogue, bookings, link, horses] = await Promise.allSettled([
+  const [catalogue, bookings, link, horses, invited] = await Promise.allSettled([
     listStables(supabase, term),
     getRiderBookings(supabase, user.id),
     deactivated ? getOwnInstructor(supabase) : null,
     deactivated ? listBoardingHorses(supabase, { riderId: user.id }) : null,
+    listOwnInvitations(supabase),
   ]);
   if (catalogue.status === "fulfilled") {
     stables = catalogue.value;
@@ -78,6 +84,11 @@ if (supabase && user) {
   } else {
     boarder = (horses.value?.length ?? 0) > 0;
   }
+  if (invited.status === "rejected") {
+    logError("page:jezdziec/index", invited.reason);
+  } else {
+    invitations = invited.value;
+  }
 } else {
   // Brak klienta Supabase lub sesji to awaria konfiguracji, nie pusty katalog.
   loadFailed = true;
@@ -98,6 +109,7 @@ if (detached) {
   Astro.cookies.delete(DETACHED_COOKIE, { path: "/" });
 }
 const notice = detached ? detachedNotice(detached) : inactiveInstructorNotice(account, linkNames, { boarder });
+const invitationNotices = ownInvitationNotices(invitations);
 ---
 
 <AccountLayout title="Ośrodki" upcomingCount={upcomingFailed ? undefined : upcoming.length}>
@@ -110,6 +122,16 @@ const notice = detached ? detachedNotice(detached) : inactiveInstructorNotice(ac
     notice && (
       <div class="start-note">
         <RiderNote kind="info">{tidy(notice)}</RiderNote>
+      </div>
+    )
+  }
+
+  {
+    invitationNotices.length > 0 && (
+      <div class="start-note start-note--list">
+        {invitationNotices.map((text) => (
+          <RiderNote kind="info">{tidy(text)}</RiderNote>
+        ))}
       </div>
     )
   }
@@ -281,6 +303,10 @@ const notice = detached ? detachedNotice(detached) : inactiveInstructorNotice(ac
 <style>
   .start-note {
     margin-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
+  .start-note--list {
+    display: grid;
+    gap: 0.5rem;
   }
   .dash {
     display: grid;
