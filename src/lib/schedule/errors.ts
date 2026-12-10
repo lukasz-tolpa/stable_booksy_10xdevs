@@ -65,6 +65,10 @@ export type ScheduleCaller = "owner" | "instructor";
 
 const FALLBACK = "Nie udało się zapisać grafiku. Spróbuj ponownie.";
 
+/** Wspólny fragment obu komunikatów SB007 — po nim `scheduleRefusalStands` poznaje odmowę „za mało koni”. */
+const SEATS_EXCEED_HORSES_PHRASE = "suma limitów miejsc przekracza liczbę koni pracujących tego dnia";
+const SEATS_EXCEED_HORSES_PATTERN = /suma limitów miejsc(?: \(\d+\))? przekracza liczbę koni pracujących tego dnia/;
+
 /**
  * Odmowa dla instruktora, któremu odebrano uprawnienie do układania grafiku (albo konto) — przy zapisie
  * i na stronie grafiku, gdy uprawnienie zniknęło między middleware a odczytem.
@@ -212,7 +216,7 @@ function ownerScheduleErrorMessage(code: string | undefined, dbDetail: string | 
       const { hour, seats, horses } = detail;
       return hour !== undefined && seats !== undefined && horses !== undefined
         ? `O ${formatClockHour(hour)} suma limitów miejsc (${String(seats)}) przekracza liczbę koni pracujących tego dnia (${String(horses)}). Obniż limity w tej godzinie albo dodaj konia.`
-        : "W jednej z godzin suma limitów miejsc przekracza liczbę koni pracujących tego dnia. Obniż limity albo dodaj konia.";
+        : `W jednej z godzin ${SEATS_EXCEED_HORSES_PHRASE}. Obniż limity albo dodaj konia.`;
     }
     case SEATS_BELOW_BOOKINGS: {
       const { hour, seats } = detail;
@@ -244,4 +248,25 @@ function ownerScheduleErrorMessage(code: string | undefined, dbDetail: string | 
     default:
       return FALLBACK;
   }
+}
+
+/** Stan szkicu w formularzu grafiku dnia, po którym widać, czy odmowa jeszcze go dotyczy. */
+export interface RefusedDraftState {
+  /** Czy szkic zmieniono od powrotu z odmową. */
+  edited: boolean;
+  /** Godziny z za małą liczbą koni w szkicu (`daySummary().overHours`). */
+  overHours: number[];
+}
+
+/**
+ * Czy baner odmowy zapisu (`?error=`) nadal dotyczy szkicu w formularzu (zadanie 216). Odmowa „za mało koni”
+ * (SB007) to jedyna, którą formularz sprawdza sam: znika, gdy szkic zmieniono i żadna godzina nie ma już więcej
+ * miejsc rekreacyjnych niż koni. Bez zmiany szkicu stoi zawsze — formularz bez odtworzonego szkicu pokazuje
+ * dzień z bazy, który reguły nie narusza. Pozostałe odmowy rozstrzyga baza, więc stoją do następnego zapisu.
+ */
+export function scheduleRefusalStands(message: string, draft: RefusedDraftState): boolean {
+  if (!SEATS_EXCEED_HORSES_PATTERN.test(message)) {
+    return true;
+  }
+  return !draft.edited || draft.overHours.length > 0;
 }
