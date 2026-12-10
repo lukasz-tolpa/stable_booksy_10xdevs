@@ -89,6 +89,30 @@ export const profileRoleLoader =
   (userId) =>
     client.from("profiles").select("role").eq("id", userId).maybeSingle();
 
+/** Kod, którym PostgREST odrzuca token wydany — jego zdaniem — w przyszłości („JWT issued at future”). */
+const FUTURE_TOKEN = "PGRST303";
+/** Przerwa przed ponowieniem odczytu odrzuconego jako token z przyszłości. */
+const FUTURE_TOKEN_RETRY_MS = 300;
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Odczyt z bazy, który wolno ponowić raz, gdy PostgREST odrzucił token jako „wydany w przyszłości”. PostgREST
+ * sprzed 14.18 ma błąd sprawdzania zegara przy świeżo wydanych tokenach: pierwsze zapytanie zaraz po rejestracji
+ * albo odświeżeniu sesji potrafi wrócić z PGRST303, a to samo zapytanie chwilę później przechodzi. Bez ponowienia
+ * strażnik sesji bierze to za awarię i świeżo zarejestrowana osoba ląduje na logowaniu z „Chwilowy problem
+ * z połączeniem” (B-03 z badania person 2026-12-09). Każdy inny wynik wraca bez zmian; druga odmowa też.
+ */
+export async function retryOnFutureToken<T extends { error: unknown }>(
+  read: () => PromiseLike<T>,
+  wait: (ms: number) => Promise<void> = pause,
+): Promise<T> {
+  const first = await read();
+  if (errorCode(first.error) !== FUTURE_TOKEN) return first;
+  await wait(FUTURE_TOKEN_RETRY_MS);
+  return read();
+}
+
 /**
  * Powiązanie konta z instruktorem dla stanu konta (`accountStateOf`): instruktor z `my_instructor`, `null` — konto
  * bez powiązania, `LINK_UNKNOWN` — odczyt się nie powiódł (błąd idzie do logu pod `scope`), więc konto zostaje
@@ -98,7 +122,7 @@ export async function loadAccountLink(
   client: RealClient,
   scope: string,
 ): Promise<OwnInstructor | null | typeof LINK_UNKNOWN> {
-  const { instructor, error } = await getOwnInstructor(client);
+  const { instructor, error } = await retryOnFutureToken(() => getOwnInstructor(client));
   if (!error) return instructor;
   logError(scope, error);
   return LINK_UNKNOWN;

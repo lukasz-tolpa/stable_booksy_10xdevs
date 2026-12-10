@@ -179,7 +179,7 @@ describe("composeMonthSummary — miesiąc i stan pusty", () => {
     expect(summary([], { month, viewer: "instructor" }).emptyText).toBe(
       "W październiku 2026 nie było jazd na Twoich slotach.",
     );
-    expect(summary([], { month, viewer: "rider" }).emptyText).toBe("W październiku 2026 nie jeździłeś.");
+    expect(summary([], { month, viewer: "rider" }).emptyText).toBe("W październiku 2026 nie było Twoich jazd.");
   });
 
   it("we wrześniu stan pusty zaczyna się od „We”", () => {

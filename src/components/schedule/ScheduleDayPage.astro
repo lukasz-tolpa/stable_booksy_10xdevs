@@ -1,5 +1,6 @@
 ---
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import Banner from "@/components/Banner.astro";
 import Card from "@/components/ui/Card.astro";
 import DayNav from "@/components/ui/DayNav.astro";
 import EmptyState from "@/components/ui/EmptyState.astro";
@@ -9,6 +10,7 @@ import { addDays, isPastDate } from "@/lib/schedule/dates";
 import { formatLongDateWithYear } from "@/lib/format";
 import { scheduleHomeRoute } from "@/lib/auth/account";
 import { SCHEDULE_PERMISSION_LOST } from "@/lib/schedule/errors";
+import { SCHEDULE_SAVED_MESSAGE, SCHEDULE_SAVED_PARAM } from "@/lib/schedule/saved";
 import {
   horseDefaults,
   instructorDefaults,
@@ -49,6 +51,8 @@ interface Props {
 const { route, day, horsesRoute, error } = Astro.props;
 const { profile, account } = Astro.locals;
 const readOnly = isPastDate(day);
+// Potwierdzenie przyjętego zapisu (`/api/schedule/save`); odmowa niesie `error` i nigdy nie idzie z nim w parze.
+const saved = !error && Astro.url.searchParams.has(SCHEDULE_SAVED_PARAM);
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 
@@ -113,6 +117,14 @@ const dayLabel = formatLongDateWithYear(day);
     <ChevronRight className="size-4" />
   </a>
 </DayNav>
+
+{
+  saved && (
+    <div class="saved">
+      <Banner variant="success">{SCHEDULE_SAVED_MESSAGE}</Banner>
+    </div>
+  )
+}
 
 {
   loadFailed ? (
@@ -191,6 +203,9 @@ const dayLabel = formatLongDateWithYear(day);
 }
 
 <style>
+  .saved {
+    margin-bottom: 16px;
+  }
   h1 {
     font-size: 32px;
   }

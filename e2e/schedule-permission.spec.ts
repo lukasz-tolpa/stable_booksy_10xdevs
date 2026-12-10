@@ -149,7 +149,9 @@ test("instruktorka z uprawnieniem układa grafik w zakładce „Grafik”, po od
         (url) => url.pathname === INSTRUCTOR_SCHEDULE && url.searchParams.get("dzien") === seedDay(),
       );
       await expect(joanna.getByText(SEATS_BELOW_BOOKING, { exact: true })).toBeVisible();
-      await expectSlot(joanna, joannaSlot(1, BOOKED_HOUR));
+      // Odmowa zostawia na ekranie to, co Joanna ułożyła (slot usunięty) — baza dalej ma limit 1, co sprawdza
+      // następny krok po wejściu na grafik od nowa.
+      await expectSlot(joanna, joannaSlot(0, BOOKED_HOUR));
     });
 
     await test.step("Joanna zmienia limit w grafiku dnia i zapisuje, właściciel widzi zmianę", async () => {
