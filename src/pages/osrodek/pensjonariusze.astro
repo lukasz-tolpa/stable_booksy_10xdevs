@@ -9,7 +9,8 @@ import EmptyState from "@/components/ui/EmptyState.astro";
 import FailureState from "@/components/ui/FailureState.astro";
 import GhostButton from "@/components/ui/GhostButton.astro";
 import { listStableBoardingFees, listStableBoardingHorses } from "@/lib/boarding/queries";
-import { SUCCESS_PARAM } from "@/lib/boarding/redirect";
+import { STABLE_BOARDERS_ROUTE, SUCCESS_PARAM } from "@/lib/boarding/redirect";
+import { REFUSED_BOARDING_HORSE_COOKIE, parseRefusedBoardingHorse } from "@/lib/boarding/refused-form";
 import { BOARDING_PAGE_TEXTS } from "@/lib/boarding/texts";
 import { boardingNotice, composeStableBoarders, type StableBoardersView } from "@/lib/boarding/view";
 import { todayIso } from "@/lib/schedule/dates";
@@ -27,6 +28,12 @@ const { profile } = Astro.locals;
 const error = Astro.url.searchParams.get("error");
 const notice = error ? null : boardingNotice(Astro.url.searchParams.get(SUCCESS_PARAM));
 const texts = BOARDING_PAGE_TEXTS.stable;
+
+// Po odmowie „Dodaj konia pensjonatowego” endpoint odkłada wpisane pola w krótkim ciasteczku (zadanie 215):
+// strona wypełnia nimi formularz raz i je kasuje. Bez komunikatu odmowy formularz jest pusty.
+const refusedCookie = parseRefusedBoardingHorse(Astro.cookies.get(REFUSED_BOARDING_HORSE_COOKIE)?.value);
+Astro.cookies.delete(REFUSED_BOARDING_HORSE_COOKIE, { path: STABLE_BOARDERS_ROUTE });
+const refused = error ? refusedCookie : null;
 const today = todayIso();
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
@@ -129,9 +136,15 @@ if (supabase && profile) {
         <form method="post" action="/api/boarding/horse" class="add" aria-labelledby="add-heading">
           <h2 id="add-heading" class="form-head">{texts.addHeading}</h2>
           <p class="hint">{texts.addHint}</p>
-          <FormField id="boarding-name" label={texts.nameLabel} name="name" />
-          <FormField id="boarding-email" label={texts.emailLabel} name="email" type="email" />
-          <FormField id="boarding-arrival" label={texts.arrivalLabel} name="arrival" type="date" value={today} />
+          <FormField id="boarding-name" label={texts.nameLabel} name="name" value={refused?.name} />
+          <FormField id="boarding-email" label={texts.emailLabel} name="email" type="email" value={refused?.email} />
+          <FormField
+            id="boarding-arrival"
+            label={texts.arrivalLabel}
+            name="arrival"
+            type="date"
+            value={refused?.arrival ?? today}
+          />
           <div>
             <GhostButton>{texts.add}</GhostButton>
           </div>
