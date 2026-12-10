@@ -112,7 +112,7 @@ test("jeździec przechodzi pełną pętlę: grafik ośrodka → slot instruktora
       await page.waitForURL(/sukces=1/);
       await expect(
         page.getByText(
-          "Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twój slot jest oznaczony poniżej.",
+          "Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twoja jazda jest oznaczona poniżej.",
           { exact: true },
         ),
       ).toBeVisible();

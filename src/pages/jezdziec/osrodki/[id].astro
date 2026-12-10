@@ -36,7 +36,7 @@ import { createClient } from "@/lib/supabase";
 // Trasa leży pod prefiksem /jezdziec, więc dostęp pilnuje middleware (mapa tras
 // w @/lib/auth/roles) - konto ośrodka jest stąd przekierowywane do siebie. Widok: zwarty nagłówek ośrodka (nazwa,
 // miejscowość, mała ilustracja), poziomo przewijany pasek dziesięciu dni („dziś”, „jutro”, „pon 8”) ze strzałkami
-// i „Wybierz dzień” z polem daty — wszystko przez `?dzien=`, bez dni minionych. Sloty dnia pogrupowane po godzinie
+// i „Wybierz dzień” z polem daty — wszystko przez `?dzien=`, bez dni minionych. Sloty dnia (w tekstach dla jeźdźca: jazdy i wolne miejsca, zadanie 213) pogrupowane po godzinie
 // w kartach; na telefonie „Zapisz się” na całą szerokość.
 const { user } = Astro.locals;
 const id = parseStableId(Astro.params.id);
@@ -120,7 +120,7 @@ const WINDOW = 10;
 const start = day <= addDays(today, WINDOW - 1) ? today : addDays(day, -3);
 const strip = daysFrom(start, WINDOW);
 
-// Nagłówek dnia: jazdy z wolnym miejscem, bez względu na własne zapisy oglądającego (#213).
+// Nagłówek dnia: jazdy z wolnym miejscem, bez względu na własne zapisy oglądającego (zadanie 213).
 const ridesWithFreeSeat = formatRidesWithFreeSeat(countRidesWithFreeSeat(hours));
 ---
 
@@ -160,7 +160,7 @@ const ridesWithFreeSeat = formatRidesWithFreeSeat(countRidesWithFreeSeat(hours))
 
         {success && (
           <RiderNote kind="ok">
-            Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twój slot jest oznaczony poniżej.
+            Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twoja jazda jest oznaczona poniżej.
           </RiderNote>
         )}
         {error && <RiderNote kind="error">{error}</RiderNote>}
@@ -213,7 +213,7 @@ const ridesWithFreeSeat = formatRidesWithFreeSeat(countRidesWithFreeSeat(hours))
           <div class="rider-section__head">
             <hgroup class="day__head">
               <h2 class="rider-h2" id="rider-day">
-                Wolne sloty
+                Wolne miejsca
               </h2>
               <p class="day__date">{capitalize(dayLabel)}</p>
             </hgroup>

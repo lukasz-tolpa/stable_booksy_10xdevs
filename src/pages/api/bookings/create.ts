@@ -1,7 +1,7 @@
 import type { APIContext, APIRoute } from "astro";
 import { ROLE_HOME, SIGN_IN_ROUTE } from "@/lib/auth/roles";
 import { firstErrorMessage } from "@/lib/auth/schemas";
-import { bookingErrorMessage } from "@/lib/bookings/errors";
+import { SLOT_STARTED, bookingErrorMessage } from "@/lib/bookings/errors";
 import { createBooking } from "@/lib/bookings/queries";
 import { bookingSchema } from "@/lib/bookings/schema";
 import { hasSlotStarted, riderSlotHref } from "@/lib/bookings/slots";
@@ -64,7 +64,7 @@ export const POST: APIRoute = async (context) => {
   }
 
   if (hasSlotStarted(day, hour)) {
-    return backToStable(context, stableId, day, { error: "Ta godzina już minęła. Wybierz późniejszy slot." });
+    return backToStable(context, stableId, day, { error: bookingErrorMessage(SLOT_STARTED) });
   }
 
   const supabase = createClient(context.request.headers, context.cookies);

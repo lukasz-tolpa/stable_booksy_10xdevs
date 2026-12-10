@@ -73,7 +73,7 @@ const groups: { rows: RiderBookingRow[]; older: boolean }[] = [
   </header>
 
   <div class="rider-stack list">
-    {success && <RiderNote kind="ok">Zapis został odwołany. Slot wrócił do puli wolnych.</RiderNote>}
+    {success && <RiderNote kind="ok">Zapis został odwołany.</RiderNote>}
     {error && <RiderNote kind="error">{error}</RiderNote>}
 
     {
