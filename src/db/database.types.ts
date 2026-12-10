@@ -941,6 +941,12 @@ export type Database = {
           stable_owner_id: string;
         }[];
       };
+      my_instructor_invitations: {
+        Args: never;
+        Returns: {
+          stable_name: string;
+        }[];
+      };
       reject_booking: {
         Args: { p_booking_id: number; p_reason: string };
         Returns: string;
