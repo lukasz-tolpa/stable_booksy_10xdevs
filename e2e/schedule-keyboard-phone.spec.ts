@@ -372,3 +372,47 @@ test("przy trzech instruktorach na telefonie kalendarz przewija się w poziomie,
     await context.close();
   }
 });
+
+/**
+ * Otwarte okno slotu blokuje przewijanie strony pod spodem (B-15 z badania person 2026-12-09): kółko myszy nad
+ * tłem okna nie rusza grafiku, a po zamknięciu okna strona przewija się jak zwykle. Ośrodek z seeda, bez zapisu.
+ */
+test("przy otwartym oknie slotu strona pod spodem się nie przewija, po zamknięciu przewija się normalnie", async ({
+  browser,
+}) => {
+  // Niskie okno przeglądarki: strona grafiku na pewno jest dłuższa niż ekran.
+  const context = await browser.newContext({ storageState: STABLE_STATE, viewport: { width: 1040, height: 500 } });
+  const page = await context.newPage();
+  const scrollTop = () => page.evaluate(() => window.scrollY);
+  /** Kółko myszy nad lewym górnym rogiem ekranu — przy otwartym oknie to jego tło. */
+  const wheelDown = async () => {
+    await page.mouse.move(8, 8);
+    await page.mouse.wheel(0, 300);
+  };
+
+  try {
+    await page.goto(`/osrodek/grafik?dzien=${seedDay()}`);
+    await waitForIslands(page);
+    await page.getByRole("checkbox", { name: "Marek Dębowski", exact: true }).check();
+    const opener = wholeDayButton(page, "Marek Dębowski");
+
+    await test.step("okno otwarte: kółko myszy nie przewija strony", async () => {
+      await opener.click();
+      await expect(slotDialog(page)).toBeVisible();
+      const before = await scrollTop();
+      await wheelDown();
+      // Przewinięcie przyszłoby w najbliższych klatkach — dajemy mu chwilę, zanim uznamy, że go nie ma.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 500)));
+      expect(await scrollTop(), "strona przewinęła się pod otwartym oknem slotu").toBe(before);
+    });
+
+    await test.step("okno zamknięte: strona przewija się normalnie", async () => {
+      await closeSlot(page, "Anuluj");
+      const before = await scrollTop();
+      await wheelDown();
+      await expect.poll(scrollTop).toBeGreaterThan(before);
+    });
+  } finally {
+    await context.close();
+  }
+});
