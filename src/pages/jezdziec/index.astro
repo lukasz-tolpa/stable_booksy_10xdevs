@@ -8,7 +8,12 @@ import AccountLayout from "@/components/account/AccountLayout.astro";
 import Art from "../prototyp/strona-glowna/_Art.astro";
 import { ART } from "../prototyp/strona-glowna/_content";
 import { tidy } from "../prototyp/strona-glowna/_subpages/shell";
-import { hasInactiveInstructor, inactiveInstructorNotice, type LinkNames } from "@/lib/auth/account";
+import {
+  hasInactiveInstructor,
+  inactiveInstructorNotice,
+  waitingForStableHint,
+  type LinkNames,
+} from "@/lib/auth/account";
 import { RIDER_BOOKINGS_ROUTE, ROLE_HOME } from "@/lib/auth/roles";
 import { listBoardingHorses } from "@/lib/boarding/queries";
 import { getRiderBookings } from "@/lib/bookings/queries";
@@ -31,7 +36,9 @@ import { createClient } from "@/lib/supabase";
 // zapisy — z jawnym filtrem po `rider_id` w getRiderBookings. Konto powiązane z nieaktywnym instruktorem (#170)
 // ma pod powitaniem jedno zdanie: dlaczego nie ma „Uczę” i że działa dalej (`inactiveInstructorNotice`). Konto, na
 // którego adres ośrodek wystawił żywe zaproszenie (#207), ma tam baner z nazwą ośrodka — bez przycisku, bo zaproszenie
-// przyjmuje się wyłącznie linkiem; konto zaproszone przez dwa ośrodki ma dwa banery.
+// przyjmuje się wyłącznie linkiem; konto zaproszone przez dwa ośrodki ma dwa banery. Konto bez instruktora, bez konia
+// pensjonatowego i bez zaproszenia (#209) czyta w pustym stanie, pod „Wybierz ośrodek”, wskazówkę dla uczących
+// i pensjonariuszy (`waitingForStableHint`) — pod przyciskiem, żeby nie odsuwała wyboru ośrodka.
 const { user, profile, account } = Astro.locals;
 const rawQuery = Astro.url.searchParams.get("q") ?? "";
 const term = prepareSearchTerm(rawQuery);
@@ -44,11 +51,14 @@ let stables: StableListItem[] = [];
 let loadFailed = false;
 let upcoming: RiderBookingRow[] = [];
 let upcomingFailed = false;
-// Nazwy do zdania (instruktor i ośrodek z powiązania) i to, czy konto ma konia w pensjonacie, czytamy tylko u konta
-// powiązanego z nieaktywnym instruktorem. Bez nazw Start zostaje bez zdania, bez koni — zdanie mówi o samych jazdach.
+// Nazwy do zdania (instruktor i ośrodek z powiązania) czytamy tylko u konta powiązanego z nieaktywnym instruktorem.
+// Bez nazw Start zostaje bez zdania. To, czy konto ma konia w pensjonacie, czytamy u niego (bez koni zdanie mówi
+// o samych jazdach) i u konta bez instruktora — od tego zależy wskazówka „czekam na ośrodek”; `null` — nie czytano
+// albo się nie udało, wtedy wskazówki nie ma.
 const deactivated = hasInactiveInstructor(account);
+const asksForHorses = deactivated || account?.standing === "none";
 let linkNames: LinkNames | null = null;
-let boarder = false;
+let boarder: boolean | null = null;
 // Bez wczytanych zaproszeń Start zostaje bez banera — to podpowiedź, nie treść, od której zależy reszta strony.
 let invitations: OwnInvitation[] = [];
 
@@ -57,7 +67,7 @@ if (supabase && user) {
     listStables(supabase, term),
     getRiderBookings(supabase, user.id),
     deactivated ? getOwnInstructor(supabase) : null,
-    deactivated ? listBoardingHorses(supabase, { riderId: user.id }) : null,
+    asksForHorses ? listBoardingHorses(supabase, { riderId: user.id }) : null,
     listOwnInvitations(supabase),
   ]);
   if (catalogue.status === "fulfilled") {
@@ -82,7 +92,7 @@ if (supabase && user) {
   if (horses.status === "rejected") {
     logError("page:jezdziec/index", horses.reason);
   } else {
-    boarder = (horses.value?.length ?? 0) > 0;
+    boarder = horses.value ? horses.value.length > 0 : null;
   }
   if (invited.status === "rejected") {
     logError("page:jezdziec/index", invited.reason);
@@ -108,8 +118,11 @@ const detached = detachedNamesOf(Astro.cookies.get(DETACHED_COOKIE)?.value);
 if (detached) {
   Astro.cookies.delete(DETACHED_COOKIE, { path: "/" });
 }
-const notice = detached ? detachedNotice(detached) : inactiveInstructorNotice(account, linkNames, { boarder });
+const notice = detached
+  ? detachedNotice(detached)
+  : inactiveInstructorNotice(account, linkNames, { boarder: boarder ?? false });
 const invitationNotices = ownInvitationNotices(invitations);
+const waitingHint = waitingForStableHint(account, { boarder, invited: invitations.length > 0 });
 ---
 
 <AccountLayout title="Ośrodki" upcomingCount={upcomingFailed ? undefined : upcoming.length}>
@@ -190,6 +203,7 @@ const invitationNotices = ownInvitationNotices(invitations);
               Wybierz ośrodek
               <ArrowRight size={18} aria-hidden="true" />
             </a>
+            {waitingHint && <p class="invite__hint">{tidy(waitingHint)}</p>}
           </div>
         </section>
       )
@@ -426,6 +440,14 @@ const invitationNotices = ownInvitationNotices(invitations);
   .invite__text {
     max-width: 46ch;
     margin: 0;
+    color: var(--muted);
+  }
+  .invite__hint {
+    max-width: 46ch;
+    margin: 0.25rem 0 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   @media (width >= 800px) {

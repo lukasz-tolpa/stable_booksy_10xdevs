@@ -32,6 +32,11 @@ function banners(page: Page) {
   return page.getByText(/zaprosił Cię jako instruktora/);
 }
 
+/** Wskazówka „czekam na ośrodek” w pustym stanie Startu (#209) — ustępuje banerowi zaproszenia. */
+function waitingHint(page: Page) {
+  return page.getByText(/Uczysz jazdy albo masz konia/);
+}
+
 /** Start zaproszonej osoby po odświeżeniu: dokładnie te banery, w tej kolejności. */
 async function expectBanners(page: Page, stables: string[]): Promise<void> {
   await page.goto(RIDING_HOME);
@@ -104,11 +109,14 @@ test("zaproszone konto widzi na Starcie baner z nazwą ośrodka; baner znika po 
       await inviteePage.getByRole("button", { name: "Załóż konto" }).click();
       await inviteePage.waitForURL(`**${RIDING_HOME}`);
       await expectBanners(inviteePage, []);
+      await expect(waitingHint(inviteePage)).toHaveCount(1);
     });
 
     await test.step("ośrodek zaprasza jej adres — Start mówi, który ośrodek, i nie daje przycisku", async () => {
       await invite(a.page, instructorA, inviteeEmail);
       await expectBanners(inviteePage, [stableA]);
+      // Zaproszone konto wie już, co zrobić — wskazówka „czekam na ośrodek” (#209) nie stoi obok banera.
+      await expect(waitingHint(inviteePage)).toHaveCount(0);
       await expect(inviteePage.getByRole("button", { name: /Przyjmij|Odrzuć/ })).toHaveCount(0);
       await expect(inviteePage.getByRole("link", { name: /Przyjmij|Odrzuć/ })).toHaveCount(0);
     });
@@ -149,6 +157,8 @@ test("zaproszone konto widzi na Starcie baner z nazwą ośrodka; baner znika po 
         "przesunąć termin zaproszenia w przeszłość",
       );
       await expectBanners(inviteePage, []);
+      // Bez żywych zaproszeń wskazówka nie wraca: konto ma już instruktora (#209).
+      await expect(waitingHint(inviteePage)).toHaveCount(0);
     });
   } finally {
     await invitee.close();
