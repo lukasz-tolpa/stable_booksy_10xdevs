@@ -420,7 +420,7 @@ local role authenticated; set local request.jwt.claims =
   the hour element's entire text is `"{h}:00"`; each instructor slot is a
   nested `<li>` holding the instructor name, `"{free} z {seats} wolne"` and
   either the button `Zapisz się` (no `aria-label`), the pill `Twój zapis`,
-  `Brak miejsc` or `Masz już zapis o tej godzinie`; in the schedule form the
+  `Brak miejsc` or `Masz już zapis o tej godzinie`; rider views say „jazda” and „wolne miejsce”, never „slot” outside the kind names (#213, `rider-vocabulary.spec.ts`): the day's `h2` is `Wolne miejsca`, the day header's entire text is `"{n} jazd(a|y) z wolnym miejscem"` (`ridesWithFreeSeat(page)` — it counts slots with a free seat regardless of the viewer's own bookings, so a pending booking never changes it), a slot with the viewer's pending booking also holds `OWN_PENDING_NOTE` next to the free seats, exactly one day of the strip (`navigation` „Wybór dnia”) carries `aria-current="date"` (`stable-day-strip.spec.ts`), and after booking the address ends with the slot anchor `#jazda-<instructorId>-<hour>` (wait with `/sukces=1/`, never an end-anchored pattern); in the schedule form the
   horse and instructor checkboxes are labelled by the name alone (the slot grid has no seat inputs —
   its contract is stated once, under „The schedule day calendar (spec #192)” below); the cancelled chip's entire text is `odwołany`; the search
   field's label is `Szukaj ośrodka`; each upcoming-booking `<li>` holds the

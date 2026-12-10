@@ -128,7 +128,7 @@ export function spaceSwitcher(page: Page): Locator {
 }
 
 /**
- * Sekcja godziny na stronie ośrodka (lista „Wolne sloty") albo wiersz godziny na
+ * Sekcja godziny na stronie ośrodka (lista „Wolne miejsca") albo wiersz godziny na
  * liście „Zapisy dnia" ośrodka. Godzina siedzi we własnym elemencie, więc zawężamy do
  * `<li>` z dokładnym tekstem godziny („1:00" jest podciągiem „11:00" — stąd `exact`).
  * Na stronie ośrodka pasuje tylko zewnętrzny `<li>` godziny: sloty instruktorów to
@@ -142,6 +142,17 @@ export function hourSection(page: Page, hour: number): Locator {
 export function slotItem(page: Page, hour: number, instructor: string): Locator {
   return hourSection(page, hour).getByRole("listitem").filter({ hasText: instructor });
 }
+
+/**
+ * Liczba w nagłówku dnia na stronie ośrodka (#213): „25 jazd z wolnym miejscem” — jazdy z wolnym miejscem
+ * niezależnie od zapisów oglądającego; zero — „brak jazd z wolnym miejscem”.
+ */
+export function ridesWithFreeSeat(page: Page): Locator {
+  return page.getByText(/^(\d+ (jazda|jazdy|jazd)|brak jazd) z wolnym miejscem$/);
+}
+
+/** Dopisek przy liczbie wolnych miejsc slotu, w którym oglądający ma zapis oczekujący (#213). */
+export const OWN_PENDING_NOTE = "Twój zapis czeka na przyjęcie i jeszcze nie zajmuje miejsca";
 
 /** Przycisk „Zapisz się" w slocie instruktora o danej godzinie. */
 export function bookButton(page: Page, hour: number, instructor: string): Locator {
@@ -254,7 +265,7 @@ export function cancelledRow(page: Page, stable: string, instructor: string): Lo
  * z tą samą podpowiedzią, którą daje `npm run test:db`.
  */
 export async function assertSlotsRendered(page: Page): Promise<void> {
-  await expect(page.getByRole("heading", { level: 2, name: "Wolne sloty" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Wolne miejsca" })).toBeVisible();
   await expect(page.getByText("Ośrodek nie ułożył grafiku na ten dzień."), SEED_HINT).toHaveCount(0);
   await expect(page.getByText("Ośrodek nie wystawił miejsc na ten dzień."), SEED_HINT).toHaveCount(0);
   await expect(
