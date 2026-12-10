@@ -4,7 +4,7 @@ import { firstErrorMessage } from "@/lib/auth/schemas";
 import { bookingErrorMessage } from "@/lib/bookings/errors";
 import { createBooking } from "@/lib/bookings/queries";
 import { bookingSchema } from "@/lib/bookings/schema";
-import { hasSlotStarted } from "@/lib/bookings/slots";
+import { hasSlotStarted, riderSlotHref } from "@/lib/bookings/slots";
 import { errorCode, errorConstraint } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
 import { isPastDate, parseScheduleDate } from "@/lib/schedule/dates";
@@ -16,7 +16,7 @@ function backToStable(
   context: APIContext,
   stableId: number | null,
   day: string | null,
-  outcome: { error?: string; success?: boolean } = {},
+  outcome: { error?: string } = {},
 ) {
   // Bez poprawnego identyfikatora ośrodka nie ma dokąd wrócić — katalog jest
   // jedynym sensownym miejscem docelowym.
@@ -30,8 +30,6 @@ function backToStable(
   }
   if (outcome.error) {
     params.set("error", outcome.error);
-  } else if (outcome.success) {
-    params.set("sukces", "1");
   }
 
   const query = params.toString();
@@ -100,5 +98,6 @@ export const POST: APIRoute = async (context) => {
     });
   }
 
-  return backToStable(context, stableId, day, { success: true });
+  // Po zapisie strona staje na slocie, o którym mówi baner (#213) — kotwica w adresie, bez JavaScriptu.
+  return context.redirect(riderSlotHref({ stableId, day, instructorId, hour }));
 };

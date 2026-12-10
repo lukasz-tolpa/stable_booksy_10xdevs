@@ -53,6 +53,8 @@ test("zapis jeźdźca czeka na przyjęcie, a po przyjęciu przez ośrodek jest a
           { exact: true },
         ),
       ).toBeVisible();
+      // Slot, o którym mówi baner, widać bez ręcznego przewijania (#213).
+      await expect(slotItem(page, HOUR, INSTRUCTOR)).toBeInViewport();
 
       await page.reload();
       const slot = slotItem(page, HOUR, INSTRUCTOR);

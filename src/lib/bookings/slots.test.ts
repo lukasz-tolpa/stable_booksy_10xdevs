@@ -7,6 +7,8 @@ import {
   hasSlotStarted,
   ownPendingNote,
   riderSeesDay,
+  riderSlotAnchor,
+  riderSlotHref,
   riderStandingOn,
   slotStatusLabel,
   type RiderStanding,
@@ -608,6 +610,20 @@ describe("ownPendingNote", () => {
     expect(ownPendingNote("free")).toBeNull();
     expect(ownPendingNote("unavailable")).toBeNull();
     expect(ownPendingNote("full")).toBeNull();
+  });
+});
+
+// Oracle: #213 (spec #206, US 44) — po zapisie strona ośrodka pokazuje slot, o którym mówi baner: adres powrotu
+// niesie kotwicę slotu, a przeglądarka sama do niego przewija.
+describe("riderSlotHref", () => {
+  it("kotwica slotu to instruktor i godzina", () => {
+    expect(riderSlotAnchor(7, 15)).toBe("jazda-7-15");
+  });
+
+  it("adres strony ośrodka z dniem, potwierdzeniem zapisu i kotwicą slotu", () => {
+    expect(riderSlotHref({ stableId: 3, day: "2026-12-11", instructorId: 7, hour: 15 })).toBe(
+      "/jezdziec/osrodki/3?dzien=2026-12-11&sukces=1#jazda-7-15",
+    );
   });
 });
 

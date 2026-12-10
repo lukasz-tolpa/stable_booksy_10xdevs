@@ -250,6 +250,20 @@ export function computeSlotHours(input: SlotHoursInput): SlotHour[] {
     }));
 }
 
+/** Kotwica slotu na stronie ośrodka u jeźdźca — do niej przewija przeglądarka po zapisie (`riderSlotHref`). */
+export function riderSlotAnchor(instructorId: number, hour: number): string {
+  return `jazda-${String(instructorId)}-${String(hour)}`;
+}
+
+/**
+ * Adres powrotu po zapisie (#213, spec #206): strona ośrodka na dniu zapisu, z potwierdzeniem (`sukces=1`)
+ * i kotwicą slotu, żeby slot, o którym mówi baner, był widoczny bez przewijania.
+ */
+export function riderSlotHref(slot: { stableId: number; day: string; instructorId: number; hour: number }): string {
+  const query = new URLSearchParams({ dzien: slot.day, sukces: "1" }).toString();
+  return `/jezdziec/osrodki/${String(slot.stableId)}?${query}#${riderSlotAnchor(slot.instructorId, slot.hour)}`;
+}
+
 /**
  * Liczba w nagłówku dnia na stronie ośrodka (#213, spec #206): jazdy z wolnym miejscem dla oglądającego
  * (`RiderSlot.open`). Własne zapisy jeźdźca jej nie ruszają — blokadę „Masz już zapis o tej godzinie” i własny
