@@ -111,6 +111,7 @@ run_one "instructor_change_of_stable.sql" run_sql instructor_change_of_stable.sq
 run_one "instructor_detach.sql" run_sql instructor_detach.sql
 run_one "instructor_invitations_own_read.sql" run_sql instructor_invitations_own_read.sql
 run_one "boarding_horse_notification.sql" run_sql boarding_horse_notification.sql
+run_one "stable_horse_names.sql" run_sql stable_horse_names.sql
 run_one "concurrent_seat_booking.sh" bash "$SCRIPT_DIR/concurrent_seat_booking.sh"
 run_one "concurrent_invitation_acceptance.sh" bash "$SCRIPT_DIR/concurrent_invitation_acceptance.sh"
 
