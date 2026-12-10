@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, TEACHING_HOME, instructorCard, signUpOwnerWithStable, waitForIslands } from "./helpers";
+import {
+  PASSWORD,
+  TEACHING_HOME,
+  instructorCard,
+  signUpOwnerWithStable,
+  waitForIslands,
+  waitForInstructorAdded,
+} from "./helpers";
 
 /**
  * Zmiana ośrodka przez przyjęcie zaproszenia (#172, spec #162, historyjki 23, 24, 36): instruktor uczący w jednym
@@ -18,7 +25,7 @@ async function inviteNewInstructor(page: Page, instructor: string, email: string
   await waitForIslands(page);
   await page.getByLabel("Nazwa instruktora").fill(instructor);
   await page.getByRole("button", { name: "Dodaj instruktora" }).click();
-  await page.waitForURL("**/osrodek/instruktorzy");
+  await waitForInstructorAdded(page);
   await waitForIslands(page);
 
   const card = instructorCard(page, instructor);

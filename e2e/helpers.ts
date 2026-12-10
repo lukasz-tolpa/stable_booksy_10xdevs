@@ -214,6 +214,14 @@ export function instructorCard(owner: Page, instructor: string): Locator {
 }
 
 /**
+ * Powrót po „Dodaj instruktora” (zadanie 215): adres strony „Instruktorzy” z potwierdzeniem i kotwicą nowej karty,
+ * więc wzorzec nie jest zakotwiczony na końcu.
+ */
+export async function waitForInstructorAdded(owner: Page): Promise<void> {
+  await owner.waitForURL(/\/osrodek\/instruktorzy\?.*#instruktor-\d+/);
+}
+
+/**
  * Właściciel dezaktywuje albo aktywuje instruktora na stronie „Instruktorzy” (#73). Dowód z bazy: po
  * przekierowaniu karta ma już przycisk odwrotnej akcji. Dezaktywacja odbiera kontu instruktora „Uczę”
  * i kasuje jego powiadomienia o slotach (#166) — scenariusz, który jej używa, aktywuje instruktora w sprzątaniu.

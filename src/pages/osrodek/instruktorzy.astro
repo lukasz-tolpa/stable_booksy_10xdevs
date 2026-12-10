@@ -12,6 +12,12 @@ import Card from "@/components/ui/Card.astro";
 import EmptyState from "@/components/ui/EmptyState.astro";
 import FailureState from "@/components/ui/FailureState.astro";
 import {
+  INSTRUCTOR_ADDED_MESSAGE,
+  INSTRUCTOR_ADDED_PARAM,
+  addedInstructorId,
+  instructorAnchor,
+} from "@/lib/instructors/added";
+import {
   INVITATION_FLASH_COOKIE,
   invitationNotice,
   parseInvitationFlash,
@@ -65,6 +71,9 @@ if (supabase && profile) {
 }
 
 const { active, inactive } = list;
+// Po „Dodaj instruktora” adres niesie numer nowego instruktora i kotwicę jego karty (zadanie 215): potwierdzenie
+// stoi tuż nad kartą, więc po przewinięciu do kotwicy widać jedno i drugie.
+const addedId = error ? null : addedInstructorId(Astro.url.searchParams.get(INSTRUCTOR_ADDED_PARAM), active);
 ---
 
 <Layout title="Instruktorzy">
@@ -124,58 +133,61 @@ const { active, inactive } = list;
           ) : (
             <>
               {active.map((instructor) => (
-                <Card padding={18}>
-                  <article class="instructor">
-                    <div class="instructor__head">
-                      <div class="instructor__text">
-                        <h2>
-                          <UserRound className="size-4" />
-                          {instructor.name}
-                        </h2>
-                        <InstructorMeta account={instructor.account} owner={instructor.owner} />
-                      </div>
-                      {!instructor.owner && (
-                        <form method="POST" action="/api/instructors/toggle-active">
-                          <input type="hidden" name="instructorId" value={instructor.id} />
-                          <input type="hidden" name="active" value="false" />
-                          <button type="submit">Dezaktywuj</button>
-                        </form>
-                      )}
-                    </div>
-
-                    {instructor.schedulePermission && (
-                      <div class="instructor__row">
-                        <SchedulePermissionSwitch
-                          instructorId={instructor.id}
-                          instructorName={instructor.name}
-                          granted={instructor.schedulePermission.granted}
-                        />
-                      </div>
-                    )}
-
-                    {instructor.invite && (
-                      <div class="instructor__invite">
-                        <details>
-                          <summary>{instructor.invite.summary}</summary>
-                          <div class="instructor__invite-form">
-                            <InviteForm
-                              instructorId={instructor.id}
-                              instructorName={instructor.name}
-                              defaultEmail={instructor.invite.defaultEmail}
-                              client:load
-                            />
-                          </div>
-                        </details>
-                        {instructor.account.kind === "invited" && (
-                          <form method="POST" action="/api/instructors/revoke-invite">
+                <div class="entry" id={instructorAnchor(instructor.id)}>
+                  {instructor.id === addedId && <Banner variant="success">{INSTRUCTOR_ADDED_MESSAGE}</Banner>}
+                  <Card padding={18}>
+                    <article class="instructor">
+                      <div class="instructor__head">
+                        <div class="instructor__text">
+                          <h2>
+                            <UserRound className="size-4" />
+                            {instructor.name}
+                          </h2>
+                          <InstructorMeta account={instructor.account} owner={instructor.owner} />
+                        </div>
+                        {!instructor.owner && (
+                          <form method="POST" action="/api/instructors/toggle-active">
                             <input type="hidden" name="instructorId" value={instructor.id} />
-                            <button type="submit">Wycofaj zaproszenie</button>
+                            <input type="hidden" name="active" value="false" />
+                            <button type="submit">Dezaktywuj</button>
                           </form>
                         )}
                       </div>
-                    )}
-                  </article>
-                </Card>
+
+                      {instructor.schedulePermission && (
+                        <div class="instructor__row">
+                          <SchedulePermissionSwitch
+                            instructorId={instructor.id}
+                            instructorName={instructor.name}
+                            granted={instructor.schedulePermission.granted}
+                          />
+                        </div>
+                      )}
+
+                      {instructor.invite && (
+                        <div class="instructor__invite">
+                          <details>
+                            <summary>{instructor.invite.summary}</summary>
+                            <div class="instructor__invite-form">
+                              <InviteForm
+                                instructorId={instructor.id}
+                                instructorName={instructor.name}
+                                defaultEmail={instructor.invite.defaultEmail}
+                                client:load
+                              />
+                            </div>
+                          </details>
+                          {instructor.account.kind === "invited" && (
+                            <form method="POST" action="/api/instructors/revoke-invite">
+                              <input type="hidden" name="instructorId" value={instructor.id} />
+                              <button type="submit">Wycofaj zaproszenie</button>
+                            </form>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  </Card>
+                </div>
               ))}
 
               {inactive.length > 0 && (
@@ -250,6 +262,14 @@ const { active, inactive } = list;
     display: grid;
     gap: 12px;
     min-width: 0;
+  }
+
+  /* Karta z potwierdzeniem nad nią; kotwica po dodaniu instruktora nie chowa jej pod górnym paskiem ramy. */
+  .entry {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    scroll-margin-block: 7rem;
   }
 
   .invitation h2 {

@@ -8,6 +8,7 @@ import {
   signUpOwnerWithStable,
   switchSpace,
   waitForIslands,
+  waitForInstructorAdded,
 } from "./helpers";
 
 /**
@@ -76,7 +77,7 @@ async function openStableWithInstructor(
   await waitForIslands(page);
   await page.getByLabel("Nazwa instruktora").fill(instructor);
   await page.getByRole("button", { name: "Dodaj instruktora" }).click();
-  await page.waitForURL("**/osrodek/instruktorzy");
+  await waitForInstructorAdded(page);
   await expect(instructorCard(page, instructor).getByText("Bez konta", { exact: true })).toBeVisible();
   return { context, page };
 }
