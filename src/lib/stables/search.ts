@@ -2,14 +2,13 @@
  * Przygotowanie frazy wyszukiwania z adresu do użycia w zapytaniu.
  *
  * Fraza trafia do `public.search_stables` (#211) jako fragment wzorca LIKE; polskie znaki
- * i wielkość liter wyrównuje baza, nie ten moduł. Tutaj zostają dwie rzeczy:
+ * i wielkość liter wyrównuje baza, nie ten moduł. Tutaj zostaje jedno: wzorzec LIKE — `%` dopasowuje
+ * dowolny ciąg, `_` dowolny znak, `\` je ekranuje. Te znaki EKRANUJEMY, żeby użytkownik nie miał dostępu
+ * do składni wzorca: wpisanie `%` ma szukać znaku procenta, a nie wyświetlać całą tabelę.
  *
- *   1. Przecinek, nawiasy i cudzysłów USUWAMY — w nazwie ośrodka czy miejscowości nie niosą
- *      treści. Reguła pochodzi z czasu, gdy fraza szła do wyrażenia filtra PostgREST `or()`,
- *      w którym te znaki są składnią; jako argument funkcji niczego już nie psują.
- *   2. Wzorzec LIKE — `%` dopasowuje dowolny ciąg, `_` dowolny znak, `\` je ekranuje.
- *      Te znaki EKRANUJEMY, żeby użytkownik nie miał dostępu do składni wzorca:
- *      wpisanie `%` ma szukać znaku procenta, a nie wyświetlać całą tabelę.
+ * Przecinek, nawiasy i cudzysłów zostają we frazie: jako argument funkcji bazy nie są składnią niczego,
+ * a w nazwie ośrodka mogą stać (`Stadnina "Pod Dębem"`). Usuwaliśmy je, gdy fraza szła do wyrażenia filtra
+ * PostgREST `or()`.
  */
 
 /** Górny limit długości frazy — chroni przed absurdalnie długim parametrem w adresie. */
@@ -25,14 +24,9 @@ export function prepareSearchTerm(raw: string | null | undefined): string | null
     return null;
   }
 
-  const withoutFilterSyntax = trimmed.replace(/[,()"]/g, "");
-  if (!withoutFilterSyntax) {
-    return null;
-  }
-
   // Kolejność jest krytyczna: najpierw ukośnik, potem reszta. Odwrotna kolejność
   // podwoiłaby ukośniki dodane w krokach późniejszych.
-  return withoutFilterSyntax.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+  return trimmed.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
 }
 
 /**

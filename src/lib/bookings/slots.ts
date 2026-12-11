@@ -256,12 +256,22 @@ export function riderSlotAnchor(instructorId: number, hour: number): string {
 }
 
 /**
+ * Adres strony ośrodka u jeźdźca z parametrami adresu (`dzien`, `error`, `sukces`) — cel każdego powrotu
+ * z zapisu na jazdę, udanego i odmówionego.
+ */
+export function riderStableHref(stableId: number, params: Record<string, string> = {}): string {
+  const query = new URLSearchParams(params).toString();
+  const route = `/jezdziec/osrodki/${String(stableId)}`;
+  return query ? `${route}?${query}` : route;
+}
+
+/**
  * Adres powrotu po zapisie (#213, spec #206): strona ośrodka na dniu zapisu, z potwierdzeniem (`sukces=1`)
  * i kotwicą slotu, żeby slot, o którym mówi baner, był widoczny bez przewijania.
  */
 export function riderSlotHref(slot: { stableId: number; day: string; instructorId: number; hour: number }): string {
-  const query = new URLSearchParams({ dzien: slot.day, sukces: "1" }).toString();
-  return `/jezdziec/osrodki/${String(slot.stableId)}?${query}#${riderSlotAnchor(slot.instructorId, slot.hour)}`;
+  const page = riderStableHref(slot.stableId, { dzien: slot.day, sukces: "1" });
+  return `${page}#${riderSlotAnchor(slot.instructorId, slot.hour)}`;
 }
 
 /**

@@ -46,8 +46,9 @@ export interface MySlotBookingInput {
   own: boolean;
 }
 
-/** Zapis oczekujący na slot instruktora — z `get_pending_bookings`; liczy się sam slot, nie jeździec. */
+/** Zapis oczekujący ośrodka — z `get_pending_bookings`; liczy się sam slot (instruktor, dzień, godzina), nie jeździec. */
 export interface MySlotWaitingInput {
+  instructorId: number;
   day: string;
   hour: number;
 }
@@ -116,8 +117,11 @@ export interface MySlotsDay {
 export interface MySlotsInput {
   slots: MySlotInput[];
   bookings: MySlotBookingInput[];
-  /** Zapisy oczekujące na sloty tego instruktora; wygasłe odfiltrowuje `composeMySlots`. */
-  waiting?: MySlotWaitingInput[];
+  /**
+   * Zapisy oczekujące całego ośrodka i instruktor, którego sloty składamy. `composeMySlots` bierze z nich zapisy
+   * do tego instruktora i pomija wygasłe. Bez tego pola (np. odczyt się nie udał) sloty nie nazywają czekających.
+   */
+  waiting?: { instructorId: number; bookings: MySlotWaitingInput[] };
   horseOptions?: MySlotHorseOptionInput[];
 }
 
@@ -162,8 +166,11 @@ export function composeMySlots(input: MySlotsInput, now: Date = new Date()): MyS
   }
 
   const waitingBySlot = new Map<string, number>();
-  for (const { day, hour } of input.waiting ?? []) {
-    if (bookingStateAt({ status: "pending", day, hour }, now) === "pending") {
+  for (const { instructorId, day, hour } of input.waiting?.bookings ?? []) {
+    if (
+      instructorId === input.waiting?.instructorId &&
+      bookingStateAt({ status: "pending", day, hour }, now) === "pending"
+    ) {
       const key = slotKey(day, hour);
       waitingBySlot.set(key, (waitingBySlot.get(key) ?? 0) + 1);
     }

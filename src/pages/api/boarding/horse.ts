@@ -12,6 +12,7 @@ import { ownerRequest } from "@/lib/stables/owner-request";
 import { boardingHorseSchema } from "@/lib/boarding/schemas";
 import { errorCode } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
+import { flashCookieOptions } from "@/lib/http/cookies";
 import { logError } from "@/lib/log";
 
 export const prerender = false;
@@ -22,8 +23,10 @@ const SCOPE = "api:boarding/horse";
  * „Dodaj konia pensjonatowego” (#114): imię, adres e-mail konta pensjonariusza i dzień przyjazdu.
  * Koń, jego właściciel i pierwszy pobyt powstają razem w `public.add_boarding_horse`; brak konta osoby
  * pod adresem to odmowa SB040 z polskim komunikatem. Pensjonariuszem może być każda osoba z kontem, także
- * instruktor (#169). Każda odmowa odkłada wpisane pola w krótkim ciasteczku na ścieżce strony „Pensjonariusze”,
- * która wypełnia nimi formularz i je kasuje (zadanie 215) — adres e-mail nie jedzie adresem strony.
+ * instruktor (#169). Odmowa odkłada właścicielowi wpisane pola w krótkim ciasteczku na ścieżce strony
+ * „Pensjonariusze”, która wypełnia nimi formularz i je kasuje (zadanie 215) — adres e-mail nie jedzie adresem
+ * strony. Dlatego właściciela ustalamy przed walidacją: żądanie bez sesji albo konta bez ośrodka wraca z samym
+ * komunikatem, bez ciasteczka.
  */
 export const POST: APIRoute = async (context) => {
   const form = await context.request.formData();
@@ -32,30 +35,31 @@ export const POST: APIRoute = async (context) => {
     email: formValue(form, "email"),
     arrival: formValue(form, "arrival"),
   };
+  const refuse = (error: string) => backTo(context, STABLE_BOARDERS_ROUTE, { error });
+
+  const owner = await ownerRequest(context, SCOPE, refuse);
+  if (owner instanceof Response) {
+    return owner;
+  }
+  const { supabase } = owner;
+
+  /** Odmowa dla właściciela: komunikat i wpisane pola z powrotem w formularzu. */
   const back = (error: string) => {
     const refused = encodeRefusedBoardingHorse(typed);
     if (refused !== null) {
-      context.cookies.set(REFUSED_BOARDING_HORSE_COOKIE, refused, {
-        path: STABLE_BOARDERS_ROUTE,
-        httpOnly: true,
-        sameSite: "strict",
-        secure: context.url.protocol === "https:",
-        maxAge: REFUSED_BOARDING_HORSE_MAX_AGE,
-      });
+      context.cookies.set(
+        REFUSED_BOARDING_HORSE_COOKIE,
+        refused,
+        flashCookieOptions(context.url, STABLE_BOARDERS_ROUTE, REFUSED_BOARDING_HORSE_MAX_AGE),
+      );
     }
-    return backTo(context, STABLE_BOARDERS_ROUTE, { error });
+    return refuse(error);
   };
 
   const parsed = boardingHorseSchema.safeParse(typed);
   if (!parsed.success) {
     return back(firstErrorMessage(parsed.error));
   }
-
-  const owner = await ownerRequest(context, SCOPE, back);
-  if (owner instanceof Response) {
-    return owner;
-  }
-  const { supabase } = owner;
 
   const { horseId, error } = await addBoardingHorse(supabase, parsed.data);
   if (error) {

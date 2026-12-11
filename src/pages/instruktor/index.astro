@@ -25,7 +25,8 @@ import { logError } from "@/lib/log";
 // Przy własnym zapisie konta (złożonym przed powiązaniem z instruktorem) formularza nie ma — o własnym
 // zapisie konto nie decyduje, konia przydziela właściciel (#165, #168).
 // Zapisy oczekujące (#212) nie zajmują miejsca, ale slot je nazywa („1 czeka na przyjęcie”) — z tego samego odczytu,
-// co strona „Zapisy do przyjęcia”, zawężonego do instruktora konta.
+// co strona „Zapisy do przyjęcia”; do instruktora konta zawęża go `composeMySlots`. To odczyt poboczny: gdy się
+// nie uda, błąd idzie do logu, a sloty stoją bez liczby czekających.
 const { profile } = Astro.locals;
 const today = todayIso();
 const error = Astro.url.searchParams.get("error");
@@ -49,9 +50,12 @@ if (supabase && profile) {
         getMySlots(supabase, instructor.id, today),
         getMySlotBookings(supabase, today),
         getMySlotHorseOptions(supabase, today),
-        getPendingBookings(supabase),
+        getPendingBookings(supabase).catch((error: unknown) => {
+          logError("page:instruktor", error);
+          return null;
+        }),
       ]);
-      const waiting = pending.filter((booking) => booking.instructorId === instructor.id);
+      const waiting = pending ? { instructorId: instructor.id, bookings: pending } : undefined;
       days = composeMySlots({ slots, bookings, waiting, horseOptions });
     }
   } catch (error) {

@@ -9,6 +9,7 @@ import {
   riderSeesDay,
   riderSlotAnchor,
   riderSlotHref,
+  riderStableHref,
   riderStandingOn,
   slotStatusLabel,
   type RiderStanding,
@@ -618,6 +619,14 @@ describe("ownPendingNote", () => {
 describe("riderSlotHref", () => {
   it("kotwica slotu to instruktor i godzina", () => {
     expect(riderSlotAnchor(7, 15)).toBe("jazda-7-15");
+  });
+
+  it("adres strony ośrodka po odmowie zapisu: dzień i komunikat, bez kotwicy", () => {
+    expect(riderStableHref(3)).toBe("/jezdziec/osrodki/3");
+    expect(riderStableHref(3, { dzien: "2026-12-11" })).toBe("/jezdziec/osrodki/3?dzien=2026-12-11");
+    expect(riderStableHref(3, { dzien: "2026-12-11", error: "Brak miejsc." })).toBe(
+      "/jezdziec/osrodki/3?dzien=2026-12-11&error=Brak+miejsc.",
+    );
   });
 
   it("adres strony ośrodka z dniem, potwierdzeniem zapisu i kotwicą slotu", () => {

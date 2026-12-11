@@ -327,7 +327,11 @@ describe("composeMySlots", () => {
       anonymised: false,
       own: false,
     });
-    const waiting = (count: number) => Array.from({ length: count }, () => ({ day: slot.day, hour: slot.hour }));
+    const INSTRUCTOR = 7;
+    const waiting = (count: number, instructorId = INSTRUCTOR) => ({
+      instructorId: INSTRUCTOR,
+      bookings: Array.from({ length: count }, () => ({ instructorId, day: slot.day, hour: slot.hour })),
+    });
     const summary = (days: ReturnType<typeof composeMySlots>) =>
       days[0]?.slots.map(({ taken, waitingLabel, nobody }) => ({ taken, waitingLabel, nobody }));
 
@@ -353,7 +357,7 @@ describe("composeMySlots", () => {
     });
 
     it("slot bez zapisów aktywnych i oczekujących jest pusty i nie ma liczby czekających", () => {
-      const days = composeMySlots({ slots: [slot], bookings: [], waiting: [] }, NOW);
+      const days = composeMySlots({ slots: [slot], bookings: [], waiting: waiting(0) }, NOW);
 
       expect(summary(days)).toEqual([{ taken: 0, waitingLabel: null, nobody: true }]);
     });
@@ -379,6 +383,13 @@ describe("composeMySlots", () => {
         null,
         null,
       ]);
+    });
+
+    // Odczyt zapisów oczekujących obejmuje cały ośrodek — slot instruktora nazywa tylko zapisy do niego.
+    it("pomija zapis oczekujący do innego instruktora o tej samej godzinie", () => {
+      const days = composeMySlots({ slots: [slot], bookings: [], waiting: waiting(1, 8) }, NOW);
+
+      expect(summary(days)).toEqual([{ taken: 0, waitingLabel: null, nobody: true }]);
     });
 
     // Wygasły zapis oczekujący (slot już się zaczął) nie czeka na decyzję — nie liczy go też znaczek zakładki.

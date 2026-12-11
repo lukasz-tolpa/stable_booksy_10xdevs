@@ -97,6 +97,8 @@ interface Props {
   /** Data dnia, z którego pochodzi szkic (`prefillSourceDay` z `@/lib/schedule/form`), albo `null`. */
   prefillFrom: string | null;
   serverError?: string | null;
+  /** Kod odmowy zapisu z adresu (`SCHEDULE_REFUSAL_PARAM`); brak — odmowę rozpoznaje treść komunikatu. */
+  serverErrorCode?: string | null;
 }
 
 const controlClass =
@@ -284,6 +286,19 @@ function ChipList({
 const noSubscription = () => () => undefined;
 
 /**
+ * Pole szkicu grafiku: stan, którego każda zmiana oznacza szkic jako zmieniony (`onEdit`). Setter stanu nie
+ * wychodzi poza ten hook, więc nowa czynność w formularzu nie może zmienić szkicu z pominięciem `onEdit`.
+ */
+function useDraftState<T>(initial: T | (() => T), onEdit: () => void): [T, React.Dispatch<React.SetStateAction<T>>] {
+  const [value, setValue] = useState(initial);
+  const edit: React.Dispatch<React.SetStateAction<T>> = (next) => {
+    onEdit();
+    setValue(next);
+  };
+  return [value, edit];
+}
+
+/**
  * Odmowa zapisu wraca przekierowaniem z samym komunikatem, a strona rysuje dzień z bazy. Żeby ułożony dzień nie
  * znikał, formularz zapamiętuje go przy wysyłce (`handleSubmit`) i po powrocie z odmową startuje z niego
  * (`refused-draft`). Serwer i hydracja widzą dzień z bazy; zapamiętany szkic wchodzi zaraz po hydracji, a `key`
@@ -324,15 +339,23 @@ function ScheduleDayFormBody({
   slotKinds,
   prefillFrom,
   serverError,
+  serverErrorCode,
   draft,
 }: Props & { draft: RefusedDraft | null }) {
-  const [openHour, setOpenHour] = useState(draft?.openHour ?? String(initialOpen));
-  const [closeHour, setCloseHour] = useState(draft?.closeHour ?? String(initialClose));
-  const [selected, setSelected] = useState<number[]>(draft?.horseIds ?? selectedHorseIds);
-  const [selectedInstructors, setSelectedInstructors] = useState<number[]>(
+  /** Czy szkic zmieniono od wejścia na stronę — od tego zależy, czy baner odmowy jeszcze go dotyczy. */
+  const [edited, setEdited] = useState(false);
+  const markEdited = () => {
+    setEdited(true);
+  };
+  // Szkic dnia: godziny, konie, instruktorzy i sloty. Wszystkie pola idą przez `useDraftState`.
+  const [openHour, setOpenHour] = useDraftState(draft?.openHour ?? String(initialOpen), markEdited);
+  const [closeHour, setCloseHour] = useDraftState(draft?.closeHour ?? String(initialClose), markEdited);
+  const [selected, setSelected] = useDraftState<number[]>(draft?.horseIds ?? selectedHorseIds, markEdited);
+  const [selectedInstructors, setSelectedInstructors] = useDraftState<number[]>(
     draft?.instructorIds ?? selectedInstructorIds,
+    markEdited,
   );
-  const [maps, setMaps] = useState<SlotMaps>(() => {
+  const [maps, setMaps] = useDraftState<SlotMaps>(() => {
     const fromDay = denseSlotMaps(
       {
         seats: Object.fromEntries(initialSeats.map((slot) => [seatKey(slot.instructorId, slot.hour), slot.seats])),
@@ -350,7 +373,7 @@ function ScheduleDayFormBody({
           kinds: { ...fromDay.kinds, ...draft.maps.kinds },
         }
       : fromDay;
-  });
+  }, markEdited);
   /** Godzina instruktora (albo jego cały dzień) otwarta w oknie slotu; `null` — okno zamknięte. */
   const [target, setTarget] = useState<SlotTarget | null>(null);
   /** Pole siatki albo „Ustaw cały dzień”, z którego otwarto okno. */
@@ -370,8 +393,6 @@ function ScheduleDayFormBody({
     setTarget(next);
   };
   const [submitted, setSubmitted] = useState(false);
-  /** Czy szkic zmieniono od wejścia na stronę — od tego zależy, czy baner odmowy jeszcze go dotyczy. */
-  const [edited, setEdited] = useState(false);
 
   // Zły zakres widać od razu, gdy obie godziny są wybrane; niewybraną godzinę — dopiero po próbie zapisu.
   const rangeError = hoursError(openHour, closeHour);
@@ -397,12 +418,10 @@ function ScheduleDayFormBody({
   }
 
   function toggleHorse(id: number) {
-    setEdited(true);
     setSelected((prev) => (prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]));
   }
 
   function toggleInstructor(id: number) {
-    setEdited(true);
     if (selectedInstructors.includes(id)) {
       setSelectedInstructors((prev) => prev.filter((value) => value !== id));
       return;
@@ -421,7 +440,9 @@ function ScheduleDayFormBody({
 
   // Baner odmowy zapisu znika, gdy szkic przestaje naruszać regułę, o której mówi (`scheduleRefusalStands`).
   const refusal =
-    serverError && scheduleRefusalStands(serverError, { edited, overHours: summary.overHours }) ? serverError : null;
+    serverError && scheduleRefusalStands(serverError, { edited, overHours: summary.overHours }, serverErrorCode)
+      ? serverError
+      : null;
 
   const lastRide = lastRideLabel(openHour, closeHour);
   const placeNames = new Map(places.map((place) => [place.id, place.name]));
@@ -438,7 +459,6 @@ function ScheduleDayFormBody({
     everyHour = false,
   ) => {
     if (target) {
-      setEdited(true);
       setMaps((prev) => change(prev, target.instructorId, slotTargetHours(target, hours, everyHour)));
     }
     closeDialog();
@@ -484,7 +504,6 @@ function ScheduleDayFormBody({
                 name="openHour"
                 value={openHour}
                 onChange={(e) => {
-                  setEdited(true);
                   setOpenHour(e.target.value);
                 }}
                 className={controlClass}
@@ -509,7 +528,6 @@ function ScheduleDayFormBody({
                 name="closeHour"
                 value={closeHour}
                 onChange={(e) => {
-                  setEdited(true);
                   setCloseHour(e.target.value);
                 }}
                 className={controlClass}

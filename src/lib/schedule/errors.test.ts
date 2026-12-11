@@ -339,6 +339,24 @@ describe("scheduleRefusalStands — czy baner odmowy zapisu nadal dotyczy szkicu
     ).toBe(false);
   });
 
+  // Endpoint zapisu niesie kod odmowy obok komunikatu (`SCHEDULE_REFUSAL_PARAM`) — gdy jest, rozstrzyga kod, nie treść.
+  it("z kodem odmowy rozstrzyga kod: SB007 znika po naprawie szkicu, każdy inny kod stoi", () => {
+    const fixed = { edited: true, overHours: [] };
+
+    expect(scheduleRefusalStands("Dowolna treść komunikatu.", fixed, SEATS_EXCEED_HORSES)).toBe(false);
+    expect(
+      scheduleRefusalStands("Dowolna treść komunikatu.", { edited: false, overHours: [] }, SEATS_EXCEED_HORSES),
+    ).toBe(true);
+    expect(scheduleRefusalStands(HORSES, fixed, SEATS_BELOW_BOOKINGS), "treść SB007 pod innym kodem").toBe(true);
+  });
+
+  it("bez kodu odmowy (adres bez parametru) rozstrzyga treść komunikatu, jak dotąd", () => {
+    expect(scheduleRefusalStands(HORSES, { edited: true, overHours: [] }, null)).toBe(false);
+    expect(
+      scheduleRefusalStands(scheduleErrorMessage(SEATS_BELOW_BOOKINGS), { edited: true, overHours: [] }, null),
+    ).toBe(true);
+  });
+
   it("odmowy, których formularz sam nie sprawdza, stoją do następnego zapisu", () => {
     for (const code of [
       SEATS_BELOW_BOOKINGS,
