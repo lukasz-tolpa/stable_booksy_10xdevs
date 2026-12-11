@@ -22,6 +22,7 @@ import {
   spacesOf,
   stableTabBarSections,
   stableViewerOf,
+  waitingForStableHint,
   type InstructorLink,
 } from "@/lib/auth/account";
 
@@ -785,6 +786,40 @@ describe("konto powiązane z nieaktywnym instruktorem — zdanie na Starcie", ()
       expect(hasInactiveInstructor(account)).toBe(false);
       expect(inactiveInstructorNotice(account, JOANNA)).toBeNull();
     }
+  });
+});
+
+// Oracle: zadanie #209 (spec #206, historyjki 14–16) — konto, które nie ma instruktora ani konia pensjonatowego,
+// czyta w pustym stanie Startu, że uczący i pensjonariusz mają podać ośrodkowi adres e-mail konta. Wskazówka znika,
+// gdy konto ma instruktora (także nieaktywnego) albo konia w pensjonacie. Konto z żywym zaproszeniem ma już baner
+// (#207), który mówi mu, co zrobić — wskazówka mu ustępuje. Gdy stanu nie da się ustalić, wskazówki nie ma.
+describe("wskazówka „czekam na ośrodek” w pustym stanie Startu", () => {
+  const FRESH = { boarder: false, invited: false };
+
+  it("konto bez instruktora i bez konia pensjonatowego czyta, co ma zrobić", () => {
+    expect(waitingForStableHint(person("none"), FRESH)).toBe(
+      "Uczysz jazdy albo masz konia w pensjonacie? Podaj ośrodkowi adres e-mail tego konta — sloty lub konie pojawią się po jego ruchu.",
+    );
+  });
+
+  it("konto z instruktorem wskazówki nie ma — także z nieaktywnym", () => {
+    for (const link of ["teaching", "arranging", "inactive"] as const) {
+      expect(waitingForStableHint(person(link), FRESH), link).toBeNull();
+    }
+  });
+
+  it("pensjonariusz wskazówki nie ma", () => {
+    expect(waitingForStableHint(person("none"), { boarder: true, invited: false })).toBeNull();
+  });
+
+  it("konto z żywym zaproszeniem wskazówki nie ma — co zrobić, mówi mu baner zaproszenia", () => {
+    expect(waitingForStableHint(person("none"), { boarder: false, invited: true })).toBeNull();
+  });
+
+  it("bez ustalonego stanu wskazówki nie ma: nieznane powiązanie, niewczytane konie, brak stanu konta", () => {
+    expect(waitingForStableHint(accountStateOf("rider", LINK_UNKNOWN, ACCOUNT), FRESH)).toBeNull();
+    expect(waitingForStableHint(person("none"), { boarder: null, invited: false })).toBeNull();
+    expect(waitingForStableHint(null, FRESH)).toBeNull();
   });
 });
 

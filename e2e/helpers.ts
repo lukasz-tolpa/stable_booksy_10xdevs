@@ -128,7 +128,7 @@ export function spaceSwitcher(page: Page): Locator {
 }
 
 /**
- * Sekcja godziny na stronie ośrodka (lista „Wolne sloty") albo wiersz godziny na
+ * Sekcja godziny na stronie ośrodka (lista „Wolne miejsca") albo wiersz godziny na
  * liście „Zapisy dnia" ośrodka. Godzina siedzi we własnym elemencie, więc zawężamy do
  * `<li>` z dokładnym tekstem godziny („1:00" jest podciągiem „11:00" — stąd `exact`).
  * Na stronie ośrodka pasuje tylko zewnętrzny `<li>` godziny: sloty instruktorów to
@@ -142,6 +142,17 @@ export function hourSection(page: Page, hour: number): Locator {
 export function slotItem(page: Page, hour: number, instructor: string): Locator {
   return hourSection(page, hour).getByRole("listitem").filter({ hasText: instructor });
 }
+
+/**
+ * Liczba w nagłówku dnia na stronie ośrodka (#213): „25 jazd z wolnym miejscem” — jazdy z wolnym miejscem
+ * niezależnie od zapisów oglądającego; zero — „brak jazd z wolnym miejscem”.
+ */
+export function ridesWithFreeSeat(page: Page): Locator {
+  return page.getByText(/^(\d+ (jazda|jazdy|jazd)|brak jazd) z wolnym miejscem$/);
+}
+
+/** Dopisek przy liczbie wolnych miejsc slotu, w którym oglądający ma zapis oczekujący (#213). */
+export const OWN_PENDING_NOTE = "Twój zapis czeka na przyjęcie i jeszcze nie zajmuje miejsca";
 
 /** Przycisk „Zapisz się" w slocie instruktora o danej godzinie. */
 export function bookButton(page: Page, hour: number, instructor: string): Locator {
@@ -203,6 +214,14 @@ export function instructorCard(owner: Page, instructor: string): Locator {
 }
 
 /**
+ * Powrót po „Dodaj instruktora” (zadanie 215): adres strony „Instruktorzy” z potwierdzeniem i kotwicą nowej karty,
+ * więc wzorzec nie jest zakotwiczony na końcu.
+ */
+export async function waitForInstructorAdded(owner: Page): Promise<void> {
+  await owner.waitForURL(/\/osrodek\/instruktorzy\?.*#instruktor-\d+/);
+}
+
+/**
  * Właściciel dezaktywuje albo aktywuje instruktora na stronie „Instruktorzy” (#73). Dowód z bazy: po
  * przekierowaniu karta ma już przycisk odwrotnej akcji. Dezaktywacja odbiera kontu instruktora „Uczę”
  * i kasuje jego powiadomienia o slotach (#166) — scenariusz, który jej używa, aktywuje instruktora w sprzątaniu.
@@ -218,13 +237,29 @@ export async function setInstructorActive(owner: Page, instructor: string, activ
   ).toBeVisible();
 }
 
-/** Nadchodzący zapis w „Moje zapisy" — wiersz z przyciskiem „Odwołaj". */
+/**
+ * Nadchodzący zapis w „Moje zapisy" — wiersz z „Odwołaj". Przy zapisie oczekującym to przycisk, przy aktywnym
+ * (#214) podpis `summary` kroku potwierdzenia, dlatego szukamy po tekście, nie po roli.
+ */
 export function upcomingRow(page: Page, stable: string, instructor: string): Locator {
   return page
     .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: "Odwołaj" }) })
+    .filter({ has: page.getByText("Odwołaj", { exact: true }) })
     .filter({ hasText: stable })
     .filter({ hasText: instructor });
+}
+
+/**
+ * Jeździec odwołuje zapis z wiersza `upcomingRow` w dowolnym stanie — dla sprzątania, które nie wie, czy ośrodek
+ * zdążył przyjąć zapis: oczekujący odwołuje „Odwołaj”, aktywny (#214) dopiero „Potwierdź odwołanie” w kroku, który
+ * „Odwołaj” otwiera. Na przekierowanie (`/sukces=1/`) czeka wołający.
+ */
+export async function clickCancel(row: Locator): Promise<void> {
+  await expect(row).toBeVisible();
+  const confirm = row.getByRole("button", { name: "Potwierdź odwołanie", includeHidden: true });
+  const needsConfirmation = (await confirm.count()) > 0;
+  await row.getByText("Odwołaj", { exact: true }).click();
+  if (needsConfirmation) await confirm.click();
 }
 
 /**
@@ -254,7 +289,7 @@ export function cancelledRow(page: Page, stable: string, instructor: string): Lo
  * z tą samą podpowiedzią, którą daje `npm run test:db`.
  */
 export async function assertSlotsRendered(page: Page): Promise<void> {
-  await expect(page.getByRole("heading", { level: 2, name: "Wolne sloty" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Wolne miejsca" })).toBeVisible();
   await expect(page.getByText("Ośrodek nie ułożył grafiku na ten dzień."), SEED_HINT).toHaveCount(0);
   await expect(page.getByText("Ośrodek nie wystawił miejsc na ten dzień."), SEED_HINT).toHaveCount(0);
   await expect(
@@ -331,7 +366,7 @@ export async function openStable(page: Page, name: string, day: string = seedDay
 
 /**
  * Świeży właściciel przez prawdziwe formularze: rejestracja z wejścia „Załóż ośrodek”, potem
- * założenie stadniny z domyślną nazwą instruktora (imię i nazwisko). Własny ośrodek per
+ * założenie ośrodka z domyślną nazwą instruktora (imię i nazwisko). Własny ośrodek per
  * uruchomienie — scenariusz nie zostawia instruktorów ani zaproszeń w ośrodku z seeda.
  */
 export async function signUpOwnerWithStable(page: Page, fullName: string, email: string): Promise<void> {
@@ -345,9 +380,9 @@ export async function signUpOwnerWithStable(page: Page, fullName: string, email:
   await page.waitForURL("**/osrodek/nowa-stadnina");
 
   await waitForIslands(page);
-  await page.getByLabel("Nazwa stadniny").fill(`Ośrodek ${fullName}`);
+  await page.getByLabel("Nazwa ośrodka").fill(`Ośrodek ${fullName}`);
   await page.getByLabel("Miejscowość").fill("Testowo");
-  await page.getByRole("button", { name: "Załóż stadninę" }).click();
+  await page.getByRole("button", { name: "Załóż ośrodek", exact: true }).click();
   await page.waitForURL("**/osrodek");
 }
 

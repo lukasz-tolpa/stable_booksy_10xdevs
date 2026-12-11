@@ -49,6 +49,11 @@ export interface RiderBookingRow {
   stateView: RiderBookingStateView | null;
   /** Wiersz ma „Odwołaj”: zapis aktywny albo oczekujący, którego slot się nie zaczął. */
   cancellable: boolean;
+  /**
+   * „Odwołaj” ma drugi krok potwierdzenia (#214): zapis aktywny — odwołanie zwalnia przyjęte miejsce i konia
+   * i liczy się w statystykach. Zapis oczekujący odwołuje się od razu, bo można go wysłać ponownie.
+   */
+  cancelNeedsConfirmation: boolean;
   /** „przez Ciebie" / „przez ośrodek" przy zapisie odwołanym, inaczej `null`. */
   cancelledByLabel: string | null;
 }
@@ -146,6 +151,7 @@ export function splitRiderBookings(bookings: RiderBooking[], now: Date = new Dat
       state,
       stateView: stateView(booking, state),
       cancellable,
+      cancelNeedsConfirmation: cancellable && state === "active",
       cancelledByLabel: cancelledByLine(booking),
     };
 

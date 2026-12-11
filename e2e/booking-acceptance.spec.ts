@@ -4,6 +4,7 @@ import {
   RIDER_B_NAME,
   RIDER_B_STATE,
   STABLE_NAME,
+  OWN_PENDING_NOTE,
   STABLE_STATE,
   acceptPendingBooking,
   asError,
@@ -11,7 +12,9 @@ import {
   dayBookingRow,
   openStable,
   pendingBookingRow,
+  ridesWithFreeSeat,
   slotItem,
+  clickCancel,
   upcomingRow,
 } from "./helpers";
 
@@ -36,7 +39,7 @@ const HOUR = 15;
 test("zapis jeźdźca czeka na przyjęcie, a po przyjęciu przez ośrodek jest aktywny", async ({ page, browser }) => {
   const stableContext = await browser.newContext({ storageState: STABLE_STATE });
   const stablePage = await stableContext.newPage();
-  const state = { booked: false };
+  const state = { booked: false, header: "" };
   let failure: Error | undefined;
 
   try {
@@ -44,20 +47,26 @@ test("zapis jeźdźca czeka na przyjęcie, a po przyjęciu przez ośrodek jest a
 
     await test.step("jeździec zapisuje się — zapis czeka na przyjęcie i nie zajmuje miejsca", async () => {
       await expect(slotItem(page, HOUR, INSTRUCTOR)).toContainText("1 z 1 wolne");
+      state.header = await ridesWithFreeSeat(page).innerText();
       await bookButton(page, HOUR, INSTRUCTOR).click();
       await page.waitForURL(/sukces=1/);
       state.booked = true;
       await expect(
         page.getByText(
-          "Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twój slot jest oznaczony poniżej.",
+          "Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twoja jazda jest oznaczona poniżej.",
           { exact: true },
         ),
       ).toBeVisible();
+      // Slot, o którym mówi baner, widać bez ręcznego przewijania (#213).
+      await expect(slotItem(page, HOUR, INSTRUCTOR)).toBeInViewport();
 
       await page.reload();
       const slot = slotItem(page, HOUR, INSTRUCTOR);
       await expect(slot.getByText("Czekasz na przyjęcie", { exact: true })).toBeVisible();
       await expect(slot).toContainText("1 z 1 wolne");
+      // #213: obok wolnego miejsca stoi wprost, że zapis czeka, a nagłówek dnia liczy to samo co przed zapisem.
+      await expect(slot.getByText(OWN_PENDING_NOTE, { exact: true })).toBeVisible();
+      await expect(ridesWithFreeSeat(page)).toHaveText(state.header);
       await expect(bookButton(page, HOUR, INSTRUCTOR)).toHaveCount(0);
     });
 
@@ -91,6 +100,9 @@ test("zapis jeźdźca czeka na przyjęcie, a po przyjęciu przez ośrodek jest a
       const slot = slotItem(page, HOUR, INSTRUCTOR);
       await expect(slot.getByText("Twój zapis", { exact: true })).toBeVisible();
       await expect(slot).toContainText("0 z 1 wolne");
+      // #213: nagłówek dnia zmienia dopiero zapis aktywny, który zajął miejsce.
+      await expect(slot.getByText(OWN_PENDING_NOTE, { exact: true })).toHaveCount(0);
+      await expect(ridesWithFreeSeat(page)).not.toHaveText(state.header);
 
       await stablePage.goto(`/osrodek/zapisy?dzien=${stable.day}`);
       await expect(dayBookingRow(stablePage, "Aktywne", HOUR, INSTRUCTOR)).toContainText(RIDER_B_NAME);
@@ -102,7 +114,7 @@ test("zapis jeźdźca czeka na przyjęcie, a po przyjęciu przez ośrodek jest a
   if (state.booked) {
     try {
       await page.goto("/jezdziec/zapisy");
-      await upcomingRow(page, STABLE_NAME, INSTRUCTOR).getByRole("button", { name: "Odwołaj" }).click();
+      await clickCancel(upcomingRow(page, STABLE_NAME, INSTRUCTOR));
       await page.waitForURL(/sukces=1/);
       await expect(page.getByText("Zapis został odwołany.")).toBeVisible();
     } catch (cleanupError: unknown) {

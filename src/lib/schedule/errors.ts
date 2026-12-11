@@ -66,6 +66,19 @@ export type ScheduleCaller = "owner" | "instructor";
 const FALLBACK = "Nie udało się zapisać grafiku. Spróbuj ponownie.";
 
 /**
+ * Parametr adresu z kodem odmowy zapisu grafiku — endpoint zapisu dokłada go obok `?error=`, a formularz po nim
+ * (nie po treści komunikatu) poznaje, której reguły odmowa dotyczy (`scheduleRefusalStands`).
+ */
+export const SCHEDULE_REFUSAL_PARAM = "odmowa";
+
+/**
+ * Dwie części zdania o SB007 — jedyne miejsce z tym brzmieniem. Składają się z nich oba komunikaty (z liczbami
+ * z DETAIL i bez nich) i po nich `scheduleRefusalStands` poznaje odmowę „za mało koni”, gdy adres nie niesie kodu.
+ */
+const SEATS_SUM = "suma limitów miejsc";
+const EXCEEDS_HORSES = "przekracza liczbę koni pracujących tego dnia";
+
+/**
  * Odmowa dla instruktora, któremu odebrano uprawnienie do układania grafiku (albo konto) — przy zapisie
  * i na stronie grafiku, gdy uprawnienie zniknęło między middleware a odczytem.
  */
@@ -200,7 +213,7 @@ function ownerScheduleErrorMessage(code: string | undefined, dbDetail: string | 
     case SCHEDULE_DATE_CONFLICT:
       return `Nie można zmienić daty dnia, który ma${howMany}.`;
     case HORSE_NOT_IN_STABLE:
-      return "Wybrany koń nie należy do Twojej stadniny.";
+      return "Wybrany koń nie należy do Twojego ośrodka.";
     case HORSE_HAS_BOOKINGS:
     case FOREIGN_KEY_VIOLATION:
       return "Nie można wypisać konia, który jest przydzielony do zapisu w tym dniu. Najpierw zmień przydział konia albo doprowadź do odwołania zapisu.";
@@ -211,8 +224,8 @@ function ownerScheduleErrorMessage(code: string | undefined, dbDetail: string | 
     case SEATS_EXCEED_HORSES: {
       const { hour, seats, horses } = detail;
       return hour !== undefined && seats !== undefined && horses !== undefined
-        ? `O ${formatClockHour(hour)} suma limitów miejsc (${String(seats)}) przekracza liczbę koni pracujących tego dnia (${String(horses)}). Obniż limity w tej godzinie albo dodaj konia.`
-        : "W jednej z godzin suma limitów miejsc przekracza liczbę koni pracujących tego dnia. Obniż limity albo dodaj konia.";
+        ? `O ${formatClockHour(hour)} ${SEATS_SUM} (${String(seats)}) ${EXCEEDS_HORSES} (${String(horses)}). Obniż limity w tej godzinie albo dodaj konia.`
+        : `W jednej z godzin ${SEATS_SUM} ${EXCEEDS_HORSES}. Obniż limity albo dodaj konia.`;
     }
     case SEATS_BELOW_BOOKINGS: {
       const { hour, seats } = detail;
@@ -244,4 +257,32 @@ function ownerScheduleErrorMessage(code: string | undefined, dbDetail: string | 
     default:
       return FALLBACK;
   }
+}
+
+/** Stan szkicu w formularzu grafiku dnia, po którym widać, czy odmowa jeszcze go dotyczy. */
+export interface RefusedDraftState {
+  /** Czy szkic zmieniono od powrotu z odmową. */
+  edited: boolean;
+  /** Godziny z za małą liczbą koni w szkicu (`daySummary().overHours`). */
+  overHours: number[];
+}
+
+/**
+ * Czy baner odmowy zapisu (`?error=`) nadal dotyczy szkicu w formularzu (zadanie 216). Odmowa „za mało koni”
+ * (SB007) to jedyna, którą formularz sprawdza sam: znika, gdy szkic zmieniono i żadna godzina nie ma już więcej
+ * miejsc rekreacyjnych niż koni. Bez zmiany szkicu stoi zawsze — formularz bez odtworzonego szkicu pokazuje
+ * dzień z bazy, który reguły nie narusza. Pozostałe odmowy rozstrzyga baza, więc stoją do następnego zapisu.
+ * Którą odmową jest baner, mówi `code` z adresu (`SCHEDULE_REFUSAL_PARAM`); adres bez kodu (stary link) —
+ * treść komunikatu.
+ */
+export function scheduleRefusalStands(message: string, draft: RefusedDraftState, code?: string | null): boolean {
+  const seatsExceedHorses = code ? code === SEATS_EXCEED_HORSES : isSeatsExceedHorsesMessage(message);
+  if (!seatsExceedHorses) {
+    return true;
+  }
+  return !draft.edited || draft.overHours.length > 0;
+}
+
+function isSeatsExceedHorsesMessage(message: string): boolean {
+  return message.includes(SEATS_SUM) && message.includes(EXCEEDS_HORSES);
 }

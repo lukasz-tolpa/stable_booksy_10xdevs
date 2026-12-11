@@ -11,21 +11,18 @@ import { listBoardingHorses } from "@/lib/boarding/queries";
 import { getMyBookings, getSlotOccupancy } from "@/lib/bookings/queries";
 import {
   computeSlotHours,
+  countRidesWithFreeSeat,
   currentWarsawHour,
+  formatRidesWithFreeSeat,
+  ownPendingNote,
+  riderSlotAnchor,
   riderSeesDay,
   riderStandingOn,
   slotStatusLabel,
   type SlotHour,
 } from "@/lib/bookings/slots";
 import { formatSlotWaiting } from "@/lib/bookings/waiting";
-import {
-  capitalize,
-  formatClockHour,
-  formatCount,
-  formatFreeSeats,
-  formatLongDateWithYear,
-  type PluralForms,
-} from "@/lib/format";
+import { capitalize, formatClockHour, formatFreeSeats, formatLongDateWithYear } from "@/lib/format";
 import { getOwnInstructorId, listStableInstructors } from "@/lib/instructors/queries";
 import { logError } from "@/lib/log";
 import { listStablePlaces } from "@/lib/places/queries";
@@ -39,7 +36,7 @@ import { createClient } from "@/lib/supabase";
 // Trasa leży pod prefiksem /jezdziec, więc dostęp pilnuje middleware (mapa tras
 // w @/lib/auth/roles) - konto ośrodka jest stąd przekierowywane do siebie. Widok: zwarty nagłówek ośrodka (nazwa,
 // miejscowość, mała ilustracja), poziomo przewijany pasek dziesięciu dni („dziś”, „jutro”, „pon 8”) ze strzałkami
-// i „Wybierz dzień” z polem daty — wszystko przez `?dzien=`, bez dni minionych. Sloty dnia pogrupowane po godzinie
+// i „Wybierz dzień” z polem daty — wszystko przez `?dzien=`, bez dni minionych. Sloty dnia (w tekstach dla jeźdźca: jazdy i wolne miejsca, zadanie 213) pogrupowane po godzinie
 // w kartach; na telefonie „Zapisz się” na całą szerokość.
 const { user } = Astro.locals;
 const id = parseStableId(Astro.params.id);
@@ -123,8 +120,8 @@ const WINDOW = 10;
 const start = day <= addDays(today, WINDOW - 1) ? today : addDays(day, -3);
 const strip = daysFrom(start, WINDOW);
 
-const FREE_FORMS: PluralForms = { one: "wolny slot", few: "wolne sloty", many: "wolnych slotów" };
-const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.status === "free").length, 0);
+// Nagłówek dnia: jazdy z wolnym miejscem, bez względu na własne zapisy oglądającego (zadanie 213).
+const ridesWithFreeSeat = formatRidesWithFreeSeat(countRidesWithFreeSeat(hours));
 ---
 
 <AccountLayout title={stable ? stable.name : "Nie znaleziono ośrodka"}>
@@ -163,7 +160,7 @@ const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.
 
         {success && (
           <RiderNote kind="ok">
-            Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twój slot jest oznaczony poniżej.
+            Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twoja jazda jest oznaczona poniżej.
           </RiderNote>
         )}
         {error && <RiderNote kind="error">{error}</RiderNote>}
@@ -179,21 +176,21 @@ const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.
             </span>
           )}
           <ul class="days__strip" data-rider-strip>
-            {strip.map((day, index) => {
-              const relative = relativeDay(day, today);
+            {strip.map((stripDay, index) => {
+              const relative = relativeDay(stripDay, today);
               return (
                 <li>
                   <a
-                    href={dayHref(day)}
+                    href={dayHref(stripDay)}
                     class="chip"
-                    aria-current={day === day ? "date" : undefined}
+                    aria-current={stripDay === day ? "date" : undefined}
                     aria-label={capitalize(
-                      `${relative ? `${relative}, ` : ""}${weekdayShort(day)} ${dayNumber(day)} ${monthShort(day)}`,
+                      `${relative ? `${relative}, ` : ""}${weekdayShort(stripDay)} ${dayNumber(stripDay)} ${monthShort(stripDay)}`,
                     )}
                   >
-                    <span class="chip__wd">{relative ?? weekdayShort(day)}</span>
-                    <span class="chip__n">{dayNumber(day)}</span>
-                    <span class="chip__m">{index === 0 || day.endsWith("-01") ? monthShort(day) : " "}</span>
+                    <span class="chip__wd">{relative ?? weekdayShort(stripDay)}</span>
+                    <span class="chip__n">{dayNumber(stripDay)}</span>
+                    <span class="chip__m">{index === 0 || stripDay.endsWith("-01") ? monthShort(stripDay) : " "}</span>
                   </a>
                 </li>
               );
@@ -216,13 +213,11 @@ const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.
           <div class="rider-section__head">
             <hgroup class="day__head">
               <h2 class="rider-h2" id="rider-day">
-                Wolne sloty
+                Wolne miejsca
               </h2>
               <p class="day__date">{capitalize(dayLabel)}</p>
             </hgroup>
-            {scheduleDay && hours.length > 0 && (
-              <span class="rider-pill rider-pill--count">{formatCount(free, FREE_FORMS)}</span>
-            )}
+            {scheduleDay && hours.length > 0 && <span class="rider-pill rider-pill--count">{ridesWithFreeSeat}</span>}
           </div>
 
           {!scheduleDay ? (
@@ -245,8 +240,12 @@ const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.
                   <ul class="slots">
                     {entry.slots.map((slot) => {
                       const label = slotStatusLabel(slot.status);
+                      const pendingNote = ownPendingNote(slot.status);
                       return (
-                        <li class:list={["slot", label !== null && "slot--taken"]}>
+                        <li
+                          class:list={["slot", label !== null && "slot--taken"]}
+                          id={riderSlotAnchor(slot.instructorId, entry.hour)}
+                        >
                           <div class="slot__info">
                             <span class="slot__who">{slot.instructorName}</span>
                             <span class="slot__meta">
@@ -255,6 +254,7 @@ const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.
                                 {slot.placeName}
                               </span>
                               <span class="slot__seats">{formatFreeSeats(slot.freeSeats, slot.seats)}</span>
+                              {pendingNote && <span>{pendingNote}</span>}
                             </span>
                             {(slot.kind === SLOT_KIND.training || slot.waiting !== null) && (
                               <span class="slot__extra">
@@ -555,6 +555,15 @@ const free = hours.reduce((sum, hour) => sum + hour.slots.filter((slot) => slot.
   .slot:first-child {
     padding-top: 0.25rem;
     border-top: 0;
+  }
+  /* Slot, do którego prowadzi adres po zapisie, nie chowa się pod górnym paskiem ramy ani pod własną godziną. */
+  .slot {
+    scroll-margin-block: 9rem;
+  }
+  .slot:target {
+    outline: 2px solid var(--primary);
+    outline-offset: 0.5rem;
+    border-radius: var(--r);
   }
   .slot:last-child {
     padding-bottom: 0;

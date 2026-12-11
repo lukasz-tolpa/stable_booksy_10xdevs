@@ -1,6 +1,9 @@
 import type { APIContext, APIRoute } from "astro";
 import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
+import { errorCode } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
+import { logError } from "@/lib/log";
+import { horseErrorMessage, isExpectedHorseRefusal } from "@/lib/stables/horse-errors";
 import { getOwnedStableId } from "@/lib/stables/queries";
 import { toggleHorseSchema } from "@/lib/stables/schemas";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
@@ -38,7 +41,7 @@ export const POST: APIRoute = async (context) => {
 
   const stableId = await getOwnedStableId(supabase, user.id);
   if (stableId === null) {
-    return backToList(context, "Twoje konto nie ma jeszcze stadniny");
+    return backToList(context, "Twoje konto nie ma jeszcze ośrodka");
   }
 
   // Jawny warunek po stadninie, mimo że polityka `horses_update_own_stable` i tak
@@ -56,12 +59,17 @@ export const POST: APIRoute = async (context) => {
     .select("id")
     .maybeSingle();
 
+  // Przywrócenie do służby na imię, które zajął inny koń w służbie, baza odmawia kodem SB097 (#210).
   if (error) {
-    return backToList(context, "Nie udało się zmienić stanu konia. Spróbuj ponownie.");
+    const code = errorCode(error);
+    if (!isExpectedHorseRefusal(code)) {
+      logError("api:horses/toggle-active", error);
+    }
+    return backToList(context, horseErrorMessage(code, "toggle"));
   }
 
   if (data === null) {
-    return backToList(context, "Nie znaleziono konia w Twojej stadninie.");
+    return backToList(context, "Nie znaleziono konia w Twoim ośrodku.");
   }
 
   return backToList(context);

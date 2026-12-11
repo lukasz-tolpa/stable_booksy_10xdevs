@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signUpOwnerWithStable, waitForIslands } from "./helpers";
+import { signUpOwnerWithStable, waitForIslands, waitForInstructorAdded } from "./helpers";
 
 /**
  * Zaproszenie instruktora do konta na stronie Instruktorzy (#74, US 5–10): właściciel
@@ -50,7 +50,7 @@ test("właściciel zaprasza instruktora, kopiuje link, zaprasza ponownie i wycof
     await waitForIslands(page);
     await page.getByLabel("Nazwa instruktora").fill(instructor);
     await page.getByRole("button", { name: "Dodaj instruktora" }).click();
-    await page.waitForURL("**/osrodek/instruktorzy");
+    await waitForInstructorAdded(page);
 
     const ownerCard = instructorCard(page, owner);
     await expect(ownerCard.getByText("Z kontem", { exact: true })).toBeVisible();

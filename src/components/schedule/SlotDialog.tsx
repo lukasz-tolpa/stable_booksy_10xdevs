@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
  * Plac to pola wyboru w dwóch kolumnach, a powyżej `PLACE_RADIO_LIMIT` placów — jedna lista rozwijana (#196).
  *
  * Natywny `<dialog>` otwierany `showModal()`: fokus zostaje w oknie, Escape je zamyka, a po zamknięciu fokus
- * wraca na pole siatki (pilnuje tego formularz). Okno stoi poza `<form>` grafiku, więc jego pola wyboru nie
+ * wraca na pole siatki (pilnuje tego formularz). Strona pod otwartym oknem się nie przewija — reguła
+ * `html:has(dialog:modal)` w `global.css`. Okno stoi poza `<form>` grafiku, więc jego pola wyboru nie
  * trafiają do zapisu. „−” przy limicie 1 jest `aria-disabled`, nie `disabled`: przycisk wyłączony pod fokusem
  * zgubiłby fokus klawiatury. Każda kontrolka ma co najmniej 44 px wysokości i widoczny fokus (#198).
  */

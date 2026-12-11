@@ -21,18 +21,13 @@ const HORSE_KIND_COLUMNS = `${HORSE_COLUMNS}, kind`;
 /**
  * Lista ośrodków, opcjonalnie zawężona frazą przygotowaną przez `prepareSearchTerm`.
  *
- * Filtr obejmuje nazwę I miejscowość w ALTERNATYWIE, więc musi być jednym wywołaniem
- * `or()`. Dwa osobne wywołania `ilike` na tym samym zapytaniu złożyłyby się w koniunkcję
- * i fraza musiałaby pasować do obu pól naraz.
+ * Z frazą katalog czyta `public.search_stables` (#211): baza dopasowuje nazwę ALBO miejscowość bez polskich
+ * znaków diakrytycznych w obie strony (także „ł” ↔ „l”) i bez wielkości liter — „pod debem” znajduje „Pod Dębem”.
+ * Funkcja działa prawami konta z sesji, więc RLS katalogu obowiązuje jak przy odczycie tabeli.
  */
 export async function listStables(client: Client, term: string | null): Promise<StableListItem[]> {
-  let query = client.from("stables").select(LIST_COLUMNS).order("name");
-
-  if (term) {
-    query = query.or(`name.ilike.%${term}%,city.ilike.%${term}%`);
-  }
-
-  const { data, error } = await query;
+  const source = term ? client.rpc("search_stables", { p_term: term }) : client.from("stables");
+  const { data, error } = await source.select(LIST_COLUMNS).order("name");
 
   if (error) {
     throw error;

@@ -27,7 +27,7 @@ Jeździec, który ma w ośrodku co najmniej jednego konia pensjonatowego. O tym,
 _Avoid_: właściciel konia, prywaciarz
 
 **Koń ośrodka**:
-Koń należący do ośrodka, przydzielany jeźdźcom do jazd. Tylko konie ośrodka są końmi pracującymi, które ograniczają limity miejsc.
+Koń należący do ośrodka, przydzielany jeźdźcom do jazd. Tylko konie ośrodka są końmi pracującymi, które ograniczają limity miejsc. Imię konia ośrodka w służbie jest w ośrodku niepowtarzalne, bez względu na wielkość liter; konie pensjonatowe i konie wycofane ze służby tej reguły nie dotyczą.
 _Avoid_: koń stadninowy, koń szkółkowy
 
 **Koń pensjonatowy**:
@@ -111,7 +111,7 @@ _Avoid_: odmowa, zapis nieprzyjęty
 Koniec zapisu oczekującego, o którym ośrodek nie zdecydował do terminu slotu. Wygasły zapis nie jest jazdą ani odwołaniem.
 
 **Powiadomienie**:
-Wiadomość w getona.horse o zdarzeniu przy zapisie, widoczna po zalogowaniu, przeczytana albo nieprzeczytana. Ośrodek dostaje powiadomienie o nowym zapisie oczekującym i o odwołaniu zapisu aktywnego przez jeźdźca, jeździec — o przyjęciu, odrzuceniu z powodem, wygaśnięciu i odwołaniu przez ośrodek swojego zapisu. Właściciel dostaje powiadomienia ośrodka o wszystkich slotach, instruktor z kontem — o swoich.
+Wiadomość w getona.horse o zdarzeniu przy zapisie albo o wpisaniu konia pensjonatowego, widoczna po zalogowaniu, przeczytana albo nieprzeczytana. Ośrodek dostaje powiadomienie o nowym zapisie oczekującym i o odwołaniu zapisu aktywnego przez jeźdźca, jeździec — o przyjęciu, odrzuceniu z powodem, wygaśnięciu i odwołaniu przez ośrodek swojego zapisu oraz o tym, że ośrodek wpisał jego konia pensjonatowego. Właściciel dostaje powiadomienia ośrodka o wszystkich slotach, instruktor z kontem — o swoich.
 _Avoid_: alert, notyfikacja
 
 **Przydział konia**:
@@ -119,7 +119,7 @@ Wskazanie konia do zapisu przez ośrodek albo przez instruktora z kontem, gdy za
 _Avoid_: wybór konia
 
 **Jazda**:
-Aktywny zapis, którego termin już minął. Obecność jeźdźca nie jest potwierdzana — nieodwołany zapis liczy się jako jazda.
+Aktywny zapis, którego termin już minął. Obecność jeźdźca nie jest potwierdzana — nieodwołany zapis liczy się jako jazda. W tekstach dla jeźdźca „jazda” oznacza także jazdę nadchodzącą; w statystykach, podsumowaniu miesiąca i rozliczeniach liczy się tylko jazda w tym wąskim znaczeniu.
 _Avoid_: lekcja, zajęcia, trening
 
 **Okres statystyk**:

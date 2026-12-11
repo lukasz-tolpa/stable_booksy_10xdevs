@@ -18,7 +18,7 @@ export const INSTRUCTOR_FORM_INVALID = "Nieprawidłowe dane formularza";
  */
 export const INVITE_EMAIL_MESSAGE = "Podaj poprawny adres e-mail instruktora";
 /** Cudzy albo nieistniejący instruktor — jeden komunikat, bez wyroczni istnienia. */
-export const INSTRUCTOR_NOT_FOUND = "Nie znaleziono instruktora w Twojej stadninie.";
+export const INSTRUCTOR_NOT_FOUND = "Nie znaleziono instruktora w Twoim ośrodku.";
 /** Przełączenie stanu nie powiodło się z przyczyny spoza reguł (awaria). */
 export const INSTRUCTOR_TOGGLE_FAILED = "Nie udało się zmienić stanu instruktora. Spróbuj ponownie.";
 

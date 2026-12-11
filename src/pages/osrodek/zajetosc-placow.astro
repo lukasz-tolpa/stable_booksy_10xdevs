@@ -39,6 +39,7 @@ if (supabase && profile) {
     <p class="page-lead">{texts.ownerLead}</p>
     <PlaceOccupancyGrid
       state={state}
+      viewer="owner"
       day={day}
       dayHref={(target: string) => placeOccupancyHref(OWNER_PLACE_OCCUPANCY_ROUTE, target)}
     />

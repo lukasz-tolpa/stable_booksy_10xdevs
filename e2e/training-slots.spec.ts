@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   BOARDER,
+  OWN_PENDING_NOTE,
   RIDER_A_STATE,
   STABLE_NAME,
   STABLE_STATE,
@@ -9,6 +10,7 @@ import {
   dayBookingRow,
   expectSlot,
   expectSlotChoices,
+  ridesWithFreeSeat,
   runSql,
   saveSchedule,
   seedDay,
@@ -100,16 +102,21 @@ test("właściciel układa slot treningowy, pensjonariuszka zapisuje się na swo
       const slot = slotItem(boarder, 10, OWNER);
       await expect(slot.getByText("slot treningowy", { exact: true })).toBeVisible();
       await expect(slot.getByText("na koniu Hrabia", { exact: true })).toBeVisible();
+      // #213: nagłówek dnia i slot treningowy nie przeczą sobie — przed zapisem i po nim.
+      await expect(ridesWithFreeSeat(boarder)).toHaveText("1 jazda z wolnym miejscem");
       await bookButton(boarder, 10, OWNER).click();
       await boarder.waitForURL(/sukces=1/);
 
       await expect(
         boarder.getByText(
-          "Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twój slot jest oznaczony poniżej.",
+          "Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twoja jazda jest oznaczona poniżej.",
           { exact: true },
         ),
       ).toBeVisible();
       await expect(slotItem(boarder, 10, OWNER).getByText("Czekasz na przyjęcie", { exact: true })).toBeVisible();
+      await expect(slotItem(boarder, 10, OWNER)).toContainText("2 z 2 wolne");
+      await expect(slotItem(boarder, 10, OWNER).getByText(OWN_PENDING_NOTE, { exact: true })).toBeVisible();
+      await expect(ridesWithFreeSeat(boarder)).toHaveText("1 jazda z wolnym miejscem");
 
       // Zapis pensjonariuszki czeka na przyjęcie (#124) — ośrodek go przyjmuje, koń zostaje przy zapisie.
       await acceptPendingBooking(page, { hour: 10, instructor: OWNER, rider: BOARDER.name });
