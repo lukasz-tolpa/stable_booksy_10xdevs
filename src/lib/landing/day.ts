@@ -55,7 +55,7 @@ export const DAY_MOMENTS: readonly DayMoment[] = [
     text: "Godziny pracy, konie, instruktorzy i limit miejsc w każdej godzinie. Licznik „Koni zajętych” pilnuje, żeby miejsc nie było więcej niż koni.",
     shot: shot(
       "grafik",
-      "Ekran grafiku dnia w panelu ośrodka: zaznaczone konie Bella i Kasztan, instruktorka Joanna Wrona i arkusz limitów miejsc od 10:00 do 15:00 z kolumną „Koni zajętych”.",
+      "Ekran grafiku dnia w panelu ośrodka: zaznaczone konie Bella i Kasztan, instruktorka Joanna Wrona i kalendarz slotów od 10:00 do 15:00 z kolumną „Koni zajętych”.",
     ),
   },
   {
@@ -96,7 +96,7 @@ export const DAY_MOMENTS: readonly DayMoment[] = [
     text: "Obłożenie grafiku, godziny jazd, najaktywniejsi jeźdźcy i obciążenie każdego konia.",
     shot: shot(
       "statystyki",
-      "Ekran statystyk ośrodka: podsumowanie okresu z liczbą jazd, godzinami jazd, obłożeniem grafiku i odwołaniami oraz wykres godzin jazd dzień po dniu.",
+      "Ekran statystyk ośrodka: podsumowanie okresu z liczbą jazd, godzinami jazd, obłożeniem grafiku i odwołaniami, podział na sloty rekreacyjne i treningowe oraz wykres godzin jazd dzień po dniu.",
     ),
   },
 ];
