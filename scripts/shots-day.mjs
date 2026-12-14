@@ -214,6 +214,10 @@ function contextSize(variant) {
  * do dołu `region.to` z marginesem. Górny pasek jest nad `<main>`, więc nigdy nie wchodzi w kadr;
  * pasek zakładek przyklejony na telefonie do dolnej krawędzi okna jest na czas zrzutu ukrywany,
  * bo na zrzucie całej strony przecinałby treść w połowie.
+ * Strona z oknem modalnym (grafik dnia) rezerwuje miejsce na pasek przewijania (`scrollbar-gutter: stable`
+ * w `global.css`). Telefon ma paski nakładane, które miejsca nie zajmują, a przeglądarka skryptu oddałaby
+ * im 15 px: zrzut „telefon” wyszedłby węższy od pozostałych, a na komputerze `<main>` stanąłby na połówce
+ * piksela. Na czas zrzutu rezerwa jest więc wyłączona.
  * Zapisuje plik każdego wariantu i dopisuje go do manifestu.
  * @param {Manifest} manifest
  * @param {{ views: { variant: (typeof VARIANTS)[number], page: import("@playwright/test").Page }[] }} role
@@ -227,7 +231,7 @@ async function capture(manifest, role, name, url, region) {
     await page.goto(url);
     await settle(page);
     await page.evaluate(
-      'for (const nav of document.querySelectorAll("nav")) if (getComputedStyle(nav).position === "fixed") nav.style.visibility = "hidden";',
+      'document.documentElement.style.scrollbarGutter = "auto"; for (const nav of document.querySelectorAll("nav")) if (getComputedStyle(nav).position === "fixed") nav.style.visibility = "hidden";',
     );
     const { from, to = from, across } = await region(page);
     // Karta z siatki ma sąsiadów bliżej niż PAD - węższy margines nie łapie ich krawędzi.
@@ -282,7 +286,7 @@ async function showSheetFillColumn(page) {
 }
 
 /**
- * Wiersz godziny na liście „Wolne sloty” i slot instruktora w nim - jak w `e2e/helpers.ts`.
+ * Wiersz godziny na liście „Wolne miejsca” i slot instruktora w nim - jak w `e2e/helpers.ts`.
  * @param {import("@playwright/test").Page} page
  * @param {number} hour
  * @param {string} instructor
@@ -335,9 +339,9 @@ async function playDay() {
     const slotsUrl = `${BASE_URL}${await findStablePath(rider.actor)}?dzien=${day}`;
     await capture(manifest, rider, "sloty", slotsUrl, async (page) => {
       await expect(slotItem(page, HOUR, INSTRUCTOR)).toContainText("Twój zapis");
-      // Sekcja dnia: nagłówek „Wolne sloty” z licznikiem i lista godzin.
+      // Sekcja dnia: nagłówek „Wolne miejsca” z licznikiem i lista godzin.
       return {
-        from: page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: "Wolne sloty" }) }),
+        from: page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: "Wolne miejsca" }) }),
       };
     });
 
