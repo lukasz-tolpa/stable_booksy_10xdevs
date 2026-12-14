@@ -1,5 +1,6 @@
--- Dane demo dla lokalnego srodowiska (F-01, faza 3).
--- Ladowane automatycznie przez `npx supabase db reset`. NIE trafiaja na zdalny projekt.
+-- Dane demo (F-01, faza 3). Lokalnie laduje je `npx supabase db reset`, na UAT (GLOSSARY "UAT") -
+-- `npm run db:uat`, razem z supabase/demo/history.sql. Zakladaja baze bez osrodkow: wiekszosc
+-- instrukcji laczy sie po nazwie osrodka albo bierze wszystkie wiersze tabeli.
 --
 -- Zawartosc:
 --   * dwa osrodki - drugi istnieje po to, zeby bylo czego NIE widziec w tescie izolacji;
@@ -126,7 +127,9 @@ select
   'email',
   u.id::text,
   now(), now(), now()
-from auth.users u;
+from auth.users u
+-- Tylko konta bez tozsamosci: na UAT sa tez konta zalozone formularzem rejestracji, ktore swoja juz maja.
+where not exists (select 1 from auth.identities i where i.user_id = u.id);
 
 -- ---------------------------------------------------------------------------
 -- Stadniny i konie

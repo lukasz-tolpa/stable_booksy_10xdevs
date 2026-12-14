@@ -19,7 +19,7 @@ export interface EmailMessage {
 export interface MailConfig {
   /** Adres Mailpit — lokalnie i w CI; wiadomości nie wychodzą na zewnątrz. */
   mailpitUrl?: string;
-  /** Klucz API Resend — tylko produkcja; wiadomości wychodzą do prawdziwych skrzynek. */
+  /** Klucz API Resend — tylko UAT; wiadomości wychodzą do prawdziwych skrzynek. */
   resendApiKey?: string;
 }
 
