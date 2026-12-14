@@ -110,7 +110,7 @@ export function isExpectedUserError(code: string | undefined): boolean {
  * Rejestracja z linku zaproszenia (#75): stany zaproszenia, w których link nie działa
  * (`public.invitation_by_token`), i zdania, które strona rejestracji pokazuje dla każdego z nich.
  */
-export type InvitationRefusal = "expired" | "revoked" | "accepted" | "inactive" | "has_account";
+export type InvitationRefusal = "expired" | "revoked" | "accepted";
 
 export const INVITATION_REFUSED_HEADING = "Link zaproszenia nie działa";
 
@@ -124,14 +124,11 @@ export const INVITATION_REFUSAL_MESSAGES: Record<InvitationRefusal, string> = {
   revoked: `Ten link zaproszenia został wycofany albo zastąpiony nowszym. ${ASK_OWNER}`,
   accepted:
     "Ten link zaproszenia został już wykorzystany. Jeśli to Twoje konto, zaloguj się; jeśli nie, poproś właściciela ośrodka o nowy link.",
-  inactive: `Instruktor z tego zaproszenia jest nieaktywny w ośrodku. ${ASK_OWNER}`,
-  has_account:
-    "Instruktor z tego zaproszenia ma już konto. Jeśli to Ty, zaloguj się; jeśli nie, poproś właściciela ośrodka o nowy link.",
 };
 
 /**
  * Przyjęcie zaproszenia przez zalogowane konto (#171, `public.accept_instructor_invitation`). Odmowy bazy
- * SB016–SB022 są te same co przy rejestracji z linku, ale tam chowa je GoTrue — tutaj pierwszy raz wracają do
+ * SB016–SB020 są te same co przy rejestracji z linku, ale tam chowa je GoTrue — tutaj pierwszy raz wracają do
  * aplikacji jako kody. Dochodzą dwie odmowy dla samego konta: SB092 i SB093.
  */
 
@@ -164,8 +161,6 @@ const INVITATION_ACCEPT_REFUSALS = new Map<string, string>([
   ["SB018", INVITATION_REFUSAL_MESSAGES.revoked],
   ["SB019", INVITATION_REFUSAL_MESSAGES.accepted],
   ["SB020", INVITATION_OTHER_ADDRESS_MESSAGE],
-  ["SB021", INVITATION_REFUSAL_MESSAGES.inactive],
-  ["SB022", INVITATION_REFUSAL_MESSAGES.has_account],
   [INVITATION_FOUNDER_ACCOUNT, INVITATION_FOUNDER_ACCOUNT_MESSAGE],
   [INVITATION_LINKED_ELSEWHERE, INVITATION_LINKED_ELSEWHERE_MESSAGE],
 ]);

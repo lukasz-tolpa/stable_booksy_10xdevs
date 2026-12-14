@@ -7,6 +7,8 @@
 --   * powiazania instruktora z kontem nie da sie ustawic ani zmienic z aplikacji (42501),
 --   * zakladanie osrodka (`public.create_stable`) tworzy w jednej transakcji osrodek i
 --     instruktora wlasciciela; zaklada go wylacznie konto `instructor` bez instruktora,
+--   * nazwa instruktora wlasciciela to imie i nazwisko z jego konta (#179); konto bez imienia
+--     i nazwiska osrodka nie zalozy (SB101),
 --   * wlasciciela nie da sie dezaktywowac (SB012) - takze jako postgres,
 --   * wlasciciel moze nie prowadzic jazd: limit zero we wszystkich godzinach dnia.
 --
@@ -110,7 +112,6 @@ begin;
 do $$
 begin
   perform set_config('app.stable_a', (select id::text from public.stables where owner_id = '11111111-1111-1111-1111-111111111111'), true);
-  -- Karol Jasny - instruktor bez konta (Joanna Wrona ma konto od #72).
   perform set_config('app.karol', (select i.id::text from public.instructors i join public.stables s on s.id = i.stable_id where s.owner_id = '11111111-1111-1111-1111-111111111111' and i.name = 'Karol Jasny'), true);
 end $$;
 
@@ -134,9 +135,10 @@ begin
     update public.instructors set account_id = '33333333-3333-3333-3333-333333333333' where id = v_karol;
     raise exception 'FAIL: wlasciciel powiazal instruktora z kontem';
   exception when insufficient_privilege then
-    -- Wlasciciel nie czyta account_id wprost - tylko, czy instruktor ma konto.
-    if exists (select 1 from public.list_instructor_accounts() where instructor_id = v_karol) then
-      raise exception 'FAIL: po odmowie Karol ma konto';
+    -- Wlasciciel nie czyta account_id wprost - tylko adres konta instruktora.
+    if not exists (select 1 from public.list_instructor_accounts()
+                   where instructor_id = v_karol and email = 'karol.jasny@example.com') then
+      raise exception 'FAIL: po odmowie Karol ma inne konto';
     end if;
     raise notice 'PASS: zmiana powiazania instruktora z kontem odrzucona (42501), bez zmian';
   end;
@@ -148,12 +150,12 @@ rollback;
 
 begin;
 
--- Konto nadal zapisane jako wlasciciel w stables.owner_id, ale bez instruktora - jak gdyby
--- powiazanie zniknelo. Kontekst osrodka ma byc pusty.
+-- Konto nadal zapisane jako wlasciciel w stables.owner_id, ale bez swojego instruktora (ten nalezy do konta
+-- Piotra 4444...) - jak gdyby powiazanie zniknelo. Kontekst osrodka ma byc pusty.
 do $$
 begin
   perform set_config('app.stable_a', (select id::text from public.stables where owner_id = '11111111-1111-1111-1111-111111111111'), true);
-  update public.instructors set account_id = null where account_id = '11111111-1111-1111-1111-111111111111';
+  update public.instructors set account_id = '44444444-4444-4444-4444-444444444444' where account_id = '11111111-1111-1111-1111-111111111111';
 end $$;
 
 set local role authenticated;
@@ -266,19 +268,21 @@ begin
     raise notice 'PASS: bezposredni INSERT do stables odrzucony (42501)';
   end;
 
-  -- Atomowosc: pusta nazwa instruktora odrzucona, osrodek nie zostaje.
+  -- Atomowosc: konto bez imienia i nazwiska - odmowa SB101, osrodek nie zostaje.
+  update public.profiles set full_name = '   ' where id = (select auth.uid());
   begin
-    perform public.create_stable('Stajnia Pod Lasem', 'Tarnów', '   ');
-    raise exception 'FAIL: osrodek z pusta nazwa instruktora przeszedl';
-  exception when check_violation then
+    perform public.create_stable('Stajnia Pod Lasem', 'Tarnów');
+    raise exception 'FAIL: osrodek konta bez imienia i nazwiska przeszedl';
+  exception when sqlstate 'SB101' then
     select count(*) into v from public.stables where owner_id = '55555555-5555-5555-5555-555555555555';
     if v <> 0 then
       raise exception 'FAIL: po odmowie zostal osrodek bez instruktora wlasciciela';
     end if;
-    raise notice 'PASS: pusta nazwa instruktora odrzucona (23514), osrodek nie powstal';
+    raise notice 'PASS: konto bez imienia i nazwiska nie zalozy osrodka (SB101), osrodek nie powstal';
   end;
+  update public.profiles set full_name = 'Nowy Właściciel' where id = (select auth.uid());
 
-  v_stable := public.create_stable('Stajnia Pod Lasem', 'Tarnów', 'Nowy Właściciel');
+  v_stable := public.create_stable('Stajnia Pod Lasem', 'Tarnów');
 
   -- Konto widzi swojego instruktora przez my_instructor (account_id nie jest czytelny wprost).
   select m.stable_owner_id, m.name, m.active into v_owner, v_name, v_active
@@ -289,7 +293,7 @@ begin
      or v_name is distinct from 'Nowy Właściciel' or v_active is distinct from true then
     raise exception 'FAIL: osrodek % ma wlasciciela %, instruktora % (active=%)', v_stable, v_owner, v_name, v_active;
   end if;
-  raise notice 'PASS: create_stable zaklada osrodek i aktywnego instruktora wlasciciela powiazanego z kontem';
+  raise notice 'PASS: create_stable zaklada osrodek i aktywnego instruktora wlasciciela z nazwa z konta';
 
   -- Wlasciciel od razu ma kontekst swojego osrodka.
   insert into public.horses (stable_id, name) values (v_stable, 'Pierwszy');
@@ -300,7 +304,7 @@ begin
   raise notice 'PASS: nowy wlasciciel zarzadza swoim osrodkiem';
 
   begin
-    perform public.create_stable('Druga Stajnia', 'Tarnów', 'Nowy Właściciel');
+    perform public.create_stable('Druga Stajnia', 'Tarnów');
     raise exception 'FAIL: konto zalozylo drugi osrodek';
   exception when unique_violation then
     select count(*) into v from public.stables where owner_id = '55555555-5555-5555-5555-555555555555';
@@ -324,7 +328,7 @@ declare
   v int;
 begin
   begin
-    perform public.create_stable('Stajnia Anny', 'Kraków', 'Anna Kowalska');
+    perform public.create_stable('Stajnia Anny', 'Kraków');
     raise exception 'FAIL: jezdziec zalozyl osrodek';
   exception when insufficient_privilege then
     select count(*) into v from public.stables where owner_id = '33333333-3333-3333-3333-333333333333';
@@ -343,7 +347,7 @@ set local role anon;
 do $$
 begin
   begin
-    perform public.create_stable('Stajnia Anonima', 'Kraków', 'Anonim');
+    perform public.create_stable('Stajnia Anonima', 'Kraków');
     raise exception 'FAIL: niezalogowany wywolal create_stable';
   exception when insufficient_privilege then
     raise notice 'PASS: niezalogowany nie wywola create_stable';

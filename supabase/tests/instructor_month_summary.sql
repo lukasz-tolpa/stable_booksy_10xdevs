@@ -12,7 +12,7 @@
 --   * anon nie wywola funkcji.
 --
 -- Seed (jutro, Pod Dębem 10-16, Bella + Kasztan): Joanna Wrona (konto 99999999...) z zapisem Anny
--- o 11; Karol Jasny (bez konta) nie pracuje. Nad Rzeką: Piotr u Tomasza Lisa (bez konta) o 10.
+-- o 11; Karol Jasny (konto 13131313...) nie pracuje. Nad Rzeką: Piotr u Tomasza Lisa (konto 14141414...) o 10.
 -- Skrypt dokleja dzien sprzed 3 dni z zapisami Joanny i Karola; slot Joanny o 15 jest treningowy, a jezdzi
 -- na nim pensjonariuszka Katarzyna Zając (Hrabia, pobyt od 90 dni, #114).
 --
@@ -88,14 +88,11 @@ begin
   insert into public.bookings (schedule_day_id, instructor_id, hour, rider_id, horse_id, status)
   values (v_day, v_karol, 14, '44444444-4444-4444-4444-444444444444', v_kasztan, 'active');
 
-  -- Konto zalozone do prowadzenia osrodka, ktore osrodka nie zalozylo (rodzaj `instructor`), i konto osoby
-  -- Tomasza Lisa (instruktor innego osrodka).
+  -- Konto zalozone do prowadzenia osrodka, ktore osrodka nie zalozylo (rodzaj `instructor`). Instruktor
+  -- innego osrodka - Tomasz Lis z kontem osoby z seeda (#178).
   insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
   values ('00000000-0000-0000-0000-000000000000', '77777777-7777-7777-7777-777777777777', 'authenticated',
-          'authenticated', 'bez.osrodka@example.com', '{"role":"instructor","full_name":"Bez Osrodka"}', now(), now()),
-         ('00000000-0000-0000-0000-000000000000', '66666666-6666-6666-6666-666666666666', 'authenticated',
-          'authenticated', 'tomasz.lis@example.com', '{"role":"rider","full_name":"Tomasz Lis"}', now(), now());
-  update public.instructors set account_id = '66666666-6666-6666-6666-666666666666' where id = v_tomasz;
+          'authenticated', 'bez.osrodka@example.com', '{"role":"instructor","full_name":"Bez Osrodka"}', now(), now());
 
   perform set_config('app.joanna', v_joanna::text, true);
 end $$;
@@ -181,7 +178,7 @@ end $$;
 
 \echo '=== Instruktor innego osrodka: tylko wlasne sloty ==='
 
-set local request.jwt.claims = '{"sub":"66666666-6666-6666-6666-666666666666","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"14141414-1414-1414-1414-141414141414","role":"authenticated"}';
 
 do $$
 declare

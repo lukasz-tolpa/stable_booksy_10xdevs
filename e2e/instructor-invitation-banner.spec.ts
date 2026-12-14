@@ -3,12 +3,13 @@ import {
   PASSWORD,
   RIDING_HOME,
   TEACHING_HOME,
-  instructorCard,
+  ageEmailAttempts,
+  inviteInstructorByEmail,
+  pendingInvitation,
   runSql,
   signUpOwnerWithStable,
   switchSpace,
   waitForIslands,
-  waitForInstructorAdded,
 } from "./helpers";
 
 /**
@@ -17,13 +18,14 @@ import {
  * link zgubiło. Baner nie ma przycisku: zaproszenie przyjmuje się wyłącznie linkiem. Znika po wycofaniu przez
  * właściciela, po przyjęciu linkiem i po wygaśnięciu; konto zaproszone przez dwa ośrodki widzi oba zaproszenia.
  *
+ * Zaproszenie jest samym adresem (#181): właściciel wpisuje adres w „Zaproś instruktora”, zaproszenie czeka na
+ * liście „Zaproszenia oczekujące” i stamtąd się je wycofuje — instruktora przed przyjęciem nie ma.
+ *
  * Wszystko jest świeże per uruchomienie: zaproszona osoba (`e2e-banner-…@example.com`) i dwa ośrodki
  * (`signUpOwnerWithStable`), więc w ośrodkach z seeda nie przybywa instruktorów ani zaproszeń, a scenariusz nie
  * wymaga sprzątania. Wygaśnięcia nie da się wyklikać — jedyny zapis jako superuser przesuwa termin zaproszenia
  * drugiego ośrodka w przeszłość.
  */
-const LINK_PATTERN = /\/auth\/signup\?zaproszenie=[0-9a-f]{64}$/;
-
 function bannerText(stable: string): string {
   return `Ośrodek ${stable} zaprosił Cię jako instruktora. Poproś o ponowne przesłanie linku zaproszenia.`;
 }
@@ -48,37 +50,28 @@ async function expectBanners(page: Page, stables: string[]): Promise<void> {
   }
 }
 
-/** Właściciel na stronie Instruktorzy zaprasza instruktora na adres; zwraca link zaproszenia. */
-async function invite(owner: Page, instructor: string, email: string): Promise<string> {
+/**
+ * Właściciel na stronie Instruktorzy zaprasza adres; zwraca link zaproszenia. Ten sam adres zapraszają tu dwa
+ * ośrodki jeden po drugim, więc próby wysyłki są postarzane — limit e-maili na adres (#187) nie jest tematem tego
+ * scenariusza.
+ */
+async function invite(owner: Page, email: string): Promise<string> {
+  ageEmailAttempts(email);
   await owner.goto("/osrodek/instruktorzy");
-  await waitForIslands(owner);
-  const card = instructorCard(owner, instructor);
-  await card.getByText("Zaproś", { exact: true }).click();
-  await card.getByLabel(`Adres e-mail — ${instructor}`).fill(email);
-  await card.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
-  await owner.waitForURL("**/osrodek/instruktorzy");
-
-  const field = owner.getByRole("region", { name: "Link zaproszenia" }).getByLabel("Link zaproszenia");
-  await expect(field).toHaveValue(LINK_PATTERN);
-  return field.inputValue();
+  const link = await inviteInstructorByEmail(owner, email);
+  await expect(pendingInvitation(owner, email)).toBeVisible();
+  return link;
 }
 
-/** Świeży ośrodek z instruktorem bez konta; zwraca stronę właściciela na liście instruktorów. */
-async function openStableWithInstructor(
+/** Świeży ośrodek; zwraca stronę właściciela. Instruktorem jest w nim na razie tylko właściciel. */
+async function openStable(
   browser: Browser,
   ownerName: string,
   email: string,
-  instructor: string,
 ): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
   await signUpOwnerWithStable(page, ownerName, email);
-  await page.goto("/osrodek/instruktorzy");
-  await waitForIslands(page);
-  await page.getByLabel("Nazwa instruktora").fill(instructor);
-  await page.getByRole("button", { name: "Dodaj instruktora" }).click();
-  await waitForInstructorAdded(page);
-  await expect(instructorCard(page, instructor).getByText("Bez konta", { exact: true })).toBeVisible();
   return { context, page };
 }
 
@@ -91,13 +84,11 @@ test("zaproszone konto widzi na Starcie baner z nazwą ośrodka; baner znika po 
   const ownerB = `Właściciel Banera B ${stamp}`;
   const stableA = `Ośrodek ${ownerA}`;
   const stableB = `Ośrodek ${ownerB}`;
-  const instructorA = `Uczący A ${stamp}`;
-  const instructorB = `Uczący B ${stamp}`;
 
   const invitee = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const inviteePage = await invitee.newPage();
-  const a = await openStableWithInstructor(browser, ownerA, `e2e-banner-owner-a-${stamp}@example.com`, instructorA);
-  const b = await openStableWithInstructor(browser, ownerB, `e2e-banner-owner-b-${stamp}@example.com`, instructorB);
+  const a = await openStable(browser, ownerA, `e2e-banner-owner-a-${stamp}@example.com`);
+  const b = await openStable(browser, ownerB, `e2e-banner-owner-b-${stamp}@example.com`);
 
   try {
     await test.step("osoba zakłada konto — bez zaproszenia Start nie ma banera", async () => {
@@ -114,7 +105,7 @@ test("zaproszone konto widzi na Starcie baner z nazwą ośrodka; baner znika po 
     });
 
     await test.step("ośrodek zaprasza jej adres — Start mówi, który ośrodek, i nie daje przycisku", async () => {
-      await invite(a.page, instructorA, inviteeEmail);
+      await invite(a.page, inviteeEmail);
       await expectBanners(inviteePage, [stableA]);
       // Zaproszone konto wie już, co zrobić — wskazówka „czekam na ośrodek” (#209) nie stoi obok banera.
       await expect(waitingHint(inviteePage)).toHaveCount(0);
@@ -123,18 +114,19 @@ test("zaproszone konto widzi na Starcie baner z nazwą ośrodka; baner znika po 
     });
 
     await test.step("drugi ośrodek zaprasza ten sam adres — konto widzi oba zaproszenia", async () => {
-      await invite(b.page, instructorB, inviteeEmail);
+      await invite(b.page, inviteeEmail);
       await expectBanners(inviteePage, [stableA, stableB]);
     });
 
     await test.step("właściciel wycofuje zaproszenie — jego baner znika, drugi zostaje", async () => {
-      await instructorCard(a.page, instructorA).getByRole("button", { name: "Wycofaj zaproszenie" }).click();
+      await pendingInvitation(a.page, inviteeEmail).getByRole("button", { name: "Wycofaj", exact: true }).click();
       await a.page.waitForURL("**/osrodek/instruktorzy");
+      await expect(a.page.getByRole("region", { name: "Zaproszenia oczekujące" })).toHaveCount(0);
       await expectBanners(inviteePage, [stableB]);
     });
 
     await test.step("po przyjęciu zaproszenia linkiem baner tego ośrodka znika", async () => {
-      const link = await invite(a.page, instructorA, inviteeEmail);
+      const link = await invite(a.page, inviteeEmail);
       await expectBanners(inviteePage, [stableA, stableB]);
 
       await inviteePage.goto(link);

@@ -26,7 +26,6 @@ export const POST: APIRoute = async (context) => {
   const parsed = newStableSchema.safeParse({
     name: formValue(form, "name"),
     city: formValue(form, "city"),
-    instructorName: formValue(form, "instructorName"),
   });
 
   if (!parsed.success) {
@@ -48,11 +47,11 @@ export const POST: APIRoute = async (context) => {
   }
 
   // Ośrodek i instruktor właściciel powstają razem w `public.create_stable` (jedna transakcja);
-  // właściciela funkcja bierze z sesji i sama odrzuca konto inne niż instruktora (42501).
+  // właściciela funkcja bierze z sesji i sama odrzuca konto inne niż instruktora (42501),
+  // a nazwę instruktora właściciela — imię i nazwisko — z jego konta (#179).
   const { data, error } = await supabase.rpc("create_stable", {
     p_name: parsed.data.name,
     p_city: parsed.data.city,
-    p_instructor_name: parsed.data.instructorName,
   });
 
   if (error) {

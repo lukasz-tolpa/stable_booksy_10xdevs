@@ -1,9 +1,9 @@
 -- Dowod regul instruktorow (#39, ADR-0002, GLOSSARY "Instruktor").
 --
 -- Gwarancje w bazie, nie w aplikacji:
---   * nazwa instruktora jest unikalna w osrodku bez wzgledu na wielkosc liter i spacje
---     na brzegach, takze wsrod instruktorow nieaktywnych (23505,
---     instructors_stable_name_key); ten sam napis w innym osrodku przechodzi,
+--   * instruktora nie dodaje sie z aplikacji (#182, ADR-0008): INSERT do instructors - 42501, takze dla
+--     wlasciciela; powstaje z przyjecia zaproszenia (instructor_invitation_by_email.sql) albo zalozenia osrodka
+--     (stable_owner_account.sql). Nazwa z konta i jej brak unikalnosci: instructor_name_from_account.sql,
 --   * nazwy nie da sie zmienic (UPDATE kolumny `name` odebrany - 42501); zmienia sie
 --     tylko `active`, a dezaktywacja nigdy nie jest odmawiana,
 --   * instruktora sie nie usuwa (brak polityki DELETE - 0 wierszy),
@@ -22,6 +22,24 @@
 
 \set ON_ERROR_STOP on
 
+-- Instruktor zawsze ma konto (ADR-0008, SB108): konto tymczasowe i jego instruktor, z nazwa z konta.
+create function pg_temp.instructor(p_stable bigint, p_name text, p_active boolean default true) returns bigint
+language plpgsql
+as $$
+declare
+  v_account uuid := gen_random_uuid();
+  v_id bigint;
+begin
+  insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+  values ('00000000-0000-0000-0000-000000000000', v_account, 'authenticated', 'authenticated',
+          v_account || '@example.com', jsonb_build_object('role', 'rider', 'full_name', p_name), now(), now());
+  insert into public.instructors (stable_id, name, account_id, active)
+  values (p_stable, p_name, v_account, p_active)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
 \echo '=== Instruktorzy: wlasciciel osrodka "Stadnina Pod Dębem" ==='
 
 begin;
@@ -37,8 +55,8 @@ begin
     raise exception 'Brak danych demo albo seed nieaktualny - uruchom npx supabase db reset';
   end if;
 
-  insert into public.instructors (stable_id, name) values (v_stable_b, 'Marek Zielinski')
-  returning id into v_marek;
+  v_marek := pg_temp.instructor(v_stable_b, 'Marek Zielinski');
+  perform set_config('app.ania', pg_temp.instructor(current_setting('app.stable_a')::bigint, 'Ania Nowicka')::text, true);
 
   perform set_config('app.stable_b', v_stable_b::text, true);
   perform set_config('app.marek', v_marek::text, true);
@@ -50,36 +68,22 @@ set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","r
 do $$
 declare
   v int;
-  v_constraint text;
-  v_ania bigint;
+  v_ania bigint := current_setting('app.ania')::bigint;
   v_active boolean;
   v_name text;
   v_stable_a bigint := current_setting('app.stable_a')::bigint;
   v_stable_b bigint := current_setting('app.stable_b')::bigint;
   v_marek bigint := current_setting('app.marek')::bigint;
 begin
-  -- 1. Dodanie instruktora we wlasnym osrodku przechodzi (inaczej odmowy nizej nic nie znacza).
-  insert into public.instructors (stable_id, name) values (v_stable_a, 'Ania Nowicka')
-  returning id into v_ania;
-  select active into v_active from public.instructors where id = v_ania;
-  if v_active is distinct from true then
-    raise exception 'FAIL: nowy instruktor nie jest aktywny (active=%)', v_active;
-  end if;
-  raise notice 'PASS: osrodek dodaje instruktora, nowy instruktor jest aktywny';
-
-  -- 2. Duplikat rozniacy sie wielkoscia liter i spacjami na brzegach.
+  -- 1. Instruktora nie dodaje nawet wlasciciel we wlasnym osrodku.
   begin
-    insert into public.instructors (stable_id, name) values (v_stable_a, '  ania NOWICKA ');
-    raise exception 'FAIL: duplikat nazwy (wielkosc liter, spacje) przeszedl';
-  exception when unique_violation then
-    get stacked diagnostics v_constraint = constraint_name;
-    if v_constraint <> 'instructors_stable_name_key' then
-      raise exception 'FAIL: duplikat odrzucony przez % zamiast instructors_stable_name_key', v_constraint;
-    end if;
-    raise notice 'PASS: duplikat nazwy bez wzgledu na wielkosc liter i spacje odrzucony (23505)';
+    insert into public.instructors (stable_id, name) values (v_stable_a, 'Sama Nazwa');
+    raise exception 'FAIL: wlasciciel dodal instruktora sama nazwa';
+  exception when insufficient_privilege then
+    raise notice 'PASS: wlasciciel nie doda instruktora do swojego osrodka (42501)';
   end;
 
-  -- 3. Dezaktywacja przechodzi i dotyka dokladnie jednego wiersza.
+  -- 2. Dezaktywacja przechodzi i dotyka dokladnie jednego wiersza.
   update public.instructors set active = false where id = v_ania;
   get diagnostics v = row_count;
   select active into v_active from public.instructors where id = v_ania;
@@ -88,15 +92,7 @@ begin
   end if;
   raise notice 'PASS: osrodek dezaktywuje wlasnego instruktora';
 
-  -- 4. Nazwa nieaktywnego instruktora nadal jest zajeta.
-  begin
-    insert into public.instructors (stable_id, name) values (v_stable_a, 'ANIA NOWICKA');
-    raise exception 'FAIL: duplikat nazwy nieaktywnego instruktora przeszedl';
-  exception when unique_violation then
-    raise notice 'PASS: nazwa nieaktywnego instruktora nadal zajeta (23505)';
-  end;
-
-  -- 5. Ponowna aktywacja.
+  -- 3. Ponowna aktywacja.
   update public.instructors set active = true where id = v_ania;
   get diagnostics v = row_count;
   select active into v_active from public.instructors where id = v_ania;
@@ -105,7 +101,7 @@ begin
   end if;
   raise notice 'PASS: osrodek ponownie aktywuje instruktora';
 
-  -- 6. Zmiany nazwy nie ma - takze we wlasnym osrodku.
+  -- 4. Zmiany nazwy nie ma - takze we wlasnym osrodku.
   begin
     update public.instructors set name = 'Anna Nowicka' where id = v_ania;
     raise exception 'FAIL: osrodek zmienil nazwe instruktora';
@@ -117,15 +113,7 @@ begin
     raise notice 'PASS: zmiana nazwy odrzucona (42501), nazwa nietknieta';
   end;
 
-  -- 7. Pusta nazwa.
-  begin
-    insert into public.instructors (stable_id, name) values (v_stable_a, '   ');
-    raise exception 'FAIL: instruktor z pusta nazwa przeszedl';
-  exception when check_violation then
-    raise notice 'PASS: pusta nazwa odrzucona (23514)';
-  end;
-
-  -- 8. Instruktora sie nie usuwa.
+  -- 5. Instruktora sie nie usuwa.
   delete from public.instructors where id = v_ania;
   get diagnostics v = row_count;
   if v <> 0 then
@@ -133,12 +121,12 @@ begin
   end if;
   raise notice 'PASS: usuniecie instruktora dotknelo 0 wierszy';
 
-  -- 9. Izolacja: cudzy osrodek.
+  -- 6. Izolacja: cudzy osrodek.
   begin
     insert into public.instructors (stable_id, name) values (v_stable_b, 'Intruz');
     raise exception 'FAIL: osrodek A dodal instruktora do cudzego osrodka';
   exception when insufficient_privilege then
-    raise notice 'PASS: dodanie instruktora do cudzego osrodka odrzucone przez RLS';
+    raise notice 'PASS: dodanie instruktora do cudzego osrodka odrzucone (42501)';
   end;
 
   update public.instructors set active = false where id = v_marek;
@@ -152,37 +140,6 @@ end $$;
 
 rollback;
 
-\echo '=== Instruktorzy: wlasciciel osrodka "Stajnia Nad Rzeką" ==='
-
-begin;
-
-do $$
-begin
-  perform set_config('app.stable_a', (select id::text from public.stables where owner_id = '11111111-1111-1111-1111-111111111111'), true);
-  perform set_config('app.stable_b', (select id::text from public.stables where owner_id = '22222222-2222-2222-2222-222222222222'), true);
-  insert into public.instructors (stable_id, name)
-  values (current_setting('app.stable_a')::bigint, 'Ania Nowicka');
-end $$;
-
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
-
-do $$
-declare
-  v int;
-  v_stable_b bigint := current_setting('app.stable_b')::bigint;
-begin
-  -- Unikalnosc obowiazuje w osrodku, nie globalnie.
-  insert into public.instructors (stable_id, name) values (v_stable_b, 'Ania Nowicka');
-  get diagnostics v = row_count;
-  if v <> 1 then
-    raise exception 'FAIL: osrodek B nie dodal instruktora o nazwie zajetej w innym osrodku';
-  end if;
-  raise notice 'PASS: ta sama nazwa w innym osrodku przechodzi';
-end $$;
-
-rollback;
-
 \echo '=== Instruktorzy: jezdziec Anna Kowalska ==='
 
 begin;
@@ -192,9 +149,7 @@ declare
   v_ania bigint;
 begin
   perform set_config('app.stable_a', (select id::text from public.stables where owner_id = '11111111-1111-1111-1111-111111111111'), true);
-  insert into public.instructors (stable_id, name)
-  values (current_setting('app.stable_a')::bigint, 'Ania Nowicka')
-  returning id into v_ania;
+  v_ania := pg_temp.instructor(current_setting('app.stable_a')::bigint, 'Ania Nowicka');
   perform set_config('app.ania', v_ania::text, true);
 end $$;
 
@@ -218,7 +173,7 @@ begin
     insert into public.instructors (stable_id, name) values (v_stable_a, 'Podszywka');
     raise exception 'FAIL: jezdziec dodal instruktora';
   exception when insufficient_privilege then
-    raise notice 'PASS: dodanie instruktora przez jezdzca odrzucone przez RLS';
+    raise notice 'PASS: dodanie instruktora przez jezdzca odrzucone (42501)';
   end;
 
   update public.instructors set active = false where id = v_ania;
@@ -238,8 +193,7 @@ begin;
 
 do $$
 begin
-  insert into public.instructors (stable_id, name)
-  select id, 'Ania Nowicka' from public.stables where owner_id = '11111111-1111-1111-1111-111111111111';
+  perform pg_temp.instructor(id, 'Ania Nowicka') from public.stables where owner_id = '11111111-1111-1111-1111-111111111111';
 end $$;
 
 set local role anon;

@@ -31,7 +31,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 /**
  * Postać tokenu z linku zaproszenia (`/auth/signup?zaproszenie=<token>`, #74): 32 losowe bajty
- * zapisane szesnastkowo małymi literami — tak, jak zwraca je `issue_instructor_invitation`.
+ * zapisane szesnastkowo małymi literami — tak, jak zwraca je `invite_instructor`.
  */
 export const INVITATION_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 

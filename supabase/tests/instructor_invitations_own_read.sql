@@ -1,16 +1,19 @@
--- Dowod odczytu wlasnych zaproszen konta (#207, spec #206, GLOSSARY „Zaproszenie”, „Konto”).
+-- Dowod odczytu wlasnych zaproszen konta (#207, spec #206, po #181/#182 - ADR-0008, GLOSSARY „Zaproszenie”,
+-- „Konto”).
 --
 -- Baner w panelu jezdzca mowi kontu, ze osrodek je zaprosil. Gwarancje w bazie, nie w aplikacji -
 -- public.my_instructor_invitations() wolane z sesji:
 --   * zwraca nazwy osrodkow, ktore maja ZYWE zaproszenie (nieprzyjete, niewycofane, niewygasle) na adres
 --     konta z sesji; adres bierze z auth.users, bez wielkosci liter i spacji na brzegach - funkcja nie ma
 --     argumentow, wiec nikt nie sprawdzi cudzego adresu,
+--   * zaproszenie jest samym adresem (#181): zywe zaproszenie nie wskazuje instruktora (instruktor powstaje
+--     dopiero z przyjecia, #182), a odczyt i tak je oddaje,
 --   * konto zaproszone przez dwa osrodki dostaje oba - takze wtedy, gdy osrodki nazywaja sie tak samo,
 --   * nic dla innego konta, nic dla zaproszenia wycofanego, wygaslego i przyjetego,
 --   * nic bez sesji: niezalogowany funkcji nie wywola (42501), a rola bez konta dostaje pusty wynik,
 --   * tabela zaproszen pozostaje zamknieta dla zalogowanych kont (42501) - takze dla zaproszonego.
 --
--- Instruktorzy, zaproszenia i konto tymczasowe (2070...) powstaja w transakcji z ROLLBACK. Konta z seeda:
+-- Zaproszenia i konto tymczasowe (2070...) powstaja w transakcji z ROLLBACK. Konta z seeda:
 -- wlasciciele 1111... (Stadnina Pod Dębem) i 2222... (Stajnia Nad Rzeką), jezdziec 3333...
 --
 -- Uzycie:  npm run test:db
@@ -28,17 +31,19 @@ begin
 end;
 $$;
 
--- Zaproszenie instruktora p_instructor na p_email, wystawione z sesji wlasciciela p_owner; zwraca token.
-create function pg_temp.invite(p_owner uuid, p_instructor bigint, p_email text) returns text
+-- Zaproszenie na p_email wystawione z sesji wlasciciela p_owner; zwraca token, id zostaje w app.invitation.
+create function pg_temp.invite(p_owner uuid, p_email text) returns text
 language plpgsql
 as $$
 declare
+  v_id bigint;
   v_token text;
 begin
   perform set_config('request.jwt.claims', json_build_object('sub', p_owner, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  select token into v_token from public.issue_instructor_invitation(p_instructor, p_email);
+  select invitation_id, token into v_id, v_token from public.invite_instructor(p_email);
   perform pg_temp.back_to_postgres();
+  perform set_config('app.invitation', v_id::text, true);
   return v_token;
 end;
 $$;
@@ -89,11 +94,11 @@ declare
   v_b bigint := (select id from public.stables where owner_id = c_owner_b);
   v_name_a text := (select name from public.stables where owner_id = c_owner_a);
   v_name_b text := (select name from public.stables where owner_id = c_owner_b);
-  v_a1 bigint;
-  v_a2 bigint;
-  v_b1 bigint;
+  v_instructors int := (select count(*) from public.instructors);
+  v_invitation bigint;
   v_token text;
   v_linked bigint;
+  v_revoked boolean;
   v int;
 begin
   if v_a is null or v_b is null then
@@ -102,19 +107,26 @@ begin
   if v_name_a >= v_name_b then
     raise exception 'Seed zmienil nazwy osrodkow (% i %) - popraw oczekiwana kolejnosc', v_name_a, v_name_b;
   end if;
-  insert into public.instructors (stable_id, name) values (v_a, 'Baner A1') returning id into v_a1;
-  insert into public.instructors (stable_id, name) values (v_a, 'Baner A2') returning id into v_a2;
-  insert into public.instructors (stable_id, name) values (v_b, 'Baner B1') returning id into v_b1;
 
   perform pg_temp.expect('konto bez zaproszen nie dostaje nic', pg_temp.read_as(c_invitee), '{}');
 
   -- Dwa osrodki zapraszaja ten sam adres; trzecie zaproszenie (osrodek A) idzie na cudzy adres.
-  perform pg_temp.invite(c_owner_a, v_a1, c_email);
-  perform pg_temp.invite(c_owner_b, v_b1, '  ' || upper(c_email) || ' ');
-  perform pg_temp.invite(c_owner_a, v_a2, 'ktos.inny@example.com');
+  perform pg_temp.invite(c_owner_a, c_email);
+  v_invitation := current_setting('app.invitation')::bigint;
+  perform pg_temp.invite(c_owner_b, '  ' || upper(c_email) || ' ');
+  perform pg_temp.invite(c_owner_a, 'ktos.inny@example.com');
 
   perform pg_temp.expect('konto zaproszone przez dwa osrodki dostaje nazwy obu, po nazwie',
                          pg_temp.read_as(c_invitee), array[v_name_a, v_name_b]);
+
+  -- Zaproszenie samym adresem: instruktora przed przyjeciem nie ma, a odczyt nie moze od niego zalezec.
+  if (select count(*) from public.instructors) <> v_instructors
+     or exists (select 1 from public.instructor_invitations
+                where email = c_email and accepted_at is null and instructor_id is not null) then
+    raise exception 'FAIL: zywe zaproszenie samym adresem wskazuje instruktora albo go utworzylo';
+  end if;
+  raise notice 'PASS: odczyt oddaje zaproszenie, ktore nie wskazuje instruktora (instruktor powstaje z przyjecia)';
+
   perform pg_temp.expect('inne konto (jezdziec z seeda) nie dostaje cudzych zaproszen',
                          pg_temp.read_as(c_rider), '{}');
   perform pg_temp.expect('wlasciciel, ktory zaprosil, nie dostaje zaproszen wystawionych na cudzy adres',
@@ -129,27 +141,34 @@ begin
   -- Wycofane.
   perform set_config('request.jwt.claims', json_build_object('sub', c_owner_a, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  perform public.revoke_instructor_invitation(v_a1);
+  v_revoked := public.revoke_invitation(v_invitation);
   perform pg_temp.back_to_postgres();
+  if not coalesce(v_revoked, false) then
+    raise exception 'FAIL: wlasciciel nie wycofal zaproszenia swojego osrodka';
+  end if;
   perform pg_temp.expect('wycofane zaproszenie znika z odczytu (zaproszenie osrodka A na cudzy adres nie wchodzi w jego miejsce)',
                          pg_temp.read_as(c_invitee), array[v_name_b]);
 
   -- Wygasle: wystawione ponownie, potem przesuniete o 8 dni wstecz.
-  perform pg_temp.invite(c_owner_a, v_a1, c_email);
+  perform pg_temp.invite(c_owner_a, c_email);
+  v_invitation := current_setting('app.invitation')::bigint;
   perform pg_temp.expect('ponowne zaproszenie wraca do odczytu', pg_temp.read_as(c_invitee), array[v_name_a, v_name_b]);
   update public.instructor_invitations
   set created_at = now() - interval '8 days', expires_at = now() - interval '1 day'
-  where instructor_id = v_a1 and revoked_at is null;
+  where id = v_invitation;
   perform pg_temp.expect('wygasle zaproszenie znika z odczytu', pg_temp.read_as(c_invitee), array[v_name_b]);
 
   -- Przyjete: nowe zaproszenie osrodka A konto przyjmuje linkiem (z sesji), zaproszenie osrodka B zostaje zywe.
-  v_token := pg_temp.invite(c_owner_a, v_a1, c_email);
+  v_token := pg_temp.invite(c_owner_a, c_email);
+  perform pg_temp.expect('zaproszenie wystawione po wygaslym wraca do odczytu',
+                         pg_temp.read_as(c_invitee), array[v_name_a, v_name_b]);
   perform set_config('request.jwt.claims', json_build_object('sub', c_invitee, 'role', 'authenticated')::text, true);
   set local role authenticated;
   v_linked := public.accept_instructor_invitation(v_token);
   perform pg_temp.back_to_postgres();
-  if v_linked is distinct from v_a1 then
-    raise exception 'FAIL: przyjecie zaproszenia oddalo instruktora %, oczekiwano %', v_linked, v_a1;
+  if not exists (select 1 from public.instructors i
+                 where i.id = v_linked and i.stable_id = v_a and i.account_id = c_invitee and i.active) then
+    raise exception 'FAIL: przyjecie zaproszenia nie dalo kontu aktywnego instruktora osrodka A (instruktor %)', v_linked;
   end if;
   perform pg_temp.expect('przyjete zaproszenie znika z odczytu, zywe zaproszenie drugiego osrodka zostaje',
                          pg_temp.read_as(c_invitee), array[v_name_b]);

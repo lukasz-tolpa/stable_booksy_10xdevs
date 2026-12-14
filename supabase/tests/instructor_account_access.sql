@@ -21,8 +21,8 @@
 --     instruktora przez public.my_instructor(), wlasciciel - konta instruktorow swojego osrodka
 --     przez public.list_instructor_accounts().
 --
--- Persony: Joanna Wrona (99999999..., konto osoby z seeda, Stadnina Pod Dębem), tymczasowe konto
--- Karola Jasnego (88888888..., tylko w transakcji), wlasciciele 1111.../2222..., jezdzcy
+-- Persony: Joanna Wrona (99999999..., konto osoby z seeda, Stadnina Pod Dębem), konto osoby
+-- Karola Jasnego (13131313..., z seeda - #178), wlasciciele 1111.../2222..., jezdzcy
 -- 3333.../4444.... Kazda persona we wlasnej transakcji z ROLLBACK.
 --
 -- Uzycie:  npm run test:db
@@ -358,15 +358,10 @@ rollback;
 begin;
 do $$ begin perform pg_temp.instructor_setup(); end $$;
 
--- Karol dostaje konto osoby na czas transakcji - drugi instruktor z kontem w tym samym osrodku.
-insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
-values ('00000000-0000-0000-0000-000000000000', '88888888-8888-8888-8888-888888888888', 'authenticated',
-        'authenticated', 'karol.jasny@example.com', '{"role":"rider","full_name":"Karol Jasny"}', now(), now());
-update public.instructors set account_id = '88888888-8888-8888-8888-888888888888'
- where id = current_setting('app.karol')::bigint;
+-- Karol ma konto osoby z seeda (#178) - drugi instruktor z kontem w tym samym osrodku.
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"88888888-8888-8888-8888-888888888888","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"13131313-1313-1313-1313-131313131313","role":"authenticated"}';
 
 do $$
 declare
@@ -698,11 +693,11 @@ begin
 
   select array_agg(i.name || ':' || a.owner order by i.name) into v_names
   from public.list_instructor_accounts() a join public.instructors i on i.id = a.instructor_id;
-  -- Wiktor Sowa: instruktor z kontem osoby Nad Rzeką (seed #173).
-  if v_names is distinct from array['Ewa Rzecka:true', 'Wiktor Sowa:false'] then
+  -- Tomasz Lis (seed #178) i Wiktor Sowa (seed #173): instruktorzy z kontem osoby Nad Rzeką.
+  if v_names is distinct from array['Ewa Rzecka:true', 'Tomasz Lis:false', 'Wiktor Sowa:false'] then
     raise exception 'FAIL: wlasciciel Stajni Nad Rzeką widzi konta instruktorow %', v_names;
   end if;
-  raise notice 'PASS: wlasciciel widzi konta wylacznie instruktorow swojego osrodka (tu siebie i Wiktora)';
+  raise notice 'PASS: wlasciciel widzi konta wylacznie instruktorow swojego osrodka (tu siebie, Tomasza i Wiktora)';
 end $$;
 
 set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
@@ -715,7 +710,7 @@ begin
   -- Strona Instruktorzy: kto ma konto i kto jest wlascicielem - bez UUID kont.
   select array_agg(i.name || ':' || a.owner order by i.name) into v_names
   from public.list_instructor_accounts() a join public.instructors i on i.id = a.instructor_id;
-  if v_names is distinct from array['Joanna Wrona:false', 'Marek Dębowski:true'] then
+  if v_names is distinct from array['Joanna Wrona:false', 'Karol Jasny:false', 'Marek Dębowski:true'] then
     raise exception 'FAIL: wlasciciel Stadniny Pod Dębem widzi konta instruktorow %', v_names;
   end if;
   raise notice 'PASS: wlasciciel widzi, ktorzy instruktorzy jego osrodka maja konto i ktory z nich to on';

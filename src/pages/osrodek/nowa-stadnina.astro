@@ -3,10 +3,9 @@ import NewStableForm from "@/components/stable/NewStableForm";
 import AuthShell from "../prototyp/strona-glowna/_AuthShell.astro";
 
 // Middleware kieruje tutaj każde konto instruktora, które nie należy jeszcze do ośrodka,
-// i zawraca stąd te, które już należą. Nazwa instruktora właściciela domyślnie z konta.
+// i zawraca stąd te, które już należą. Instruktor właściciela nazywa się tak jak konto (#179).
 // Drugi krok rejestracji ośrodka, więc ta sama rama co rejestracja: obok formularza wczoraj 19:00 i okno grafiku.
 const error = Astro.url.searchParams.get("error");
-const defaultInstructorName = Astro.locals.profile?.full_name ?? null;
 ---
 
 <AuthShell
@@ -17,5 +16,5 @@ const defaultInstructorName = Astro.locals.profile?.full_name ?? null;
   scene="stable"
   account
 >
-  <NewStableForm serverError={error} defaultInstructorName={defaultInstructorName} client:load />
+  <NewStableForm serverError={error} client:load />
 </AuthShell>

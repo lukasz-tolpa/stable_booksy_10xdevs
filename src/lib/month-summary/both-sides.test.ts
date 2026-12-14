@@ -9,7 +9,7 @@ import type { InstructorSummaryRow } from "@/lib/my-slots/queries";
 import type { StatsBooking } from "@/lib/stats/stats";
 
 // Oracle: spec #162 historyjki 51–52 i ADR-0007 — instruktor jako jeździec jest zwykłym jeźdźcem w podsumowaniu
-// miesiąca; GLOSSARY „Podsumowanie miesiąca”: instruktor z kontem widzi jeźdźców ze swoich slotów, jeździec —
+// miesiąca; GLOSSARY „Podsumowanie miesiąca”: instruktor widzi jeźdźców ze swoich slotów, jeździec —
 // tylko siebie, właściciel — wszystkich, osobno jeźdźców rekreacyjnych i pensjonariuszy.
 //
 // Jedna osoba po obu stronach: Joanna Wrona ma konto, jest instruktorką Stadniny Pod Dębem i pensjonariuszką

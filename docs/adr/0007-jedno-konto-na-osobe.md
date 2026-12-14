@@ -24,3 +24,4 @@ Dotąd konto miało jedną, niezmienną rolę — jeździec albo instruktor — 
 - Rejestracja ma dwa wejścia: założenie konta i założenie ośrodka. Osobnej rejestracji instruktora nie ma.
 - Właściciel jako zwykłe konto osoby jest celem, ale osobnym, ostatnim krokiem z własną decyzją (właściciel jako jeździec we własnym ośrodku, kto jest zapisany jako odwołujący). Do tego czasu ośrodek zakłada konto utworzone w tym celu, osoba z kontem nie założy na nim ośrodka, a właściciel nie przyjmie zaproszenia do innego ośrodka — jego własny zostałby bez nikogo, kto nim zarządza.
 - Produkt nie ma jeszcze danych produkcyjnych, więc istniejące konta instruktorów można przenieść albo skasować.
+- Częściowo zastąpione przez ADR-0008: nie ma instruktora bez konta, odłączenie konta dezaktywuje instruktora, a instruktor nie przechodzi na inną osobę.

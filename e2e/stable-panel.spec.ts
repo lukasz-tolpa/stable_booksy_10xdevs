@@ -125,7 +125,7 @@ test("boczna kolumna „Ośrodek” prowadzi do sekcji ośrodka, każda z krótk
       [/^Place \d+ aktywn\S+$/, "/osrodek/place"],
       // Zajętość placów (#116) — to, co widzą pensjonariusze, dla dowolnego dnia.
       [/^Zajętość placów dowolny dzień$/, "/osrodek/zajetosc-placow"],
-      [/^Instruktorzy \d+ z \d+ z kontem$/, "/osrodek/instruktorzy"],
+      [/^Instruktorzy \d+ aktywn\S+$/, "/osrodek/instruktorzy"],
       [/^Podsumowanie miesiąca \S+: \d+ jazd\S*$/, "/osrodek/podsumowanie"],
       // Bez stawki ośrodka prośba o nią, ze stawką — suma bieżącego miesiąca (#98).
       [/^Rozliczenia (Ustaw stawkę|Ustaw opłatę za pensjonat|\S+: [\d\s]+,\d{2}\szł)$/, "/osrodek/rozliczenia"],

@@ -25,6 +25,24 @@
 
 \set ON_ERROR_STOP on
 
+-- Instruktor zawsze ma konto (ADR-0008, SB108): konto tymczasowe i jego instruktor, z nazwa z konta.
+create function pg_temp.instructor(p_stable bigint, p_name text, p_active boolean default true) returns bigint
+language plpgsql
+as $$
+declare
+  v_account uuid := gen_random_uuid();
+  v_id bigint;
+begin
+  insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+  values ('00000000-0000-0000-0000-000000000000', v_account, 'authenticated', 'authenticated',
+          v_account || '@example.com', jsonb_build_object('role', 'rider', 'full_name', p_name), now(), now());
+  insert into public.instructors (stable_id, name, account_id, active)
+  values (p_stable, p_name, v_account, p_active)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
 \echo '=== Zapis grafiku dnia: wlasciciel Pod Dębem ==='
 
 begin;
@@ -49,7 +67,7 @@ begin
   perform set_config('app.iskra', (select id::text from public.horses where stable_id = v_stable and name = 'Iskra'), true);
   perform set_config('app.grom', (select id::text from public.horses where stable_id = v_stable_b and name = 'Grom'), true);
 
-  insert into public.instructors (stable_id, name) values (v_stable, 'Ania Testowa') returning id into v_id;
+  v_id := pg_temp.instructor(v_stable, 'Ania Testowa');
   perform set_config('app.ania', v_id::text, true);
 
   -- Ania pracuje jutro (1 miejsce w kazdej godzinie), a seedowy zapis Anny przechodzi od Joanny
@@ -65,11 +83,11 @@ begin
   update public.bookings
      set instructor_id = v_id, horse_id = current_setting('app.bella')::bigint
    where schedule_day_id = current_setting('app.day')::bigint and hour = 11 and status = 'active';
-  insert into public.instructors (stable_id, name) values (v_stable, 'Basia Testowa') returning id into v_id;
+  v_id := pg_temp.instructor(v_stable, 'Basia Testowa');
   perform set_config('app.basia', v_id::text, true);
-  insert into public.instructors (stable_id, name, active) values (v_stable, 'Ola Nieaktywna', false) returning id into v_id;
+  v_id := pg_temp.instructor(v_stable, 'Ola Nieaktywna', false);
   perform set_config('app.ola', v_id::text, true);
-  insert into public.instructors (stable_id, name) values (v_stable_b, 'Obcy Testowy') returning id into v_id;
+  v_id := pg_temp.instructor(v_stable_b, 'Obcy Testowy');
   perform set_config('app.obcy', v_id::text, true);
 end $$;
 

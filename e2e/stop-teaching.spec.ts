@@ -20,7 +20,8 @@ import {
  * Wyrocznia: strony wyrenderowane z bazy. Menu konta prowadzi na stronę „Konto” z ramy konta osoby i z ramy
  * właściciela; karta „Uczysz” nazywa ośrodek i instruktora, ekran potwierdzenia — co znika i co zostaje. Po
  * odłączeniu konto ma tylko „Jeżdżę” (bez przełącznika, adresy „Uczę” prowadzą na Start), a zapis, koń
- * i podsumowanie zostają; właściciel widzi instruktora aktywnego, bez konta, z przyciskiem „Zaproś”. Drugi
+ * i podsumowanie zostają; właściciel widzi instruktora wśród nieaktywnych (#180), a „Aktywuj” daje odmowę — do
+ * uczenia wraca się tylko z nowego zaproszenia. Drugi
  * scenariusz odłącza konto od instruktora zdezaktywowanego: zdanie o dezaktywacji na Starcie znika razem
  * z powiązaniem.
  *
@@ -35,13 +36,16 @@ const STABLE = "Stajnia Nad Rzeką";
 const OWNER_INSTRUCTOR = "Ewa Rzecka";
 const HORSE = "Wicher";
 const START_URL = /\/jezdziec$/;
-const DETACHED = `Konto nie jest już powiązane z instruktorem w ośrodku ${STABLE}. Instruktor ${NAME} zostaje tam bez konta. Do uczenia wraca się tylko z nowego zaproszenia.`;
+const DETACHED = `Konto nie jest już powiązane z instruktorem w ośrodku ${STABLE}. Instruktor ${NAME} jest tam teraz nieaktywny. Do uczenia wraca się tylko z nowego zaproszenia.`;
+const ACTIVATION_REFUSED =
+  "Nie można aktywować: ta osoba przestała uczyć w Twoim ośrodku. Do uczenia wraca z nowego zaproszenia.";
 const DEACTIVATED = `Ośrodek ${STABLE} dezaktywował instruktora, z którym było powiązane Twoje konto (${NAME}). Konto działa dalej — do jazd i pensjonatu.`;
 
-/** Przywraca stan seeda: instruktor Wiktor Sowa aktywny, powiązany z kontem Wiktora. */
+/** Przywraca stan seeda: instruktor Wiktor Sowa aktywny, powiązany z kontem Wiktora (odłączenie zdjęte). */
 function relinkInstructor(): void {
   runSql(
-    `update public.instructors i set account_id = '73737373-7373-7373-7373-737373737373', active = true
+    `update public.instructors i
+        set account_id = '73737373-7373-7373-7373-737373737373', active = true, detached_at = null
        from public.stables s
       where s.id = i.stable_id and s.name = '${STABLE}' and i.name = '${NAME}';`,
     "przywrócić powiązania konta Wiktora Sowy z instruktorem",
@@ -61,6 +65,20 @@ function teachingCard(page: Page): Locator {
 
 function stopButton(page: Page): Locator {
   return page.getByRole("link", { name: "Przestań uczyć w tym ośrodku", exact: true });
+}
+
+/**
+ * Karta instruktora wśród nieaktywnych ośrodka (#180): ma „Aktywuj”, a „Aktywuj” kończy się odmową — osoba przestała
+ * uczyć, więc wraca tylko z nowego zaproszenia.
+ */
+async function expectInactiveAndNotActivatable(owner: Page): Promise<void> {
+  await owner.goto("/osrodek/instruktorzy");
+  const card = instructorCard(owner, NAME);
+  await expect(card.getByRole("button", { name: "Dezaktywuj", exact: true })).toHaveCount(0);
+  await card.getByRole("button", { name: "Aktywuj", exact: true }).click();
+  await owner.waitForURL(/\/osrodek\/instruktorzy\?error=/);
+  await expect(owner.getByText(ACTIVATION_REFUSED, { exact: true })).toBeVisible();
+  await expect(instructorCard(owner, NAME).getByRole("button", { name: "Aktywuj", exact: true })).toBeVisible();
 }
 
 /** Lista „Znika z konta” albo „Zostaje” na ekranie potwierdzenia. */
@@ -83,7 +101,7 @@ async function expectRidingOnly(page: Page): Promise<void> {
 
 test.describe.configure({ mode: "serial" });
 
-test("osoba przestaje uczyć w ośrodku: zostaje jej „Jeżdżę” z zapisem, koniem i podsumowaniem, a właściciel widzi instruktora bez konta", async ({
+test("osoba przestaje uczyć w ośrodku: zostaje jej „Jeżdżę” z zapisem, koniem i podsumowaniem, a właściciel widzi instruktora wśród nieaktywnych", async ({
   page,
   browser,
 }) => {
@@ -128,7 +146,7 @@ test("osoba przestaje uczyć w ośrodku: zostaje jej „Jeżdżę” z zapisem, 
       ]);
       await expect(
         page.getByText(
-          `Instruktor ${NAME} zostaje w ośrodku — aktywny, bez konta; jego grafik układa ośrodek. O dezaktywacji decyduje właściciel. Do uczenia wraca się tylko z nowego zaproszenia.`,
+          `Instruktor ${NAME} zostaje w ośrodku jako nieaktywny — w ułożonych już dniach i przy dawnych zapisach; o zapisach na jego sloty decyduje ośrodek. Do uczenia wraca się tylko z nowego zaproszenia.`,
           { exact: true },
         ),
       ).toBeVisible();
@@ -165,13 +183,8 @@ test("osoba przestaje uczyć w ośrodku: zostaje jej „Jeżdżę” z zapisem, 
       await expect(page).toHaveURL((url) => url.pathname === "/konto");
     });
 
-    await test.step("właściciel widzi instruktora aktywnego, bez konta, i może zaprosić go ponownie", async () => {
-      await owner.goto("/osrodek/instruktorzy");
-      const card = instructorCard(owner, NAME);
-      await expect(card.getByText("Bez konta", { exact: true })).toBeVisible();
-      await expect(card.getByRole("button", { name: "Dezaktywuj", exact: true })).toBeVisible();
-      // Wystawienie zaproszenia instruktorowi bez konta dowodzi supabase/tests/instructor_detach.sql.
-      await expect(card.getByText("Zaproś", { exact: true })).toBeVisible();
+    await test.step("właściciel widzi instruktora wśród nieaktywnych, a „Aktywuj” daje odmowę", async () => {
+      await expectInactiveAndNotActivatable(owner);
     });
   } catch (error: unknown) {
     failure = asError(error);
@@ -229,9 +242,7 @@ test("osoba odłącza się od zdezaktywowanego instruktora: zdanie o dezaktywacj
       await expect(page.getByText(DEACTIVATED, { exact: true })).toHaveCount(0);
       await expect(page.getByText(DETACHED, { exact: true })).toHaveCount(0);
 
-      await owner.goto("/osrodek/instruktorzy");
-      await expect(instructorCard(owner, NAME).getByText("Bez konta", { exact: true })).toBeVisible();
-      await expect(instructorCard(owner, NAME).getByRole("button", { name: "Aktywuj", exact: true })).toBeVisible();
+      await expectInactiveAndNotActivatable(owner);
     });
   } catch (error: unknown) {
     failure = asError(error);

@@ -71,9 +71,9 @@ if (invitationParam !== null) {
       }
     }
     // Konto powiązane już z instruktorem (#172): ekran zmiany ośrodka potrzebuje nazwy dawnego ośrodka i instruktora.
-    // Czytamy je tylko wtedy, gdy zaproszenie jest żywe, a stan konta mówi o powiązaniu.
+    // Czytamy je tylko wtedy, gdy zaproszenie jest żywe, a stan konta mówi o powiązaniu z innym ośrodkiem.
     let link: CurrentLink | null = null;
-    if (!invitationFailed && user && account && row?.state === "live" && isLinkedPerson(account)) {
+    if (!invitationFailed && user && account && row?.state === "live" && !row.own_stable && isLinkedPerson(account)) {
       try {
         const supabase = createClient(Astro.request.headers, Astro.cookies);
         if (!supabase) {

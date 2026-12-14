@@ -64,9 +64,6 @@ export const PANEL_TEXTS = {
     setBoardingFee: "Ustaw opłatę za pensjonat",
     /** `dziś: 3` — zapisy dziś. */
     todayPrefix: "dziś:",
-    /** `2 z 3 z kontem` — aktywni instruktorzy z kontem. */
-    of: "z",
-    withAccount: "z kontem",
     failure: "Nie udało się wczytać liczb przy sekcjach ośrodka.",
   },
   retry: "Odśwież stronę za chwilę.",
@@ -75,6 +72,8 @@ export const PANEL_TEXTS = {
 export const SEAT_FORMS: PluralForms = { one: "miejsce", few: "miejsca", many: "miejsc" };
 export const DAY_FORMS: PluralForms = { one: "dzień", few: "dni", many: "dni" };
 export const ACTIVE_FORMS: PluralForms = { one: "aktywny", few: "aktywne", many: "aktywnych" };
+/** Instruktorzy: `2 aktywni`, nie „2 aktywne” jak konie i place. */
+export const ACTIVE_PERSON_FORMS: PluralForms = { one: "aktywny", few: "aktywni", many: "aktywnych" };
 export const BOARDING_HORSE_FORMS: PluralForms = {
   one: "koń pensjonatowy",
   few: "konie pensjonatowe",

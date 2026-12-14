@@ -16,7 +16,7 @@ export const prerender = false;
 
 /**
  * Przełącznik „Układa grafik” (#78): właściciel nadaje albo odbiera instruktorowi uprawnienie do
- * układania grafiku. Kto może je dostać (aktywny instruktor z kontem, nie właściciel), pilnuje
+ * układania grafiku. Kto może je dostać (aktywny instruktor, nie właściciel), pilnuje
  * `public.set_schedule_permission`; dezaktywacja odbiera je w bazie, w tej samej transakcji.
  */
 export const POST: APIRoute = async (context) => {

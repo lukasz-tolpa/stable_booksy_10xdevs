@@ -166,11 +166,6 @@ describe("invitationAcceptErrorMessage", () => {
       "SB020",
       "To zaproszenie wystawiono na inny adres e-mail niż adres Twojego konta. Zaloguj się na konto z tym adresem albo poproś właściciela ośrodka o zaproszenie na adres swojego konta.",
     ],
-    ["SB021", `Instruktor z tego zaproszenia jest nieaktywny w ośrodku. ${ASK}`],
-    [
-      "SB022",
-      "Instruktor z tego zaproszenia ma już konto. Jeśli to Ty, zaloguj się; jeśli nie, poproś właściciela ośrodka o nowy link.",
-    ],
     [
       "SB092",
       "To konto zostało założone do prowadzenia ośrodka i nie przyjmuje zaproszeń. Poproś właściciela ośrodka o zaproszenie na adres innego konta.",
@@ -197,7 +192,7 @@ describe("invitationAcceptErrorMessage", () => {
     const probes = [...REFUSALS.map(([code]) => code), "42501", "23505", "", "fetch failed", undefined];
     const messages = new Set(probes.map((code) => invitationAcceptErrorMessage(code)));
     expect(messages).toEqual(new Set([...REFUSALS.map(([, message]) => message), FAILED]));
-    expect(messages.size).toBe(10);
+    expect(messages.size).toBe(8);
     for (const message of messages) {
       expect(message).not.toMatch(/SB0|duplicate key|violates|fetch|Nieznany token|juz|\{\}/);
     }

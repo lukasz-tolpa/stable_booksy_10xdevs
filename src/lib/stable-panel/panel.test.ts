@@ -220,14 +220,7 @@ describe("composeSideColumn", () => {
     { active: false, kind: HORSE_KIND.stable },
     { active: true, kind: HORSE_KIND.boarding },
   ];
-  const instructors = [
-    { id: 1, active: true },
-    { id: 2, active: true },
-    { id: 3, active: true },
-    { id: 4, active: false },
-  ];
-  // Konto ma też instruktor nieaktywny (4) — nie liczy się, bo nie jest aktywny.
-  const accounts = [{ instructor_id: 1 }, { instructor_id: 3 }, { instructor_id: 4 }];
+  const instructors = [{ active: true }, { active: true }, { active: true }, { active: false }];
   const places = [{ active: true }, { active: false }];
 
   it("prowadzi do sekcji ośrodka: Grafik na jutro, Zapisy na dziś, Zapisy do przyjęcia, Konie, Pensjonariusze, Place, Zajętość placów, Instruktorzy, Podsumowanie miesiąca, Rozliczenia, Statystyki", () => {
@@ -237,7 +230,6 @@ describe("composeSideColumn", () => {
         week,
         horses,
         instructors,
-        accounts,
         places,
         monthBookings: [],
         settlementsTotal: null,
@@ -261,14 +253,13 @@ describe("composeSideColumn", () => {
     ]);
   });
 
-  it("przy każdym linku krótka informacja: jutro bez grafiku, aktywne zapisy dziś, aktywne konie ośrodka, konie pensjonatowe, aktywne place, instruktorzy z kontem spośród aktywnych", () => {
+  it("przy każdym linku krótka informacja: jutro bez grafiku, aktywne zapisy dziś, aktywne konie ośrodka, konie pensjonatowe, aktywne place, aktywni instruktorzy", () => {
     const links = composeSideColumn(
       {
         today: TODAY,
         week,
         horses,
         instructors,
-        accounts,
         places,
         monthBookings: [],
         settlementsTotal: null,
@@ -286,7 +277,7 @@ describe("composeSideColumn", () => {
       ["1 koń pensjonatowy", false],
       ["1 aktywny", false],
       ["dowolny dzień", false],
-      ["2 z 3 z kontem", false],
+      ["3 aktywni", false],
       ["listopad: 0 jazd", false],
       [null, false],
       ["dowolny okres", false],
@@ -301,7 +292,6 @@ describe("composeSideColumn", () => {
           week,
           horses,
           instructors,
-          accounts,
           places,
           monthBookings: [],
           settlementsTotal: null,
@@ -323,7 +313,6 @@ describe("composeSideColumn", () => {
         week,
         horses,
         instructors,
-        accounts,
         places,
         monthBookings: [
           booking("2026-10-31"),
@@ -351,7 +340,6 @@ describe("composeSideColumn", () => {
         week: scheduledTomorrow,
         horses,
         instructors,
-        accounts,
         places,
         monthBookings: [],
         settlementsTotal: null,
@@ -370,7 +358,6 @@ describe("composeSideColumn", () => {
         week,
         horses: Array.from({ length: count }, () => ({ active: true, kind: HORSE_KIND.stable })),
         instructors,
-        accounts,
         places,
         monthBookings: [],
         settlementsTotal: null,
@@ -392,8 +379,7 @@ describe("composeSideColumn", () => {
         today: TODAY,
         week: null,
         horses: null,
-        instructors,
-        accounts: null,
+        instructors: null,
         places: null,
         monthBookings: null,
         settlementsTotal: null,
@@ -577,7 +563,6 @@ describe("composeSettlementsLink — Rozliczenia w bocznej kolumnie i w główne
         week: null,
         horses: null,
         instructors: null,
-        accounts: null,
         places: null,
         monthBookings: null,
         settlementsTotal,

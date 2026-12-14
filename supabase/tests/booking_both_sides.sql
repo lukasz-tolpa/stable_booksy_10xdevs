@@ -18,7 +18,7 @@
 --
 -- Konta po obu stronach nie da sie jeszcze utworzyc z aplikacji (#168, #171) - skrypt buduje je sam, tak jak
 -- person_account_instructor_link.sql: jako postgres, `update instructors set account_id`. Persony: konto osoby
--- 0a0a0a0a... (tylko w transakcji) powiazane z Karolem Jasnym (Stadnina Pod Dębem, w seedzie bez konta i bez
+-- 0a0a0a0a... (tylko w transakcji) powiazane z Karolem Jasnym (Stadnina Pod Dębem, w seedzie z kontem 1313... i bez
 -- grafiku), wlasciciel 1111..., jezdzcy Anna 3333... i Piotr 4444..., Joanna Wrona (inny instruktor tego samego
 -- osrodka), Tomasz Lis (Stajnia Nad Rzeką - inny osrodek). Kazdy scenariusz we wlasnej transakcji z ROLLBACK.
 --
@@ -48,7 +48,7 @@ begin
   select id into v_day_b from public.schedule_days where stable_id = v_stable_b and day = current_date + 1;
   select id into v_joanna from public.instructors where stable_id = v_stable and name = 'Joanna Wrona';
   select id into v_karol from public.instructors
-  where stable_id = v_stable and name = 'Karol Jasny' and account_id is null and active;
+  where stable_id = v_stable and name = 'Karol Jasny' and active;
   select id into v_tomasz from public.instructors where stable_id = v_stable_b and name = 'Tomasz Lis';
   if v_day is null or v_day_b is null or v_joanna is null or v_karol is null or v_tomasz is null then
     raise exception 'Brak danych seeda albo seed nieaktualny - uruchom npx supabase db reset';
@@ -57,7 +57,7 @@ begin
   -- Konto osoby: rejestracja jak z formularza „Jeździec” (profil tworzy handle_new_user).
   insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
   values ('00000000-0000-0000-0000-000000000000', '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a', 'authenticated',
-          'authenticated', 'karol.jasny@example.com', '{"role":"rider","full_name":"Karol Jasny"}', now(), now());
+          'authenticated', 'karol.testowy@example.com', '{"role":"rider","full_name":"Karol Jasny"}', now(), now());
   if (select role from public.profiles where id = '0a0a0a0a-0a0a-0a0a-0a0a-0a0a0a0a0a0a') is distinct from 'rider' then
     raise exception 'Konto testowe nie jest kontem osoby (profiles.role <> rider)';
   end if;

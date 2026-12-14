@@ -17,3 +17,6 @@ export const LOGO_PARTS = {
 
 /** Biorą ją stąd logo, domyślny tytuł strony i nagłówek sekcji „Jeden dzień”. */
 export const PRODUCT_NAME = `${STEM}${TLD}`;
+
+/** Adres kontaktowy operatora: strona główna i jej podstrony oraz adres odpowiedzi w e-mailach. */
+export const CONTACT_EMAIL = "hello@devtosky.com";

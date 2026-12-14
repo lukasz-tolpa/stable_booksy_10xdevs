@@ -29,7 +29,7 @@ function input(overrides: Partial<InstructorMonthSummaryInput> = {}): Instructor
   };
 }
 
-describe("composeInstructorMonthSummary — podsumowanie miesiąca u instruktora z kontem", () => {
+describe("composeInstructorMonthSummary — podsumowanie miesiąca u instruktora", () => {
   it("jazda ma datę bez linku, godzinę i konia — bez kolumny instruktora", () => {
     const view = composeInstructorMonthSummary(input({ bookings: [row("2026-11-06", 10)] }), NOW);
 
@@ -124,7 +124,7 @@ describe("composeInstructorMonthSummary — podsumowanie miesiąca u instruktora
   });
 });
 
-// Oracle: AC #118 — instruktor z kontem widzi ten sam podział co właściciel: reguła „pensjonariusz w miesiącu”
+// Oracle: AC #118 — instruktor widzi ten sam podział co właściciel: reguła „pensjonariusz w miesiącu”
 // przychodzi z bazy przy każdym zapisie (`boarder`), zanonimizowani łącznie.
 describe("composeInstructorMonthSummary — sekcje „Rekreacja” i „Pensjonariusze” (#118)", () => {
   it("jeźdźcy rekreacyjni i pensjonariusze w osobnych sekcjach, zanonimizowani w jednym wierszu", () => {

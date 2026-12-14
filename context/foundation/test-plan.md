@@ -218,17 +218,19 @@ local role authenticated; set local request.jwt.claims =
   directly (rider, other stable, anon: `42501`; `my_instructor` / `list_instructor_accounts`
   instead): `instructor_account_access.sql` — as `authenticated`, read the link through
   those functions, never `select account_id`. Instructor
-  invitations (issue / revoke / list, hash-only token, 7-day expiry, one open per
-  instructor, deactivation revokes the open one): `instructor_invitations.sql` — it creates its instructors and a
-  non-owner instructor account (`7777…`) inside the rolled-back transaction, so it
-  does not depend on who has an account in the seed. Accepting an invitation at sign-up
-  (anonymous read by token, `SB016`–`SB022`, no account left after a refusal):
+  invitations (issue / revoke / list, hash-only token, 7-day expiry, one open per address, e-mail state #186):
+  `instructor_invitation_by_email.sql`. Limits on invitation e-mails (#187): `instructor_invitation_email_limits.sql`
+  (both limits, their expiry by ageing the register as `postgres`, revocation, deletion, clean-up, closed register)
+  and `concurrent_invitation_email_limits.sh` (N stables reserve one address, N invitations race for a stable's 20th
+  e-mail, one invitation reserved N times — exactly one wins; temp accounts `187c0de0-…`). No instructor without an account, also as `postgres` (`SB108`), and what
+  deleting an account leaves behind: `instructor_requires_account.sql`. Accepting an invitation at sign-up
+  (anonymous read by token, `SB016`–`SB020`, no account left after a refusal):
   `instructor_invitation_acceptance.sql` — it signs up as GoTrue does, by inserting
   into `auth.users` with `invitation_token` in the metadata (temp accounts `aaaa…`–`eeee…`); the account it
   creates is a person account whatever kind the metadata names (#168). Accepting an invitation from the session
   of an account that already exists (#171): `instructor_invitation_session_acceptance.sql` — the link and
   `accepted_at`, the address taken from `auth.users` and compared without case, every refusal on its own
-  (`SB016`–`SB022`; `SB021` is reached by un-revoking the invitation as `postgres` after the deactivation),
+  (`SB016`–`SB020`),
   `SB092` for a founder-kind account, for an owner and for an owner whose kind was flipped to `rider`, `SB093`
   for an account linked to another instructor (active or deactivated, without `p_confirmed`), `42501`
   for `anon`, and `email_registered` of the anonymous read; temp accounts `1710…`, helpers `pg_temp.invite` /
@@ -243,8 +245,8 @@ local role authenticated; set local request.jwt.claims =
   invitation, nothing without an account in the session, `42501` for `anon`; the function has no argument and the
   table stays closed to the invitee. The boarding-horse notification (#208): `boarding_horse_notification.sql` — `add_boarding_horse` gives the boarder (Anna, horse „Zefir”) exactly one notification without a booking, read by nobody else (owner, other riders, the instructor, the other owner, `anon`), a refused add and a second stay add none, the schema keeps a booking or a horse and never both, and deleting the account deletes it; the script requires a database with no notifications at all, so it needs the fresh reset like the rest. The stable horse name (#210): `stable_horse_names.sql` — a second „Iskra” (also „iskra” and with surrounding spaces) is `SB097`, a boarding horse may carry a stable horse’s or another boarding horse’s name, a withdrawn horse’s name is free and returning it to service on a taken name is `SB097`, another stable is unaffected, a rename to a taken name is `SB097`, and two horses duplicated before the rule (inserted with triggers off) still take notes and withdrawal. The catalogue search (#211): `stable_search.sql` — `search_stables` called from Anna's session finds „Stadnina Pod Dębem” for „pod debem”, „POD DEBEM” and „Pod Dębem” alike, two temp stables (accounts `2110…`; one in „Łódź”, one named „Zażółć Gęślą Jaźń” in „Lodz”) for „lodz”, „Łódź” and „ŁÓDŹ” — every Polish letter, both directions — nothing for a phrase no stable matches or for an escaped LIKE wildcard, and `42501` for `anon`; the function must not be SECURITY DEFINER. Changing the stable with `p_confirmed` (#172): `instructor_change_of_stable.sql` — Joanna Wrona
   with the schedule permission and a pending booking on her slot is invited by Stajnia Nad Rzeką: `SB093` without
-  consent changes nothing; with consent she is linked to the new instructor, the old one stays active without an
-  account or the permission, its slots and bookings unchanged, and the account reads none of the old stable's
+  consent changes nothing; with consent she is linked to the new instructor, the old one is inactive and detached,
+  without the permission, its slots and bookings unchanged, and the account reads none of the old stable's
   bookings, „Uczę” RPCs or notifications while the owner re-invites and decides; a failure injected after the
   unlink (a throwaway trigger on `instructors`) undoes the unlink; a deactivated instructor's account (temp
   `1720…`) changes stable the same way. e2e `instructor-change-of-stable.spec.ts` builds two fresh stables and a
@@ -294,12 +296,17 @@ local role authenticated; set local request.jwt.claims =
   `webServer` command is `npm run build && npm run preview`, and the built
   worker reads secrets only from the `.dev.vars` snapshot taken at build
   (`dist/server/.dev.vars`) — never from `process.env` or `webServer.env`.
+  `MAILPIT_URL` in the same file is where the app sends its e-mails and where
+  `e2e/mailbox.ts` reads them (`emailsTo(address, count)`, `invitationLinkIn`);
+  the invitation specs fail without it. An address gets one e-mail in 5 minutes
+  (#187): before inviting it again call `ageEmailAttempts(address)` from
+  `e2e/helpers.ts`; the app has no switch for the limit.
   `npm run test:e2e:ui` opens the UI mode; failures write `test-results/`
   (trace on first retry in CI; `--trace on` locally, view with
   `npx playwright show-trace <zip>`).
 - **Run in CI**: job `e2e` in `.github/workflows/ci.yml` — `npx supabase start
--x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor`
-  (keeps kong + gotrue + postgrest; `db start` has no GoTrue, so no login) →
+-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor`
+  (keeps kong + gotrue + postgrest + mailpit; `db start` has no GoTrue, so no login) →
   writes `.dev.vars` from `supabase status -o env` → `playwright install
 --with-deps chromium` → `npx playwright test`; on failure uploads
   `playwright-report` and prints the auth/db container logs. `e2e` is a
@@ -331,34 +338,32 @@ local role authenticated; set local request.jwt.claims =
   script, which raises the limit temporarily — the two never share a database without a reset) — all at Stadnina Pod Dębem,
   tomorrow. Anna holds Joanna@11 (`instructor-horse-assignment.spec.ts` gives it Kasztan through
   Joanna and takes it off again in a flag-guarded `finally`), Piotr holds Tomasz Lis@10 at Stajnia Nad Rzeką;
-  seed bookings have no horse. Tomasz Lis (no account in the seed) is reserved for
-  `instructor-invitation-signup.spec.ts`: the owner `osrodek.rzeka` invites him and the
-  invitee signs up and reads Piotr@10. Linking cannot be undone through the app, so the
-  spec's `beforeAll` deletes, as superuser, the `e2e-instructor-…@example.com` accounts linked
-  to Tomasz — it reruns without `db reset`. Piotr Nowak (`piotr.nowak@example.com`, signed in through the form)
+  seed bookings have no horse. Every seed instructor has an account (#178): Karol Jasny `karol.jasny@example.com`, Tomasz Lis
+  `tomasz.lis@example.com`; seed data finds instructors by account, not by name. `instructor-invitation-signup.spec.ts`
+  and `instructor-invitation-by-email.spec.ts` use a fresh owner and a fresh address per run, so they need no
+  cleanup. Piotr Nowak (`piotr.nowak@example.com`, signed in through the form)
   is reserved for `instructor-invitation-existing-account.spec.ts` (#171): a fresh owner and stable per run
-  (`signUpOwnerWithStable`) invite a fresh instructor on Piotr's address; rider B opens the link read-only
+  (`signUpOwnerWithStable`) invite Piotr's address; rider B opens the link read-only
   („Zaproszenie na inny adres”), an anonymous context gets the sign-in form under the invitation link, signs in
   as Piotr, returns to the invitation („Dołącz do ośrodka” → „Przyjmij zaproszenie”), lands on „Moje sloty” and
   still reads Tomasz Lis@10 in „Moje zapisy”; then it posts crafted sign-ins with outside `powrot` values, and
   the last step detaches Piotr through the app („Przestań uczyć”, `/konto/przestan-uczyc`, #173). Its `beforeAll`
-  unlinks Piotr as superuser (`instructors.account_id = null`) in case an earlier run broke off, and `afterAll` does
+  detaches Piotr as superuser (`active = false`, `detached_at`; the account is never taken away, `SB108`) in case an earlier run broke off, and `afterAll` does
   the same only when the scenario did not reach the detach — outside that spec Piotr is a plain rider, as in the seed. The invitation banner on Start (#207) is
   `instructor-invitation-banner.spec.ts`: a fresh invitee (`e2e-banner-…@example.com`) and two fresh stables per
   run, nothing from the seed; the banner's whole text is „Ośrodek {name} zaprosił Cię jako instruktora. Poproś o
-  ponowne przesłanie linku zaproszenia.”, one per stable, and expiry is the spec's only superuser write. The boarding-horse notification (#208) is `boarding-horse-notification.spec.ts`: a fresh boarder (`e2e-kon-…@example.com`) and a fresh stable per run, nothing from the seed and no cleanup, so the bell counts are exact; adding a boarding horse through the form now notifies the account it is added for — a spec that adds one to a seed account (`boarding-horses.spec.ts`, `instructor-boarder.spec.ts`) leaves that notification until it deletes the horse (cascade). The waiting hint in the empty state of Start (#209) is `rider-waiting-hint.spec.ts`: a fresh account (`e2e-hint-…@example.com`) reads it under „Wybierz ośrodek”; the seed boarder and Joanna Wrona only read their Start and must not see it; that it yields to the invitation banner is asserted in `instructor-invitation-banner.spec.ts`. The rule and the sentence are `waitingForStableHint` in `src/lib/auth/account.ts` (Vitest). Copy set through `tidy` carries non-breaking spaces after one-letter words and a non-breaking hyphen in „e‑mail”, and a regex in `getByText` does not match across them — locate such a sentence by a fragment without either. The stable horse name (#210) is `stable-horse-name.spec.ts`: a fresh owner per run adds „Iskra”, reads the refusal with the suffix hint in the „Dodaj konia” form for „iskra”, adds „Iskra II”, gives the name of the withdrawn „Iskra” to a new horse and reads the refusal on „Przywróć”; a horse in service is a level-2 heading and a withdrawn one level-3, both matched `exact` because heading names match case-insensitively by default. The catalogue search (#211) is `stable-search.spec.ts`: rider A only reads the seed catalogue — „pod debem”, „Pod Dębem” and „POD DEBEM” leave „Stadnina Pod Dębem” alone on the list, „krakow” and „Kraków” find it by town, „rzeka” finds „Stajnia Nad Rzeką”, and a phrase no stable matches shows the empty state, located by the fragment „Żaden ośrodek”; the seed has no stable in Łódź, so „lodz” is proved in the database test only. On the invitation
+  ponowne przesłanie linku zaproszenia.”, one per stable; the owners invite with the address alone (`inviteInstructorByEmail`, #181) and withdraw with „Wycofaj” on the pending invitation, and the spec's only superuser writes are the expiry and ageing the e-mail attempts of the invitee's address (`ageEmailAttempts`, #187). The boarding-horse notification (#208) is `boarding-horse-notification.spec.ts`: a fresh boarder (`e2e-kon-…@example.com`) and a fresh stable per run, nothing from the seed and no cleanup, so the bell counts are exact; adding a boarding horse through the form now notifies the account it is added for — a spec that adds one to a seed account (`boarding-horses.spec.ts`, `instructor-boarder.spec.ts`) leaves that notification until it deletes the horse (cascade). The waiting hint in the empty state of Start (#209) is `rider-waiting-hint.spec.ts`: a fresh account (`e2e-hint-…@example.com`) reads it under „Wybierz ośrodek”; the seed boarder and Joanna Wrona only read their Start and must not see it; that it yields to the invitation banner is asserted in `instructor-invitation-banner.spec.ts`. The rule and the sentence are `waitingForStableHint` in `src/lib/auth/account.ts` (Vitest). Copy set through `tidy` carries non-breaking spaces after one-letter words and a non-breaking hyphen in „e‑mail”, and a regex in `getByText` does not match across them — locate such a sentence by a fragment without either. The stable horse name (#210) is `stable-horse-name.spec.ts`: a fresh owner per run adds „Iskra”, reads the refusal with the suffix hint in the „Dodaj konia” form for „iskra”, adds „Iskra II”, gives the name of the withdrawn „Iskra” to a new horse and reads the refusal on „Przywróć”; a horse in service is a level-2 heading and a withdrawn one level-3, both matched `exact` because heading names match case-insensitively by default. The catalogue search (#211) is `stable-search.spec.ts`: rider A only reads the seed catalogue — „pod debem”, „Pod Dębem” and „POD DEBEM” leave „Stadnina Pod Dębem” alone on the list, „krakow” and „Kraków” find it by town, „rzeka” finds „Stajnia Nad Rzeką”, and a phrase no stable matches shows the empty state, located by the fragment „Żaden ośrodek”; the seed has no stable in Łódź, so „lodz” is proved in the database test only. On the invitation
   screens of a signed-in account the top bar repeats the account's address: scope address and reason assertions to
   `getByRole("main")`; the labels „Dołącz do ośrodka” and „Zaproszenie do ośrodka” are `getByText(…, { exact: true })`
   because the lead under them starts with the same words.
-  The owner's two add forms (#215): `boarding-horse-form-refusal.spec.ts` reads the three fields back after the
+  The owner's boarding-horse add form (#215): `boarding-horse-form-refusal.spec.ts` reads the three fields back after the
   „Pod tym adresem e-mail nie ma konta” refusal (the values travel in a one-shot cookie scoped to
   `/osrodek/pensjonariusze`, never in the address), finds them gone on the next plain visit and after a successful
   add, and deletes its `E2E Formularz …` horses; „Dzień przyjazdu” is also the label of every collapsed „Nowy
   pobyt” form, so the add form's field is scoped to `getByRole("form", { name: "Dodaj konia pensjonatowego" })`.
-  `instructor-added.spec.ts` gives a fresh owner eight filler instructors by superuser, adds one sorted last and
-  asserts the confirmation and the new card with `toBeInViewport()`. „Dodaj instruktora” now returns to
-  `/osrodek/instruktorzy?dodano=<id>#instruktor-<id>`: wait for it with `waitForInstructorAdded(page)` from the
-  helpers, not with the glob `**/osrodek/instruktorzy`, which no longer matches.
+  The confirmation after „Dodaj instruktora” from the same task went away with the form itself (#182): the owner
+  invites with the address alone and reads the result in the „Link zaproszenia” card
+  (`instructor-invitation-by-email.spec.ts`).
   `instructor-deactivation.spec.ts` (#170) first gives Joanna
   Wrona „Układa grafik” and lets her use „Uczę” last, then deactivates her instructor (owner session): her
   person account lands on Start in „Jeżdżę” with no switcher and with the one sentence about the deactivation,

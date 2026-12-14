@@ -29,7 +29,14 @@ import { STABLE_BOARDERS_ROUTE } from "@/lib/boarding/redirect";
 import { addDays } from "@/lib/schedule/dates";
 import type { SettlementList } from "@/lib/settlements/settlements";
 import { isStableHorse, type HorseKind } from "@/lib/stables/kind";
-import { ACTIVE_FORMS, BOARDING_HORSE_FORMS, DAY_FORMS, PANEL_TEXTS, SEAT_FORMS } from "@/lib/stable-panel/texts";
+import {
+  ACTIVE_FORMS,
+  ACTIVE_PERSON_FORMS,
+  BOARDING_HORSE_FORMS,
+  DAY_FORMS,
+  PANEL_TEXTS,
+  SEAT_FORMS,
+} from "@/lib/stable-panel/texts";
 import { rideHoursBars, type BarChartItem } from "@/lib/stats/chart-items";
 import { statsPeriodSearch } from "@/lib/stats/period";
 import type { StatsRider } from "@/lib/stats/riders";
@@ -196,9 +203,7 @@ export interface SideColumnInput {
   /** Place ośrodka (`listStablePlaces`, #113); `null` — nie wczytano. */
   places: { active: boolean }[] | null;
   /** Instruktorzy ośrodka (`listStableInstructors`); `null` — nie wczytano. */
-  instructors: { id: number; active: boolean }[] | null;
-  /** Instruktorzy z kontem (`listInstructorAccounts`); `null` — nie wczytano. */
-  accounts: { instructor_id: number }[] | null;
+  instructors: { active: boolean }[] | null;
   /**
    * Zapisy ośrodka obejmujące bieżący miesiąc do dziś (`getStatsRows` dla `historyPeriod(today)`);
    * zapisy spoza miesiąca są pomijane. `null` — nie wczytano.
@@ -232,15 +237,8 @@ function tomorrowFact(week: WeekView | null): Pick<SideLink, "fact" | "warn"> {
     : { fact: PANEL_TEXTS.side.tomorrowUnscheduled, warn: true };
 }
 
-function instructorsFact(input: SideColumnInput): string | null {
-  if (input.instructors === null || input.accounts === null) {
-    return null;
-  }
-  const withAccount = new Set(input.accounts.map((entry) => entry.instructor_id));
-  const active = input.instructors.filter((entry) => entry.active);
-  const activeWithAccount = active.filter((entry) => withAccount.has(entry.id)).length;
-  const texts = PANEL_TEXTS.side;
-  return `${formatNumber(activeWithAccount)} ${texts.of} ${formatNumber(active.length)} ${texts.withAccount}`;
+function instructorsFact(instructors: SideColumnInput["instructors"]): string | null {
+  return instructors && formatCount(instructors.filter((entry) => entry.active).length, ACTIVE_PERSON_FORMS);
 }
 
 /**
@@ -367,7 +365,7 @@ export function composeSideColumn(input: SideColumnInput, now: Date = new Date()
     composeBoardersLink(input),
     composePlacesLink(input),
     composePlaceOccupancyLink(),
-    { name: texts.instructors, href: INSTRUCTORS_ROUTE, fact: instructorsFact(input), warn: false },
+    { name: texts.instructors, href: INSTRUCTORS_ROUTE, fact: instructorsFact(input.instructors), warn: false },
     composeMonthSummaryLink(input, now),
     composeSettlementsLink(input),
     { name: texts.stats, href: STATS_ROUTE, fact: texts.anyPeriod, warn: false },

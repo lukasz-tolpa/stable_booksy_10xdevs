@@ -69,7 +69,7 @@ export const OWNER_MONTH_SUMMARY_ROUTE = `${ROLE_HOME.instructor}/podsumowanie`;
 export const OWNER_SETTLEMENTS_ROUTE = `${ROLE_HOME.instructor}/rozliczenia`;
 
 /**
- * Zakładka „Podsumowanie miesiąca” instruktora z kontem (#90): jazdy z jego slotów. Ma ją każdy
+ * Zakładka „Podsumowanie miesiąca” instruktora (#90): jazdy z jego slotów. Ma ją każdy
  * aktywny instruktor, który nie jest właścicielem — z uprawnieniem do układania grafiku i bez.
  */
 export const INSTRUCTOR_MONTH_SUMMARY_ROUTE = `${INSTRUCTOR_HOME_ROUTE}/podsumowanie`;
@@ -105,11 +105,11 @@ export const STABLE_DAY_BOOKINGS_ROUTE = `${ROLE_HOME.instructor}/zapisy`;
 /** „Zapisy do przyjęcia” ośrodka (#124) — zapisy oczekujące; cel powrotu z przyjęcia zapisu. */
 export const PENDING_BOOKINGS_ROUTE = `${ROLE_HOME.instructor}/zapisy-do-przyjecia`;
 
-/** „Zapisy do przyjęcia” instruktora z kontem (#126) — zapisy oczekujące na jego sloty, w jego przestrzeni. */
+/** „Zapisy do przyjęcia” instruktora (#126) — zapisy oczekujące na jego sloty, w jego przestrzeni. */
 export const INSTRUCTOR_PENDING_BOOKINGS_ROUTE = `${INSTRUCTOR_HOME_ROUTE}/zapisy-do-przyjecia`;
 
 /**
- * Strona ośrodka, z której konto ogląda zapisy: właściciel (cały ośrodek) albo instruktor z kontem (swoje sloty,
+ * Strona ośrodka, z której konto ogląda zapisy: właściciel (cały ośrodek) albo instruktor (swoje sloty,
  * z uprawnieniem do układania grafiku i bez). Rozstrzyga ją stan konta (`stableViewerOf` w @/lib/auth/account).
  */
 export type StableViewer = "owner" | "instructor";

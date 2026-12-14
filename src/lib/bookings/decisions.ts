@@ -29,7 +29,7 @@ export const REJECTION_REASON_MAX = 300;
 
 const NOT_PENDING_MESSAGE =
   "Ten zapis nie czeka już na przyjęcie — jeździec mógł go odwołać albo zapis został przyjęty lub odrzucony.";
-/** To samo zdanie dla właściciela (cały ośrodek) i instruktora z kontem (jego sloty) — każdy ma swoje „Zapisy do przyjęcia”. */
+/** To samo zdanie dla właściciela (cały ośrodek) i instruktora (jego sloty) — każdy ma swoje „Zapisy do przyjęcia”. */
 const NOT_ALLOWED_MESSAGE = "Nie znaleziono tego zapisu wśród Twoich zapisów do przyjęcia.";
 
 /** Jedyna tabela odmów decyzji: kod → komunikat przy przyjęciu i (albo) przy odrzuceniu. */
