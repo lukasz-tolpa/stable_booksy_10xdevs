@@ -202,8 +202,7 @@ export const NAV = {
 
 /**
  * Zrzut z sekcji „Jeden dzień” — plik, wymiary i opis ma jedno źródło: `day.ts` z manifestem
- * skryptu `npm run shots:day`. Zrzuty powstały przed wprowadzeniem przyjmowania zapisów;
- * przed produkcją trzeba je odświeżyć.
+ * skryptu `npm run shots:day`.
  */
 function shot(name: keyof typeof dayShots): DayShot {
   const found = DAY_MOMENTS.find((moment) => moment.shot?.desktop.src === dayShots[name].desktop.src)?.shot;

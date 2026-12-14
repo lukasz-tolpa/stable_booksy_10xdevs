@@ -68,16 +68,18 @@ const HORSE = "Bella";
 
 /**
  * Dwie szerokości każdego zrzutu: `key` to nazwa w manifeście, `suffix` to przyrostek
- * pliku. Komputer: region ma szerokość kontenera aplikacji (880 px). Telefon: 390 px
+ * pliku. Komputer: region ma szerokość kontenera aplikacji (880 px). Telefon: 430 px (przy 390 px kalendarz grafiku z jedną instruktorką nie mieści kolumny „Koni zajętych” bez przewijania)
  * przy gęstości 2, żeby tekst był ostry po wstawieniu w wąską ramkę na stronie głównej.
  */
 const VARIANTS = [
   { key: "desktop", suffix: "komputer", viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 },
-  { key: "phone", suffix: "telefon", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 },
+  { key: "phone", suffix: "telefon", viewport: { width: 430, height: 932 }, deviceScaleFactor: 2 },
 ];
 
 /** Margines wycinka wokół regionu, w pikselach CSS. */
 const PAD = 16;
+/** Margines wokół pojedynczej karty wyciętej z siatki (`across`) - mniejszy niż odstęp kart. */
+const CARD_PAD = 8;
 const WEBP_QUALITY = 82;
 
 /** Błąd stanu wyjściowego - komunikat dla człowieka, bez śladu stosu. */
@@ -207,34 +209,44 @@ function contextSize(variant) {
  */
 
 /**
- * Wycinek strony: pełna szerokość `<main>`, w pionie od góry `region.from` do dołu
- * `region.to` z marginesem. Górny pasek jest nad `<main>`, więc nigdy nie wchodzi w kadr.
+ * Wycinek strony: pełna szerokość `<main>` (albo, gdy region poda `across`, szerokość
+ * tego elementu z marginesem - pojedyncza karta z siatki), w pionie od góry `region.from`
+ * do dołu `region.to` z marginesem. Górny pasek jest nad `<main>`, więc nigdy nie wchodzi w kadr;
+ * pasek zakładek przyklejony na telefonie do dolnej krawędzi okna jest na czas zrzutu ukrywany,
+ * bo na zrzucie całej strony przecinałby treść w połowie.
  * Zapisuje plik każdego wariantu i dopisuje go do manifestu.
  * @param {Manifest} manifest
  * @param {{ views: { variant: (typeof VARIANTS)[number], page: import("@playwright/test").Page }[] }} role
  * @param {string} name
  * @param {string} url
- * @param {(page: import("@playwright/test").Page) => Promise<{ from: import("@playwright/test").Locator, to?: import("@playwright/test").Locator }>} region
+ * @param {(page: import("@playwright/test").Page) => Promise<{ from: import("@playwright/test").Locator, to?: import("@playwright/test").Locator, across?: import("@playwright/test").Locator }>} region
  */
 async function capture(manifest, role, name, url, region) {
   manifest[name] = {};
   for (const { variant, page } of role.views) {
     await page.goto(url);
     await settle(page);
-    const { from, to = from } = await region(page);
+    await page.evaluate(
+      'for (const nav of document.querySelectorAll("nav")) if (getComputedStyle(nav).position === "fixed") nav.style.visibility = "hidden";',
+    );
+    const { from, to = from, across } = await region(page);
+    // Karta z siatki ma sąsiadów bliżej niż PAD - węższy margines nie łapie ich krawędzi.
+    const pad = across ? CARD_PAD : PAD;
     // Świeżo wczytana strona nie jest przewinięta, więc prostokąty są we współrzędnych strony.
     const [main, top, bottom] = await Promise.all([
-      page.locator("main").boundingBox(),
+      across
+        ? across.boundingBox().then((box) => box && { x: box.x - pad, width: box.width + 2 * pad })
+        : page.locator("main").boundingBox(),
       from.boundingBox(),
       to.boundingBox(),
     ]);
     if (!main || !top || !bottom) {
       throw new Error(`Zrzut „${name}” (${variant.suffix}): region nie jest widoczny na ${url}.`);
     }
-    const y = Math.max(0, top.y - PAD);
+    const y = Math.max(0, top.y - pad);
     const png = await page.screenshot({
       fullPage: true,
-      clip: { x: main.x, y, width: main.width, height: bottom.y + bottom.height + PAD - y },
+      clip: { x: main.x, y, width: main.width, height: bottom.y + bottom.height + pad - y },
     });
     const fileName = `${name}-${variant.suffix}.webp`;
     const file = path.join(OUT_DIR, fileName);
@@ -314,14 +326,19 @@ async function playDay() {
     // 1. Ośrodek otwiera grafik dnia: konie, instruktorzy i arkusz limitów z „Koni zajętych”.
     await capture(manifest, stable, "grafik", `${BASE_URL}/osrodek/grafik?dzien=${day}`, async (page) => {
       await expect(page.getByRole("columnheader", { name: "Koni zajętych" })).toBeVisible();
-      return { from: page.getByRole("group", { name: /^Konie/ }), to: await showSheetFillColumn(page) };
+      const sheet = await showSheetFillColumn(page);
+      // Kadr kończy się na objaśnieniu pod arkuszem - margines pod samym arkuszem ucinał je w pół linii.
+      return { from: page.getByRole("group", { name: /^Konie/ }), to: sheet.locator("xpath=following-sibling::p[1]") };
     });
 
     // 2. Anna widzi swój zapis na 11:00 (z seeda). Adres ośrodka z katalogu - seed generuje nowe id.
     const slotsUrl = `${BASE_URL}${await findStablePath(rider.actor)}?dzien=${day}`;
     await capture(manifest, rider, "sloty", slotsUrl, async (page) => {
       await expect(slotItem(page, HOUR, INSTRUCTOR)).toContainText("Twój zapis");
-      return { from: page.getByRole("heading", { level: 2, name: "Wolne sloty" }).locator("..") };
+      // Sekcja dnia: nagłówek „Wolne sloty” z licznikiem i lista godzin.
+      return {
+        from: page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: "Wolne sloty" }) }),
+      };
     });
 
     // 3. Ośrodek przydziela Annie konia na liście zapisów dnia - jedyny zapis do bazy w skrypcie.
@@ -338,13 +355,15 @@ async function playDay() {
       return { from: page.getByRole("region", { name: "Aktywne", exact: true }) };
     });
 
-    // 4. Anna widzi konia przy nadchodzącej jeździe.
+    // 4. Anna widzi konia przy nadchodzącej jeździe. W kadrze sama karta tej jazdy: historia demo
+    //    dokłada Annie zapisy oczekujące i odrzucony, a krok opowiada o jeździe o 11:00.
     await capture(manifest, rider, "moje-zapisy", `${BASE_URL}/jezdziec/zapisy`, async (page) => {
       const upcoming = page
         .locator("section")
         .filter({ has: page.getByRole("heading", { level: 2, name: "Nadchodzące" }) });
-      await expect(upcoming.getByRole("listitem").filter({ hasText: INSTRUCTOR })).toContainText(HORSE);
-      return { from: upcoming };
+      const ride = upcoming.getByRole("listitem").filter({ hasText: INSTRUCTOR });
+      await expect(ride).toContainText(HORSE);
+      return { from: ride, across: ride };
     });
 
     // 5. Ośrodek patrzy w statystyki: podsumowanie okresu i wykres godzin jazd.
