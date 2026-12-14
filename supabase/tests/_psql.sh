@@ -20,7 +20,7 @@ _PSQL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Straznik hosta: skrypty mutuja jako superuser (cleanup skryptu wspolbieznosci robi
 # DELETE z bookings), a straznik swiezosci seeda przejdzie na kazdej bazie z grafikiem
-# na jutro - takze produkcyjnej. Zdalny host tylko z jawnym DB_TESTS_ALLOW_REMOTE=1.
+# na jutro - takze na UAT. Zdalny host tylko z jawnym DB_TESTS_ALLOW_REMOTE=1.
 # Host z URL bez sed/regex: sciagamy schemat, userinfo (do ostatniego @), sciezke,
 # query i port; adres IPv6 w nawiasach zostaje w calosci.
 _DB_HOST="${DB_URL#*://}"

@@ -99,7 +99,7 @@ jobs:
           docker logs --tail 200 "supabase_auth_$PROJECT" || true
           docker logs --tail 200 "supabase_db_$PROJECT" || true
 
-  # Brak joba deploy (test-plan §3 faza 3, decyzja 2026-09-09): produkcje wdraza wylacznie
-  # Cloudflare Workers Builds z galezi `main` (integracja Git w panelu). Bramka produkcji
+  # Brak joba deploy (test-plan §3 faza 3, decyzja 2026-09-09): UAT wdraza wylacznie
+  # Cloudflare Workers Builds z galezi `main` (integracja Git w panelu). Bramka wdrozenia
   # to ruleset na `main`: na main laduje tylko merge PR-a z zielonymi `ci`, `db-tests`,
   # `e2e`; push bezposredni jest odrzucany. Sekrety Cloudflare w GitHub Secrets sa juz nieuzywane.

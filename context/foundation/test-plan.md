@@ -57,7 +57,7 @@ research's job, see §1 principle #3).
 
 Not on the map, by design: Supabase/Cloudflare outage (High impact, Low
 likelihood — observability and the free-tier pause reminder, not a test);
-"local vs production drift" (no concrete failure scenario — observability).
+"local vs UAT drift" (no concrete failure scenario — observability).
 
 ### Risk Response Guidance
 
@@ -112,14 +112,15 @@ tests by design (§7).
 
 ## 5. Quality Gates
 
-The full set of gates that must pass before a change reaches production.
+The full set of gates that must pass before a change reaches UAT (the only
+deployed environment — GLOSSARY „UAT”; the project has no production yet).
 "Required for §3 Phase <N>" means the gate is enforced once that rollout
 phase lands; before that, the gate is `planned`. Since §3 Phase 3 "required"
 means a required status check in the `main` ruleset
 (`.github/rulesets/main-gates.json`, applied via API — see §6.6): direct pushes to
 `main` are rejected and a pull request merges only when `ci`, `db-tests` and `e2e`
-are green. Production is deployed by Cloudflare Workers Builds from `main`, so the
-ruleset is the production gate.
+are green. UAT is deployed by Cloudflare Workers Builds from `main`, so the
+ruleset is the deployment gate.
 
 | Gate                                    | Where                                                                                                                                   | Required?                                                                                                            | Catches                                                                                                        |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -128,7 +129,7 @@ ruleset is the production gate.
 | integration (database guarantees)       | CI job `db-tests` (Postgres from Supabase CLI on the runner) + local `npm run test:db`                                                  | required (since §3 Phase 1) — `db-tests` is a required check in the `main` ruleset                                   | double booking, silent booking loss, cross-tenant access                                                       |
 | e2e on the rider loop                   | CI job `e2e` on PR and push (Supabase auth stack + `astro preview` on the runner) + local `npm run test:e2e`                            | required (since §3 Phase 2) — `e2e` is a required check in the `main` ruleset                                        | broken critical user path, unreadable refusal                                                                  |
 | post-edit hook (format + related tests) | local (agent loop): committed `.claude/settings.json` → `.claude/hooks/post-edit.mjs`                                                   | recommended local (final since §3 Phase 3 — a hook cannot be enforced outside the agent; runs after workspace trust) | format drift and failing related unit tests seconds after an edit; type errors surface at commit (lint-staged) |
-| auto-deploy on merge                    | Cloudflare Workers Builds from `main` (Git integration in the Cloudflare dashboard); the Actions `deploy` job was removed in §3 Phase 3 | required (exists) — gated by the ruleset: only a PR merge with green `ci`/`db-tests`/`e2e` reaches `main`            | build breakage before production                                                                               |
+| auto-deploy on merge                    | Cloudflare Workers Builds from `main` (Git integration in the Cloudflare dashboard); the Actions `deploy` job was removed in §3 Phase 3 | required (exists) — gated by the ruleset: only a PR merge with green `ci`/`db-tests`/`e2e` reaches `main`            | build breakage before UAT                                                                                      |
 
 ## 6. Cookbook Patterns
 
@@ -736,7 +737,7 @@ authenticated` + `request.jwt.claims`). The CLI's default Postgres image on
   `strict_required_status_checks_policy` is `false` — fine for one author; pin
   `integration_id: 15368` (GitHub Actions) and consider `strict: true` once
   collaborators or apps with `checks: write` appear.
-- **Production**: Cloudflare Workers Builds deploys `main` from the Git
+- **UAT**: Cloudflare Workers Builds deploys `main` from the Git
   integration (dashboard → Worker → Settings → Build); other branches get preview
   URLs. The check-run "Workers Builds: stable-booksy" is informational. Verify a
   deployment with `npx wrangler deployments list` (after `npx wrangler login`);

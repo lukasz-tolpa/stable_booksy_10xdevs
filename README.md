@@ -4,7 +4,7 @@ Zapisy na jazdy konne dla małych stadnin. Ośrodek układa grafik dnia — godz
 i konie, które tego dnia pracują — a jeździec sam wybiera wolny slot i się zapisuje.
 Bez telefonów, bez zeszytu, bez dubli.
 
-**Produkcja:** https://stable-booksy.tolpa-lukasz97.workers.dev
+**UAT** (środowisko testowe z danymi demo; produkcji projekt jeszcze nie ma): https://stable-booksy.tolpa-lukasz97.workers.dev
 
 ## Problem
 
@@ -86,36 +86,32 @@ npm run dev                 # http://localhost:4321
 ```
 
 **Rejestracja nie wymaga potwierdzania adresu e-mail.** Potwierdzenia są wyłączone
-i lokalnie, i na produkcji, więc konto zakłada się i loguje od razu.
+i lokalnie, i na UAT, więc konto zakłada się i loguje od razu.
 
-### Konta demo — produkcja
+### Konta demo
 
-Do obejrzenia aplikacji bez zakładania konta. Hasło dla obu: `sekret123`
+Te same konta działają lokalnie (po `npx supabase db reset`) i na UAT. Hasło dla wszystkich: `sekret123`
 
-| Rola     | Adres                       | Co zastaniesz                                             |
-| -------- | --------------------------- | --------------------------------------------------------- |
-| Ośrodek  | `osrodek.demo@example.com`  | Stadnina Pod Dębem, cztery konie, grafik na trzy tygodnie |
-| Jeździec | `jezdziec.demo@example.com` | Katalog ośrodków z wolnymi slotami do zapisania           |
+| Rola                  | Adres                         |
+| --------------------- | ----------------------------- |
+| Ośrodek               | `osrodek.debem@example.com`   |
+| Ośrodek               | `osrodek.rzeka@example.com`   |
+| Jeździec              | `anna.kowalska@example.com`   |
+| Jeździec              | `piotr.nowak@example.com`     |
+| Pensjonariusz         | `katarzyna.zajac@example.com` |
+| Instruktor i jeździec | `joanna.wrona@example.com`    |
+| Instruktor            | `karol.jasny@example.com`     |
+| Instruktor            | `tomasz.lis@example.com`      |
 
 Rejestracja jest otwarta i nie wymaga potwierdzania adresu, więc równie dobrze możesz
 założyć własne konto albo własny ośrodek.
 
-### Konta demo — lokalnie
-
-Po `npx supabase db reset`, hasło dla wszystkich: `sekret123`
-
-| Rola                  | Adres                       |
-| --------------------- | --------------------------- |
-| Ośrodek               | `osrodek.debem@example.com` |
-| Ośrodek               | `osrodek.rzeka@example.com` |
-| Jeździec              | `anna.kowalska@example.com` |
-| Jeździec              | `piotr.nowak@example.com`   |
-| Instruktor i jeździec | `joanna.wrona@example.com`  |
-| Instruktor            | `karol.jasny@example.com`   |
-| Instruktor            | `tomasz.lis@example.com`    |
-
-Dane z seeda układają grafik na **jutro**, więc po dobie bez `db reset` ekran slotów
+Lokalnie dane z seeda układają grafik na **jutro**, więc po dobie bez `db reset` ekran slotów
 będzie pusty. Skrypty testowe wykrywają to i podpowiadają ponowne załadowanie.
+
+Na UAT zestaw danych demo to seed i miniona historia z `supabase/demo/history.sql`. Ładuje go
+`npm run db:uat -- --ref <ref projektu Supabase>` do bazy bez ośrodków, a daty zestawu liczą się
+od dnia załadowania.
 
 ## Testy
 
@@ -138,15 +134,16 @@ Strategia i wzorce dopisywania testów: `context/foundation/test-plan.md`.
 
 ## Dostępne polecenia
 
-| Polecenie          | Co robi                                             |
-| ------------------ | --------------------------------------------------- |
-| `npm run dev`      | Serwer deweloperski                                 |
-| `npm run build`    | Budowanie produkcyjne                               |
-| `npm run preview`  | Podgląd zbudowanej wersji na runtime Cloudflare     |
-| `npm run lint`     | ESLint z kontrolą typów                             |
-| `npm run check`    | `astro check`                                       |
-| `npm run format`   | Prettier                                            |
-| `npm run db:types` | Regeneracja typów bazy (wymaga działającego stacka) |
+| Polecenie          | Co robi                                                |
+| ------------------ | ------------------------------------------------------ |
+| `npm run dev`      | Serwer deweloperski                                    |
+| `npm run build`    | Budowanie produkcyjne                                  |
+| `npm run preview`  | Podgląd zbudowanej wersji na runtime Cloudflare        |
+| `npm run lint`     | ESLint z kontrolą typów                                |
+| `npm run check`    | `astro check`                                          |
+| `npm run format`   | Prettier                                               |
+| `npm run db:types` | Regeneracja typów bazy (wymaga działającego stacka)    |
+| `npm run db:uat`   | Zestaw danych demo na UAT (wymaga `npx supabase link`) |
 
 ## Struktura
 
@@ -202,10 +199,10 @@ Aplikacja wysyła e-mailem zaproszenia instruktorów (`src/lib/mail`). Dostawcę
 | Sekret           | Gdzie                        | Co robi                                                        |
 | ---------------- | ---------------------------- | -------------------------------------------------------------- |
 | `MAILPIT_URL`    | `.dev.vars`, lokalnie i w CI | Wiadomości trafiają do Mailpit, żadna nie wychodzi na zewnątrz |
-| `RESEND_API_KEY` | sekret Workera, produkcja    | Wiadomości wychodzą przez Resend do prawdziwych skrzynek       |
+| `RESEND_API_KEY` | sekret Workera, UAT          | Wiadomości wychodzą przez Resend do prawdziwych skrzynek       |
 
 - **Bez obu sekretów** aplikacja nie wysyła, a właściciel dostaje link do przekazania.
-- **Gdy ustawione są oba**, działa tylko Mailpit, także gdy nie odpowiada. Na produkcji nie ustawiaj więc
+- **Gdy ustawione są oba**, działa tylko Mailpit, także gdy nie odpowiada. Na UAT nie ustawiaj więc
   `MAILPIT_URL`, a lokalnie nie wpisuj `RESEND_API_KEY`: bez `MAILPIT_URL` wysłałby prawdziwe e-maile.
 - **Domeny zastrzeżone** (`example.com`, `example.net`, `example.org`, `.test`, `.example`, `.invalid`,
   `.localhost`) Resend pomija: właściciel dostaje link. Mailpit przyjmuje wszystkie adresy.
@@ -214,7 +211,7 @@ Aplikacja wysyła e-mailem zaproszenia instruktorów (`src/lib/mail`). Dostawcę
 - **Odmowa dostawcy**, także po wyczerpaniu limitu planu, nie kasuje zaproszenia. Właściciel widzi, że ma przekazać
   link sam, a w logu zostaje status odpowiedzi (`mail:send`).
 
-Włączenie na produkcji:
+Włączenie na UAT:
 
 1. W Resend dodaj domenę `getona.horse` i ustaw w DNS podane rekordy SPF i DKIM. Nadawcą jest
    `zaproszenia@getona.horse`. Śledzenie otwarć i kliknięć zostaw wyłączone.
@@ -230,8 +227,9 @@ Wyłączenie: `npx wrangler secret delete RESEND_API_KEY`.
 ## Wdrożenie i CI
 
 Gałąź `main` przyjmuje wyłącznie scalenia przez pull request, z trzema wymaganymi bramkami:
-`ci` (lint, testy jednostkowe, kontrola typów, build), `db-tests` i `e2e`. Produkcję wdraża
-Cloudflare Workers Builds z gałęzi `main`, nie GitHub Actions.
+`ci` (lint, testy jednostkowe, kontrola typów, build), `db-tests` i `e2e`. UAT wdraża
+Cloudflare Workers Builds z gałęzi `main`, nie GitHub Actions. Wdrożenie niesie tylko kod: migracje
+trafiają na bazę UAT ręcznie, poleceniem `npx supabase db push`.
 
 Szczegóły: `context/changes/deployment/deployment-plan.md`.
 

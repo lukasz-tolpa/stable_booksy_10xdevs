@@ -163,3 +163,12 @@ _Avoid_: anulowanie, rezygnacja, wypisanie
 **Jeździec zanonimizowany**:
 Jeździec po usunięciu konta: jego jazdy zostają w statystykach ośrodka, ale bez powiązania z osobą. Usunięcia konta nigdy się nie odmawia — także pensjonariuszowi, którego koń stoi w ośrodku.
 W statystykach wszyscy zanonimizowani jeźdźcy występują łącznie, jako „Usunięci jeźdźcy".
+
+## Środowiska
+
+**UAT**:
+Jedyne wdrożone środowisko getona.horse: służy do testów akceptacyjnych i pokazów, a wszystkie jego dane są testowe. To nie jest produkcja.
+_Avoid_: produkcja, prod, środowisko produkcyjne (o tym środowisku)
+
+**Produkcja**:
+Środowisko, w którym prawdziwe ośrodki pracują na prawdziwych danych. Projekt jeszcze go nie ma.
