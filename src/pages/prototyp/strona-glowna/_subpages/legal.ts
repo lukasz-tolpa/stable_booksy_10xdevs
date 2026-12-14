@@ -340,13 +340,14 @@ export const PRIVACY: LegalDoc = {
           p: `${PRODUCT_NAME} ustawia pliki cookie sesji logowania; obsługuje je uwierzytelnianie Supabase (biblioteka @supabase/ssr).`,
         },
         {
-          p: `${PRODUCT_NAME} ustawia też trzy własne pliki cookie, niezbędne do działania konta i niedostępne dla skryptów na stronie (httpOnly):`,
+          p: `${PRODUCT_NAME} ustawia też cztery własne pliki cookie, niezbędne do działania konta i niedostępne dla skryptów na stronie (httpOnly):`,
         },
         {
           ul: [
             "„przestrzen” — zapamiętuje ostatnio używaną przestrzeń konta („Jeżdżę”, „Uczę” albo „Ośrodek”), żeby po zalogowaniu wrócić do niej; przechowywany przez rok, zostaje po wylogowaniu i nie zawiera danych osobowych,",
             "„odlaczono” — jednorazowy: po odłączeniu konta od instruktora przenosi nazwę instruktora i ośrodka do zdania na stronie startowej; przechowywany najwyżej 2 minuty i usuwany zaraz po wyświetleniu zdania,",
-            "„zaproszenie_link” — jednorazowy: po wystawieniu zaproszenia instruktora przenosi na stronę „Instruktorzy” identyfikator zaproszenia, kod z jego linku i wynik wysyłki e-maila, żeby pokazać je właścicielowi; przechowywany najwyżej 2 minuty i usuwany przy wyświetleniu tej strony.",
+            "„zaproszenie_link” — jednorazowy: po wystawieniu zaproszenia instruktora przenosi na stronę „Instruktorzy” identyfikator zaproszenia, kod z jego linku i wynik wysyłki e-maila, żeby pokazać je właścicielowi; przechowywany najwyżej 2 minuty i usuwany przy wyświetleniu tej strony,",
+            "„kon_pensjonatowy_formularz” — jednorazowy: gdy aplikacja odmówi dodania konia pensjonatowego, przenosi z powrotem na stronę „Pensjonariusze” wpisane pola formularza (imię konia, adres e-mail pensjonariusza i dzień przyjazdu), żeby właściciel nie wpisywał ich drugi raz; przechowywany najwyżej 2 minuty i usuwany przy wyświetleniu tej strony.",
           ],
         },
         { p: `Nazwy i czas życia plików cookie sesji logowania: ${todo("nazwy i czas życia plików cookie sesji")}.` },
