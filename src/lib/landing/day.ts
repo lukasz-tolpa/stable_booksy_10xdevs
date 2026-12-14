@@ -65,7 +65,7 @@ export const DAY_MOMENTS: readonly DayMoment[] = [
     text: "Wybiera ośrodek i dzień, widzi wolne miejsca u instruktorów i klika „Zapisz się”.",
     shot: shot(
       "sloty",
-      "Ekran wolnych slotów ośrodka widziany przez jeźdźca: kolejne godziny u Joanny Wrony z przyciskiem „Zapisz się”, a przy 11:00 oznaczenie „Twój zapis”.",
+      "Ekran wolnych miejsc ośrodka widziany przez jeźdźca: kolejne godziny u Joanny Wrony z przyciskiem „Zapisz się”, a przy 11:00 oznaczenie „Twój zapis”.",
     ),
   },
   {
