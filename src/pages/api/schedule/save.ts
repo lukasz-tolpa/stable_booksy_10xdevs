@@ -9,6 +9,7 @@ import { logError } from "@/lib/log";
 import {
   SCHEDULE_DAY_PAST,
   SCHEDULE_PERMISSION_MISSING,
+  SCHEDULE_REFUSAL_PARAM,
   isScheduleRefusal,
   scheduleErrorMessage,
 } from "@/lib/schedule/errors";
@@ -27,13 +28,23 @@ export const prerender = false;
  * w której grafik układał (`scheduleHomeRoute`: „Moje sloty”), bo middleware i tak przeniósłby je
  * ze strony grafiku, gubiąc komunikat.
  */
-function backTo(context: APIContext, route: string, day: string | null, message?: string, saved = false) {
+function backTo(
+  context: APIContext,
+  route: string,
+  day: string | null,
+  message?: string,
+  saved = false,
+  refusalCode?: string,
+) {
   const params = new URLSearchParams();
   if (day) {
     params.set("dzien", day);
   }
   if (message) {
     params.set("error", message);
+  }
+  if (refusalCode) {
+    params.set(SCHEDULE_REFUSAL_PARAM, refusalCode);
   }
   if (saved) {
     params.set(SCHEDULE_SAVED_PARAM, "1");
@@ -53,8 +64,10 @@ export const POST: APIRoute = async (context) => {
   const scheduleRoute = scheduleRouteFor(account);
   // Instruktor (z uprawnieniem albo po jego utracie) dostaje komunikaty instruktora.
   const caller = scheduleCallerFor(account);
-  const back = (day: string | null, message?: string) =>
-    scheduleRoute ? backTo(context, scheduleRoute, day, message) : backTo(context, home, null, message);
+  const back = (day: string | null, message?: string, refusalCode?: string) =>
+    scheduleRoute
+      ? backTo(context, scheduleRoute, day, message, false, refusalCode)
+      : backTo(context, home, null, message);
 
   const form = await context.request.formData();
   const rawDay = parseScheduleDate(formValue(form, "day"));
@@ -81,14 +94,16 @@ export const POST: APIRoute = async (context) => {
   } catch (error) {
     // Guardraile żyją w bazie; tutaj wyłącznie tłumaczymy ich kody (i liczby z DETAIL) na komunikat.
     const code = errorCode(error);
-    if (!isScheduleRefusal(code, caller)) {
+    const refused = isScheduleRefusal(code, caller);
+    if (!refused) {
       logError("api:schedule/save", error);
     }
     const message = scheduleErrorMessage(code, errorDetails(error), caller);
     // Uprawnienie odebrane w chwili zapisu: strona grafiku już nie wpuści, odmowa idzie na „Moje sloty”.
     return code === SCHEDULE_PERMISSION_MISSING && caller === "instructor"
       ? backTo(context, home, null, message)
-      : back(parsed.data.day, message);
+      : // Kod odmowy jedzie obok komunikatu: formularz po nim poznaje, czy szkic jeszcze narusza regułę.
+        back(parsed.data.day, message, refused ? code : undefined);
   }
 
   // Przyjęty zapis wraca z potwierdzeniem; konto bez strony grafiku tu nie dochodzi (odmowa wyżej).

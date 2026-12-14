@@ -11,7 +11,8 @@ import {
   toStoredNotificationKind,
   type NotificationsInput,
   type PendingRiderBooking,
-  type StoredNotification,
+  type StoredBookingNotification,
+  type StoredHorseNotification,
 } from "@/lib/notifications/notifications";
 import { LINK_UNKNOWN, accountStateOf } from "@/lib/auth/account";
 
@@ -32,7 +33,7 @@ const INSTRUCTOR = accountStateOf("instructor", TEACHING_LINK, ACCOUNT);
 /** Właściciel — tylko „Ośrodek”. */
 const OWNER = accountStateOf("instructor", { active: true, stableOwnerId: ACCOUNT, arrangesSchedule: false }, ACCOUNT);
 
-function stored(overrides: Partial<StoredNotification>): StoredNotification {
+function stored(overrides: Partial<StoredBookingNotification>): StoredBookingNotification {
   return {
     id: 1,
     kind: "booking_accepted",
@@ -44,6 +45,18 @@ function stored(overrides: Partial<StoredNotification>): StoredNotification {
     instructorName: "Joanna Wrona",
     stableName: "Stadnina Pod Dębem",
     riderName: "Anna Kowalska",
+    ...overrides,
+  };
+}
+
+/** Powiadomienie o wpisaniu konia pensjonatowego — bez zapisu, z imieniem konia i nazwą ośrodka. */
+function horseAdded(overrides: Partial<StoredHorseNotification>): StoredHorseNotification {
+  return {
+    id: 50,
+    kind: "boarding_horse_added",
+    createdAt: "2026-11-23T10:00:00+00:00",
+    horseName: "Zefir",
+    stableName: "Stadnina Pod Dębem",
     ...overrides,
   };
 }
@@ -258,9 +271,8 @@ describe("treść i cel powiadomienia", () => {
     expect(item).toMatchObject({
       title,
       subject: "Stadnina Pod Dębem",
-      day: "2026-11-25",
-      hour: 11,
-      instructorName: "Joanna Wrona",
+      slot: { day: "2026-11-25", hour: 11, instructorName: "Joanna Wrona" },
+      detail: null,
       href: "/jezdziec/zapisy?zapis=10#zapis-10",
     });
   });
@@ -280,9 +292,8 @@ describe("treść i cel powiadomienia", () => {
     expect(item).toMatchObject({
       title: "Twój zapis wygasł",
       subject: "Stadnina Pod Dębem",
-      day: "2026-11-24",
-      hour: 11,
-      instructorName: "Joanna Wrona",
+      slot: { day: "2026-11-24", hour: 11, instructorName: "Joanna Wrona" },
+      detail: null,
       reason: null,
       href: "/jezdziec/zapisy?zapis=20#zapis-20",
     });
@@ -571,9 +582,75 @@ describe("receivesNotifications", () => {
   });
 });
 
+// Oracle: zadanie #208 (spec #206 „Powiadomienie o koniu pensjonatowym”, historyjki 8–12) — pierwszy rodzaj
+// powiadomienia bez zapisu: niesie imię konia i nazwę ośrodka, mówi o nowych zakładkach „Moje konie” i „Zajętość
+// placów”, prowadzi do „Moich koni” i należy do „Jeżdżę” — także u konta, które uczy.
+describe("ośrodek wpisał konia pensjonatowego", () => {
+  it("niesie imię konia i nazwę ośrodka, mówi o nowych zakładkach i prowadzi do „Moich koni”", () => {
+    const [item] = composeNotifications(input({ stored: [horseAdded({})] }), NOW);
+
+    expect(item).toMatchObject({
+      kind: "boarding_horse_added",
+      title: "Ośrodek wpisał Twojego konia",
+      subject: "Stadnina Pod Dębem",
+      detail: "Koń Zefir. Masz nowe zakładki „Moje konie” i „Zajętość placów”.",
+      slot: null,
+      reason: null,
+      href: "/jezdziec/konie",
+    });
+    expect(item.at).toEqual(new Date("2026-11-23T10:00:00Z"));
+  });
+
+  it("konto z jedną przestrzenią: należy do „Jeżdżę”, bez plakietki", () => {
+    const [item] = composeNotifications(input({ stored: [horseAdded({})] }), NOW);
+
+    expect(item).toMatchObject({ space: "riding", spaceBadge: null });
+  });
+
+  it("konto, które także uczy, widzi je w „Jeżdżę” — nie wśród powiadomień o swoich slotach", () => {
+    const both = input({
+      account: BOTH_SIDES,
+      stored: [horseAdded({}), stored({ id: 2, kind: "booking_pending" })],
+    });
+
+    const riding = composeNotificationList(both, address("jezdze"), NOW);
+    const teaching = composeNotificationList(both, address("ucze"), NOW);
+
+    expect(riding.items.map((item) => [item.kind, item.spaceBadge])).toEqual([["boarding_horse_added", "Jeżdżę"]]);
+    expect(teaching.items.map((item) => item.kind)).toEqual(["booking_pending"]);
+  });
+
+  it("liczy się w nieprzeczytanych, dopóki konto nie otworzy „Powiadomień”", () => {
+    const stored = [horseAdded({ createdAt: "2026-11-23T10:00:00+00:00" })];
+
+    expect(countUnread(input({ stored }), NOW)).toBe(1);
+    expect(countUnread(input({ stored, seenAt: "2026-11-23T09:59:00+00:00" }), NOW)).toBe(1);
+    expect(countUnread(input({ stored, seenAt: "2026-11-23T10:01:00+00:00" }), NOW)).toBe(0);
+  });
+
+  it("stoi na jednej liście z powiadomieniami o zapisach, najnowsze na górze", () => {
+    const items = composeNotifications(
+      input({
+        stored: [
+          stored({ id: 1, createdAt: "2026-11-23T09:00:00+00:00" }),
+          horseAdded({ createdAt: "2026-11-23T10:00:00+00:00" }),
+        ],
+      }),
+      NOW,
+    );
+
+    expect(items.map((item) => item.kind)).toEqual(["boarding_horse_added", "booking_accepted"]);
+  });
+
+  it("konto bez „Jeżdżę” go nie ogląda", () => {
+    expect(composeNotifications(input({ account: OWNER, stored: [horseAdded({})] }), NOW)).toEqual([]);
+  });
+});
+
 describe("toStoredNotificationKind", () => {
   it("zna rodzaje zapisywane przez bazę i odrzuca nieznany", () => {
     expect(toStoredNotificationKind("booking_rejected")).toBe("booking_rejected");
+    expect(toStoredNotificationKind("boarding_horse_added")).toBe("boarding_horse_added");
     expect(() => toStoredNotificationKind("booking_expired")).toThrow("Nieznany rodzaj powiadomienia");
   });
 });

@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { firstErrorMessage } from "@/lib/auth/schemas";
 import { errorCode } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
+import { flashCookieOptions } from "@/lib/http/cookies";
 import { INVITATION_FAILED, invitationErrorMessage, isExpectedInvitationRefusal } from "@/lib/instructors/errors";
 import {
   encodeInvitationFlash,
@@ -59,13 +60,7 @@ export const POST: APIRoute = async (context) => {
   context.cookies.set(
     INVITATION_FLASH_COOKIE,
     encodeInvitationFlash({ instructorId: parsed.data.instructorId, token: invitation.token }),
-    {
-      path: INSTRUCTORS_ROUTE,
-      httpOnly: true,
-      sameSite: "strict",
-      secure: context.url.protocol === "https:",
-      maxAge: INVITATION_FLASH_MAX_AGE,
-    },
+    flashCookieOptions(context.url, INSTRUCTORS_ROUTE, INVITATION_FLASH_MAX_AGE),
   );
 
   return backToInstructors(context);

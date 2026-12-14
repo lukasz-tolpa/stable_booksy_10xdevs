@@ -161,6 +161,24 @@ describe("splitRiderBookings", () => {
     expect(upcoming[0]).toMatchObject({ state: "active", stateView: null, cancellable: true });
   });
 
+  it("odwołanie zapisu aktywnego wymaga potwierdzenia, oczekującego nie", () => {
+    const { upcoming } = splitRiderBookings(
+      [booking({ id: 1, hour: 15 }), booking({ id: 2, hour: 16, status: "pending" })],
+      NOW,
+    );
+
+    expect(upcoming.map((r) => [r.id, r.cancellable, r.cancelNeedsConfirmation])).toEqual([
+      [1, true, true],
+      [2, true, false],
+    ]);
+  });
+
+  it("zapis bez odwołania nie ma kroku potwierdzenia", () => {
+    const { history } = splitRiderBookings([booking({ day: "2026-01-01" })], NOW);
+
+    expect(history[0]).toMatchObject({ cancellable: false, cancelNeedsConfirmation: false });
+  });
+
   it("zapis oczekujący, którego slot się zaczął, jest wygasły: do końca slotu w nadchodzących, bez odwołania", () => {
     // 13:30 — slot o 13 trwa.
     const { upcoming, history } = splitRiderBookings([booking({ status: "pending", day: TODAY, hour: 13 })], NOW);

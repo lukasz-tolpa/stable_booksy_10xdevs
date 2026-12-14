@@ -6,6 +6,7 @@ import {
   PENDING_BOOKINGS_ROUTE,
   STABLE_DAY_BOOKINGS_ROUTE,
 } from "@/lib/auth/roles";
+import { MY_HORSES_ROUTE } from "@/lib/boarding/redirect";
 import { UNKNOWN_RIDER } from "@/lib/bookings/pending";
 import { riderBookingHref } from "@/lib/bookings/rider-list";
 import { slotStartsAt } from "@/lib/bookings/slots";
@@ -18,19 +19,28 @@ import { formatBadgeCount, formatCount, type PluralForms } from "@/lib/format";
  * zaczął (`bookingStateAt`), z czasem startu slotu. Najnowsze na górze. Nieprzeczytane = nowsze od
  * ostatniego otwarcia strony „Powiadomienia” (jedna data na użytkownika). `now` jest wstrzykiwane.
  *
+ * Nie każde powiadomienie dotyczy zapisu (#208): o wpisaniu konia pensjonatowego niesie konia i ośrodek zamiast
+ * slotu (`StoredHorseNotification`), a jego tytuł, link i przestrzeń wylicza ten sam moduł.
+ *
  * Jedna lista i jeden dzwonek na konto (#166, ADR-0007): konto po obu stronach ma w nich powiadomienia o zapisach
  * na swoje sloty i o własnych zapisach. Przestrzeń powiadomienia wynika z jego rodzaju (`spaceOf`), nie z konta;
  * konto z więcej niż jedną przestrzenią widzi przy powiadomieniu plakietkę przestrzeni i filtr listy
  * (`composeNotificationList`), konto z jedną przestrzenią — listę jak dotąd.
  */
 
-/** Rodzaje zapisywane przez wyzwalacz `bookings_notifications`. */
-export type StoredNotificationKind =
+/** Rodzaje zapisywane przez wyzwalacz `bookings_notifications` — powiadomienia o zapisie. */
+export type StoredBookingNotificationKind =
   | "booking_pending"
   | "booking_cancelled_by_rider"
   | "booking_accepted"
   | "booking_rejected"
   | "booking_cancelled_by_stable";
+
+/** Rodzaj zapisywany przez `add_boarding_horse` (#208): ośrodek wpisał konia pensjonatowego konta. Bez zapisu. */
+export type StoredHorseNotificationKind = "boarding_horse_added";
+
+/** Rodzaje zapisywane w bazie. */
+export type StoredNotificationKind = StoredBookingNotificationKind | StoredHorseNotificationKind;
 
 const STORED_KINDS: readonly StoredNotificationKind[] = [
   "booking_pending",
@@ -38,6 +48,7 @@ const STORED_KINDS: readonly StoredNotificationKind[] = [
   "booking_accepted",
   "booking_rejected",
   "booking_cancelled_by_stable",
+  "boarding_horse_added",
 ];
 
 /** Zawężenie kolumny `kind` do unii; wartość spoza niej — schemat wie o rodzaju, którego aplikacja nie zna. */
@@ -47,10 +58,10 @@ export function toStoredNotificationKind(kind: string): StoredNotificationKind {
   throw new Error(`Nieznany rodzaj powiadomienia: ${kind}`);
 }
 
-/** Powiadomienie z `get_my_notifications` — ze slotem zapisu i jeźdźcem. */
-export interface StoredNotification {
+/** Powiadomienie o zapisie z `get_my_notifications` — ze slotem zapisu i jeźdźcem. */
+export interface StoredBookingNotification {
   id: number;
-  kind: StoredNotificationKind;
+  kind: StoredBookingNotificationKind;
   bookingId: number;
   /** Powód odrzucenia — tylko przy `booking_rejected`. */
   reason: string | null;
@@ -62,6 +73,18 @@ export interface StoredNotification {
   /** `null` — jeździec anonimizowany (ADR 0001). */
   riderName: string | null;
 }
+
+/** Powiadomienie o wpisaniu konia pensjonatowego z `get_my_notifications` — z koniem i ośrodkiem, bez zapisu. */
+export interface StoredHorseNotification {
+  id: number;
+  kind: StoredHorseNotificationKind;
+  createdAt: string;
+  horseName: string;
+  stableName: string;
+}
+
+/** Powiadomienie zapisane w bazie: o zapisie albo o koniu pensjonatowym. */
+export type StoredNotification = StoredBookingNotification | StoredHorseNotification;
 
 /** Zapis oczekujący jeźdźca — źródło wyprowadzanych powiadomień o wygaśnięciu. */
 export interface PendingRiderBooking {
@@ -90,6 +113,9 @@ export interface NotificationsInput {
   seenAt: string | null;
 }
 
+/** Rodzaj powiadomienia o zapisie na liście: zapisany albo wyprowadzone wygaśnięcie. */
+type BookingNotificationKind = StoredBookingNotificationKind | "booking_expired";
+
 /** Rodzaj powiadomienia na liście: zapisany albo wyprowadzone wygaśnięcie. */
 export type NotificationKind = StoredNotificationKind | "booking_expired";
 
@@ -105,14 +131,21 @@ export interface NotificationItem {
   title: string;
   /** Kogo dotyczy: ośrodkowi — jeździec, jeźdźcowi — ośrodek. */
   subject: string;
-  /** Slot zapisu. */
+  /** Slot zapisu; `null` — powiadomienie nie dotyczy zapisu. */
+  slot: NotificationSlot | null;
+  /** Zdanie w miejscu slotu, gdy powiadomienie nie dotyczy zapisu; `null` przy powiadomieniach o zapisie. */
+  detail: string | null;
+  /** Powód odrzucenia; `null` przy innych rodzajach. */
+  reason: string | null;
+  /** Dokąd prowadzi: do tego, czego dotyczy — zapisu albo „Moich koni”. */
+  href: string;
+}
+
+/** Slot zapisu, którego dotyczy powiadomienie. */
+export interface NotificationSlot {
   day: string;
   hour: number;
   instructorName: string | null;
-  /** Powód odrzucenia; `null` przy innych rodzajach. */
-  reason: string | null;
-  /** Dokąd prowadzi: do zapisu, którego dotyczy. */
-  href: string;
 }
 
 const TITLES: Record<NotificationKind, string> = {
@@ -122,14 +155,20 @@ const TITLES: Record<NotificationKind, string> = {
   booking_rejected: "Ośrodek odrzucił Twój zapis",
   booking_cancelled_by_stable: "Ośrodek odwołał Twój zapis",
   booking_expired: "Twój zapis wygasł",
+  boarding_horse_added: "Ośrodek wpisał Twojego konia",
 };
+
+/** Zdanie powiadomienia o koniu pensjonatowym: imię konia (bez odmiany) i zakładki, które konto właśnie dostało. */
+function horseAddedDetail(horseName: string): string {
+  return `Koń ${horseName}. Masz nowe zakładki „Moje konie” i „Zajętość placów”.`;
+}
 
 /** Powiadomienia strony ośrodka — o zapisie na slot; pozostałe są o własnym zapisie konta. */
 const STABLE_SIDE_KINDS: readonly NotificationKind[] = ["booking_pending", "booking_cancelled_by_rider"];
 
 /**
  * Przestrzeń powiadomienia (#166): wynika z jego rodzaju. Powiadomienie o własnym zapisie (przyjęcie, odrzucenie,
- * wygaśnięcie, odwołanie przez ośrodek) należy do „Jeżdżę”; powiadomienie o zapisie na slot (nowy zapis oczekujący,
+ * wygaśnięcie, odwołanie przez ośrodek) i o własnym koniu pensjonatowym (#208) należy do „Jeżdżę”; powiadomienie o zapisie na slot (nowy zapis oczekujący,
  * odwołanie przez jeźdźca) — do „Uczę”, a u właściciela, który dostaje je za cały ośrodek, do „Ośrodka”.
  * `null` — konto tej przestrzeni nie ma, więc powiadomienia nie ogląda: nazwiska jeźdźców zostają po stronie ośrodka
  * (baza kasuje takie wiersze przy dezaktywacji i utracie powiązania; tu także wtedy, gdy powiązania nie udało się
@@ -142,12 +181,12 @@ function spaceOf(kind: NotificationKind, spaces: readonly Space[]): Space | null
 }
 
 /**
- * Dokąd prowadzi powiadomienie — do zapisu, którego dotyczy, w jego przestrzeni: „Jeżdżę” — ten zapis na „Moich
+ * Dokąd prowadzi powiadomienie o zapisie — do zapisu, którego dotyczy, w jego przestrzeni: „Jeżdżę” — ten zapis na „Moich
  * zapisach” (`riderBookingHref`: strona otwiera listę, na której zapis stoi, także „Historię”); „Ośrodek” — „Zapisy
  * do przyjęcia” (nowy zapis oczekujący) albo zapisy dnia slotu (odwołanie); „Uczę” — swoje „Zapisy do przyjęcia”
  * (#126) albo „Moje sloty” (odwołanie).
  */
-function hrefOf(kind: NotificationKind, space: Space, booking: { id: number; day: string }): string {
+function hrefOf(kind: BookingNotificationKind, space: Space, booking: { id: number; day: string }): string {
   if (space === "riding") return riderBookingHref(booking.id);
   if (kind === "booking_pending")
     return space === "stable" ? PENDING_BOOKINGS_ROUTE : INSTRUCTOR_PENDING_BOOKINGS_ROUTE;
@@ -158,22 +197,39 @@ function hrefOf(kind: NotificationKind, space: Space, booking: { id: number; day
 type DraftItem = Omit<NotificationItem, "unread" | "spaceBadge">;
 
 function storedItems(stored: readonly StoredNotification[], spaces: readonly Space[]): DraftItem[] {
-  return stored.flatMap((notification) => {
+  return stored.flatMap((notification): DraftItem[] => {
     const space = spaceOf(notification.kind, spaces);
     if (space === null) return [];
-    return {
-      key: `n${String(notification.id)}`,
-      kind: notification.kind,
-      space,
-      at: new Date(notification.createdAt),
-      title: TITLES[notification.kind],
-      subject: space === "riding" ? notification.stableName : (notification.riderName ?? UNKNOWN_RIDER),
-      day: notification.day,
-      hour: notification.hour,
-      instructorName: notification.instructorName,
-      reason: notification.kind === "booking_rejected" ? notification.reason : null,
-      href: hrefOf(notification.kind, space, { id: notification.bookingId, day: notification.day }),
-    };
+    if (notification.kind === "boarding_horse_added") {
+      return [
+        {
+          key: `n${String(notification.id)}`,
+          kind: notification.kind,
+          space,
+          at: new Date(notification.createdAt),
+          title: TITLES[notification.kind],
+          subject: notification.stableName,
+          slot: null,
+          detail: horseAddedDetail(notification.horseName),
+          reason: null,
+          href: MY_HORSES_ROUTE,
+        },
+      ];
+    }
+    return [
+      {
+        key: `n${String(notification.id)}`,
+        kind: notification.kind,
+        space,
+        at: new Date(notification.createdAt),
+        title: TITLES[notification.kind],
+        subject: space === "riding" ? notification.stableName : (notification.riderName ?? UNKNOWN_RIDER),
+        slot: { day: notification.day, hour: notification.hour, instructorName: notification.instructorName },
+        detail: null,
+        reason: notification.kind === "booking_rejected" ? notification.reason : null,
+        href: hrefOf(notification.kind, space, { id: notification.bookingId, day: notification.day }),
+      },
+    ];
   });
 }
 
@@ -189,9 +245,8 @@ function expiries(pendingBookings: readonly PendingRiderBooking[], spaces: reado
       at: slotStartsAt(booking.day, booking.hour),
       title: TITLES.booking_expired,
       subject: booking.stableName,
-      day: booking.day,
-      hour: booking.hour,
-      instructorName: booking.instructorName,
+      slot: { day: booking.day, hour: booking.hour, instructorName: booking.instructorName },
+      detail: null,
       reason: null,
       href: hrefOf("booking_expired", space, booking),
     }));

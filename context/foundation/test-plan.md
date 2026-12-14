@@ -237,7 +237,11 @@ local role authenticated; set local request.jwt.claims =
   `concurrent_invitation_acceptance.sh` — one link accepted by N sessions of its account (exactly one wins, the
   rest get `SB019`) and two links accepted at once by one account (one wins, the other gets `SB093` and stays
   live); temp accounts `171c0de0-…`, temp instructors „Rownolegle zaproszenie 1–3” in both seed stables, deleted
-  in its cleanup. Changing the stable with `p_confirmed` (#172): `instructor_change_of_stable.sql` — Joanna Wrona
+  in its cleanup. An account's own invitations (#207): `instructor_invitations_own_read.sql` —
+  `my_instructor_invitations()` returns the stables with a live invitation on the session account's address (both
+  seed stables invite temp account `2070…`), nothing to another account, nothing for a revoked, expired or accepted
+  invitation, nothing without an account in the session, `42501` for `anon`; the function has no argument and the
+  table stays closed to the invitee. The boarding-horse notification (#208): `boarding_horse_notification.sql` — `add_boarding_horse` gives the boarder (Anna, horse „Zefir”) exactly one notification without a booking, read by nobody else (owner, other riders, the instructor, the other owner, `anon`), a refused add and a second stay add none, the schema keeps a booking or a horse and never both, and deleting the account deletes it; the script requires a database with no notifications at all, so it needs the fresh reset like the rest. The stable horse name (#210): `stable_horse_names.sql` — a second „Iskra” (also „iskra” and with surrounding spaces) is `SB097`, a boarding horse may carry a stable horse’s or another boarding horse’s name, a withdrawn horse’s name is free and returning it to service on a taken name is `SB097`, another stable is unaffected, a rename to a taken name is `SB097`, and two horses duplicated before the rule (inserted with triggers off) still take notes and withdrawal. The catalogue search (#211): `stable_search.sql` — `search_stables` called from Anna's session finds „Stadnina Pod Dębem” for „pod debem”, „POD DEBEM” and „Pod Dębem” alike, two temp stables (accounts `2110…`; one in „Łódź”, one named „Zażółć Gęślą Jaźń” in „Lodz”) for „lodz”, „Łódź” and „ŁÓDŹ” — every Polish letter, both directions — nothing for a phrase no stable matches or for an escaped LIKE wildcard, and `42501` for `anon`; the function must not be SECURITY DEFINER. Changing the stable with `p_confirmed` (#172): `instructor_change_of_stable.sql` — Joanna Wrona
   with the schedule permission and a pending booking on her slot is invited by Stajnia Nad Rzeką: `SB093` without
   consent changes nothing; with consent she is linked to the new instructor, the old one stays active without an
   account or the permission, its slots and bookings unchanged, and the account reads none of the old stable's
@@ -277,7 +281,9 @@ local role authenticated; set local request.jwt.claims =
   (select "Koń", "Zapisz konia"), rider sees it → stable cancels ("Odwołaj
   zapis" → "Potwierdź odwołanie"), row moves to the "Odwołane" region, rider
   sees "przez ośrodek" → rider rebooks the freed seat and cancels it → seat
-  freed → instructor removed again). The stable's day list has two regions,
+  freed → instructor removed again). It also holds both rider cancellations
+  (#214): the pending booking goes with one click, the active one only after
+  the confirmation step, and backing out leaves it. The stable's day list has two regions,
   "Aktywne" and "Odwołane" (`dayBookingRow(page, section, hour, instructor)`),
   because the same slot can sit in both; `booking-refusal.spec.ts` — two browser contexts
   racing on a one-seat slot, `SB009` text, no row, flag-guarded cleanup.
@@ -320,7 +326,7 @@ local role authenticated; set local request.jwt.claims =
   the seed; the scenario adds him with 1 seat at 13:00 and removes him after),
   Joanna Wrona@14 (refusal, 1 seat), Joanna Wrona@13 (`booking-rejection.spec.ts`, rider B; its rejected
   booking stays — final, takes no seat), Joanna Wrona@10 (`instructor-booking-acceptance.spec.ts`, rider B; Joanna
-  accepts it on her own „Zapisy do przyjęcia”, B cancels it after), Joanna Wrona@12 (`day-bookings-pending.spec.ts`, rider B —
+  accepts it on her own „Zapisy do przyjęcia”, B cancels it after; shared with `instructor-slots-pending.spec.ts`, #212 — rider B books, Joanna reads „zajęte 0 z 1” and „1 czeka na przyjęcie” on „Moje sloty”, the sum of the waiting numbers at her slots equals the accessible description of the tab „Zapisy do przyjęcia”, B withdraws and the slot reads „Nikt jeszcze się nie zapisał.” again), Joanna Wrona@12 (`day-bookings-pending.spec.ts`, rider B —
   accepted from the owner's day list, then cancelled; also the `test:db` concurrency
   script, which raises the limit temporarily — the two never share a database without a reset) — all at Stadnina Pod Dębem,
   tomorrow. Anna holds Joanna@11 (`instructor-horse-assignment.spec.ts` gives it Kasztan through
@@ -337,10 +343,22 @@ local role authenticated; set local request.jwt.claims =
   still reads Tomasz Lis@10 in „Moje zapisy”; then it posts crafted sign-ins with outside `powrot` values, and
   the last step detaches Piotr through the app („Przestań uczyć”, `/konto/przestan-uczyc`, #173). Its `beforeAll`
   unlinks Piotr as superuser (`instructors.account_id = null`) in case an earlier run broke off, and `afterAll` does
-  the same only when the scenario did not reach the detach — outside that spec Piotr is a plain rider, as in the seed. On the invitation
+  the same only when the scenario did not reach the detach — outside that spec Piotr is a plain rider, as in the seed. The invitation banner on Start (#207) is
+  `instructor-invitation-banner.spec.ts`: a fresh invitee (`e2e-banner-…@example.com`) and two fresh stables per
+  run, nothing from the seed; the banner's whole text is „Ośrodek {name} zaprosił Cię jako instruktora. Poproś o
+  ponowne przesłanie linku zaproszenia.”, one per stable, and expiry is the spec's only superuser write. The boarding-horse notification (#208) is `boarding-horse-notification.spec.ts`: a fresh boarder (`e2e-kon-…@example.com`) and a fresh stable per run, nothing from the seed and no cleanup, so the bell counts are exact; adding a boarding horse through the form now notifies the account it is added for — a spec that adds one to a seed account (`boarding-horses.spec.ts`, `instructor-boarder.spec.ts`) leaves that notification until it deletes the horse (cascade). The waiting hint in the empty state of Start (#209) is `rider-waiting-hint.spec.ts`: a fresh account (`e2e-hint-…@example.com`) reads it under „Wybierz ośrodek”; the seed boarder and Joanna Wrona only read their Start and must not see it; that it yields to the invitation banner is asserted in `instructor-invitation-banner.spec.ts`. The rule and the sentence are `waitingForStableHint` in `src/lib/auth/account.ts` (Vitest). Copy set through `tidy` carries non-breaking spaces after one-letter words and a non-breaking hyphen in „e‑mail”, and a regex in `getByText` does not match across them — locate such a sentence by a fragment without either. The stable horse name (#210) is `stable-horse-name.spec.ts`: a fresh owner per run adds „Iskra”, reads the refusal with the suffix hint in the „Dodaj konia” form for „iskra”, adds „Iskra II”, gives the name of the withdrawn „Iskra” to a new horse and reads the refusal on „Przywróć”; a horse in service is a level-2 heading and a withdrawn one level-3, both matched `exact` because heading names match case-insensitively by default. The catalogue search (#211) is `stable-search.spec.ts`: rider A only reads the seed catalogue — „pod debem”, „Pod Dębem” and „POD DEBEM” leave „Stadnina Pod Dębem” alone on the list, „krakow” and „Kraków” find it by town, „rzeka” finds „Stajnia Nad Rzeką”, and a phrase no stable matches shows the empty state, located by the fragment „Żaden ośrodek”; the seed has no stable in Łódź, so „lodz” is proved in the database test only. On the invitation
   screens of a signed-in account the top bar repeats the account's address: scope address and reason assertions to
   `getByRole("main")`; the labels „Dołącz do ośrodka” and „Zaproszenie do ośrodka” are `getByText(…, { exact: true })`
   because the lead under them starts with the same words.
+  The owner's two add forms (#215): `boarding-horse-form-refusal.spec.ts` reads the three fields back after the
+  „Pod tym adresem e-mail nie ma konta” refusal (the values travel in a one-shot cookie scoped to
+  `/osrodek/pensjonariusze`, never in the address), finds them gone on the next plain visit and after a successful
+  add, and deletes its `E2E Formularz …` horses; „Dzień przyjazdu” is also the label of every collapsed „Nowy
+  pobyt” form, so the add form's field is scoped to `getByRole("form", { name: "Dodaj konia pensjonatowego" })`.
+  `instructor-added.spec.ts` gives a fresh owner eight filler instructors by superuser, adds one sorted last and
+  asserts the confirmation and the new card with `toBeInViewport()`. „Dodaj instruktora” now returns to
+  `/osrodek/instruktorzy?dodano=<id>#instruktor-<id>`: wait for it with `waitForInstructorAdded(page)` from the
+  helpers, not with the glob `**/osrodek/instruktorzy`, which no longer matches.
   `instructor-deactivation.spec.ts` (#170) first gives Joanna
   Wrona „Układa grafik” and lets her use „Uczę” last, then deactivates her instructor (owner session): her
   person account lands on Start in „Jeżdżę” with no switcher and with the one sentence about the deactivation,
@@ -413,12 +431,18 @@ local role authenticated; set local request.jwt.claims =
   the hour element's entire text is `"{h}:00"`; each instructor slot is a
   nested `<li>` holding the instructor name, `"{free} z {seats} wolne"` and
   either the button `Zapisz się` (no `aria-label`), the pill `Twój zapis`,
-  `Brak miejsc` or `Masz już zapis o tej godzinie`; in the schedule form the
+  `Brak miejsc` or `Masz już zapis o tej godzinie`; rider views say „jazda” and „wolne miejsce”, never „slot” outside the kind names (#213, `rider-vocabulary.spec.ts`): the day's `h2` is `Wolne miejsca`, the day header's entire text is `"{n} jazd(a|y) z wolnym miejscem"` (`ridesWithFreeSeat(page)` — it counts slots with a free seat regardless of the viewer's own bookings, so a pending booking never changes it), a slot with the viewer's pending booking also holds `OWN_PENDING_NOTE` next to the free seats, exactly one day of the strip (`navigation` „Wybór dnia”) carries `aria-current="date"` (`stable-day-strip.spec.ts`), and after booking the address ends with the slot anchor `#jazda-<instructorId>-<hour>` (wait with `/sukces=1/`, never an end-anchored pattern); in the schedule form the
   horse and instructor checkboxes are labelled by the name alone (the slot grid has no seat inputs —
   its contract is stated once, under „The schedule day calendar (spec #192)” below); the cancelled chip's entire text is `odwołany`; the search
   field's label is `Szukaj ośrodka`; each upcoming-booking `<li>` holds the
-  cancel button, the stable name, the instructor name and the horse label
-  together; „Moje zapisy” opens on „Nadchodzące” and keeps the history (the `h2`
+  cancel control, the stable name, the instructor name and the horse label
+  together — „Odwołaj” is a `button` on a pending booking and the `summary` of a
+  no-JavaScript confirmation step on an active one (#214: open, it reads „Nie odwołuj”
+  and shows the button „Potwierdź odwołanie”), so `upcomingRow` finds it by text and
+  cleanup that cannot know the state cancels with `clickCancel(row)`; a submitted
+  cancel button is disabled and reads „Odwołuję…”, and a locator waits while the
+  navigation is pending, so that state is checked with the request fulfilled by
+  an empty 204 (`rider-loop.spec.ts`); „Moje zapisy” opens on „Nadchodzące” and keeps the history (the `h2`
   „Minione i odwołane”, cancelled rows) under the no-JavaScript switch „Historia (n)” —
   `display: none` until chosen, so role locators find nothing there before
   `openBookingHistory(page)`, which clicks the label (the radio itself is invisible and
@@ -535,6 +559,12 @@ się nie zapisał.`); at the account's own booking made before the link the ride
   role locator. Before adding prose to a screen,
   check it does not repeat a validation message verbatim — a lead paragraph
   containing "Wybierz rodzaj konta" once made that text match two elements.
+- **Scrollbar width**: Playwright starts Chromium with `--hide-scrollbars`, so
+  the scrollbar takes no width and a sideways layout shift caused by it (scroll
+  lock, `scrollbar-gutter`) cannot show. A scenario that measures such a shift
+  launches its own browser with `ignoreDefaultArgs: ["--hide-scrollbars"]` and
+  skips where scrollbars are overlaid (last test of
+  `schedule-keyboard-phone.spec.ts`).
 - **Sabotage check**: before trusting a new assertion break its guard (drop
   the insert, rename `?sukces=`, relabel the button, remap a code to the
   fallback) and watch the scenario go red at that step; revert.

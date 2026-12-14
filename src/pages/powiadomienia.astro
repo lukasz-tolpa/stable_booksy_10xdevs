@@ -21,8 +21,8 @@ import {
 import { loadNotificationsInput, markNotificationsSeen } from "@/lib/notifications/queries";
 import { createClient } from "@/lib/supabase";
 
-// „Powiadomienia” (#129, GLOSSARY „Powiadomienie”): powiadomienia o zapisach konta, najnowsze na górze,
-// każde prowadzi do zapisu, którego dotyczy. Strona jest wspólna dla każdej przestrzeni (dostęp — middleware,
+// „Powiadomienia” (#129, GLOSSARY „Powiadomienie”): powiadomienia o zapisach konta i o wpisaniu jego konia
+// pensjonatowego (#208), najnowsze na górze, każde prowadzi do tego, czego dotyczy. Strona jest wspólna dla każdej przestrzeni (dostęp — middleware,
 // straż tras w @/lib/auth/account). Nowe = nowsze od poprzedniego otwarcia strony; otwarcie ustawia tę datę na teraz,
 // więc dzwonek w górnym pasku (liczony po tym frontmatterze) pokazuje już zero. Konto z „Jeżdżę” albo „Uczę” widzi
 // stronę we wspólnej ramie konta (#167): zakładki przestrzeni używanej ostatnio, karty jak na „Moich zapisach”;
@@ -79,8 +79,8 @@ const { items, filter, emptyHints, bothSpaces } = list;
       <main class="container-narrow page">
         <h1>Powiadomienia</h1>
         <p class="page-lead">
-          {bothSpaces ? "Najnowsze na górze, z obu przestrzeni." : "Najnowsze na górze."} Każde prowadzi do zapisu,
-          którego dotyczy.
+          {bothSpaces ? "Najnowsze na górze, z obu przestrzeni." : "Najnowsze na górze."} Każde prowadzi do tego, czego
+          dotyczy.
         </p>
 
         {filter && !loadFailed && (
@@ -118,10 +118,14 @@ const { items, filter, emptyHints, bothSpaces } = list;
                           {item.unread && <Tag variant="primary">nowe</Tag>}
                         </span>
                         <span class="item__subject">{item.subject}</span>
-                        <span class="item__slot">
-                          {formatLongDate(item.day)}, <span class="mono-nums">{formatClockHour(item.hour)}</span>
-                          {item.instructorName && <> · {item.instructorName}</>}
-                        </span>
+                        {item.slot && (
+                          <span class="item__slot">
+                            {formatLongDate(item.slot.day)},{" "}
+                            <span class="mono-nums">{formatClockHour(item.slot.hour)}</span>
+                            {item.slot.instructorName && <> · {item.slot.instructorName}</>}
+                          </span>
+                        )}
+                        {item.detail && <span class="item__slot">{item.detail}</span>}
                         {item.reason && <span class="item__reason">Powód: {item.reason}</span>}
                         {item.spaceBadge && <SpaceBadge space={item.space} label={item.spaceBadge} />}
                         <time class="item__at mono-nums" datetime={item.at.toISOString()}>

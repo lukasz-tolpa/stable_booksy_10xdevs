@@ -9,7 +9,7 @@ import ScheduleDayForm from "@/components/schedule/ScheduleDayForm";
 import { addDays, isPastDate } from "@/lib/schedule/dates";
 import { formatLongDateWithYear } from "@/lib/format";
 import { scheduleHomeRoute } from "@/lib/auth/account";
-import { SCHEDULE_PERMISSION_LOST } from "@/lib/schedule/errors";
+import { SCHEDULE_PERMISSION_LOST, SCHEDULE_REFUSAL_PARAM } from "@/lib/schedule/errors";
 import { SCHEDULE_SAVED_MESSAGE, SCHEDULE_SAVED_PARAM } from "@/lib/schedule/saved";
 import {
   horseDefaults,
@@ -196,6 +196,7 @@ const dayLabel = formatLongDateWithYear(day);
         slotKinds={kindDefaults(scheduleDay, latestDay)}
         prefillFrom={prefillSourceDay(scheduleDay, latestDay)}
         serverError={error}
+        serverErrorCode={Astro.url.searchParams.get(SCHEDULE_REFUSAL_PARAM)}
         client:load
       />
     </Card>

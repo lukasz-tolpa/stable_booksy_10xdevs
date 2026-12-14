@@ -175,6 +175,17 @@ test("gość wchodzi ze strony głównej do „Załóż konto”, „Załóż o�
  * testy jednostkowe w `src/lib/seo/robots.test.ts`; tu sprawdzamy, że trasa ją serwuje,
  * a układ strony wstawia zakaz indeksowania tam, gdzie trzeba.
  */
+test("„Dla jeźdźców” mówi, że konta pensjonariuszy są bezpłatne, i nie ma znacznika „DO POTWIERDZENIA”", async ({
+  page,
+}) => {
+  await page.goto("/dla-jezdzcow");
+  // `tidy` wstawia w tekst twarde spacje — stąd `\s+` zamiast zwykłych odstępów.
+  await expect(
+    page.getByText(/Konta\s+pensjonariuszy\s+są\s+bezpłatne\s+—\s+za\s+getona\.horse\s+płaci\s+ośrodek/),
+  ).toBeVisible();
+  await expect(page.getByText("DO POTWIERDZENIA")).toHaveCount(0);
+});
+
 test("roboty widzą tylko publiczną część strony", async ({ page, request }) => {
   // Elementy `<head>` nie mają roli ani etykiety, więc lokatorem jest selektor CSS.
   const robotsMeta = page.locator('head meta[name="robots"]');

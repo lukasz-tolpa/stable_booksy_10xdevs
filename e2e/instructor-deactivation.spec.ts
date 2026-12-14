@@ -19,6 +19,7 @@ import {
   spaceSwitcher,
   spaceTabs,
   switchSpace,
+  clickCancel,
   upcomingRow,
 } from "./helpers";
 
@@ -227,7 +228,7 @@ test("zdezaktywowany instruktor jeździ dalej ze zdaniem na Starcie, a ponowna a
         await signInToTeaching(page, INSTRUCTOR_EMAIL);
         await page.goto("/jezdziec/zapisy");
       }
-      await upcomingRow(page, STABLE_NAME, OTHER_INSTRUCTOR).getByRole("button", { name: "Odwołaj" }).click();
+      await clickCancel(upcomingRow(page, STABLE_NAME, OTHER_INSTRUCTOR));
       await page.waitForURL(/sukces=1/);
       await expect(page.getByText("Zapis został odwołany.")).toBeVisible();
     } catch (cleanupError: unknown) {

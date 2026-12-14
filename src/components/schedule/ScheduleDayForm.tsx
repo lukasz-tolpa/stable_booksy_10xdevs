@@ -14,6 +14,7 @@ import {
   serializeRefusedDraft,
   type RefusedDraft,
 } from "@/lib/schedule/refused-draft";
+import { scheduleRefusalStands } from "@/lib/schedule/errors";
 import { hoursError, kindFieldName, placeFieldName, seatFieldName } from "@/lib/schedule/schema";
 import {
   lastRideLabel,
@@ -62,6 +63,9 @@ import type { HorseListItem } from "@/lib/stables/queries";
  * „Koni zajętych” liczy tylko sloty rekreacyjne, a przekroczenie liczby koni nie blokuje zapisu — strażnikiem
  * jest baza (SB007).
  *
+ * Baner odmowy zapisu (`serverError`) stoi, dopóki dotyczy szkicu: odmowa „za mało koni” znika bez zapisywania,
+ * gdy zmieniony szkic nie ma już godziny z za małą liczbą koni (`scheduleRefusalStands`, zadanie 216).
+ *
  * Przy „Zapisz grafik” stoi podsumowanie dnia (`daySummary`, #197): godziny, instruktorzy, suma miejsc
  * i konie, a pod nim godziny z za małą liczbą koni — z tych samych wierszy co kolumna „Koni zajętych”.
  *
@@ -93,6 +97,8 @@ interface Props {
   /** Data dnia, z którego pochodzi szkic (`prefillSourceDay` z `@/lib/schedule/form`), albo `null`. */
   prefillFrom: string | null;
   serverError?: string | null;
+  /** Kod odmowy zapisu z adresu (`SCHEDULE_REFUSAL_PARAM`); brak — odmowę rozpoznaje treść komunikatu. */
+  serverErrorCode?: string | null;
 }
 
 const controlClass =
@@ -280,6 +286,19 @@ function ChipList({
 const noSubscription = () => () => undefined;
 
 /**
+ * Pole szkicu grafiku: stan, którego każda zmiana oznacza szkic jako zmieniony (`onEdit`). Setter stanu nie
+ * wychodzi poza ten hook, więc nowa czynność w formularzu nie może zmienić szkicu z pominięciem `onEdit`.
+ */
+function useDraftState<T>(initial: T | (() => T), onEdit: () => void): [T, React.Dispatch<React.SetStateAction<T>>] {
+  const [value, setValue] = useState(initial);
+  const edit: React.Dispatch<React.SetStateAction<T>> = (next) => {
+    onEdit();
+    setValue(next);
+  };
+  return [value, edit];
+}
+
+/**
  * Odmowa zapisu wraca przekierowaniem z samym komunikatem, a strona rysuje dzień z bazy. Żeby ułożony dzień nie
  * znikał, formularz zapamiętuje go przy wysyłce (`handleSubmit`) i po powrocie z odmową startuje z niego
  * (`refused-draft`). Serwer i hydracja widzą dzień z bazy; zapamiętany szkic wchodzi zaraz po hydracji, a `key`
@@ -320,15 +339,23 @@ function ScheduleDayFormBody({
   slotKinds,
   prefillFrom,
   serverError,
+  serverErrorCode,
   draft,
 }: Props & { draft: RefusedDraft | null }) {
-  const [openHour, setOpenHour] = useState(draft?.openHour ?? String(initialOpen));
-  const [closeHour, setCloseHour] = useState(draft?.closeHour ?? String(initialClose));
-  const [selected, setSelected] = useState<number[]>(draft?.horseIds ?? selectedHorseIds);
-  const [selectedInstructors, setSelectedInstructors] = useState<number[]>(
+  /** Czy szkic zmieniono od wejścia na stronę — od tego zależy, czy baner odmowy jeszcze go dotyczy. */
+  const [edited, setEdited] = useState(false);
+  const markEdited = () => {
+    setEdited(true);
+  };
+  // Szkic dnia: godziny, konie, instruktorzy i sloty. Wszystkie pola idą przez `useDraftState`.
+  const [openHour, setOpenHour] = useDraftState(draft?.openHour ?? String(initialOpen), markEdited);
+  const [closeHour, setCloseHour] = useDraftState(draft?.closeHour ?? String(initialClose), markEdited);
+  const [selected, setSelected] = useDraftState<number[]>(draft?.horseIds ?? selectedHorseIds, markEdited);
+  const [selectedInstructors, setSelectedInstructors] = useDraftState<number[]>(
     draft?.instructorIds ?? selectedInstructorIds,
+    markEdited,
   );
-  const [maps, setMaps] = useState<SlotMaps>(() => {
+  const [maps, setMaps] = useDraftState<SlotMaps>(() => {
     const fromDay = denseSlotMaps(
       {
         seats: Object.fromEntries(initialSeats.map((slot) => [seatKey(slot.instructorId, slot.hour), slot.seats])),
@@ -346,7 +373,7 @@ function ScheduleDayFormBody({
           kinds: { ...fromDay.kinds, ...draft.maps.kinds },
         }
       : fromDay;
-  });
+  }, markEdited);
   /** Godzina instruktora (albo jego cały dzień) otwarta w oknie slotu; `null` — okno zamknięte. */
   const [target, setTarget] = useState<SlotTarget | null>(null);
   /** Pole siatki albo „Ustaw cały dzień”, z którego otwarto okno. */
@@ -410,6 +437,12 @@ function ScheduleDayFormBody({
   const workingIds = workingInstructors.map((instructor) => instructor.id);
   const rows = sheetRows(hours, workingIds, maps.seats, selected.length, maps.kinds);
   const summary = daySummary(rows, workingIds, maps.seats, selected.length);
+
+  // Baner odmowy zapisu znika, gdy szkic przestaje naruszać regułę, o której mówi (`scheduleRefusalStands`).
+  const refusal =
+    serverError && scheduleRefusalStands(serverError, { edited, overHours: summary.overHours }, serverErrorCode)
+      ? serverError
+      : null;
 
   const lastRide = lastRideLabel(openHour, closeHour);
   const placeNames = new Map(places.map((place) => [place.id, place.name]));
@@ -660,9 +693,9 @@ function ScheduleDayFormBody({
           </section>
         )}
 
-        {serverError && (
+        {refusal && (
           <div className="mt-6">
-            <ServerError message={serverError} />
+            <ServerError message={refusal} />
           </div>
         )}
 

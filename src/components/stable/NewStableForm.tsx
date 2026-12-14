@@ -23,7 +23,7 @@ export default function NewStableForm({ serverError, defaultInstructorName }: Pr
     // Komunikaty muszą brzmieć tak samo jak w `newStableSchema` - przy wyłączonym
     // JavaScripcie użytkownik zobaczy wersję serwerową i nie może dostać innego zdania.
     if (!name.trim()) {
-      next.name = "Podaj nazwę stadniny";
+      next.name = "Podaj nazwę ośrodka";
     }
 
     if (!city.trim()) {
@@ -52,7 +52,7 @@ export default function NewStableForm({ serverError, defaultInstructorName }: Pr
     <form method="POST" action="/api/stables/create" className="space-y-4" onSubmit={handleSubmit} noValidate>
       <FormField
         id="name"
-        label="Nazwa stadniny"
+        label="Nazwa ośrodka"
         value={name}
         onChange={(v) => {
           setName(v);
@@ -97,7 +97,7 @@ export default function NewStableForm({ serverError, defaultInstructorName }: Pr
       <ServerError message={serverError} />
 
       <SubmitButton pendingText="Zapisywanie..." icon={<StableBarn className="size-4" />}>
-        Załóż stadninę
+        Załóż ośrodek
       </SubmitButton>
     </form>
   );

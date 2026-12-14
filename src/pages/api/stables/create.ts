@@ -14,7 +14,7 @@ export const prerender = false;
 const UNIQUE_VIOLATION = "23505";
 
 /** Zapis ośrodka nie powiódł się z przyczyny spoza reguł (awaria). */
-const SAVE_FAILED = "Nie udało się zapisać stadniny. Spróbuj ponownie.";
+const SAVE_FAILED = "Nie udało się zapisać ośrodka. Spróbuj ponownie.";
 
 function backToForm(context: APIContext, message: string) {
   return context.redirect(`${NEW_STABLE_ROUTE}?error=${encodeURIComponent(message)}`);

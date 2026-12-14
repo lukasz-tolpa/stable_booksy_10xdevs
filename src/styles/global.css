@@ -194,6 +194,15 @@
   body {
     @apply bg-background text-foreground font-body;
   }
+  /* Otwarte okno modalne (okno slotu grafiku dnia) zatrzymuje przewijanie strony pod spodem. Miejsce na pasek
+     przewijania strona z oknem (`<dialog>` stoi w niej od początku, zamknięty) rezerwuje zawsze, nie dopiero
+     po otwarciu: inaczej strona skacze w bok — długa, gdy pasek znika, a krótka, gdy miejsce na niego się pojawia. */
+  html:has(dialog) {
+    scrollbar-gutter: stable;
+  }
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
   h1,
   h2,
   h3 {

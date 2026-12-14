@@ -617,3 +617,27 @@ export function inactiveInstructorNotice(
   }
   return `Ośrodek ${link.stableName} dezaktywował instruktora, z którym było powiązane Twoje konto (${link.name}). Konto działa dalej — do jazd${facts.boarder ? " i pensjonatu" : ""}.`;
 }
+
+/**
+ * Co o koncie wie Start, gdy rozstrzyga o wskazówce „czekam na ośrodek”: `boarder` — czy konto ma konia
+ * w pensjonacie (`null` — koni nie udało się wczytać), `invited` — czy na adres konta stoi żywe zaproszenie (#207).
+ */
+export interface WaitingFacts {
+  boarder: boolean | null;
+  invited: boolean;
+}
+
+/**
+ * Wskazówka w pustym stanie Startu (#209, historyjki 14–16 spec #206): uczący i pensjonariusz zaraz po rejestracji
+ * są zwykłym jeźdźcem i czekają na ruch ośrodka — zdanie mówi im, co mają zrobić. Rejestracja nie pyta o rolę
+ * i niczego nie zapamiętuje, więc zdanie czyta każde konto osoby bez instruktora i bez konia pensjonatowego;
+ * znika samo, gdy konto zyska instruktora (także później zdezaktywowanego) albo konia w pensjonacie. Konto z żywym
+ * zaproszeniem ma na Starcie baner zaproszenia, który mówi mu, co zrobić — wskazówka mu ustępuje. `null` także
+ * wtedy, gdy stanu nie da się ustalić (powiązanie albo konie się nie wczytały): wskazówka nie zgaduje.
+ */
+export function waitingForStableHint(account: AccountState | null, facts: WaitingFacts): string | null {
+  if (!account?.person || account.standing !== "none" || facts.boarder !== false || facts.invited) {
+    return null;
+  }
+  return "Uczysz jazdy albo masz konia w pensjonacie? Podaj ośrodkowi adres e-mail tego konta — sloty lub konie pojawią się po jego ruchu.";
+}

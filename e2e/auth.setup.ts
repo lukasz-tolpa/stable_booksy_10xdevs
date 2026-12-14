@@ -90,9 +90,13 @@ setup("właściciel — rejestracja i założenie ośrodka przez formularz", asy
 
   await waitForIslands(page);
   await expect(page.getByLabel("Twoja nazwa instruktora")).toHaveValue(fullName);
-  await page.getByLabel("Nazwa stadniny").fill(`Ośrodek E2E ${stamp}`);
+  // Po zalogowaniu aplikacja mówi wyłącznie „ośrodek” (zadanie 216): ani nagłówek, ani pola, ani przycisk
+  // ścieżki zakładania ośrodka nie mówią „stadnina”.
+  await expect(page.getByRole("heading", { level: 1, name: "Załóż ośrodek", exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(/stadnin/i)).toHaveCount(0);
+  await page.getByLabel("Nazwa ośrodka").fill(`Ośrodek E2E ${stamp}`);
   await page.getByLabel("Miejscowość").fill("Testowo");
-  await page.getByRole("button", { name: "Załóż stadninę" }).click();
+  await page.getByRole("button", { name: "Załóż ośrodek", exact: true }).click();
   await page.waitForURL("**/osrodek");
   await expect(page.getByRole("heading", { level: 1, name: "Panel ośrodka" })).toBeVisible();
 

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { chromium, expect, test, type Locator, type Page } from "@playwright/test";
 import {
   addHorse,
   addPlace,
@@ -370,5 +370,114 @@ test("przy trzech instruktorach na telefonie kalendarz przewija się w poziomie,
     });
   } finally {
     await context.close();
+  }
+});
+
+/**
+ * Otwarte okno slotu blokuje przewijanie strony pod spodem (B-15 z badania person 2026-12-09): kółko myszy nad
+ * tłem okna nie rusza grafiku, a po zamknięciu okna strona przewija się jak zwykle. Ośrodek z seeda, bez zapisu.
+ */
+test("przy otwartym oknie slotu strona pod spodem się nie przewija, po zamknięciu przewija się normalnie", async ({
+  browser,
+}) => {
+  // Niskie okno przeglądarki: strona grafiku na pewno jest dłuższa niż ekran.
+  const context = await browser.newContext({ storageState: STABLE_STATE, viewport: { width: 1040, height: 500 } });
+  const page = await context.newPage();
+  const scrollTop = () => page.evaluate(() => window.scrollY);
+  /** Kółko myszy nad lewym górnym rogiem ekranu — przy otwartym oknie to jego tło. */
+  const wheelDown = async () => {
+    await page.mouse.move(8, 8);
+    await page.mouse.wheel(0, 300);
+  };
+
+  try {
+    await page.goto(`/osrodek/grafik?dzien=${seedDay()}`);
+    await waitForIslands(page);
+    await page.getByRole("checkbox", { name: "Marek Dębowski", exact: true }).check();
+    const opener = wholeDayButton(page, "Marek Dębowski");
+
+    await test.step("okno otwarte: kółko myszy nie przewija strony", async () => {
+      await opener.click();
+      await expect(slotDialog(page)).toBeVisible();
+      const before = await scrollTop();
+      await wheelDown();
+      // Przewinięcie przyszłoby w najbliższych klatkach — dajemy mu chwilę, zanim uznamy, że go nie ma.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 500)));
+      expect(await scrollTop(), "strona przewinęła się pod otwartym oknem slotu").toBe(before);
+    });
+
+    await test.step("okno zamknięte: strona przewija się normalnie", async () => {
+      await closeSlot(page, "Anuluj");
+      const before = await scrollTop();
+      await wheelDown();
+      await expect.poll(scrollTop).toBeGreaterThan(before);
+    });
+  } finally {
+    await context.close();
+  }
+});
+
+/**
+ * Otwarcie okna slotu nie przesuwa strony w bok (spec 206): blokada przewijania chowa pasek przewijania, więc
+ * miejsce po nim musi stać tak samo przed otwarciem i po nim — na stronie dłuższej niż ekran i na takiej, która
+ * mieści się w całości. Playwright uruchamia Chromium z `--hide-scrollbars` (pasek zerowej szerokości), przy którym
+ * usterki nie widać; scenariusz startuje więc własną przeglądarkę bez tej flagi i pomija się tam, gdzie pasek
+ * i tak nie zabiera miejsca (paski nakładane). Ośrodek z seeda, bez zapisu.
+ */
+test("otwarcie okna slotu nie przesuwa strony w bok — na stronie przewijanej i na krótkiej", async ({ baseURL }) => {
+  const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+
+  try {
+    const probe = await browser.newPage();
+    const scrollbarWidth = await probe.evaluate(() => {
+      document.documentElement.style.overflowY = "scroll";
+      return window.innerWidth - document.documentElement.clientWidth;
+    });
+    await probe.close();
+    test.skip(scrollbarWidth === 0, "Pasek przewijania nie zabiera tu miejsca — nie ma czego przesunąć.");
+
+    // Niskie okno: strona grafiku na pewno się przewija; bardzo wysokie: mieści się w całości.
+    for (const { name, height, scrolls } of [
+      { name: "strona przewijana", height: 500, scrolls: true },
+      { name: "strona krótka", height: 6000, scrolls: false },
+    ]) {
+      await test.step(name, async () => {
+        const context = await browser.newContext({
+          baseURL,
+          storageState: STABLE_STATE,
+          locale: "pl-PL",
+          timezoneId: "Europe/Warsaw",
+          viewport: { width: 1040, height },
+        });
+        const page = await context.newPage();
+        const heading = page.getByRole("heading", { level: 1 });
+        const place = async () => {
+          const box = await heading.boundingBox();
+          return { x: box?.x, width: box?.width };
+        };
+
+        try {
+          await page.goto(`/osrodek/grafik?dzien=${seedDay()}`);
+          await waitForIslands(page);
+          await page.getByRole("checkbox", { name: "Marek Dębowski", exact: true }).check();
+          expect(
+            await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight),
+            "wysokość okna nie daje strony, o którą chodzi w tym kroku",
+          ).toBe(scrolls);
+
+          const before = await place();
+          await wholeDayButton(page, "Marek Dębowski").click();
+          await expect(slotDialog(page)).toBeVisible();
+          expect(await place(), "nagłówek strony przesunął się po otwarciu okna slotu").toEqual(before);
+
+          await closeSlot(page, "Anuluj");
+          expect(await place(), "nagłówek strony przesunął się po zamknięciu okna slotu").toEqual(before);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  } finally {
+    await browser.close();
   }
 });

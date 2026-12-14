@@ -19,6 +19,7 @@ import {
   signIn,
   spaceSwitcher,
   spaceTabs,
+  clickCancel,
   upcomingRow,
 } from "./helpers";
 
@@ -258,10 +259,9 @@ test("konto, które jeździ i uczy, ma jedną listę powiadomień z plakietkami 
       state.slotBooked,
       async () => {
         await riderPage.goto("/jezdziec/zapisy");
-        await upcomingRow(riderPage, STABLE_NAME, INSTRUCTOR_NAME)
-          .filter({ hasText: `${String(OWN_HOUR)}:00` })
-          .getByRole("button", { name: "Odwołaj" })
-          .click();
+        await clickCancel(
+          upcomingRow(riderPage, STABLE_NAME, INSTRUCTOR_NAME).filter({ hasText: `${String(OWN_HOUR)}:00` }),
+        );
         await riderPage.waitForURL(/sukces=1/);
       },
     ],
@@ -269,7 +269,7 @@ test("konto, które jeździ i uczy, ma jedną listę powiadomień z plakietkami 
       state.ownBooked,
       async () => {
         await page.goto("/jezdziec/zapisy");
-        await upcomingRow(page, STABLE_NAME, RIDING_INSTRUCTOR).getByRole("button", { name: "Odwołaj" }).click();
+        await clickCancel(upcomingRow(page, STABLE_NAME, RIDING_INSTRUCTOR));
         await page.waitForURL(/sukces=1/);
       },
     ],

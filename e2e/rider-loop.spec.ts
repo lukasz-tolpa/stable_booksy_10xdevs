@@ -9,6 +9,7 @@ import {
   assertSlotsRendered,
   bookButton,
   cancelledRow,
+  clickCancel,
   dayBookingRow,
   expectSlot,
   hourSection,
@@ -50,6 +51,8 @@ const OTHER_INSTRUCTOR = "Joanna Wrona";
 const HOUR = 13;
 /** Koń pracujący w dniu seeda; o 13 nikt inny nie ma przydziału. */
 const HORSE = "Bella";
+/** Przycisk kroku potwierdzenia przy odwołaniu zapisu aktywnego. */
+const CONFIRM_CANCEL = "Potwierdź odwołanie";
 
 /** Ośrodek ustawia, czy Karol pracuje w dniu seeda (z 1 miejscem o 13:00), i zapisuje grafik. */
 async function setInstructorWorking(stablePage: Page, working: boolean): Promise<void> {
@@ -112,7 +115,7 @@ test("jeździec przechodzi pełną pętlę: grafik ośrodka → slot instruktora
       await page.waitForURL(/sukces=1/);
       await expect(
         page.getByText(
-          "Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twój slot jest oznaczony poniżej.",
+          "Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twoja jazda jest oznaczona poniżej.",
           { exact: true },
         ),
       ).toBeVisible();
@@ -122,6 +125,57 @@ test("jeździec przechodzi pełną pętlę: grafik ośrodka → slot instruktora
       // Jedna godzina — jeden zapis, także oczekujący: u Joanny o 13 nie da się już zapisać.
       await expect(bookButton(page, HOUR, OTHER_INSTRUCTOR)).toHaveCount(0);
       await expect(slotItem(page, HOUR, OTHER_INSTRUCTOR)).toContainText("Masz już zapis o tej godzinie");
+    });
+
+    await test.step("zapis oczekujący jeździec odwołuje jednym kliknięciem, a drugie kliknięcie nie daje błędu", async () => {
+      await page.goto("/jezdziec/zapisy");
+      const row = upcomingRow(page, STABLE_NAME, INSTRUCTOR);
+      await expect(row).toContainText("Czeka na przyjęcie");
+      const bookingId = await row.locator('input[name="bookingId"]').inputValue();
+      // Zapis oczekujący nie ma kroku potwierdzenia (#214).
+      await expect(row.getByRole("button", { name: CONFIRM_CANCEL, includeHidden: true })).toHaveCount(0);
+
+      // Odwołanie trwa: żądanie dostaje pustą odpowiedź, więc strona zostaje taka, jaką jeździec widzi w trakcie —
+      // przycisk pokazuje postęp i jest wyłączony, drugie kliknięcie nie wyśle drugiego odwołania.
+      await page.route("**/api/bookings/cancel", (route) => route.fulfill({ status: 204 }));
+      try {
+        await row.getByRole("button", { name: "Odwołaj" }).click();
+        await expect(page.getByRole("button", { name: "Odwołuję" })).toBeDisabled();
+      } finally {
+        // Także po porażce: sprzątanie musi trafić w prawdziwy endpoint.
+        await page.unroute("**/api/bookings/cancel");
+      }
+
+      // Teraz naprawdę: jedno kliknięcie, bez kroku potwierdzenia.
+      await page.reload();
+      await row.getByRole("button", { name: "Odwołaj" }).click();
+      await page.waitForURL(/sukces=1/);
+      state.booked = false;
+      await expect(page.getByText("Zapis został odwołany.")).toBeVisible();
+      await expect(page.getByText("Nie masz nadchodzących zapisów.")).toBeVisible();
+
+      // Drugie wysłanie tego samego formularza (podwójne kliknięcie bez JavaScriptu) trafia na zapis już
+      // odwołany przez jeźdźca — odpowiedzią jest ten sam wynik, nie błąd.
+      const again = await page.request.post("/api/bookings/cancel", {
+        form: { bookingId },
+        headers: { origin: new URL(page.url()).origin },
+        maxRedirects: 0,
+      });
+      expect(again.status()).toBe(302);
+      expect(again.headers().location).toContain("sukces=1");
+
+      await openBookingHistory(page);
+      await expect(
+        cancelledRow(page, STABLE_NAME, INSTRUCTOR).filter({ hasText: "przez Ciebie" }).first(),
+      ).toBeVisible();
+
+      // Zapis oczekujący można wysłać ponownie — dalsze kroki idą na nowym zapisie.
+      await page.goto(`${stable.path}?dzien=${stable.day}`);
+      await assertSlotsRendered(page);
+      await bookButton(page, HOUR, INSTRUCTOR).click();
+      await page.waitForURL(/sukces=1/);
+      await expect(slotItem(page, HOUR, INSTRUCTOR)).toContainText("Czekasz na przyjęcie");
+      state.booked = true;
     });
 
     await test.step("ośrodek przyjmuje zapis — jeździec ma swoje miejsce", async () => {
@@ -204,13 +258,30 @@ test("jeździec przechodzi pełną pętlę: grafik ośrodka → slot instruktora
       await expect(slotItem(page, HOUR, INSTRUCTOR)).toContainText("Twój zapis");
     });
 
-    await test.step("zapis jest w Moich zapisach i daje się odwołać", async () => {
+    await test.step("zapis aktywny jeździec odwołuje dopiero po potwierdzeniu; rezygnacja zostawia zapis", async () => {
       await page.goto("/jezdziec/zapisy");
       await expect(page.getByRole("heading", { level: 2, name: "Nadchodzące" })).toBeVisible();
       const row = upcomingRow(page, STABLE_NAME, INSTRUCTOR);
       await expect(row).toContainText(`${String(HOUR)}:00`);
       await expect(row).toContainText("Koń zostanie przydzielony");
-      await row.getByRole("button", { name: "Odwołaj" }).click();
+      // „Odwołaj” przy zapisie aktywnym niczego nie wysyła — otwiera krok potwierdzenia (#214).
+      const confirm = row.getByRole("button", { name: CONFIRM_CANCEL });
+      await expect(confirm).toBeHidden();
+      await row.getByText("Odwołaj", { exact: true }).click();
+      await expect(confirm).toBeVisible();
+      await expect(row).toContainText("Ośrodek już go przyjął");
+      await expect(page).toHaveURL(/\/jezdziec\/zapisy$/);
+
+      // Rezygnacja: „Nie odwołuj” zamyka krok, zapis zostaje nietknięty także po przeładowaniu.
+      await row.getByText("Nie odwołuj", { exact: true }).click();
+      await expect(confirm).toBeHidden();
+      await page.reload();
+      await expect(row).toContainText(`${String(HOUR)}:00`);
+      await expect(row).toContainText("Koń zostanie przydzielony");
+      await expect(confirm).toBeHidden();
+
+      await row.getByText("Odwołaj", { exact: true }).click();
+      await confirm.click();
       await page.waitForURL(/sukces=1/);
       await expect(page.getByText("Zapis został odwołany.")).toBeVisible();
       state.booked = false;
@@ -245,7 +316,7 @@ test("jeździec przechodzi pełną pętlę: grafik ośrodka → slot instruktora
   if (state.booked) {
     try {
       await page.goto("/jezdziec/zapisy");
-      await upcomingRow(page, STABLE_NAME, INSTRUCTOR).getByRole("button", { name: "Odwołaj" }).click();
+      await clickCancel(upcomingRow(page, STABLE_NAME, INSTRUCTOR));
       await page.waitForURL(/sukces=1/);
       await expect(page.getByText("Zapis został odwołany.")).toBeVisible();
     } catch (cleanupError: unknown) {

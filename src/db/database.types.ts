@@ -438,24 +438,27 @@ export type Database = {
       };
       notifications: {
         Row: {
-          booking_id: number;
+          booking_id: number | null;
           created_at: string;
+          horse_id: number | null;
           id: number;
           kind: string;
           reason: string | null;
           recipient_id: string;
         };
         Insert: {
-          booking_id: number;
+          booking_id?: number | null;
           created_at?: string;
+          horse_id?: number | null;
           id?: never;
           kind: string;
           reason?: string | null;
           recipient_id: string;
         };
         Update: {
-          booking_id?: number;
+          booking_id?: number | null;
           created_at?: string;
+          horse_id?: number | null;
           id?: never;
           kind?: string;
           reason?: string | null;
@@ -467,6 +470,13 @@ export type Database = {
             columns: ["booking_id"];
             isOneToOne: false;
             referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_horse_id_fkey";
+            columns: ["horse_id"];
+            isOneToOne: false;
+            referencedRelation: "horses";
             referencedColumns: ["id"];
           },
           {
@@ -813,6 +823,7 @@ export type Database = {
           booking_id: number;
           created_at: string;
           day: string;
+          horse_name: string;
           hour: number;
           id: number;
           instructor_name: string;
@@ -941,6 +952,12 @@ export type Database = {
           stable_owner_id: string;
         }[];
       };
+      my_instructor_invitations: {
+        Args: never;
+        Returns: {
+          stable_name: string;
+        }[];
+      };
       reject_booking: {
         Args: { p_booking_id: number; p_reason: string };
         Returns: string;
@@ -961,6 +978,23 @@ export type Database = {
         Returns: number;
       };
       schedule_stable_id: { Args: never; Returns: number };
+      search_stables: {
+        Args: { p_term: string };
+        Returns: {
+          city: string;
+          created_at: string;
+          description: string | null;
+          id: number;
+          name: string;
+          owner_id: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "stables";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       set_schedule_permission: {
         Args: { p_granted: boolean; p_instructor_id: number };
         Returns: undefined;

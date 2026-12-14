@@ -49,6 +49,12 @@ export const POST: APIRoute = async (context) => {
     // (cudzy/nieistniejący zapis) od "jazda już się zaczęła".
     const booking = await getRiderBookingForCancel(supabase, parsed.data.bookingId, user.id);
 
+    // Drugie kliknięcie „Odwołaj” (#214) trafia na zapis, który jeździec właśnie odwołał: to ten sam wynik,
+    // nie błąd. Zapis odwołany przez ośrodek zostaje odmową.
+    if (booking?.cancelledByRider) {
+      return backToMyBookings(context, { success: true });
+    }
+
     // Jeździec odwołuje zapis aktywny i oczekujący (#124); odrzucony i odwołany są końcowe.
     if (!booking || !isPendingOrActive(booking)) {
       return backToMyBookings(context, { error: NOT_FOUND_MESSAGE });
@@ -61,10 +67,14 @@ export const POST: APIRoute = async (context) => {
     }
 
     // `false` = wyścig (ktoś już odwołał w międzyczasie) albo RLS - z punktu
-    // widzenia użytkownika to ten sam przypadek "nie znaleziono".
+    // widzenia użytkownika to ten sam przypadek "nie znaleziono". Wyjątek: wyścig z własnym drugim
+    // kliknięciem (#214) — zapis odwołał ten sam jeździec, więc odpowiedzią jest sukces.
     const cancelled = await cancelBooking(supabase, parsed.data.bookingId, user.id);
     if (!cancelled) {
-      return backToMyBookings(context, { error: NOT_FOUND_MESSAGE });
+      const after = await getRiderBookingForCancel(supabase, parsed.data.bookingId, user.id);
+      if (!after?.cancelledByRider) {
+        return backToMyBookings(context, { error: NOT_FOUND_MESSAGE });
+      }
     }
   } catch {
     return backToMyBookings(context, { error: "Nie udało się odwołać zapisu. Spróbuj ponownie." });

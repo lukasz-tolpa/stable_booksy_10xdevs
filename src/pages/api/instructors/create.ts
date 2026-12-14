@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { firstErrorMessage } from "@/lib/auth/schemas";
 import { errorCode } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
+import { addedInstructorHref } from "@/lib/instructors/added";
 import { INSTRUCTOR_NAME_TAKEN, instructorErrorMessage } from "@/lib/instructors/errors";
 import { ownerRequest } from "@/lib/stables/owner-request";
 import { backToInstructors } from "@/lib/instructors/redirect";
@@ -29,7 +30,7 @@ export const POST: APIRoute = async (context) => {
   // Unikalności nazwy nie sprawdzamy zapytaniem przed INSERT-em: strzeże jej indeks
   // `instructors_stable_name_key`, a odmowa wraca jako 23505.
   // `.select().single()`: sukces dopiero, gdy baza oddała wstawiony wiersz.
-  const { error } = await owner.supabase
+  const { data, error } = await owner.supabase
     .from("instructors")
     .insert({ stable_id: owner.stableId, name: parsed.data.name })
     .select("id")
@@ -43,5 +44,6 @@ export const POST: APIRoute = async (context) => {
     return backToInstructors(context, instructorErrorMessage(code));
   }
 
-  return backToInstructors(context);
+  // Potwierdzenie i przewinięcie do nowej karty (zadanie 215).
+  return context.redirect(addedInstructorHref(data.id));
 };

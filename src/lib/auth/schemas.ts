@@ -72,7 +72,7 @@ export const signInSchema = z.object({
  * instruktora, i potem się nie zmienia.
  */
 export const newStableSchema = z.object({
-  name: z.string().trim().min(1, { error: "Podaj nazwę stadniny" }),
+  name: z.string().trim().min(1, { error: "Podaj nazwę ośrodka" }),
   city: z.string().trim().min(1, { error: "Podaj miejscowość" }),
   instructorName: z
     .string({ error: "Podaj swoją nazwę instruktora" })

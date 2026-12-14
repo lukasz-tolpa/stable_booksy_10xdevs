@@ -23,9 +23,9 @@ const HORSE_HOUR_KEY = "bookings_horse_hour_key";
 describe("bookingErrorMessage", () => {
   // Oracle: AC #41 — brak miejsc, drugi zapis na tę samą godzinę i zmiana grafiku w trakcie
   // zapisu mają rozróżnialne kody i polskie komunikaty.
-  it("brak miejsc (SB009) mówi, że miejsca się skończyły, i podpowiada inny slot", () => {
+  it("brak miejsc (SB009) mówi, że miejsca się skończyły, i podpowiada inną godzinę", () => {
     expect(bookingErrorMessage(NO_SEATS_LEFT)).toBe(
-      "W tym slocie nie ma już wolnych miejsc. Wybierz inną godzinę albo innego instruktora.",
+      "Na tę jazdę nie ma już wolnych miejsc. Wybierz inną godzinę albo innego instruktora.",
     );
   });
 
@@ -38,7 +38,7 @@ describe("bookingErrorMessage", () => {
     const horseTaken = bookingErrorMessage(ALREADY_BOOKED_THIS_HOUR, HORSE_HOUR_KEY);
 
     expect(horseTaken).toBe(
-      "Koń przydzielony do tej jazdy jest już zajęty o tej godzinie. Odśwież stronę i wybierz inny slot.",
+      "Koń przydzielony do tej jazdy jest już zajęty o tej godzinie. Odśwież stronę i wybierz inną jazdę.",
     );
     expect(horseTaken).not.toBe(bookingErrorMessage(ALREADY_BOOKED_THIS_HOUR, RIDER_HOUR_KEY));
   });
@@ -150,9 +150,9 @@ describe("bookingErrorMessage", () => {
   });
 
   // Oracle: AC #124 — próg „slot się zaczął” przy zapisie pilnuje też baza (SB064); komunikat jak w endpoincie.
-  it("zapis na slot, który się zaczął (SB064), podpowiada późniejszy slot", () => {
+  it("zapis na slot, który się zaczął (SB064), podpowiada późniejszą jazdę", () => {
     expect(SLOT_STARTED).toBe("SB064");
-    expect(bookingErrorMessage(SLOT_STARTED)).toBe("Ta godzina już minęła. Wybierz późniejszy slot.");
+    expect(bookingErrorMessage(SLOT_STARTED)).toBe("Ta godzina już minęła. Wybierz późniejszą jazdę.");
   });
 
   // Oracle: spec #162 (historyjki 48–49), AC #165 — nikt nie zapisuje się na slot instruktora, z którym powiązane
@@ -160,7 +160,7 @@ describe("bookingErrorMessage", () => {
   it("zapis na slot instruktora powiązanego z kontem (SB087) mówi, że to własny slot, i podpowiada innego instruktora", () => {
     expect(OWN_SLOT).toBe("SB087");
     expect(bookingErrorMessage(OWN_SLOT)).toBe(
-      "To Twój slot — nie zapiszesz się na niego. Wybierz slot innego instruktora.",
+      "To Twój slot — nie zapiszesz się na niego. Wybierz jazdę u innego instruktora.",
     );
   });
 
@@ -168,6 +168,30 @@ describe("bookingErrorMessage", () => {
   it("komunikaty nie używają słowa „termin” w znaczeniu slotu", () => {
     for (const code of [NO_SEATS_LEFT, SCHEDULE_CHANGED, HOUR_OUTSIDE_WORKING_HOURS]) {
       expect(bookingErrorMessage(code)).not.toMatch(/termin/i);
+    }
+  });
+
+  // Oracle: #213 (spec #206, US 24) — jeździec czyta „jazda” i „wolne miejsce”, nie „slot”. Zostają nazwy rodzaju
+  // („slot treningowy”, „slot rekreacyjny”) i „To Twój slot” — slot instruktora, którym jest oglądający.
+  it("komunikaty mówią „slot” tylko w nazwie rodzaju slotu i o własnym slocie instruktora", () => {
+    const messages = [
+      bookingErrorMessage(NO_SEATS_LEFT),
+      bookingErrorMessage(ALREADY_BOOKED_THIS_HOUR, RIDER_HOUR_KEY),
+      bookingErrorMessage(ALREADY_BOOKED_THIS_HOUR, HORSE_HOUR_KEY),
+      bookingErrorMessage(HOUR_OUTSIDE_WORKING_HOURS),
+      bookingErrorMessage(SCHEDULE_CHANGED),
+      bookingErrorMessage(BOARDER_ON_RECREATION_SLOT),
+      bookingErrorMessage(NOT_A_BOARDER_ON_TRAINING_SLOT),
+      bookingErrorMessage(NOT_MY_BOARDING_HORSE),
+      bookingErrorMessage(TRAINING_HORSE_NOT_CHOSEN),
+      bookingErrorMessage(NO_HORSE_ON_RIDE_DAY),
+      bookingErrorMessage(SLOT_STARTED),
+      bookingErrorMessage(OWN_SLOT),
+      bookingErrorMessage(undefined),
+    ];
+
+    for (const message of messages) {
+      expect(message.replace(/slot (treningowy|rekreacyjny)|To Twój slot/g, "")).not.toMatch(/slo[tc]/i);
     }
   });
 });
