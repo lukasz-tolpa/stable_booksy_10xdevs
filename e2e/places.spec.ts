@@ -1,28 +1,28 @@
 import { expect, test, type Page } from "@playwright/test";
-import { RIDER_A_STATE, openStable, runSql, seedDay, signUpOwnerWithStable, slotItem, waitForIslands } from "./helpers";
+import {
+  RIDER_A_STATE,
+  addHorse,
+  addPlace,
+  expectSlot,
+  expectSlotChoices,
+  openStable,
+  saveSchedule,
+  seedDay,
+  setSlot,
+  signUpOwnerWithStable,
+  slotItem,
+  waitForIslands,
+} from "./helpers";
 
 /**
  * Place ośrodka (#113, spec #112): właściciel zakłada plac, zmienia nazwę, dezaktywuje i aktywuje
  * plac (pierwsze pokrycie strony „Place”), dodaje konie (pierwsze pokrycie dodawania konia), układa
- * dzień z dwoma placami — plac dla całego instruktora i poprawka jednej godziny — a jeździec widzi
- * plac przy slocie.
+ * dzień z dwoma placami — inny plac w każdej godzinie instruktora — a jeździec widzi plac przy slocie.
  *
  * Świeży właściciel per uruchomienie: nowy ośrodek dostaje od bazy jeden plac „Plac”, a place nie
  * gromadzą się w ośrodku z seeda (placu się nie usuwa). Dzień scenariusza to dzień seeda
  * (`seedDay`), więc jeździec otwiera go przez `openStable`.
  */
-
-const HOURS = [10, 11];
-
-/** Id placu ośrodka — wartość pozycji listy „Plac”. */
-function placeId(stable: string, name: string): string {
-  return runSql(
-    `select p.id from public.places p join public.stables s on s.id = p.stable_id
-     where s.name = '${stable}' and p.name = '${name}';`,
-    "odczytać placu",
-    ["-At"],
-  ).trim();
-}
 
 function activePlaces(page: Page) {
   return page.getByRole("list", { name: "Aktywne place" });
@@ -30,21 +30,6 @@ function activePlaces(page: Page) {
 
 function inactivePlaces(page: Page) {
   return page.getByRole("list", { name: "Nieaktywne place" });
-}
-
-async function addPlace(page: Page, name: string): Promise<void> {
-  await waitForIslands(page);
-  await page.getByLabel("Nazwa placu").fill(name);
-  await page.getByRole("button", { name: "Dodaj plac" }).click();
-  await page.waitForURL(/\/osrodek\/place(\?|$)/);
-}
-
-async function addHorse(page: Page, name: string): Promise<void> {
-  await waitForIslands(page);
-  await page.getByLabel("Imię konia").fill(name);
-  await page.getByRole("button", { name: "Dodaj konia" }).click();
-  await page.waitForURL("**/osrodek/konie");
-  await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
 }
 
 test("właściciel zakłada drugi plac, układa dzień z dwoma placami, a jeździec widzi plac przy slocie", async ({
@@ -114,7 +99,7 @@ test("właściciel zakłada drugi plac, układa dzień z dwoma placami, a jeźdz
     await addHorse(page, "Kasztan");
   });
 
-  await test.step("grafik dnia: Hala dla całego instruktora, o 11:00 Duży plac", async () => {
+  await test.step("grafik dnia: o 10:00 Hala, o 11:00 Duży plac", async () => {
     await page.goto(`/osrodek/grafik?dzien=${day}`);
     await waitForIslands(page);
     await page.getByLabel("Od", { exact: true }).selectOption("10");
@@ -123,28 +108,18 @@ test("właściciel zakłada drugi plac, układa dzień z dwoma placami, a jeźdz
     await page.getByRole("checkbox", { name: "Kasztan" }).check();
     await page.getByRole("checkbox", { name: owner }).check();
 
-    const columnPlace = page.getByLabel(`Plac — ${owner}`, { exact: true });
-    await expect(columnPlace.getByRole("option")).toHaveText(["Hala", "Duży plac"]);
-    await columnPlace.selectOption({ label: "Hala" });
-    await page.getByLabel(`Plac — ${owner}, 11:00`, { exact: true }).selectOption({ label: "Duży plac" });
-    for (const hour of HOURS) {
-      await page.getByLabel(`${owner}, ${String(hour)}:00`, { exact: true }).fill("1");
-    }
-    const saved = page.waitForResponse(
-      (response) => response.url().endsWith("/api/schedule/save") && response.request().method() === "POST",
-    );
-    await page.getByRole("button", { name: "Zapisz grafik" }).click();
-    await saved;
-    await page.waitForLoadState();
-    expect(new URL(page.url()).searchParams.get("error"), "zapis grafiku odrzucony").toBeNull();
+    // Nieaktywnego „Lonżownika” grafik nowego dnia nie proponuje.
+    await expectSlotChoices(page, { instructor: owner, hour: 10 }, { places: ["Hala", "Duży plac"] });
+    const slots = [
+      { instructor: owner, hour: 10, seats: 1, place: "Hala" },
+      { instructor: owner, hour: 11, seats: 1, place: "Duży plac" },
+    ];
+    for (const slot of slots) await setSlot(page, slot);
+    await saveSchedule(page);
 
-    // Trwałość: po przeładowaniu formularz pokazuje zapisany plac każdego slotu.
+    // Trwałość: po przeładowaniu grafik pokazuje zapisany plac każdego slotu.
     await page.reload();
-    await waitForIslands(page);
-    await expect(page.getByLabel(`Plac — ${owner}, 10:00`, { exact: true })).toHaveValue(placeId(stableName, "Hala"));
-    await expect(page.getByLabel(`Plac — ${owner}, 11:00`, { exact: true })).toHaveValue(
-      placeId(stableName, "Duży plac"),
-    );
+    for (const slot of slots) await expectSlot(page, slot);
   });
 
   await test.step("jeździec widzi plac przy każdym slocie", async () => {

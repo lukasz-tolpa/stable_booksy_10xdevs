@@ -43,7 +43,7 @@ export interface RiderMonthSummaryView {
   stables: RiderStableSummary[];
   /** Miesiąc bez żadnej jazdy — strona pokazuje `EmptyState` z `emptyText`. */
   isEmpty: boolean;
-  /** Np. `W październiku 2026 nie jeździłeś.` */
+  /** Np. `W październiku 2026 nie było Twoich jazd.` */
   emptyText: string;
 }
 

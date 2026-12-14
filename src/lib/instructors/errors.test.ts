@@ -69,7 +69,7 @@ describe("invitationErrorMessage", () => {
 
 describe("schedulePermissionErrorMessage", () => {
   it.each([
-    ["SB013", "Nie znaleziono instruktora w Twojej stadninie."],
+    ["SB013", "Nie znaleziono instruktora w Twoim ośrodku."],
     [
       "SB024",
       "Ten instruktor jest nieaktywny — dezaktywacja odebrała mu uprawnienie do układania grafiku. Aktywuj go, żeby nadać je ponownie.",

@@ -2,7 +2,7 @@
 /* eslint-disable astro/no-unused-css-selector -- reguły na `[data-open]` są używane;
    atrybut dokłada skrypt po otwarciu menu, więc nie ma go w statycznym markupie */
 // PROTOTYP — do wyrzucenia. Górny pasek wspólny dla wariantów: logo → „/”, pozycje z `NAV`,
-// „Zaloguj się” i jedno wezwanie. Wariant podaje, które sekcje rysuje i gdzie na telefonie
+// „Zaloguj się” i jedno wezwanie (zalogowany: samo „Mój panel” w miejscu wezwania). Wariant podaje, które sekcje rysuje i gdzie na telefonie
 // ma stać wezwanie. Poniżej 1000 px pozycje chowają się pod przyciskiem „Menu”:
 // Enter albo spacja otwiera, Tab wchodzi w pozycje, Escape zamyka i oddaje fokus przyciskowi.
 // Pasek z podstronami (wariant D) ma od 1000 do 1279 px drugi przycisk „Menu” — na końcu sekcji, przed panelem
@@ -10,9 +10,9 @@
 // Bez JavaScriptu menu jest po prostu rozwinięte (klasę `js` dokłada `index.astro`).
 import { ChevronDown, Menu, X } from "lucide-react";
 import Logo from "@/components/Logo.astro";
-import { homeRouteOf } from "@/lib/auth/account";
+import { landingMainLink, landingVisitor } from "@/lib/auth/landing";
 import Link from "./_Link.astro";
-import { CTA, NAV, PANEL_LABEL, type SectionKey, type SiteLink } from "./_content";
+import { CTA, NAV, type SectionKey, type SiteLink } from "./_content";
 import { isCurrent, routesActive, subpageFor } from "./_routes";
 
 interface Props {
@@ -39,8 +39,8 @@ const {
   cta = "menu",
   order = "content",
   home = NAV.home.href,
-  action = NAV.cta,
-  alternate,
+  action: guestAction = NAV.cta,
+  alternate: guestAlternate,
   local = {},
   more = [],
 } = Astro.props;
@@ -54,15 +54,15 @@ const here = routesActive(Astro.url)
   : undefined;
 const items =
   order === "page" ? [...listed].sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section)) : listed;
-// Gość widzi „Zaloguj się”, zalogowany „Mój panel” — stronę startową konta ze stanu konta (@/lib/auth/account, #167),
-// czyli ostatnio używaną przestrzeń, bez niej „Jeżdżę” albo przestrzeń, którą konto ma. Konto bez ustalonego stanu
-// (profil bez rozpoznanego rodzaju konta) nie dostaje żadnego linku.
-const { user, account: accountState, rememberedSpace } = Astro.locals;
-const account: SiteLink | null = !user
-  ? NAV.signIn
-  : accountState
-    ? { label: PANEL_LABEL, href: homeRouteOf(accountState, rememberedSpace) }
-    : null;
+// Gość widzi „Zaloguj się”, wezwanie do rejestracji i drugie wezwanie w menu. Zalogowany ma jedno wejście —
+// „Mój panel” w miejscu wezwania, czyli stronę startową konta ze stanu konta (#167) — ostatnio używaną przestrzeń,
+// bez niej „Jeżdżę” albo przestrzeń, którą konto ma — bez zaproszeń do rejestracji i logowania. Konto bez ustalonego
+// stanu (profil bez rozpoznanego rodzaju konta) nie dostaje żadnego linku. Reguła: @/lib/auth/landing.
+const visitor = landingVisitor(Astro.locals);
+const guest = visitor === null;
+const account: SiteLink | null = guest ? NAV.signIn : null;
+const action = landingMainLink(guestAction, visitor);
+const alternate = guest ? guestAlternate : undefined;
 ---
 
 <header class:list={["pnav", `pnav--cta-${cta}`]} data-nav>
@@ -156,7 +156,13 @@ const account: SiteLink | null = !user
         </a>
       )
     }
-    <a href={action.href} class="pnav__cta" data-cta="primary">{action.label}</a>
+    {
+      action && (
+        <a href={action.href} class="pnav__cta" data-cta="primary">
+          {action.label}
+        </a>
+      )
+    }
   </div>
 </header>
 

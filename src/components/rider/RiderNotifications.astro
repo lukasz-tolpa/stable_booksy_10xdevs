@@ -3,7 +3,8 @@
 // w innych sekcjach, potem karty jak na „Moich zapisach”. Nowe (nowsze od poprzedniego wejścia) stoją
 // osobno na górze na białej karcie, przeczytane niżej na szarej — tak jak nadchodzące i historia zapisów. Ikona
 // w kółku mówi rodzaj od razu: przyjęty, odrzucony, odwołany przez ośrodek, wygasły, nowy zapis oczekujący, odwołany
-// przez jeźdźca. Cała karta prowadzi do zapisu. Każda lista nazywa się „Powiadomienia”, tak jak u właściciela
+// przez jeźdźca, koń pensjonatowy wpisany przez ośrodek (#208 — bez slotu, ze zdaniem o koniu i zakładkach). Cała karta
+// prowadzi do tego, czego powiadomienie dotyczy. Każda lista nazywa się „Powiadomienia”, tak jak u właściciela
 // (`powiadomienia.astro`) — po tej nazwie znajduje ją czytnik ekranu i scenariusz e2e; grupę z nagłówkiem („Nowe”,
 // „Wcześniej”) nazywa jej tytuł. Konto z więcej niż jedną przestrzenią (zadanie 166) widzi jedną listę z obu:
 // przy karcie plakietkę przestrzeni w jej kolorach (DESIGN.md §2), a nad listą filtr „Wszystkie | Jeżdżę | Uczę”
@@ -13,6 +14,7 @@ import { formatClockHour, formatDateTime, formatLongDate } from "@/lib/format";
 import type { NotificationFilterOption, NotificationItem, NotificationKind } from "@/lib/notifications/notifications";
 import { addDays, formatIsoDate, todayIso } from "@/lib/schedule/dates";
 import NotificationFilter from "@/components/notifications/NotificationFilter.astro";
+import { HorseHead } from "@/components/ui/HorseHead";
 import SpaceBadge from "@/components/ui/SpaceBadge.astro";
 import RiderEmpty from "./RiderEmpty.astro";
 
@@ -30,13 +32,15 @@ interface Props {
 
 const { items, loadFailed, filter, emptyHints, bothSpaces } = Astro.props;
 
-const KIND: Record<NotificationKind, { icon: LucideIcon; tone: "ok" | "bad" | "off" | "info" }> = {
+/** `icon: null` — głowa konia z własnego zestawu (`HorseHead`), jak w zakładce „Moje konie”. */
+const KIND: Record<NotificationKind, { icon: LucideIcon | null; tone: "ok" | "bad" | "off" | "info" }> = {
   booking_accepted: { icon: CircleCheck, tone: "ok" },
   booking_rejected: { icon: CircleX, tone: "bad" },
   booking_cancelled_by_stable: { icon: CalendarX2, tone: "bad" },
   booking_expired: { icon: Hourglass, tone: "off" },
   booking_pending: { icon: Bell, tone: "info" },
   booking_cancelled_by_rider: { icon: CalendarX2, tone: "info" },
+  boarding_horse_added: { icon: null, tone: "ok" },
 };
 
 const today = todayIso();
@@ -70,7 +74,7 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
     {fresh.length > 0 && <span class="rider-pill rider-pill--count">{fresh.length} nowe</span>}
   </div>
   <p class="rider-head__lead">
-    {bothSpaces ? "Najnowsze na górze, z obu przestrzeni." : "Najnowsze na górze."} Każde prowadzi do zapisu, którego dotyczy.
+    {bothSpaces ? "Najnowsze na górze, z obu przestrzeni." : "Najnowsze na górze."} Każde prowadzi do tego, czego dotyczy.
   </p>
 </header>
 
@@ -107,7 +111,7 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
                   <li>
                     <a href={item.href} class:list={["nt rider-card", !group.fresh && "nt--seen"]}>
                       <span class:list={["nt__icon", `nt__icon--${kind.tone}`]}>
-                        <Icon size={20} aria-hidden="true" />
+                        {Icon ? <Icon size={20} aria-hidden="true" /> : <HorseHead className="size-5" />}
                       </span>
                       <span class="nt__body">
                         <span class="nt__top">
@@ -117,10 +121,14 @@ const groups: { title: string | null; items: NotificationItem[]; fresh: boolean 
                           </time>
                         </span>
                         <span class="nt__stable">{item.subject}</span>
-                        <span class="nt__slot">
-                          {formatLongDate(item.day)}, <span class="nt__hour">{formatClockHour(item.hour)}</span>
-                          {item.instructorName && <> · {item.instructorName}</>}
-                        </span>
+                        {item.slot && (
+                          <span class="nt__slot">
+                            {formatLongDate(item.slot.day)},{" "}
+                            <span class="nt__hour">{formatClockHour(item.slot.hour)}</span>
+                            {item.slot.instructorName && <> · {item.slot.instructorName}</>}
+                          </span>
+                        )}
+                        {item.detail && <span class="nt__slot">{item.detail}</span>}
                         {item.reason && <span class="rider-reject nt__reason">Powód: {item.reason}</span>}
                         {item.spaceBadge && <SpaceBadge space={item.space} label={item.spaceBadge} />}
                       </span>

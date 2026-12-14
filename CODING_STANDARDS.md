@@ -43,7 +43,7 @@ Background: `context/foundation/lessons.md`, `context/foundation/test-plan.md` �
 
 ## Visual
 
-- Chestnut appears at most twice per screen (`DESIGN.md` §7).
+- Chestnut appears at most twice per screen (`DESIGN.md` §7; the exceptions — role colours, training slot cells of the schedule calendar — are listed in §8 „Chestnut today”).
 - Every chart carries its data as a table inside `<details>`.
 - A screen works at 390 px without horizontal page scroll.
 - Tailwind classes are combined with `cn()` from `@/lib/utils`.

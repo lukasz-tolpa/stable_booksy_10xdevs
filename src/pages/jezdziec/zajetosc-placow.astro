@@ -77,6 +77,7 @@ const current = stable;
           <div class="rider-card occ__grid">
             <PlaceOccupancyGrid
               state={state}
+              viewer="boarder"
               day={day}
               dayHref={(target: string) => placeOccupancyHref(RIDER_PLACE_OCCUPANCY_ROUTE, target, current.id)}
               stableId={current.id}

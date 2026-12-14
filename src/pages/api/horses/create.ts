@@ -1,7 +1,10 @@
 import type { APIContext, APIRoute } from "astro";
 import { SIGN_IN_ROUTE } from "@/lib/auth/roles";
 import { firstErrorMessage } from "@/lib/auth/schemas";
+import { errorCode } from "@/lib/db-errors";
 import { formValue } from "@/lib/form-data";
+import { logError } from "@/lib/log";
+import { horseErrorMessage, isExpectedHorseRefusal } from "@/lib/stables/horse-errors";
 import { getOwnedStableId } from "@/lib/stables/queries";
 import { newHorseSchema } from "@/lib/stables/schemas";
 import { SUPABASE_NOT_CONFIGURED, createClient } from "@/lib/supabase";
@@ -42,9 +45,11 @@ export const POST: APIRoute = async (context) => {
   // ale nie ma powodu wysyłać takiego zapytania.
   const stableId = await getOwnedStableId(supabase, user.id);
   if (stableId === null) {
-    return backToList(context, "Twoje konto nie ma jeszcze stadniny");
+    return backToList(context, "Twoje konto nie ma jeszcze ośrodka");
   }
 
+  // Niepowtarzalności imienia wśród koni w służbie strzeże wyzwalacz bazy (SB097, #210), nie zapytanie
+  // przed INSERT-em.
   const { error } = await supabase.from("horses").insert({
     stable_id: stableId,
     name: parsed.data.name,
@@ -52,7 +57,11 @@ export const POST: APIRoute = async (context) => {
   });
 
   if (error) {
-    return backToList(context, "Nie udało się dodać konia. Spróbuj ponownie.");
+    const code = errorCode(error);
+    if (!isExpectedHorseRefusal(code)) {
+      logError("api:horses/create", error);
+    }
+    return backToList(context, horseErrorMessage(code, "create"));
   }
 
   return backToList(context);

@@ -10,6 +10,7 @@ import {
   bookButton,
   openStable,
   slotItem,
+  clickCancel,
   upcomingRow,
 } from "./helpers";
 
@@ -33,7 +34,7 @@ test.use({ storageState: RIDER_A_STATE });
 
 const INSTRUCTOR = "Joanna Wrona";
 const HOUR = 14;
-const NO_SEATS_MESSAGE = "W tym slocie nie ma już wolnych miejsc. Wybierz inną godzinę albo innego instruktora.";
+const NO_SEATS_MESSAGE = "Na tę jazdę nie ma już wolnych miejsc. Wybierz inną godzinę albo innego instruktora.";
 
 test("jeździec klikający nieświeży slot bez wolnych miejsc dostaje polską odmowę i nie ma zapisu", async ({
   page,
@@ -91,7 +92,7 @@ test("jeździec klikający nieświeży slot bez wolnych miejsc dostaje polską o
   if (state.bookedByB) {
     try {
       await pageB.goto("/jezdziec/zapisy");
-      await upcomingRow(pageB, STABLE_NAME, INSTRUCTOR).getByRole("button", { name: "Odwołaj" }).click();
+      await clickCancel(upcomingRow(pageB, STABLE_NAME, INSTRUCTOR));
       await pageB.waitForURL(/sukces=1/);
       await expect(pageB.getByText("Zapis został odwołany.")).toBeVisible();
     } catch (cleanupError: unknown) {

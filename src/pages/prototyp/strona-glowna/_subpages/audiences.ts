@@ -3,6 +3,7 @@
 import { PRODUCT_NAME } from "@/lib/brand";
 import {
   AUDIENCES,
+  BOARDER_ACCOUNT_NOTE,
   FAQ,
   FEATURES,
   GUARANTEES,
@@ -211,7 +212,7 @@ export const RIDERS = {
     label: "Koszt",
     heading: "Ile to kosztuje jeźdźca?",
     intro: `${RIDER_ACCOUNT_NOTE} Abonament opłaca ośrodek: ${String(PRICE.amount)} zł brutto miesięcznie. Pierwsze ${String(PRICE.trialMonths)} miesiące są bezpłatne.`,
-    open: PRICING.plan.open[0],
+    boarders: `${BOARDER_ACCOUNT_NOTE}.`,
   },
   faq: {
     label: "Pytania",

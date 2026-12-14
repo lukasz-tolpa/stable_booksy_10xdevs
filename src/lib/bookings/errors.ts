@@ -57,8 +57,8 @@ const SLOT_KIND_MESSAGES = new Map<string, string>([
     NO_HORSE_ON_RIDE_DAY,
     "Żaden z Twoich koni nie stoi w ośrodku w dniu jazdy, więc nie zapiszesz się na slot treningowy.",
   ],
-  [SLOT_STARTED, "Ta godzina już minęła. Wybierz późniejszy slot."],
-  [OWN_SLOT, "To Twój slot — nie zapiszesz się na niego. Wybierz slot innego instruktora."],
+  [SLOT_STARTED, "Ta godzina już minęła. Wybierz późniejszą jazdę."],
+  [OWN_SLOT, "To Twój slot — nie zapiszesz się na niego. Wybierz jazdę u innego instruktora."],
 ]);
 
 const RIDER_HOUR_KEY = "bookings_rider_hour_key";
@@ -75,13 +75,13 @@ const FALLBACK = "Nie udało się zapisać na jazdę. Spróbuj ponownie.";
 export function bookingErrorMessage(code: string | undefined, constraint?: string): string {
   switch (code) {
     case NO_SEATS_LEFT:
-      return "W tym slocie nie ma już wolnych miejsc. Wybierz inną godzinę albo innego instruktora.";
+      return "Na tę jazdę nie ma już wolnych miejsc. Wybierz inną godzinę albo innego instruktora.";
     case ALREADY_BOOKED_THIS_HOUR:
       if (constraint === RIDER_HOUR_KEY) {
         return "Masz już zapis o tej godzinie w tym ośrodku. Żeby jeździć u innego instruktora, najpierw odwołaj tamten zapis.";
       }
       if (constraint === HORSE_HOUR_KEY) {
-        return "Koń przydzielony do tej jazdy jest już zajęty o tej godzinie. Odśwież stronę i wybierz inny slot.";
+        return "Koń przydzielony do tej jazdy jest już zajęty o tej godzinie. Odśwież stronę i wybierz inną jazdę.";
       }
       return FALLBACK;
     case HOUR_OUTSIDE_WORKING_HOURS:
@@ -89,7 +89,7 @@ export function bookingErrorMessage(code: string | undefined, constraint?: strin
         ? "Wybrana godzina jest poza zakresem pracy ośrodka w tym dniu."
         : FALLBACK;
     case SCHEDULE_CHANGED:
-      return "Grafik ośrodka zmienił się w międzyczasie — instruktor nie prowadzi już jazdy o tej godzinie. Odśwież stronę i wybierz inny slot.";
+      return "Grafik ośrodka zmienił się w międzyczasie — instruktor nie prowadzi już jazdy o tej godzinie. Odśwież stronę i wybierz inną jazdę.";
     default:
       return (code === undefined ? undefined : SLOT_KIND_MESSAGES.get(code)) ?? FALLBACK;
   }

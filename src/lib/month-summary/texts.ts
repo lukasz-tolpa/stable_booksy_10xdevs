@@ -12,7 +12,7 @@ export const MONTH_SUMMARY_TEXTS = {
   empty: {
     owner: "nie było jazd.",
     instructor: "nie było jazd na Twoich slotach.",
-    rider: "nie jeździłeś.",
+    rider: "nie było Twoich jazd.",
   },
   emptyHint: "Wybierz inny miesiąc strzałkami.",
   failure: "Nie udało się wczytać podsumowania miesiąca.",

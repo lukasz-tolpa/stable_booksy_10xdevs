@@ -112,6 +112,10 @@ run_one "instructor_name_from_account.sql" run_sql instructor_name_from_account.
 run_one "instructor_invitation_by_email.sql" run_sql instructor_invitation_by_email.sql
 run_one "instructor_invitation_email_limits.sql" run_sql instructor_invitation_email_limits.sql
 run_one "instructor_requires_account.sql" run_sql instructor_requires_account.sql
+run_one "instructor_invitations_own_read.sql" run_sql instructor_invitations_own_read.sql
+run_one "boarding_horse_notification.sql" run_sql boarding_horse_notification.sql
+run_one "stable_horse_names.sql" run_sql stable_horse_names.sql
+run_one "stable_search.sql" run_sql stable_search.sql
 run_one "concurrent_seat_booking.sh" bash "$SCRIPT_DIR/concurrent_seat_booking.sh"
 run_one "concurrent_invitation_acceptance.sh" bash "$SCRIPT_DIR/concurrent_invitation_acceptance.sh"
 run_one "concurrent_invitation_email_limits.sh" bash "$SCRIPT_DIR/concurrent_invitation_email_limits.sh"

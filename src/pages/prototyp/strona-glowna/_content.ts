@@ -55,6 +55,8 @@ const TRIAL_LABEL = `Pierwsze ${String(PRICE.trialMonths)} miesiące bezpłatnie
     na osobę (ADR-0007). */
 const RIDER_ACCOUNT_LABEL = "Jeźdźcy nie płacą za konto";
 export const RIDER_ACCOUNT_NOTE = `${RIDER_ACCOUNT_LABEL}.`;
+/** Konto pensjonariusza — potwierdzone przez właściciela serwisu (zadanie 216). */
+export const BOARDER_ACCOUNT_NOTE = `Konta pensjonariuszy są bezpłatne — za ${PRODUCT_NAME} płaci ośrodek`;
 
 /** Kto prowadzi serwis. Nazwa, adres strony, e-mail i telefon — ze strony devtosky.com. NIP-u i adresu siedziby
     strona nie pokazuje (decyzja właściciela). */
@@ -134,9 +136,6 @@ export const CTA = {
   signIn: { label: "Zaloguj się", href: SIGN_IN_ROUTE },
 } as const satisfies Record<string, SiteLink>;
 
-/** Zalogowany widzi w pasku „Mój panel” zamiast „Zaloguj się” — adres to strona startowa konta (`homeRouteOf`). */
-export const PANEL_LABEL = "Mój panel";
-
 /** Podstrony, których jeszcze nie ma (odpowiedź właściciela: wszystkie są planowane). */
 export const PLANNED = {
   forStables: { label: "Dla ośrodków", href: "/dla-osrodkow", planned: true, fallback: `#${AUDIENCE_IDS.stable}` },
@@ -205,8 +204,7 @@ export const NAV = {
 
 /**
  * Zrzut z sekcji „Jeden dzień” — plik, wymiary i opis ma jedno źródło: `day.ts` z manifestem
- * skryptu `npm run shots:day`. Zrzuty powstały przed wprowadzeniem przyjmowania zapisów;
- * przed produkcją trzeba je odświeżyć.
+ * skryptu `npm run shots:day`.
  */
 function shot(name: keyof typeof dayShots): DayShot {
   const found = DAY_MOMENTS.find((moment) => moment.shot?.desktop.src === dayShots[name].desktop.src)?.shot;
@@ -611,7 +609,6 @@ export const PRICING = {
     /** Warunki, których właściciel jeszcze nie potwierdził — widoczne, dopóki nie zostaną uzupełnione. */
     openHeading: "Warunki do potwierdzenia",
     open: [
-      `Konta pensjonariuszy: ${todo("czy są bezpłatne")}`,
       `Konta instruktorów: ${todo("czy są bezpłatne")}`,
       `Liczba koni, instruktorów i jeźdźców: ${todo("czy cena od niej zależy")}`,
       `Po ${String(PRICE.trialMonths)} bezpłatnych miesiącach: ${todo("jak wygląda płatność i czy przy rejestracji podaje się kartę")}`,

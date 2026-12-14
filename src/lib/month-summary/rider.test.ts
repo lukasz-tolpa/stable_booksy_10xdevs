@@ -140,7 +140,7 @@ describe("composeRiderMonthSummary — podsumowanie miesiąca u jeźdźca", () =
 
     expect(view.stables).toEqual([]);
     expect(view.isEmpty).toBe(true);
-    expect(view.emptyText).toBe("W październiku 2026 nie jeździłeś.");
+    expect(view.emptyText).toBe("W październiku 2026 nie było Twoich jazd.");
   });
 
   it("strzałki prowadzą do podsumowania jeźdźca z miesiącem w adresie; › nieaktywna w bieżącym miesiącu", () => {

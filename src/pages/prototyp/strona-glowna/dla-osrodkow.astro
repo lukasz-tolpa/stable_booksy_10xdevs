@@ -1,10 +1,11 @@
 ---
 // PROTOTYP — do wyrzucenia. Strona docelowa „Dla ośrodków”: dzień ośrodka, funkcje, zasady, cennik, start i FAQ. Teksty: `./_subpages/audiences.ts`.
-import { ArrowRight, BadgeCheck, Plus } from "lucide-react";
+import { BadgeCheck, Plus } from "lucide-react";
+import { landingLink, landingVisitor } from "@/lib/auth/landing";
 import DayLine from "./_DayLine.astro";
 import DShell from "./_DShell.astro";
 import Hour from "./_Hour.astro";
-import Link from "./_Link.astro";
+import Entry from "./_Entry.astro";
 import Marked from "./_Marked.astro";
 import Shot from "./_Shot.astro";
 import { CTA, HERO, HOW, PLANNED, SITE_URL } from "./_content";
@@ -40,6 +41,8 @@ const head = (id: string) => {
   return { n: index + 1, section: sections[index], t: split(sections[index].heading) };
 };
 const plan = PAGE.pricing.plan;
+// Zalogowany nie dostaje przycisku rejestracji pod krokami startu (`_Entry.astro`) — znika razem z ramką.
+const visitor = landingVisitor(Astro.locals);
 ---
 
 <DShell
@@ -69,10 +72,8 @@ const plan = PAGE.pricing.plan;
     <Shot shot={HERO.preview.stable} source="phone" frame="phone" crop={1.6} cropWide={0.74} />
   </Fragment>
   <Fragment slot="actions">
-    <Link link={CTA.primary} primary class="btn btn--primary">
-      {CTA.primary.label}<ArrowRight size={18} aria-hidden="true" />
-    </Link>
-    <Link link={CTA.signIn} class="ulink" />
+    <Entry link={CTA.primary} main primary arrow class="btn btn--primary" />
+    <Entry link={CTA.signIn} class="ulink" />
   </Fragment>
 
   {
@@ -224,10 +225,7 @@ const plan = PAGE.pricing.plan;
                     <span>{plan.trial}</span>
                   </>
                 </p>
-                <Link link={plan.cta} primary class="btn btn--primary price__cta">
-                  {plan.cta.label}
-                  <ArrowRight size={18} aria-hidden="true" />
-                </Link>
+                <Entry link={plan.cta} primary arrow class="btn btn--primary price__cta" />
               </div>
               <div class="price__detail">
                 <p class="label">{plan.includesHeading}</p>
@@ -282,12 +280,11 @@ const plan = PAGE.pricing.plan;
                 </li>
               ))}
             </ol>
-            <div class="start__cta">
-              <Link link={PAGE.start.cta} primary class="btn btn--primary">
-                {PAGE.start.cta.label}
-                <ArrowRight size={18} aria-hidden="true" />
-              </Link>
-            </div>
+            {landingLink(PAGE.start.cta, visitor) && (
+              <div class="start__cta">
+                <Entry link={PAGE.start.cta} primary arrow class="btn btn--primary" />
+              </div>
+            )}
           </div>
         </section>
       );

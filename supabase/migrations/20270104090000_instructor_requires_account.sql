@@ -254,7 +254,7 @@ revoke execute on function public.invitation_by_token(text) from public;
 grant execute on function public.invitation_by_token(text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- 7. Przyjecie: bez galezi zaproszenia instruktora (reszta bez zmian, 20261231090000)
+-- 7. Przyjecie: bez galezi zaproszenia instruktora (reszta bez zmian, 20270103090000)
 -- ---------------------------------------------------------------------------
 
 create or replace function private.accept_instructor_invitation(

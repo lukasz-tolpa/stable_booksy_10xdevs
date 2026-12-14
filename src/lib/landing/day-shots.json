@@ -3,24 +3,24 @@
     "desktop": {
       "src": "/jeden-dzien/grafik-komputer.webp",
       "width": 880,
-      "height": 678
+      "height": 800
     },
     "phone": {
       "src": "/jeden-dzien/grafik-telefon.webp",
-      "width": 780,
-      "height": 1602
+      "width": 860,
+      "height": 1770
     }
   },
   "sloty": {
     "desktop": {
       "src": "/jeden-dzien/sloty-komputer.webp",
-      "width": 880,
-      "height": 918
+      "width": 1280,
+      "height": 805
     },
     "phone": {
       "src": "/jeden-dzien/sloty-telefon.webp",
-      "width": 780,
-      "height": 2178
+      "width": 860,
+      "height": 2586
     }
   },
   "zapisy-dnia": {
@@ -31,32 +31,32 @@
     },
     "phone": {
       "src": "/jeden-dzien/zapisy-dnia-telefon.webp",
-      "width": 780,
+      "width": 860,
       "height": 544
     }
   },
   "moje-zapisy": {
     "desktop": {
       "src": "/jeden-dzien/moje-zapisy-komputer.webp",
-      "width": 880,
-      "height": 160
+      "width": 586,
+      "height": 158
     },
     "phone": {
       "src": "/jeden-dzien/moje-zapisy-telefon.webp",
-      "width": 780,
-      "height": 430
+      "width": 820,
+      "height": 352
     }
   },
   "statystyki": {
     "desktop": {
       "src": "/jeden-dzien/statystyki-komputer.webp",
       "width": 880,
-      "height": 543
+      "height": 774
     },
     "phone": {
       "src": "/jeden-dzien/statystyki-telefon.webp",
-      "width": 780,
-      "height": 1294
+      "width": 860,
+      "height": 1890
     }
   }
 }

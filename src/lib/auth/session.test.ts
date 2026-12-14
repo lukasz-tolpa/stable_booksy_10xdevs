@@ -5,6 +5,7 @@ import {
   authFailureMessage,
   currentUser,
   resolveRole,
+  retryOnFutureToken,
   signOutUser,
   signUpOutcome,
   type RoleLoader,
@@ -288,5 +289,60 @@ describe("authFailureMessage", () => {
     );
     expect(entries).toHaveLength(1);
     expect(entries[0].code).toBe("bad_json");
+  });
+});
+
+describe("retryOnFutureToken", () => {
+  // PostgREST sprzed 14.18 potrafi odrzucić świeżo wydany token kodem PGRST303 („JWT issued at future”);
+  // ten sam odczyt chwilę później przechodzi.
+  const futureToken = { code: "PGRST303", message: "JWT issued at future" };
+
+  /** Odczyt oddający kolejne wyniki z listy; liczy wywołania. */
+  function reads<T>(results: T[]) {
+    let calls = 0;
+    const waits: number[] = [];
+    return {
+      read: () => Promise.resolve(results[Math.min(calls++, results.length - 1)]),
+      wait: (ms: number) => {
+        waits.push(ms);
+        return Promise.resolve();
+      },
+      calls: () => calls,
+      waits,
+    };
+  }
+
+  it("odczyt odrzucony jako token z przyszłości jest ponawiany raz i oddaje drugi wynik", async () => {
+    const profile = { data: { role: "instructor" }, error: null };
+    const source = reads([{ data: null, error: futureToken }, profile]);
+
+    expect(await retryOnFutureToken(source.read, source.wait)).toBe(profile);
+    expect(source.calls()).toBe(2);
+    expect(source.waits).toHaveLength(1);
+  });
+
+  it("udany odczyt nie czeka i nie jest powtarzany", async () => {
+    const profile = { data: { role: "rider" }, error: null };
+    const source = reads([profile]);
+
+    expect(await retryOnFutureToken(source.read, source.wait)).toBe(profile);
+    expect(source.calls()).toBe(1);
+    expect(source.waits).toEqual([]);
+  });
+
+  it("inna awaria odczytu wraca od razu", async () => {
+    const outage = { data: null, error: { code: "PGRST301", message: "connection refused" } };
+    const source = reads([outage]);
+
+    expect(await retryOnFutureToken(source.read, source.wait)).toBe(outage);
+    expect(source.calls()).toBe(1);
+  });
+
+  it("druga odmowa wraca jako błąd — bez trzeciej próby", async () => {
+    const refused = { data: null, error: futureToken };
+    const source = reads([refused, refused, { data: { role: "rider" }, error: null }]);
+
+    expect(await retryOnFutureToken(source.read, source.wait)).toBe(refused);
+    expect(source.calls()).toBe(2);
   });
 });

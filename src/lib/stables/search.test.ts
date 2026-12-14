@@ -33,15 +33,12 @@ describe("prepareSearchTerm", () => {
     expect(prepareSearchTerm("\\%")).toBe("\\\\\\%");
   });
 
-  it("usuwa znaki strukturalne filtra PostgREST", () => {
-    expect(prepareSearchTerm("Kraków, Wieliczka")).toBe("Kraków Wieliczka");
-    expect(prepareSearchTerm('Stadnina "Pod Dębem"')).toBe("Stadnina Pod Dębem");
-    expect(prepareSearchTerm("(Kraków)")).toBe("Kraków");
-  });
-
-  it("traktuje frazę złożoną wyłącznie ze znaków strukturalnych jako brak filtra", () => {
-    expect(prepareSearchTerm(",,,")).toBeNull();
-    expect(prepareSearchTerm('()"')).toBeNull();
+  // Fraza jest argumentem funkcji bazy, nie wyrażeniem filtra — przecinek, nawiasy i cudzysłów to zwykłe znaki
+  // nazwy: ośrodek „Stadnina "Pod Dębem"” da się znaleźć, wpisując jego nazwę tak, jak jest zapisana.
+  it("zostawia we frazie przecinek, nawiasy i cudzysłów", () => {
+    expect(prepareSearchTerm("Kraków, Wieliczka")).toBe("Kraków, Wieliczka");
+    expect(prepareSearchTerm('Stadnina "Pod Dębem"')).toBe('Stadnina "Pod Dębem"');
+    expect(prepareSearchTerm("(Kraków)")).toBe("(Kraków)");
   });
 
   it("obcina frazę dłuższą niż limit", () => {

@@ -1,22 +1,27 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   BOARDER,
+  OWN_PENDING_NOTE,
   RIDER_A_STATE,
   STABLE_NAME,
   STABLE_STATE,
   acceptPendingBooking,
   bookButton,
   dayBookingRow,
+  expectSlot,
+  expectSlotChoices,
+  ridesWithFreeSeat,
   runSql,
+  saveSchedule,
   seedDay,
+  setSlot,
   signIn,
   slotItem,
   waitForIslands,
 } from "./helpers";
 
 /**
- * Slot treningowy (#115, spec #112): właściciel układa dzień z jednym slotem treningowym (rodzaj dla całego
- * instruktora w nagłówku kolumny); pensjonariuszka z seeda (Katarzyna Zając, koń pensjonatowy Hrabia) widzi
+ * Slot treningowy (#115, spec #112): właściciel układa dzień z jednym slotem treningowym; pensjonariuszka z seeda (Katarzyna Zając, koń pensjonatowy Hrabia) widzi
  * go i zapisuje się na swoim koniu; jeździec rekreacyjny dnia z samymi slotami treningowymi nie widzi; zapisy
  * dnia ośrodka pokazują rodzaj slotu i konia pensjonariuszki.
  *
@@ -77,23 +82,14 @@ test("właściciel układa slot treningowy, pensjonariuszka zapisuje się na swo
     }
     await page.getByRole("checkbox", { name: OWNER }).check();
 
-    const columnKind = page.getByLabel(`Rodzaj — ${OWNER}`, { exact: true });
-    await expect(columnKind.getByRole("option")).toHaveText(["rekreacyjny", "treningowy"]);
-    await columnKind.selectOption({ label: "treningowy" });
-    await page.getByLabel(`${OWNER}, 10:00`, { exact: true }).fill("2");
+    const slot = { instructor: OWNER, hour: 10, seats: 2, kind: "treningowy" } as const;
+    await expectSlotChoices(page, slot, { kinds: ["rekreacyjny", "treningowy"] });
+    await setSlot(page, slot);
+    await saveSchedule(page);
 
-    const saved = page.waitForResponse(
-      (response) => response.url().endsWith("/api/schedule/save") && response.request().method() === "POST",
-    );
-    await page.getByRole("button", { name: "Zapisz grafik" }).click();
-    await saved;
-    await page.waitForLoadState();
-    expect(new URL(page.url()).searchParams.get("error"), "zapis grafiku odrzucony").toBeNull();
-
-    // Trwałość: po przeładowaniu komórka pokazuje zapisany rodzaj slotu.
+    // Trwałość: po przeładowaniu grafik pokazuje zapisany rodzaj slotu.
     await page.reload();
-    await waitForIslands(page);
-    await expect(page.getByLabel(`Rodzaj — ${OWNER}, 10:00`, { exact: true })).toHaveValue("training");
+    await expectSlot(page, slot);
   });
 
   await test.step("pensjonariuszka widzi slot treningowy i zapisuje się na Hrabi", async () => {
@@ -106,16 +102,21 @@ test("właściciel układa slot treningowy, pensjonariuszka zapisuje się na swo
       const slot = slotItem(boarder, 10, OWNER);
       await expect(slot.getByText("slot treningowy", { exact: true })).toBeVisible();
       await expect(slot.getByText("na koniu Hrabia", { exact: true })).toBeVisible();
+      // #213: nagłówek dnia i slot treningowy nie przeczą sobie — przed zapisem i po nim.
+      await expect(ridesWithFreeSeat(boarder)).toHaveText("1 jazda z wolnym miejscem");
       await bookButton(boarder, 10, OWNER).click();
       await boarder.waitForURL(/sukces=1/);
 
       await expect(
         boarder.getByText(
-          "Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twój slot jest oznaczony poniżej.",
+          "Zapisano na jazdę. Zapis czeka na przyjęcie przez ośrodek — Twoja jazda jest oznaczona poniżej.",
           { exact: true },
         ),
       ).toBeVisible();
       await expect(slotItem(boarder, 10, OWNER).getByText("Czekasz na przyjęcie", { exact: true })).toBeVisible();
+      await expect(slotItem(boarder, 10, OWNER)).toContainText("2 z 2 wolne");
+      await expect(slotItem(boarder, 10, OWNER).getByText(OWN_PENDING_NOTE, { exact: true })).toBeVisible();
+      await expect(ridesWithFreeSeat(boarder)).toHaveText("1 jazda z wolnym miejscem");
 
       // Zapis pensjonariuszki czeka na przyjęcie (#124) — ośrodek go przyjmuje, koń zostaje przy zapisie.
       await acceptPendingBooking(page, { hour: 10, instructor: OWNER, rider: BOARDER.name });

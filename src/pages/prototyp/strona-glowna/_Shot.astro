@@ -51,14 +51,15 @@ const file = source === "desktop" ? shot.desktop : shot.phone;
     Kadr zrzutu z telefonu kończy się na najbliższej z nich albo na dole zrzutu — nigdy w pół karty
     ani w pół wiersza. Zrzut bez listy linii stoi w całości. */
 const PHONE_CUTS: Readonly<Partial<Record<string, readonly number[]>>> = {
-  "/jeden-dzien/grafik-telefon.webp": [0.48, 0.735, 1.146, 1.2895, 1.4335, 1.5765, 1.723, 1.8665, 2.01],
-  "/jeden-dzien/sloty-telefon.webp": [0.605, 1.025, 1.446, 1.866, 2.287],
+  "/jeden-dzien/grafik-telefon.webp": [0.224, 0.534, 0.716, 0.951, 1.109, 1.269, 1.43, 1.59, 1.751, 1.922],
+  "/jeden-dzien/sloty-telefon.webp": [0.651, 1.102, 1.574, 2.044, 2.516],
 };
-/** Linie cięcia zrzutów z komputera (880 px): przerwy między grupami i linie wierszy tabeli. Kadr od 900 px też
+/** Linie cięcia zrzutów z komputera (ułamki szerokości pliku): przerwy między grupami i linie wierszy tabeli. Kadr od 900 px też
     kończy się na najbliższej z nich — okno z zaokrąglonym dołem ucinało tabelę limitów w pół wiersza 15:00 (runda 46). */
 const DESKTOP_CUTS: Readonly<Partial<Record<string, readonly number[]>>> = {
-  "/jeden-dzien/grafik-komputer.webp": [0.212, 0.367, 0.431, 0.495, 0.559, 0.623, 0.686, 0.751],
-  "/jeden-dzien/sloty-komputer.webp": [0.235, 0.389, 0.543, 0.697, 0.851],
+  "/jeden-dzien/grafik-komputer.webp": [0.111, 0.223, 0.39, 0.468, 0.547, 0.624, 0.702, 0.781, 0.866],
+  "/jeden-dzien/sloty-komputer.webp": [0.159, 0.252, 0.343, 0.437, 0.53],
+  "/jeden-dzien/statystyki-komputer.webp": [0.181, 0.441],
 };
 const bottom = shot.phone.height / shot.phone.width;
 /** Wysokość kadru zaczynającego się `from` pod górą zrzutu: najbliższa `size`, z dołem na linii cięcia (`lines`)
